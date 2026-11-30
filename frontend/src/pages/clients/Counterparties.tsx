@@ -12,10 +12,9 @@ import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
-import { useFirstTab } from "../../layout/tabOrder";
 import { RowTags, TagFilter, TagsLine, useTagsOf } from "../tags/Tags";
 import { CardBadges } from "./ClientsPage";
-import { PersonRoles } from "./PersonRoles";
+import { PersonRoles, PersonTabs } from "./PersonRoles";
 import { ContactsEditor, contactsOf, type ContactRow } from "./ContactsEditor";
 import { ContractorHistoryCard, MergeCard } from "./CardExtras";
 import { DocumentsCard, Facts, MainCard, SupplierHistoryCard } from "./CardParts";
@@ -292,13 +291,13 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
   const restore = useCommand<{ expected_version: number }, unknown>(`${base}/restore`);
   const [params, setParams] = useSearchParams();
   const section = `${of}_card`;
-  const firstTab = useFirstTab(section);
   if (card.isLoading) return <div className="page full"><Loading /></div>;
   const data = card.data?.counterparty;
   if (!data) return <div className="page full"><ErrorMessage error={null} /></div>;
   const current = data;
   const tabs: readonly CardTab[] = investor ? INVESTOR_TABS : CARD_TABS;
-  const tab = tabs.find((x) => x === params.get("tab")) ?? firstTab(tabs) ?? "main";
+  // The common data open first; the order of the tabs of a role is of that role.
+  const tab = tabs.find((x) => x === params.get("tab")) ?? "main";
   const money = can("finance.account.view") || can("finance.settlement.manage") || can("finance.payout");
   const mergedInto = data.merged_into;
 
@@ -319,16 +318,26 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
             route.key === "default" ? navigate(companyPath(company, listPath(of))) : navigate(-1)
           }
         />
-        <SectionTabs
-          section={section}
-          current={tab}
-          tabs={tabs.map((key) => ({ key, text: t(`cards.tab_${key}`) }))}
-          onSelect={(key) => setParams({ tab: key }, { replace: true })}
-          style={{ flex: 1 }}
+        <PersonTabs
+          cardType={of}
+          id={data.id}
+          main={tab === "main"}
+          onMain={() => setParams({ tab: "main" }, { replace: true })}
+          onOwn={() => setParams({ tab: investor ? "vehicles" : "finance" }, { replace: true })}
         />
       </div>
+      {/* The tabs of the role stand under the tabs of the person (decision of 28.11.2026). */}
+      {tab !== "main" ? (
+        <SectionTabs
+          sub
+          section={section}
+          current={tab}
+          tabs={tabs.filter((key) => key !== "main").map((key) => ({ key, text: t(`cards.tab_${key}`) }))}
+          onSelect={(key) => setParams({ tab: key }, { replace: true })}
+        />
+      ) : null}
       <TagsLine kind={investor ? "investor" : "counterparty"} id={data.id} />
-      <PersonRoles cardType={of} id={data.id} />
+      {tab === "main" ? <PersonRoles cardType={of} id={data.id} /> : null}
       {mergedInto ? (
         <div className="alert warn">
           {t("cards.merged_banner")}{" "}

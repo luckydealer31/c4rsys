@@ -7,6 +7,7 @@ import { useApi } from "../../api/queries";
 import { useCommand } from "../../api/useCommand";
 import { ErrorMessage, Info, Modal } from "../../components/ui";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
+import { SectionTabs } from "../../layout/SectionTabs";
 import { cardPath, type CardType } from "./cardLists";
 
 type Role = { role: CardType; id: string; state: string; current: boolean; comment: string };
@@ -20,6 +21,65 @@ type Roles = {
   employee: { id: string } | null;
 };
 
+/** The first tab of a role, after the common «Main». */
+const FIRST: Record<CardType, string> = { client: "finance", investor: "vehicles", counterparty: "finance" };
+const ORDER: CardType[] = ["client", "investor", "counterparty"];
+
+function useRoles(cardType: CardType, id: string) {
+  const company = useCompany();
+  return useApi<Roles>(
+    ["person-roles", company.public_id, cardType, id],
+    `/c/${company.public_id}/persons?card_type=${cardType}&card_id=${id}`,
+  );
+}
+
+/** The page of a person or a company is one (customer's decision of 28.11.2026): the common data
+ * stand on «Main», and every role — a client, an investor, a counterparty — is a tab with its
+ * own tabs under it. A tab of another role opens the card of that role in place. */
+export function PersonTabs({
+  cardType,
+  id,
+  main,
+  onMain,
+  onOwn,
+}: {
+  cardType: CardType;
+  id: string;
+  /** «Main» is open: the common data. */
+  main: boolean;
+  onMain: () => void;
+  /** The tab of the role of this card is chosen. */
+  onOwn: () => void;
+}) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const navigate = useNavigate();
+  const found = useRoles(cardType, id);
+  const roles = found.data?.roles ?? [{ role: cardType, id, state: "active", current: true, comment: "" }];
+  const shown = ORDER.flatMap((role) => roles.filter((r) => r.role === role));
+  const tabs = [
+    { key: "main", text: t("cards.tab_main") },
+    ...shown.map((r) => ({
+      key: r.role as string,
+      text: t(`persons.role_${r.role}`) + (r.state === "archived" ? ` (${t("persons.archived")})` : ""),
+    })),
+  ];
+  return (
+    <SectionTabs
+      section="person_card"
+      current={main ? "main" : cardType}
+      tabs={tabs}
+      onSelect={(key) => {
+        if (key === "main") return onMain();
+        if (key === cardType) return onOwn();
+        const other = shown.find((r) => r.role === key);
+        if (other) navigate(`${companyPath(company, cardPath(other.role, other.id))}?tab=${FIRST[other.role]}`, { replace: true });
+      }}
+      style={{ flex: 1 }}
+    />
+  );
+}
+
 /** One person or company behind the cards of its roles (customer's decisions of 28.11.2026): a
  * client, an investor and a counterparty are one being. The line shows the roles — each opens
  * its card —, the same person as an employee, the comments of the other roles, and lets add a
@@ -29,8 +89,7 @@ export function PersonRoles({ cardType, id }: { cardType: CardType; id: string }
   const company = useCompany();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const key = ["person-roles", company.public_id, cardType, id];
-  const found = useApi<Roles>(key, `/c/${company.public_id}/persons?card_type=${cardType}&card_id=${id}`);
+  const found = useRoles(cardType, id);
   const add = useCommand<Record<string, unknown>, { role: CardType; id: string }>(`/c/${company.public_id}/persons/add-role`);
   const join = useCommand<Record<string, unknown>, Roles>(`/c/${company.public_id}/persons/join`);
   const leave = useCommand<Record<string, unknown>, Roles>(`/c/${company.public_id}/persons/leave`);
@@ -44,21 +103,10 @@ export function PersonRoles({ cardType, id }: { cardType: CardType; id: string }
   };
   const others = data.roles.filter((r) => !r.current);
   const several = data.roles.length + data.hidden > 1;
+  // Nothing to say and nothing to do: no line.
+  if (!data.employee && !data.hidden && !data.can_add.length && !data.may_join && !others.some((r) => r.comment)) return null;
   return (
     <div className="person-roles" data-testid="person-roles">
-      <span className="muted small">{t("persons.roles")}:</span>
-      {data.roles.map((r) =>
-        r.current ? (
-          <span key={r.role} className="badge" aria-current="true">
-            {t(`persons.role_${r.role}`)}
-          </span>
-        ) : (
-          <Link key={r.role} className="badge link" to={companyPath(company, cardPath(r.role, r.id))}>
-            {t(`persons.role_${r.role}`)}
-            {r.state === "archived" ? ` (${t("persons.archived")})` : ""}
-          </Link>
-        ),
-      )}
       {data.employee ? (
         <Link className="badge link" to={companyPath(company, `/clients/employees/${data.employee.id}`)}>
           {t("persons.role_employee")}

@@ -734,7 +734,10 @@ test("base example from registration to closing survives a restart", async ({ pa
   await expect(documents).toContainText("AXA");
   await expect(documents).toContainText("75 1234567");
   // Finance: the debt, the overpayment and the deposit; what was charged and paid, with links.
-  await page.getByRole("tab", { name: t("cards.tab_finance") }).click();
+  // The page of a person is one (customer's decision of 28.11.2026): the common data on
+  // «Main», the role — a tab with its own tabs under it.
+  await page.getByRole("tab", { name: t("persons.role_client"), exact: true }).click();
+  await expect(page.getByRole("tab", { name: t("cards.tab_finance") })).toHaveAttribute("aria-selected", "true");
   await expect(card(page, t("cards.money_now"))).toContainText(t("cards.money_deposit"));
   const money = card(page, t("cards.money_title"));
   await expect(money.getByRole("row").filter({ hasText: t("cards.money_charge") })).toHaveCount(1);

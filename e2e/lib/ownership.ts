@@ -98,8 +98,10 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   const investorUrl = page.url();
   // The card: the data and the documents; the vehicles are a tab of their own, the link with
   // the profile is in «Settings → Access» (customer's decisions of 26.11.2026).
+  // The page of a person is one (decision of 28.11.2026): the role is a tab, its tabs are under it.
+  await page.getByRole("tab", { name: t("persons.role_investor"), exact: true }).click();
   await expect(page.getByRole("tab", { name: t("cards.tab_settings"), exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: t("cards.tab_vehicles"), exact: true }).click();
+  await expect(page.getByRole("tab", { name: t("cards.tab_vehicles"), exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("investor-vehicles")).toContainText("Client Forza");
   await page.getByTestId("investor-vehicles").getByRole("link", { name: "Client Forza" }).click();
   await expect(page).toHaveURL(new RegExp(`/vehicles/${earlier.id}`));
@@ -155,7 +157,7 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   // The management of one vehicle is ended in the card of the investor as well, on the tab of
   // his vehicles (customer's decision of 27.11.2026).
   await page.goto(investorUrl);
-  await page.getByRole("tab", { name: t("cards.tab_vehicles"), exact: true }).click();
+  await page.getByRole("tab", { name: t("persons.role_investor"), exact: true }).click();
   const given = page.getByTestId("investor-vehicles");
   await expect(given).toContainText("Client Forza");
   await given.getByRole("button", { name: t("vehicles.end_management_button"), exact: true }).click();
@@ -167,12 +169,18 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await expect(endNow).toBeEnabled();
   await endNow.click();
   await expect(page.getByTestId("investor-vehicle-ended")).toContainText("Client Forza");
-  // The roles of the being stand in its card: the investor is a client too, and the card of
-  // the client is one step away; a role that is missing is added by a button.
+  // The roles of the being are the tabs of its page: the investor is a client too; the tab of
+  // the client opens his card in place; a role that is missing is added by a button on «Main».
+  await expect(page.getByRole("tab", { name: t("persons.role_client"), exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: t("cards.tab_main"), exact: true }).click();
   const person = page.getByTestId("person-roles");
-  await expect(person.getByRole("link", { name: t("persons.role_client"), exact: true })).toBeVisible();
   await expect(person.getByRole("button", { name: `+ ${t("persons.role_counterparty")}`, exact: true })).toBeVisible();
   await expect(person.getByRole("button", { name: `+ ${t("persons.role_client")}`, exact: true })).toHaveCount(0);
+  await page.getByRole("tab", { name: t("persons.role_client"), exact: true }).click();
+  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}\?tab=finance$/);
+  await expect(page.getByRole("tab", { name: t("persons.role_investor"), exact: true })).toBeVisible();
+  await page.goto(investorUrl);
+  await page.getByRole("tab", { name: t("persons.role_investor"), exact: true }).click();
   // The vehicle is not the investor's any more: its owner became a client with the same data
   // (customer's decision of 27.11.2026).
   await expect(given).toContainText(t("investors.vehicles_none"));

@@ -17,7 +17,7 @@ import { CompanyTabs } from "../../layout/CompanyTabs";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { useFirstTab } from "../../layout/tabOrder";
 import { RowTags, TagFilter, TagsLine, useTagsOf } from "../tags/Tags";
-import { PersonRoles } from "./PersonRoles";
+import { PersonRoles, PersonTabs } from "./PersonRoles";
 import { EmployeesList, InviteForm } from "../settings/EmployeesPage";
 import { cardPath, type CardType } from "./cardLists";
 import { CounterpartiesList } from "./Counterparties";
@@ -441,11 +441,11 @@ export function ClientPage() {
   const queryClient = useQueryClient();
   const card = useApi<{ client: Client }>(["client", company.public_id, id], `/c/${company.public_id}/clients/${id}`);
   const [params, setParams] = useSearchParams();
-  const firstTab = useFirstTab("client_card");
   if (card.isLoading) return <div className="page full"><Loading /></div>;
   const data = card.data?.client;
   if (!data) return <div className="page full"><ErrorMessage error={null} /></div>;
-  const tab = CLIENT_TABS.find((x) => x === params.get("tab")) ?? firstTab(CLIENT_TABS) ?? "main";
+  // The common data open first; the order of the tabs of a role is of that role.
+  const tab = CLIENT_TABS.find((x) => x === params.get("tab")) ?? "main";
   async function reload() {
     await queryClient.invalidateQueries({ queryKey: ["client", company.public_id, id] });
     await queryClient.invalidateQueries({ queryKey: ["clients", company.public_id] });
@@ -460,16 +460,26 @@ export function ClientPage() {
           label={t("common.back")}
           onClick={() => (route.key === "default" ? navigate(companyPath(company, "/clients?tab=clients")) : navigate(-1))}
         />
-        <SectionTabs
-          section="client_card"
-          current={tab}
-          tabs={CLIENT_TABS.map((key) => ({ key, text: t(`cards.tab_${key}`) }))}
-          onSelect={(key) => setParams({ tab: key }, { replace: true })}
-          style={{ flex: 1 }}
+        <PersonTabs
+          cardType="client"
+          id={data.id}
+          main={tab === "main"}
+          onMain={() => setParams({ tab: "main" }, { replace: true })}
+          onOwn={() => setParams({ tab: "finance" }, { replace: true })}
         />
       </div>
+      {/* The tabs of the role stand under the tabs of the person (decision of 28.11.2026). */}
+      {tab !== "main" ? (
+        <SectionTabs
+          sub
+          section="client_card"
+          current={tab}
+          tabs={CLIENT_TABS.filter((key) => key !== "main").map((key) => ({ key, text: t(`cards.tab_${key}`) }))}
+          onSelect={(key) => setParams({ tab: key }, { replace: true })}
+        />
+      ) : null}
       <TagsLine kind="client" id={data.id} />
-      <PersonRoles cardType="client" id={data.id} />
+      {tab === "main" ? <PersonRoles cardType="client" id={data.id} /> : null}
       {data.merged_into ? (
         // § 6.5.2: the duplicate leads to the main card, where new operations go.
         <div className="alert warn">
