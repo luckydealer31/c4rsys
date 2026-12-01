@@ -116,6 +116,23 @@ function draftOf(card: AnyCard): MainDraft {
 }
 
 
+/**
+ * The short head of a card on the tabs of a role: the name and the contacts in one line, so that
+ * it is seen whose card is open (remark of 01.12.2026). The full data stand on the tab "Main".
+ */
+export function PersonHead({ card, badges }: { card: AnyCard; badges?: ReactNode }) {
+  const contacts = card.contacts.map((c) => c.value).filter(Boolean).join(" · ");
+  return (
+    <div data-testid="person-head" style={{ margin: "8px 0 12px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <h1 style={{ margin: 0 }}>{fullName(card)}</h1>
+        {badges}
+      </div>
+      {contacts ? <div className="muted">{contacts}</div> : null}
+    </div>
+  );
+}
+
 /** The main card: the name, the contacts, the addresses and the comment; edited in a window. */
 export function MainCard({
   cardType,

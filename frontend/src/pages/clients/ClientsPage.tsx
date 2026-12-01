@@ -28,7 +28,7 @@ import {
   MergeCard,
   RestrictionsCard,
 } from "./CardExtras";
-import { ClientBalanceCard, ClientInteractionsCard, DocumentsCard, Facts, MainCard } from "./CardParts";
+import { ClientBalanceCard, ClientInteractionsCard, DocumentsCard, Facts, MainCard, PersonHead } from "./CardParts";
 import { ContactsEditor, contactLabel, contactsOf, phoneAndEmail, type ContactRow } from "./ContactsEditor";
 
 export function clientName(client: Pick<Client, "kind" | "first_name" | "last_name" | "company_name">) {
@@ -444,8 +444,8 @@ export function ClientPage() {
   if (card.isLoading) return <div className="page full"><Loading /></div>;
   const data = card.data?.client;
   if (!data) return <div className="page full"><ErrorMessage error={null} /></div>;
-  // The common data open first; the order of the tabs of a role is of that role.
-  const tab = CLIENT_TABS.find((x) => x === params.get("tab")) ?? "main";
+  // The card opens on the tab of its own role: who came from the clients wants the client (01.12.2026).
+  const tab = CLIENT_TABS.find((x) => x === params.get("tab")) ?? "finance";
   async function reload() {
     await queryClient.invalidateQueries({ queryKey: ["client", company.public_id, id] });
     await queryClient.invalidateQueries({ queryKey: ["clients", company.public_id] });
@@ -478,6 +478,7 @@ export function ClientPage() {
           onSelect={(key) => setParams({ tab: key }, { replace: true })}
         />
       ) : null}
+      {tab !== "main" ? <PersonHead card={data} badges={<CardBadges card={data} cardType="client" />} /> : null}
       <TagsLine kind="client" id={data.id} />
       {tab === "main" ? <PersonRoles cardType="client" id={data.id} /> : null}
       {data.merged_into ? (

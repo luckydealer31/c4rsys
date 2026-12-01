@@ -17,7 +17,7 @@ import { CardBadges } from "./ClientsPage";
 import { PersonRoles, PersonTabs } from "./PersonRoles";
 import { ContactsEditor, contactsOf, type ContactRow } from "./ContactsEditor";
 import { ContractorHistoryCard, MergeCard } from "./CardExtras";
-import { DocumentsCard, Facts, MainCard, SupplierHistoryCard } from "./CardParts";
+import { DocumentsCard, Facts, MainCard, PersonHead, SupplierHistoryCard } from "./CardParts";
 import { LinkedDocuments } from "../documents/DocumentsPage";
 import { SupplierCard } from "../finance/Settlements";
 import { EndManagementModal } from "../vehicles/VehicleLifecycle";
@@ -296,8 +296,8 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
   if (!data) return <div className="page full"><ErrorMessage error={null} /></div>;
   const current = data;
   const tabs: readonly CardTab[] = investor ? INVESTOR_TABS : CARD_TABS;
-  // The common data open first; the order of the tabs of a role is of that role.
-  const tab = tabs.find((x) => x === params.get("tab")) ?? "main";
+  // The card opens on the tab of its own role: who came from the investors wants the investor (01.12.2026).
+  const tab = tabs.find((x) => x === params.get("tab")) ?? (investor ? "vehicles" : "finance");
   const money = can("finance.account.view") || can("finance.settlement.manage") || can("finance.payout");
   const mergedInto = data.merged_into;
 
@@ -336,6 +336,7 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
           onSelect={(key) => setParams({ tab: key }, { replace: true })}
         />
       ) : null}
+      {tab !== "main" ? <PersonHead card={data} badges={<CardBadges card={data} cardType={of} />} /> : null}
       <TagsLine kind={investor ? "investor" : "counterparty"} id={data.id} />
       {tab === "main" ? <PersonRoles cardType={of} id={data.id} /> : null}
       {mergedInto ? (

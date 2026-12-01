@@ -454,6 +454,9 @@ test("base example from registration to closing survives a restart", async ({ pa
   await contacts.locator("select").nth(1).selectOption("telegram");
   await contacts.getByLabel(t("clients.contact_value_messenger")).fill("@ivan_petrov");
   await page.getByRole("button", { name: t("clients.create") }).click();
+  // The card opens on the tab of its role; the full data stand on the tab "Main".
+  await expect(page.getByTestId("person-head")).toContainText("Иван");
+  await page.getByRole("tab", { name: t("cards.tab_main"), exact: true }).click();
   await expect(page.getByRole("main")).toContainText("@ivan_petrov");
   await expect(page.getByRole("main")).toContainText(t("clients.messenger_telegram"));
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Иван");
@@ -499,6 +502,7 @@ test("base example from registration to closing survives a restart", async ({ pa
   await contacts.getByLabel(t("clients.contact_value_phone")).fill("+66 80 000 1111");
   await page.getByRole("button", { name: t("clients.create") }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("JAIDEE");
+  await page.getByRole("tab", { name: t("cards.tab_main"), exact: true }).click();
   await expect(page.getByRole("main")).toContainText("AB1234567");
   await expect(page.getByTestId("card-papers")).toContainText(t("cards.paper_passport"));
   await page.unroute("**/api/c/*/cards/recognize");
@@ -699,6 +703,9 @@ test("base example from registration to closing survives a restart", async ({ pa
   // The card of the client shows text; the data are changed in a window opened by the pencil.
   await page.goto(`${base}/clients`);
   await page.getByRole("link", { name: "Иван Петров" }).click();
+  // From the list of the clients the card opens on the role (remark of 01.12.2026).
+  await expect(page.getByRole("tab", { name: t("cards.tab_finance") })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: t("cards.tab_main"), exact: true }).click();
   await expect(page.getByRole("main").locator("input")).toHaveCount(0);
   await page.getByRole("button", { name: t("common.edit"), exact: true }).click();
   const editing = page.getByRole("dialog");
