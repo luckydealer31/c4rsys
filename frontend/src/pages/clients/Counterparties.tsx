@@ -14,7 +14,7 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { RowTags, TagFilter, TagsLine, useTagsOf } from "../tags/Tags";
 import { CardBadges } from "./ClientsPage";
-import { PersonRoles, PersonTabs } from "./PersonRoles";
+import { PersonRoles, RoleSwitch } from "./PersonRoles";
 import { ContactsEditor, contactsOf, type ContactRow } from "./ContactsEditor";
 import { ContractorHistoryCard, MergeCard } from "./CardExtras";
 import { DocumentsCard, Facts, MainCard, PersonHead, SupplierHistoryCard } from "./CardParts";
@@ -314,6 +314,7 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
         cardType={of}
         card={data}
         badges={<CardBadges card={data} cardType={of} />}
+        tags={<TagsLine kind={investor ? "investor" : "counterparty"} id={data.id} />}
         back={
           <IconButton
             icon="back"
@@ -324,24 +325,15 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
           />
         }
       />
-      <PersonTabs
-        cardType={of}
-        id={data.id}
-        main={tab === "main"}
-        onMain={() => setParams({ tab: "main" }, { replace: true })}
-        onOwn={() => setParams({ tab: investor ? "vehicles" : "finance" }, { replace: true })}
+      {/* One row of tabs — those of the chosen role; the role is changed by the switch at their
+          right end (customer's decision of 02.12.2026). */}
+      <SectionTabs
+        section={section}
+        current={tab}
+        tabs={tabs.map((key) => ({ key, text: t(`cards.tab_${key}`) }))}
+        onSelect={(key) => setParams({ tab: key }, { replace: true })}
+        end={<RoleSwitch cardType={of} id={data.id} tab={tab} />}
       />
-      {/* The tabs of the role stand under the tabs of the person (decision of 28.11.2026). */}
-      {tab !== "main" ? (
-        <SectionTabs
-          sub
-          section={section}
-          current={tab}
-          tabs={tabs.filter((key) => key !== "main").map((key) => ({ key, text: t(`cards.tab_${key}`) }))}
-          onSelect={(key) => setParams({ tab: key }, { replace: true })}
-        />
-      ) : null}
-      <TagsLine kind={investor ? "investor" : "counterparty"} id={data.id} />
       {tab === "main" ? <PersonRoles part="notes" cardType={of} id={data.id} /> : null}
       {mergedInto ? (
         <div className="alert warn">

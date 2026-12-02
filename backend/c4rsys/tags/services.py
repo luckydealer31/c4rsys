@@ -20,11 +20,13 @@ from c4rsys.platform.commands import Actor, CommandContext
 from c4rsys.tags.models import NAME_MAX, Tag, TagGroup, TagGroupMember, TagLink
 
 # The kinds of records a tag is put on — as the single search names them.
-# An investor is a kind of its own, as its list is (customer's decision of 28.11.2026).
+# An investor is a kind of its own, as its list is (customer's decision of 28.11.2026); an
+# employee is tagged too (customer's decision of 02.12.2026).
 TYPES = (
     "client",
     "counterparty",
     "investor",
+    "employee",
     "vehicle",
     "item",
     "order",
@@ -36,6 +38,39 @@ JOURNAL_TYPES = {"client": "client_card", "vehicle": "vehicle_card", "item": "wa
 # Kinds shown on the page of a tag besides these: their sections put the tags by their own rules
 # (a task — with its editing, § 23.9.5).
 LISTED = (*TYPES, "task")
+# The contacts of the company are one kind for a group of tags (customer's decision of
+# 02.12.2026): a group «for the contacts» offers its tags to clients, investors, counterparties
+# and employees alike, not to each of them apart.
+CONTACT = "contact"
+CONTACTS = ("client", "counterparty", "investor", "employee")
+# The kinds a group of tags is made for.
+GROUP_KINDS = (CONTACT, *(kind for kind in LISTED if kind not in CONTACTS))
+
+
+def group_kind(object_type: str) -> str:
+    """The kind of a group the records of this kind belong to."""
+    return CONTACT if object_type in CONTACTS else object_type
+
+
+# Records that the single search does not find, seen by a rule of their section — an employee:
+# kind -> (actor, company, id) -> the record as a hit, or nothing.
+_sight: dict[str, Any] = {}
+
+
+def register_sight(object_type: str, resolver: Any) -> None:
+    _sight[object_type] = resolver
+
+
+def _lookup(
+    actor: Actor, company_id: UUID, object_type: str, object_id: UUID
+) -> platform_search.Hit | None:
+    resolver = _sight.get(object_type)
+    if resolver is not None:
+        found: platform_search.Hit | None = resolver(actor, company_id, object_id)
+        return found
+    return platform_search.lookup(actor, company_id, object_type, object_id)
+
+
 PALETTE = ("gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink")
 # How many records of one kind the page of a tag shows.
 PER_KIND = 200
@@ -190,10 +225,7 @@ def set_archived(
 
 def may_see(actor: Actor, company_id: UUID, object_type: str, object_id: UUID) -> bool:
     """Whether the employee sees the record in its section — the condition of putting a tag."""
-    return (
-        object_type in TYPES
-        and platform_search.lookup(actor, company_id, object_type, object_id) is not None
-    )
+    return object_type in TYPES and _lookup(actor, company_id, object_type, object_id) is not None
 
 
 def _active(company_id: UUID, user_id: UUID) -> QuerySet[Tag]:
@@ -252,7 +284,7 @@ def set_links(
     for tag_id in added:
         group_id = tags[tag_id].group_id
         allowed = kinds.get(group_id) if group_id is not None else None
-        if allowed and object_type not in allowed:
+        if allowed and group_kind(object_type) not in allowed:
             raise errors.validation_error("tag_ids", code="TAG_NOT_FOR_KIND")
     TagLink.objects.bulk_create(
         TagLink(
@@ -313,7 +345,7 @@ def objects_of(actor: Actor, company_id: UUID, tag: Tag) -> dict[str, list[dict[
             .order_by("-added_at")
             .values_list("object_id", flat=True)[:PER_KIND]
         )
-        hits = [platform_search.lookup(actor, company_id, object_type, i) for i in ids]
+        hits = [_lookup(actor, company_id, object_type, i) for i in ids]
         found = [h.payload() for h in hits if h is not None]
         if found:
             answer[object_type] = found
@@ -516,9 +548,9 @@ def group_payloads(company_id: UUID, actor: Actor, may_manage: bool) -> list[dic
 
 
 def _kinds(value: list[str]) -> list[str]:
-    if any(kind not in LISTED for kind in value):
+    if any(kind not in GROUP_KINDS for kind in value):
         raise errors.validation_error("kinds", code="TAG_OBJECT_TYPE_UNKNOWN")
-    return [kind for kind in LISTED if kind in value]
+    return [kind for kind in GROUP_KINDS if kind in value]
 
 
 def _set_members(ctx: CommandContext, group: TagGroup, member_ids: set[UUID]) -> None:

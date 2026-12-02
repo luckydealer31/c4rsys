@@ -98,8 +98,6 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   const investorUrl = page.url();
   // The card: the data and the documents; the vehicles are a tab of their own, the link with
   // the profile is in «Settings → Access» (customer's decisions of 26.11.2026).
-  // The page of a person is one (decision of 28.11.2026): the role is a tab, its tabs are under it.
-  await page.getByRole("tab", { name: t("persons.role_investor"), exact: true }).click();
   await expect(page.getByRole("tab", { name: t("cards.tab_settings"), exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: t("cards.tab_vehicles"), exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("investor-vehicles")).toContainText("Client Forza");
@@ -157,7 +155,6 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   // The management of one vehicle is ended in the card of the investor as well, on the tab of
   // his vehicles (customer's decision of 27.11.2026).
   await page.goto(investorUrl);
-  await page.getByRole("tab", { name: t("persons.role_investor"), exact: true }).click();
   const given = page.getByTestId("investor-vehicles");
   await expect(given).toContainText("Client Forza");
   await given.getByRole("button", { name: t("vehicles.end_management_button"), exact: true }).click();
@@ -169,21 +166,25 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await expect(endNow).toBeEnabled();
   await endNow.click();
   await expect(page.getByTestId("investor-vehicle-ended")).toContainText("Client Forza");
-  // The roles of the being are the tabs of its page: the investor is a client too; the tab of
-  // the client opens his card in place; a role that is missing is added by a button in the
-  // settings of the role (customer's decision of 02.12.2026). The name stands above the tabs.
-  await expect(page.getByRole("tab", { name: t("persons.role_client"), exact: true })).toBeVisible();
+  // The being has two roles: a switch at the right of the tabs changes the role, the tabs are
+  // those of the chosen one; a role that is missing is added by a button in the settings of
+  // the role (customer's decisions of 02.12.2026). The name stands above the tabs.
+  const roles = page.getByTestId("role-switch");
+  const role = (name: string) => roles.getByRole("button", { name: t(`persons.role_${name}`), exact: true });
+  await expect(role("investor")).toHaveAttribute("aria-pressed", "true");
+  await expect(role("client")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("person-head").getByRole("heading", { level: 1 })).toBeVisible();
   await page.getByRole("tab", { name: t("cards.tab_settings"), exact: true }).click();
   await page.getByRole("tab", { name: t("cards.settings_access"), exact: true }).click();
   const person = page.getByTestId("person-roles");
   await expect(person.getByRole("button", { name: `+ ${t("persons.role_counterparty")}`, exact: true })).toBeVisible();
   await expect(person.getByRole("button", { name: `+ ${t("persons.role_client")}`, exact: true })).toHaveCount(0);
-  await page.getByRole("tab", { name: t("persons.role_client"), exact: true }).click();
-  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}\?tab=finance$/);
-  await expect(page.getByRole("tab", { name: t("persons.role_investor"), exact: true })).toBeVisible();
+  // A tab every role has is kept when the role is changed; the card of the client opens in place.
+  await role("client").click();
+  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}\?tab=settings$/);
+  await expect(role("client")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("tab", { name: t("cards.tab_finance"), exact: true })).toBeVisible();
   await page.goto(investorUrl);
-  await page.getByRole("tab", { name: t("persons.role_investor"), exact: true }).click();
   // The vehicle is not the investor's any more: its owner became a client with the same data
   // (customer's decision of 27.11.2026).
   await expect(given).toContainText(t("investors.vehicles_none"));

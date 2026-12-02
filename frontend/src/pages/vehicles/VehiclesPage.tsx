@@ -7,7 +7,7 @@ import { useApi } from "../../api/queries";
 import type { RentalSummary, Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Icon } from "../../components/icons";
-import { Card, ErrorMessage, Field, IconButton, Info, Loading } from "../../components/ui";
+import { Card, CopyId, ErrorMessage, Field, IconButton, Info, Loading } from "../../components/ui";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs, workHome } from "../../layout/CompanyTabs";
@@ -635,7 +635,7 @@ export function VehiclePage() {
     <div className="page wide">
       {/* One line (decision of 12.11.2026): the name, the ID of the vehicle in the system and its
           relation to the company — so that the tabs stand higher. */}
-      <div className="card-head">
+      <div className="title-head">
         {/* Back to where the card was opened from — the list, the schedule, a trip (decision of
             14.11.2026). The tabs of the card replace the address, so one step back leaves the
             card. Opened by a direct address, the card leads back to the list. */}
@@ -644,10 +644,16 @@ export function VehiclePage() {
           label={route.key !== "default" ? t("common.back") : t("nav.garage")}
           onClick={() => (route.key !== "default" ? navigate(-1) : navigate(companyPath(company, "/vehicles")))}
         />
-        <h1>{data.name}</h1>
-        <span className="muted">{data.vehicle_id}</span>
-        <span className="badge">{t(`vehicles.relation_${data.relation}`)}</span>
-        <TagsLine kind="vehicle" id={data.id} />
+        <div className="title-block">
+          <div className="title-line">
+            <h1>{data.name}</h1>
+            <span className="badge">{t(`vehicles.relation_${data.relation}`)}</span>
+          </div>
+          <CopyId id={data.vehicle_id} />
+        </div>
+        <div className="title-tags">
+          <TagsLine kind="vehicle" id={data.id} />
+        </div>
       </div>
       {stored ? (
         <div className="alert warn">

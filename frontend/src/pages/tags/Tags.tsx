@@ -51,10 +51,16 @@ export type TagList = {
 /** Whether a tag is offered for a kind of records: one of no group, or of a group for it. */
 export function offeredFor(tag: Tag, groups: TagGroup[], kind: string) {
   const group = groups.find((g) => g.id === tag.group_id);
-  return !group || group.kinds.length === 0 || group.kinds.includes(kind);
+  return !group || group.kinds.length === 0 || group.kinds.includes(groupKind(kind));
+}
+/** The contacts — clients, investors, counterparties and employees — are one kind for a group
+ * of tags (customer's decision of 02.12.2026). */
+const CONTACTS = ["client", "counterparty", "investor", "employee"];
+export function groupKind(kind: string) {
+  return CONTACTS.includes(kind) ? "contact" : kind;
 }
 /** The kinds of records a tag is put on — as the single search names them. */
-export type TagKind = "client" | "counterparty" | "investor" | "vehicle" | "item" | "order" | "rental" | "service_operation";
+export type TagKind = "client" | "counterparty" | "investor" | "employee" | "vehicle" | "item" | "order" | "rental" | "service_operation";
 
 export function useTags() {
   const company = useCompany();

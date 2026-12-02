@@ -254,3 +254,25 @@ export function Modal({
     </dialog>
   );
 }
+
+/** An ID under a title: small, without a caption; a click copies it (customer's decision of
+ * 02.12.2026). */
+export function CopyId({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="copy-id"
+      data-testid="copy-id"
+      title={t("persons.copy_id")}
+      onClick={() => {
+        void navigator.clipboard?.writeText(id);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1500);
+      }}
+    >
+      {copied ? t("persons.copied") : id}
+    </button>
+  );
+}

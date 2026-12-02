@@ -856,8 +856,16 @@ a.tag-chip:hover { border-color: var(--tag); }
 .person-roles .small-button { margin-left: 0; white-space: nowrap; }
 .person-roles .badge[aria-current="true"] { font-weight: 600; }
 .person-comment { flex-basis: 100%; margin: 0; }
-.person-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
-.person-id { margin-left: auto; padding: 0 4px; min-height: 0; background: transparent; border: 0; color: var(--muted); font-size: 0.8rem; cursor: pointer; }
+.title-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; margin-bottom: 8px; }
+.title-head > .icon-button { margin-top: 2px; }
+.title-block { min-width: 0; }
+.title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.title-line h1 { margin: 0; }
+.title-tags { margin-left: auto; }
+.title-tags .tags-line { margin-bottom: 0; justify-content: flex-end; }
+.copy-id { display: block; padding: 0; background: transparent; border: 0; color: var(--muted); font-size: 0.8rem; cursor: pointer; text-align: left; }
+.role-switch { flex: none; margin: 0 4px 4px 0; }
+.role-switch button { padding: 4px 12px; font-size: 0.85rem; }
 .tag-filter { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tag-filter select { width: auto; }
 .tag-filter-chosen { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; min-height: 0; background: transparent; border: 0; color: var(--muted); cursor: pointer; }

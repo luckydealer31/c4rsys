@@ -17,7 +17,7 @@ import { CompanyTabs } from "../../layout/CompanyTabs";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { useFirstTab } from "../../layout/tabOrder";
 import { RowTags, TagFilter, TagsLine, useTagsOf } from "../tags/Tags";
-import { PersonRoles, PersonTabs } from "./PersonRoles";
+import { PersonRoles, RoleSwitch } from "./PersonRoles";
 import { EmployeesList, InviteForm } from "../settings/EmployeesPage";
 import { cardPath, type CardType } from "./cardLists";
 import { CounterpartiesList } from "./Counterparties";
@@ -458,6 +458,7 @@ export function ClientPage() {
         cardType="client"
         card={data}
         badges={<CardBadges card={data} cardType="client" />}
+        tags={<TagsLine kind="client" id={data.id} />}
         back={
           <IconButton
             icon="back"
@@ -466,24 +467,15 @@ export function ClientPage() {
           />
         }
       />
-      <PersonTabs
-        cardType="client"
-        id={data.id}
-        main={tab === "main"}
-        onMain={() => setParams({ tab: "main" }, { replace: true })}
-        onOwn={() => setParams({ tab: "finance" }, { replace: true })}
+      {/* One row of tabs — those of the chosen role; the role is changed by the switch at their
+          right end (customer's decision of 02.12.2026). */}
+      <SectionTabs
+        section="client_card"
+        current={tab}
+        tabs={CLIENT_TABS.map((key) => ({ key, text: t(`cards.tab_${key}`) }))}
+        onSelect={(key) => setParams({ tab: key }, { replace: true })}
+        end={<RoleSwitch cardType="client" id={data.id} tab={tab} />}
       />
-      {/* The tabs of the role stand under the tabs of the person (decision of 28.11.2026). */}
-      {tab !== "main" ? (
-        <SectionTabs
-          sub
-          section="client_card"
-          current={tab}
-          tabs={CLIENT_TABS.filter((key) => key !== "main").map((key) => ({ key, text: t(`cards.tab_${key}`) }))}
-          onSelect={(key) => setParams({ tab: key }, { replace: true })}
-        />
-      ) : null}
-      <TagsLine kind="client" id={data.id} />
       {tab === "main" ? <PersonRoles part="notes" cardType="client" id={data.id} /> : null}
       {data.merged_into ? (
         // § 6.5.2: the duplicate leads to the main card, where new operations go.

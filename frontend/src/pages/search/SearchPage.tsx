@@ -38,6 +38,8 @@ export function hitPath(hit: SearchHit): string {
       return `/clients/${hit.id}`;
     case "counterparty":
       return `/clients/counterparties/${hit.id}`;
+    case "employee":
+      return `/clients/employees/${hit.id}`;
     case "investor":
       return `/clients/investors/${hit.id}`;
     case "item":

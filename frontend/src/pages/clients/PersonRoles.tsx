@@ -7,7 +7,6 @@ import { useApi } from "../../api/queries";
 import { useCommand } from "../../api/useCommand";
 import { ErrorMessage, Info, Modal } from "../../components/ui";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
-import { SectionTabs } from "../../layout/SectionTabs";
 import { cardPath, type CardType } from "./cardLists";
 
 type Role = { role: CardType; id: string; state: string; current: boolean; comment: string };
@@ -21,7 +20,7 @@ type Roles = {
   employee: { id: string } | null;
 };
 
-/** The first tab of a role, after the common «Main». */
+/** The tab a role opens on: what is its own, not the common «Data». */
 const FIRST: Record<CardType, string> = { client: "finance", investor: "vehicles", counterparty: "finance" };
 const ORDER: CardType[] = ["client", "investor", "counterparty"];
 
@@ -33,50 +32,38 @@ function useRoles(cardType: CardType, id: string) {
   );
 }
 
-/** The page of a person or a company is one (customer's decision of 28.11.2026): the common data
- * stand on «Main», and every role — a client, an investor, a counterparty — is a tab with its
- * own tabs under it. A tab of another role opens the card of that role in place. */
-export function PersonTabs({
-  cardType,
-  id,
-  main,
-  onMain,
-  onOwn,
-}: {
-  cardType: CardType;
-  id: string;
-  /** «Main» is open: the common data. */
-  main: boolean;
-  onMain: () => void;
-  /** The tab of the role of this card is chosen. */
-  onOwn: () => void;
-}) {
+/** The tabs every role has under the same name: a change of the role keeps such a tab. */
+const SHARED = ["main", "settings"];
+
+/** The page of a person or a company is one (customer's decisions of 28.11 and 02.12.2026): the
+ * role — a client, an investor, a counterparty — is chosen by a switch at the right of the
+ * tabs, and the tabs are those of the chosen role; «Data» are the same in every role. With one
+ * role there is no switch. Another role opens its card in place. */
+export function RoleSwitch({ cardType, id, tab }: { cardType: CardType; id: string; tab: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const navigate = useNavigate();
   const found = useRoles(cardType, id);
-  const roles = found.data?.roles ?? [{ role: cardType, id, state: "active", current: true, comment: "" }];
+  const roles = found.data?.roles ?? [];
   const shown = ORDER.flatMap((role) => roles.filter((r) => r.role === role));
-  const tabs = [
-    { key: "main", text: t("cards.tab_main") },
-    ...shown.map((r) => ({
-      key: r.role as string,
-      text: t(`persons.role_${r.role}`) + (r.state === "archived" ? ` (${t("persons.archived")})` : ""),
-    })),
-  ];
+  if (shown.length < 2) return null;
   return (
-    <SectionTabs
-      section="person_card"
-      current={main ? "main" : cardType}
-      tabs={tabs}
-      onSelect={(key) => {
-        if (key === "main") return onMain();
-        if (key === cardType) return onOwn();
-        const other = shown.find((r) => r.role === key);
-        if (other) navigate(`${companyPath(company, cardPath(other.role, other.id))}?tab=${FIRST[other.role]}`, { replace: true });
-      }}
-      style={{ flex: 1 }}
-    />
+    <div className="segmented role-switch" role="group" aria-label={t("persons.role_switch")} data-testid="role-switch">
+      {shown.map((r) => (
+        <button
+          key={r.role}
+          type="button"
+          aria-pressed={r.role === cardType}
+          onClick={() => {
+            if (r.role === cardType) return;
+            const next = SHARED.includes(tab) ? tab : FIRST[r.role];
+            navigate(`${companyPath(company, cardPath(r.role, r.id))}?tab=${next}`, { replace: true });
+          }}
+        >
+          {t(`persons.role_${r.role}`) + (r.state === "archived" ? ` (${t("persons.archived")})` : "")}
+        </button>
+      ))}
+    </div>
   );
 }
 

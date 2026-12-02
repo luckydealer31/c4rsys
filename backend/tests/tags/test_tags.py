@@ -239,3 +239,77 @@ def test_groups_of_tags_name_who_makes_their_tags_and_where_they_are_offered(
     after = owner.get(f"/api/c/{s.cmp}/tags").json()
     assert after["groups"] == []
     assert after["tags"][0]["group_id"] is None
+
+
+def test_the_contacts_are_one_kind_of_a_group_and_an_employee_is_tagged(
+    owner: Client, s: Scenario
+) -> None:
+    """Customer's decisions of 02.12.2026: a group of tags is made «for the contacts» — for
+    clients, investors, counterparties and employees alike, not for each of them apart; an
+    employee carries tags as the other contacts do."""
+    mechanic, mechanic_id = hire(
+        owner, s.cmp, "m@example.com", [{"type": "set", "set": "mechanic"}]
+    )
+    listed = owner.get(f"/api/c/{s.cmp}/tags").json()
+    assert "contact" in listed["kinds"]
+    assert not {"client", "counterparty", "investor", "employee"} & set(listed["kinds"])
+    groups = f"/api/c/{s.cmp}/tag-groups"
+    # The contacts apart are not a kind of a group any more.
+    assert _code(post(owner, groups, {"name": "Old", "kinds": ["client"]}, key())) == (
+        "TAG_OBJECT_TYPE_UNKNOWN"
+    )
+    made = post(owner, groups, {"name": "People", "kinds": ["contact"], "member_ids": []}, key())
+    assert made.status_code == 201, made.content
+    group = owner.get(f"/api/c/{s.cmp}/tags").json()["groups"][0]
+    assert group["kinds"] == ["contact"]
+    loyal = _tag(owner, s, "Loyal", "green", group_id=group["id"]).json()["tag"]
+
+    # The tag of the group is put on a client and on an employee — and not on a vehicle.
+    assert _put(owner, s, "client", s.client, [loyal["id"]]).status_code == 200
+    assert _put(owner, s, "employee", str(mechanic_id), [loyal["id"]]).status_code == 200
+    assert _of(owner, s, "employee", str(mechanic_id)) == ["Loyal"]
+    assert _code(_put(owner, s, "vehicle", s.vehicle, [loyal["id"]])) == "TAG_NOT_FOR_KIND"
+    links = owner.get(f"/api/c/{s.cmp}/tag-links?type=employee").json()["links"]
+    assert links == {str(mechanic_id): [loyal["id"]]}
+    # The page of the tag shows the employee to whoever sees the cards of the employees.
+    shown = owner.get(f"/api/c/{s.cmp}/tags/{loyal['id']}/objects").json()["objects"]
+    assert [hit["id"] for hit in shown["employee"]] == [str(mechanic_id)]
+    # Who does not see the cards of the employees puts no tag on them.
+    assert _put(mechanic, s, "employee", str(mechanic_id), []).status_code == 404
+    assert (
+        "employee"
+        not in mechanic.get(f"/api/c/{s.cmp}/tags/{loyal['id']}/objects").json()["objects"]
+    )
+
+
+def test_a_group_for_clients_becomes_a_group_for_the_contacts(owner: Client, s: Scenario) -> None:
+    import importlib
+
+    from django.apps import apps
+
+    from c4rsys.companies.models import Company
+    from c4rsys.tags.models import TagGroup
+
+    company = Company.objects.get(public_id=s.cmp)
+    user_id = AuditEvent.objects.exclude(actor_user_id=None).values_list(
+        "actor_user_id", flat=True
+    )[0]
+    assert user_id is not None
+
+    def make(name: str, kinds: list[str]) -> TagGroup:
+        return TagGroup.objects.create(
+            company=company,
+            name=name,
+            name_key=name.lower(),
+            kinds=kinds,
+            created_by_user_id=user_id,
+        )
+
+    old = make("Old", ["client", "investor", "vehicle"])
+    kept = make("Kept", ["item"])
+    free = make("Free", [])
+    migration = importlib.import_module("c4rsys.tags.migrations.0005_contact_groups")
+    migration.forward(apps, None)
+    for group in (old, kept, free):
+        group.refresh_from_db()
+    assert (old.kinds, kept.kinds, free.kinds) == (["contact", "vehicle"], ["item"], [])

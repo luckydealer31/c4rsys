@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { RowTags, TagFilter, TagsLine, useTagsOf } from "../tags/Tags";
 import { EmployeeCards } from "../clients/PersonRoles";
 import { DiscountLimitCard } from "../orders/Discounts";
 import { useState, type FormEvent } from "react";
@@ -54,6 +55,13 @@ export function EmployeesList() {
   const company = useCompany();
   const employees = useEmployees();
   const catalog = useCatalog();
+  // An employee carries tags as the other contacts do (customer's decision of 02.12.2026).
+  const tagsOf = useTagsOf("employee");
+  const [tags, setTags] = useState<string[]>([]);
+  const shown = (employees.data?.employees ?? []).filter((employee) => {
+    const own = tagsOf(employee.id).map((tag) => tag.id);
+    return tags.every((id) => own.includes(id));
+  });
   return (
     <>
       <p className="small">
@@ -65,6 +73,7 @@ export function EmployeesList() {
       </p>
       <Card>
         {employees.isLoading ? <Loading /> : null}
+        <TagFilter kind="employee" chosen={tags} onChange={setTags} />
         <table>
           <thead>
             <tr>
@@ -75,12 +84,13 @@ export function EmployeesList() {
             </tr>
           </thead>
           <tbody>
-            {(employees.data?.employees ?? []).map((employee) => (
+            {shown.map((employee) => (
               <tr key={employee.id}>
                 <td>
                   <Link to={companyPath(company, `/clients/employees/${employee.id}`)}>
                     {employeeName(employee, t)}
-                  </Link>
+                  </Link>{" "}
+                  <RowTags tags={tagsOf(employee.id)} />
                   <div className="muted small">{employee.user?.public_id ?? ""}</div>
                 </td>
                 <td>{positionName(employee.position, t)}</td>
@@ -197,10 +207,17 @@ export function EmployeePage() {
   if (!data) return null;
   return (
     <div className="page">
-      <h1>
-        {data.user?.photo ? <Avatar file={data.user.photo} name={employeeName(data, t)} size={48} /> : null}{" "}
-        {employeeName(data, t)}
-      </h1>
+      <div className="title-head">
+        <div className="title-block">
+          <h1 style={{ margin: 0 }}>
+            {data.user?.photo ? <Avatar file={data.user.photo} name={employeeName(data, t)} size={48} /> : null}{" "}
+            {employeeName(data, t)}
+          </h1>
+        </div>
+        <div className="title-tags">
+          <TagsLine kind="employee" id={data.id} />
+        </div>
+      </div>
       <Card>
         <p>
           {t("employees.position")}: {positionName(data.position, t)} ·{" "}

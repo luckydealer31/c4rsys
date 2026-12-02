@@ -296,7 +296,7 @@ function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; 
 
 type TagObjects = { tag: Tag; can_manage: boolean; objects: Record<string, SearchHit[]> };
 // The order of the groups on the page of a tag.
-const KINDS = ["client", "counterparty", "vehicle", "rental", "order", "service_operation", "item", "task"];
+const KINDS = ["client", "investor", "counterparty", "employee", "vehicle", "rental", "order", "service_operation", "item", "task"];
 
 /** The page of a tag: everything it is put on, by sections — only what the employee may see
  * there. */

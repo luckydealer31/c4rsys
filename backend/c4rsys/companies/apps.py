@@ -9,6 +9,7 @@ class CompaniesConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
+        self._tags()
         from uuid import UUID
 
         from c4rsys.companies.models import Employment
@@ -61,3 +62,25 @@ class CompaniesConfig(AppConfig):
 
         security.register_scope_resolver(request_scope)
         notifications.register_check(ownership_notices.run)
+
+    @staticmethod
+    def _tags() -> None:
+        """An employee carries tags as the other contacts do (customer's decision of 02.12.2026).
+        He is not found by the single search, so the tags ask here who sees his card."""
+        from typing import Any
+        from uuid import UUID
+
+        from c4rsys.platform.search import Hit
+        from c4rsys.tags import services as tags
+
+        def employee(actor: Any, company_id: UUID, employment_id: UUID) -> Hit | None:
+            from c4rsys.companies import access, staff
+            from c4rsys.companies.staff_views import EMPLOYEE_VIEW_PERMISSIONS
+
+            resolver = access.RightsResolver()
+            if not any(resolver.has_permission(actor, p) for p in EMPLOYEE_VIEW_PERMISSIONS):
+                return None
+            name = staff.employee_names(company_id, {employment_id}).get(employment_id)
+            return None if name is None else Hit("employee", str(employment_id), name)
+
+        tags.register_sight("employee", employee)

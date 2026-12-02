@@ -66,7 +66,7 @@ def tag_list(request: HttpRequest, cmp: str) -> JsonResponse:
             "groups": services.group_payloads(company_id, actor, may),
             "can_manage": may,
             "palette": list(services.PALETTE),
-            "kinds": list(services.LISTED),
+            "kinds": list(services.GROUP_KINDS),
         }
         if may:
             # Whom a group may name: the employees of the company.

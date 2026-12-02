@@ -21,7 +21,7 @@ import type {
   ProfileLink,
 } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, FloatField, IconButton, Loading, Modal } from "../../components/ui";
+import { Card, CopyId, ErrorMessage, FloatField, IconButton, Loading, Modal } from "../../components/ui";
 import { FilePreview } from "../../components/FilePreview";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { deviceTimeZone, formatMoment } from "../../time";
@@ -117,24 +117,25 @@ function draftOf(card: AnyCard): MainDraft {
 
 
 /**
- * The head of the page of a person or a company (customer's decision of 02.12.2026): the name
- * stands above the tabs and does not move when a tab is changed; to the right, small and without
- * a caption, the ID of the linked profile — a click copies it.
+ * The head of the page of a person or a company (customer's decisions of 02.12.2026): the name
+ * stands above the tabs and does not move when a tab is changed; under it, small and without a
+ * caption, the ID of the linked profile — a click copies it; at the right — the tags, as in the
+ * card of a vehicle.
  */
 export function PersonHead({
   cardType,
   card,
   badges,
   back,
+  tags,
 }: {
   cardType: CardType;
   card: AnyCard;
   badges?: ReactNode;
   back?: ReactNode;
+  tags?: ReactNode;
 }) {
-  const { t } = useTranslation();
   const company = useCompany();
-  const [copied, setCopied] = useState(false);
   // The key is shared with ProfileLinkCard.
   const links = useApi<{ links: ProfileLink[] }>(
     ["profile-links", company.public_id, cardType, card.id],
@@ -142,25 +143,16 @@ export function PersonHead({
   );
   const linked = links.data?.links[0]?.state === "accepted" ? links.data.links[0].linked_profile : null;
   return (
-    <div className="person-head" data-testid="person-head">
+    <div className="title-head" data-testid="person-head">
       {back}
-      <h1 style={{ margin: 0 }}>{fullName(card)}</h1>
-      {badges}
-      {linked ? (
-        <button
-          type="button"
-          className="person-id"
-          data-testid="person-id"
-          title={t("persons.copy_id")}
-          onClick={() => {
-            void navigator.clipboard?.writeText(linked.public_id);
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 1500);
-          }}
-        >
-          {copied ? t("persons.copied") : linked.public_id}
-        </button>
-      ) : null}
+      <div className="title-block">
+        <div className="title-line">
+          <h1>{fullName(card)}</h1>
+          {badges}
+        </div>
+        {linked ? <CopyId id={linked.public_id} /> : null}
+      </div>
+      {tags ? <div className="title-tags">{tags}</div> : null}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -42,6 +43,7 @@ export function SectionTabs<T extends string>({
   centered = false,
   style,
   sub = false,
+  end,
 }: {
   section: string;
   tabs: { key: T; text: string }[];
@@ -53,6 +55,8 @@ export function SectionTabs<T extends string>({
   /** The tabs under other tabs: they are put in order by the button of those, and have none
    * of their own. */
   sub?: boolean;
+  /** Stands at the right end of the tabs, before the button of their order. */
+  end?: ReactNode;
 }) {
   const { t } = useTranslation();
   const order = useTabOrder(
@@ -173,6 +177,7 @@ export function SectionTabs<T extends string>({
           </button>
         ))}
       </div>
+      {end}
       {sub ? null : (
       <button
         type="button"
