@@ -2,16 +2,19 @@ import { useQueryClient } from "@tanstack/react-query";
 import { RowTags, TagFilter, TagsLine, useTagsOf } from "../tags/Tags";
 import { EmployeeRoles } from "../clients/PersonRoles";
 import { DiscountLimitCard } from "../orders/Discounts";
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 
 import { useApi } from "../../api/queries";
 import type { Employee, JournalEntry, OrgNode, PermissionCatalog, RightSpec, RightsRequest } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
+import { Card, CopyId, ErrorMessage, Field, IconButton, Loading, Modal } from "../../components/ui";
+import { Facts } from "../clients/CardParts";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
-import { formatMoment } from "../../time";
+import { formatMoment, toLocalInput } from "../../time";
+import { PeriodControl } from "../../components/PeriodControl";
+import { SectionTabs } from "../../layout/SectionTabs";
 import { useLocations } from "./LocationsPage";
 import { Avatar } from "../../components/images";
 import { NodeSelect, nodeName, parseNode, positionLabel, useOrg, usePositions } from "./OrgPage";
@@ -198,6 +201,8 @@ export function EmployeePage() {
   const { id = "" } = useParams();
   const company = useCompany();
   const can = useCan();
+  const [search, setSearch] = useSearchParams();
+  const [editing, setEditing] = useState(false);
   const employee = useApi<{ employee: Employee }>(
     ["employee", company.public_id, id],
     `/c/${company.public_id}/employees/${id}`,
@@ -205,6 +210,11 @@ export function EmployeePage() {
   if (employee.isLoading) return <div className="page"><Loading /></div>;
   const data = employee.data?.employee;
   if (!data) return null;
+  // The card in tabs (customer's remark of 02.12.2026): the card itself first, the journal apart.
+  // What stands under «Settings» is the agent's choice.
+  const tabs: EmployeeTab[] = can("employee.journal.view") ? ["main", "settings", "journal"] : ["main", "settings"];
+  const tab = tabs.find((key) => key === search.get("tab")) ?? "main";
+  const tabText = { main: t("cards.tab_main"), settings: t("cards.tab_settings"), journal: t("employees.journal") };
   return (
     <div className="page">
       <div className="title-head">
@@ -213,62 +223,69 @@ export function EmployeePage() {
             {data.user?.photo ? <Avatar file={data.user.photo} name={employeeName(data, t)} size={48} /> : null}{" "}
             {employeeName(data, t)}
           </h1>
+          {data.user ? <CopyId id={data.user.public_id} /> : null}
         </div>
         <div className="title-tags">
           <TagsLine kind="employee" id={data.id} />
         </div>
       </div>
       {/* The same person in his other roles: the switch, as in their cards. */}
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <EmployeeRoles employmentId={data.id} />
-      </div>
-      <Card>
-        <p>
-          {t("employees.position")}: {positionName(data.position, t)} ·{" "}
-          {t(`employees.state_${data.state}`)}
-        </p>
-        {data.user ? (
-          <p className="muted small">
-            {data.user.public_id}
-            {data.user.middle_name ? ` · ${data.user.middle_name}` : ""}
-            {data.user.email ? ` · ${data.user.email}` : ""}
-            {data.user.phone ? ` · ${data.user.phone}` : ""}
-          </p>
-        ) : (
-          <p className="muted small">{t("employees.no_profile")}</p>
-        )}
-        {data.started_at ? (
-          <p className="small">
-            {t("employees.started_at")}: {formatMoment(data.started_at, company.timezone ?? "UTC", i18n.language)}
-          </p>
-        ) : null}
-        {data.work_email || data.work_phone ? (
-          <p className="small">
-            {t("employees.work_contacts")}: {[data.work_email, data.work_phone].filter(Boolean).join(" · ")}
-          </p>
-        ) : null}
-        {data.departments.length ? (
-          <p className="small">
-            {t("org.departments")}: {data.departments.map((d) => d.name).join(", ")}
-          </p>
-        ) : null}
-        {data.invitation && data.state === "invited" ? (
-          <p className="muted small">
-            {t("employees.invitation")}: {t(`invitations.state_${data.invitation.state}`)}
-          </p>
-        ) : null}
-        {data.termination ? (
-          <div className="alert warn">
-            {t("employees.terminated_at", {
-              at: formatMoment(data.termination.at, company.timezone ?? "UTC", i18n.language),
-            })}
-            {data.termination.reason ? ` · ${data.termination.reason}` : ""}
-            <div className="small">{t("employees.terminated_note")}</div>
-          </div>
-        ) : null}
-        <AccessActions employee={data} />
-      </Card>
-      {can("employee.card.edit") && data.state !== "terminated" ? <CardEditor key={`card-${data.version}`} employee={data} /> : null}
+      <SectionTabs
+        section="employee_card"
+        current={tab}
+        tabs={tabs.map((key) => ({ key, text: tabText[key] }))}
+        onSelect={(key) => setSearch({ tab: key }, { replace: true })}
+        end={<EmployeeRoles employmentId={data.id} />}
+      />
+      {/* One block (customer's remark of 02.12.2026): what the employee is, the pencil that opens
+          the form of the card, and what is done with his access. The identifier of the profile
+          stands under the name. */}
+      {tab === "main" ? (
+        <div style={{ maxWidth: 760 }}>
+          <Card>
+            <div className="muted" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
+              {t(`employees.state_${data.state}`)}
+              {can("employee.card.edit") && data.state !== "terminated" ? (
+                <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(true)} />
+              ) : null}
+            </div>
+            <Facts
+              rows={[
+                [t("employees.position"), positionName(data.position, t)],
+                [t("employees.started_at"), data.started_at ? formatMoment(data.started_at, company.timezone ?? "UTC", i18n.language) : ""],
+                [t("employees.work_email"), data.work_email],
+                [t("employees.work_phone"), data.work_phone],
+                [
+                  t("employees.login_contacts"),
+                  data.user ? [data.user.email, data.user.phone].filter(Boolean).join(" · ") : t("employees.no_profile"),
+                ],
+                [t("org.departments"), data.departments.map((d) => d.name).join(", ")],
+                [
+                  t("employees.invitation"),
+                  data.invitation && data.state === "invited" ? t(`invitations.state_${data.invitation.state}`) : "",
+                ],
+              ]}
+            />
+            {data.termination ? (
+              <div className="alert warn">
+                {t("employees.terminated_at", {
+                  at: formatMoment(data.termination.at, company.timezone ?? "UTC", i18n.language),
+                })}
+                {data.termination.reason ? ` · ${data.termination.reason}` : ""}
+                <div className="small">{t("employees.terminated_note")}</div>
+              </div>
+            ) : null}
+            <AccessActions employee={data} />
+          </Card>
+          {editing ? (
+            <Modal title={t("employees.card")} onClose={() => setEditing(false)}>
+              <CardEditor key={`card-${data.version}`} employee={data} onClose={() => setEditing(false)} />
+            </Modal>
+          ) : null}
+        </div>
+      ) : null}
+      {tab === "settings" ? (
+      <>
       <ResponsiblesCard key={`responsibles-${data.version}`} employee={data} />
       {data.rights_requests?.length ? <RightsRequests employee={data} /> : null}
       {data.position.is_top_authority ? (
@@ -279,10 +296,14 @@ export function EmployeePage() {
       {!data.position.is_top_authority && can("employee.rights.manage") && (data.state === "active" || data.state === "blocked") ? (
         <DiscountLimitCard employmentId={data.id} />
       ) : null}
-      {can("employee.journal.view") ? <JournalCard employmentId={data.id} /> : null}
+      </>
+      ) : null}
+      {tab === "journal" ? <JournalCard employmentId={data.id} /> : null}
     </div>
   );
 }
+
+type EmployeeTab = "main" | "settings" | "journal";
 
 function AccessActions({ employee }: { employee: Employee }) {
   const { t } = useTranslation();
@@ -372,7 +393,7 @@ function AccessActions({ employee }: { employee: Employee }) {
 
 /** Position from the handbook, a new one added for reuse, and the work contacts (§ 5.1.4,
  * § 5.1.5, § 5.1.7). The card gives no rights. */
-function CardEditor({ employee }: { employee: Employee }) {
+function CardEditor({ employee, onClose }: { employee: Employee; onClose: () => void }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -382,7 +403,6 @@ function CardEditor({ employee }: { employee: Employee }) {
   const [newPosition, setNewPosition] = useState("");
   const [workEmail, setWorkEmail] = useState(employee.work_email);
   const [workPhone, setWorkPhone] = useState(employee.work_phone);
-  const [saved, setSaved] = useState(false);
   const save = useCommand<Record<string, unknown>, unknown>(
     `/c/${company.public_id}/employees/${employee.id}`,
     "PATCH",
@@ -391,24 +411,21 @@ function CardEditor({ employee }: { employee: Employee }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setSaved(false);
     const body: Record<string, unknown> = { expected_version: employee.version };
     if (!dedicated && newPosition.trim()) body.position_name = newPosition.trim();
     else if (!dedicated && position !== employee.position.id) body.position_id = position;
     if (workEmail !== employee.work_email) body.work_email = workEmail;
     if (workPhone !== employee.work_phone) body.work_phone = workPhone;
-    if (Object.keys(body).length === 1) return;
+    if (Object.keys(body).length === 1) return onClose();
     if ((await save.run(body)) !== null) {
-      setSaved(true);
-      setNewPosition("");
       await client.invalidateQueries({ queryKey: ["employee", company.public_id, employee.id] });
       await client.invalidateQueries({ queryKey: ["employees", company.public_id] });
       await client.invalidateQueries({ queryKey: ["positions", company.public_id] });
+      onClose();
     }
   }
 
   return (
-    <Card title={t("employees.card")}>
       <form className="stack" onSubmit={submit}>
         <div className="row">
           <Field label={t("employees.position")} hint={dedicated ? t("employees.position_dedicated") : undefined}>
@@ -437,14 +454,15 @@ function CardEditor({ employee }: { employee: Employee }) {
           </Field>
         </div>
         <ErrorMessage error={save.error} />
-        {saved ? <div className="alert ok">{t("common.saved")}</div> : null}
         <div className="actions">
           <button type="submit" disabled={save.pending}>
             {t("common.save")}
           </button>
+          <button type="button" className="secondary" onClick={onClose}>
+            {t("common.cancel")}
+          </button>
         </div>
       </form>
-    </Card>
   );
 }
 
@@ -859,8 +877,27 @@ const JOURNAL_SECTIONS = [
   "warehouse",
 ];
 
-/** Filters by period, section and type of action (§ 23.10.2); the period is in local dates of
- * the device and sent with the offset. */
+/** The height left on the screen under the place the block begins at: the block is scrolled in
+ * itself, and what stands above it stays in sight (customer's remark of 02.12.2026). */
+function useRestOfScreen(watch: unknown) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number>();
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = ref.current;
+      if (el) setHeight(Math.max(240, window.innerHeight - (el.getBoundingClientRect().top + window.scrollY) - 88));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [watch]);
+  return [ref, height] as const;
+}
+
+/** The journal of the actions of the employee, a tab of his card. The filters — the days, the
+ * section and the type of action (§ 23.10.2) — stand in one line and stay in sight: the entries
+ * are scrolled in their own window (customer's remark of 02.12.2026). The days are local dates
+ * of the device and sent with the offset. */
 function JournalCard({ employmentId }: { employmentId: string }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -869,12 +906,13 @@ function JournalCard({ employmentId }: { employmentId: string }) {
   const [action, setAction] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const today = toLocalInput(new Date(), company.timezone ?? "UTC").slice(0, 10);
   const params = new URLSearchParams();
   if (section) params.set("section", section);
   if (action.trim()) params.set("action", action.trim());
   if (from) params.set("from", new Date(`${from}T00:00:00`).toISOString());
-  if (to) {
-    const end = new Date(`${to}T00:00:00`);
+  if (from) {
+    const end = new Date(`${to || from}T00:00:00`);
     end.setDate(end.getDate() + 1);
     params.set("to", end.toISOString());
   }
@@ -885,54 +923,57 @@ function JournalCard({ employmentId }: { employmentId: string }) {
   );
   const entries = journal.data?.journal ?? [];
   const actions = [...new Set(entries.map((e) => e.action))].sort();
+  const [box, height] = useRestOfScreen(entries.length >= 200);
   return (
-    <Card title={t("employees.journal")}>
-      <div className="row">
-        <Field label={t("history.from")}>
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </Field>
-        <Field label={t("history.to")}>
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </Field>
-      </div>
-      <div className="row">
-        <Field label={t("history.section")}>
-          <select value={section} onChange={(e) => { setSection(e.target.value); setAction(""); }}>
-            <option value="">{t("history.all_sections")}</option>
-            {JOURNAL_SECTIONS.map((s) => (
-              <option key={s} value={s}>
-                {t(`history.section_${s}`, { defaultValue: s })}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t("history.action_type")}>
-          <select value={action} onChange={(e) => setAction(e.target.value)}>
-            <option value="">{t("history.all_actions")}</option>
-            {(action && !actions.includes(action) ? [action, ...actions] : actions).map((a) => (
-              <option key={a} value={a}>
-                {t(`actions.${a.replaceAll(".", "_")}`, { defaultValue: a })}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
-      {can("employee.journal.export") ? (
-        // § 24.4.5: the export is a separate right; the server journals it.
-        <div className="actions">
+    <div data-testid="employee-journal">
+      <div className="list-bar journal-bar">
+        <PeriodControl
+          from={from}
+          to={to}
+          today={today}
+          onDates={(a, b) => {
+            setFrom(a);
+            setTo(b);
+          }}
+        />
+        <select
+          value={section}
+          aria-label={t("history.section")}
+          onChange={(e) => {
+            setSection(e.target.value);
+            setAction("");
+          }}
+        >
+          <option value="">{t("history.all_sections")}</option>
+          {JOURNAL_SECTIONS.map((s) => (
+            <option key={s} value={s}>
+              {t(`history.section_${s}`, { defaultValue: s })}
+            </option>
+          ))}
+        </select>
+        <select value={action} aria-label={t("history.action_type")} onChange={(e) => setAction(e.target.value)}>
+          <option value="">{t("history.all_actions")}</option>
+          {(action && !actions.includes(action) ? [action, ...actions] : actions).map((a) => (
+            <option key={a} value={a}>
+              {t(`actions.${a.replaceAll(".", "_")}`, { defaultValue: a })}
+            </option>
+          ))}
+        </select>
+        {can("employee.journal.export") ? (
+          // § 24.4.5: the export is a separate right; the server journals it.
           <a
-            className="button secondary"
+            className="button secondary small-button"
             href={`/api/c/${company.public_id}/employees/${employmentId}/journal/export${query}`}
           >
             {t("employees.journal_export")}
           </a>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
       {journal.isLoading ? <Loading /> : null}
-      <div style={{ overflowX: "auto" }}>
+      <div className="scroll-window journal-window" ref={box} style={{ maxHeight: height }}>
         <JournalTable entries={entries} timeZone={company.timezone ?? "UTC"} />
       </div>
       {entries.length >= 200 ? <p className="muted small">{t("history.limit_note")}</p> : null}
-    </Card>
+    </div>
   );
 }

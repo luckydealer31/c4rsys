@@ -520,6 +520,7 @@
     "work_email": "Work email",
     "work_phone": "Work phone",
     "work_contacts_hint": "Kept apart from the contacts used to sign in.",
+    "login_contacts": "Sign-in contacts",
     "card": "Employee card",
     "position_dedicated": "A dedicated position is changed only by the ownership procedures.",
     "position_new": "Or a new position",
