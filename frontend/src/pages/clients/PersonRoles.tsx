@@ -20,8 +20,9 @@ type Roles = {
   employee: { id: string } | null;
 };
 
-/** The tab a role opens on: what is its own, not the common «Data». */
-const FIRST: Record<CardType, string> = { client: "finance", investor: "vehicles", counterparty: "finance" };
+/** The tab a card opens on, from a list and by the switch of the roles alike: «Data»
+ * (customer's decision of 02.12.2026). */
+const FIRST = "main";
 const ORDER: CardType[] = ["client", "investor", "counterparty"];
 
 function useRoles(cardType: CardType, id: string) {
@@ -59,7 +60,7 @@ export function RoleSwitch({ cardType, id, tab }: { cardType: CardType; id: stri
           aria-pressed={r.role === cardType}
           onClick={() => {
             if (r.role === cardType) return;
-            const next = SHARED.includes(tab) ? tab : FIRST[r.role];
+            const next = SHARED.includes(tab) ? tab : FIRST;
             navigate(`${companyPath(company, cardPath(r.role, r.id))}?tab=${next}`, { replace: true });
           }}
         >
@@ -70,7 +71,11 @@ export function RoleSwitch({ cardType, id, tab }: { cardType: CardType; id: stri
         <button
           type="button"
           aria-pressed={false}
-          onClick={() => navigate(companyPath(company, `/clients/employees/${employee.id}`), { replace: true })}
+          onClick={() =>
+            navigate(`${companyPath(company, `/clients/employees/${employee.id}`)}?tab=${SHARED.includes(tab) ? tab : FIRST}`, {
+              replace: true,
+            })
+          }
         >
           {t("persons.role_employee")}
         </button>
@@ -204,7 +209,7 @@ export function PersonRoles({
 /** The card of an employee: the switch of the roles of the same person — his cards as a client,
  * an investor or a counterparty open in place (customer's decision of 02.12.2026). With no such
  * card there is no switch. */
-export function EmployeeRoles({ employmentId }: { employmentId: string }) {
+export function EmployeeRoles({ employmentId, tab }: { employmentId: string; tab: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const navigate = useNavigate();
@@ -221,7 +226,11 @@ export function EmployeeRoles({ employmentId }: { employmentId: string }) {
           key={`${c.role}:${c.id}`}
           type="button"
           aria-pressed={false}
-          onClick={() => navigate(`${companyPath(company, cardPath(c.role, c.id))}?tab=${FIRST[c.role]}`, { replace: true })}
+          onClick={() =>
+            navigate(`${companyPath(company, cardPath(c.role, c.id))}?tab=${SHARED.includes(tab) ? tab : FIRST}`, {
+              replace: true,
+            })
+          }
         >
           {t(`persons.role_${c.role}`)}
         </button>

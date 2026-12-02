@@ -297,7 +297,7 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
   const current = data;
   const tabs: readonly CardTab[] = investor ? INVESTOR_TABS : CARD_TABS;
   // The card opens on the tab of its own role: who came from the investors wants the investor (01.12.2026).
-  const tab = tabs.find((x) => x === params.get("tab")) ?? (investor ? "vehicles" : "finance");
+  const tab = tabs.find((x) => x === params.get("tab")) ?? "main";
   const money = can("finance.account.view") || can("finance.settlement.manage") || can("finance.payout");
   const mergedInto = data.merged_into;
 

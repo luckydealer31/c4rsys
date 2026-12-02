@@ -99,7 +99,8 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   // The card: the data and the documents; the vehicles are a tab of their own, the link with
   // the profile is in «Settings → Access» (customer's decisions of 26.11.2026).
   await expect(page.getByRole("tab", { name: t("cards.tab_settings"), exact: true })).toBeVisible();
-  await expect(page.getByRole("tab", { name: t("cards.tab_vehicles"), exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: t("cards.tab_main"), exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: t("cards.tab_vehicles"), exact: true }).click();
   await expect(page.getByTestId("investor-vehicles")).toContainText("Client Forza");
   await page.getByTestId("investor-vehicles").getByRole("link", { name: "Client Forza" }).click();
   await expect(page).toHaveURL(new RegExp(`/vehicles/${earlier.id}`));
@@ -154,7 +155,7 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
     .toBe("managed");
   // The management of one vehicle is ended in the card of the investor as well, on the tab of
   // his vehicles (customer's decision of 27.11.2026).
-  await page.goto(investorUrl);
+  await page.goto(`${investorUrl.split("?")[0]}?tab=vehicles`);
   const given = page.getByTestId("investor-vehicles");
   await expect(given).toContainText("Client Forza");
   await given.getByRole("button", { name: t("vehicles.end_management_button"), exact: true }).click();
@@ -184,7 +185,7 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}\?tab=settings$/);
   await expect(role("client")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("tab", { name: t("cards.tab_finance"), exact: true })).toBeVisible();
-  await page.goto(investorUrl);
+  await page.goto(`${investorUrl.split("?")[0]}?tab=vehicles`);
   // The vehicle is not the investor's any more: its owner became a client with the same data
   // (customer's decision of 27.11.2026).
   await expect(given).toContainText(t("investors.vehicles_none"));

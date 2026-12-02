@@ -445,7 +445,7 @@ export function ClientPage() {
   const data = card.data?.client;
   if (!data) return <div className="page full"><ErrorMessage error={null} /></div>;
   // The card opens on the tab of its own role: who came from the clients wants the client (01.12.2026).
-  const tab = CLIENT_TABS.find((x) => x === params.get("tab")) ?? "finance";
+  const tab = CLIENT_TABS.find((x) => x === params.get("tab")) ?? "main";
   async function reload() {
     await queryClient.invalidateQueries({ queryKey: ["client", company.public_id, id] });
     await queryClient.invalidateQueries({ queryKey: ["clients", company.public_id] });

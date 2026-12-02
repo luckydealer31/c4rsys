@@ -235,7 +235,7 @@ export function EmployeePage() {
         current={tab}
         tabs={tabs.map((key) => ({ key, text: tabText[key] }))}
         onSelect={(key) => setSearch({ tab: key }, { replace: true })}
-        end={<EmployeeRoles employmentId={data.id} />}
+        end={<EmployeeRoles employmentId={data.id} tab={tab} />}
       />
       {/* One block (customer's remark of 02.12.2026): what the employee is, the pencil that opens
           the form of the card, and what is done with his access. The identifier of the profile

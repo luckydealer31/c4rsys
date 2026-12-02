@@ -703,9 +703,8 @@ test("base example from registration to closing survives a restart", async ({ pa
   // The card of the client shows text; the data are changed in a window opened by the pencil.
   await page.goto(`${base}/clients`);
   await page.getByRole("link", { name: "Иван Петров" }).click();
-  // From the list of the clients the card opens on the role (remark of 01.12.2026).
-  await expect(page.getByRole("tab", { name: t("cards.tab_finance") })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("tab", { name: t("cards.tab_main"), exact: true }).click();
+  // From the list of the clients the card opens on «Data» (decision of 02.12.2026).
+  await expect(page.getByRole("tab", { name: t("cards.tab_main"), exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("main").locator("input")).toHaveCount(0);
   await page.getByRole("button", { name: t("common.edit"), exact: true }).click();
   const editing = page.getByRole("dialog");
