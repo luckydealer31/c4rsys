@@ -50,7 +50,17 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy .
-      - run: pytest
+      - run: |
+          set -o pipefail
+          pytest 2>&1 | tee pytest.log
+      # The failure text as a public annotation: job logs need a signed-in account (02.12.2026).
+      - if: failure()
+        run: |
+          [ -f pytest.log ] || exit 0
+          lsb_release -ds; ffmpeg -version | head -1
+          text=$( (lsb_release -ds; ffmpeg -version | head -1; grep -E "^(FAILED|ERROR) |^E   | passed| failed" pytest.log | head -60) | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          [ -n "$text" ] && echo "::error title=pytest::$text"
+          true
 
   frontend:
     runs-on: ubuntu-latest
