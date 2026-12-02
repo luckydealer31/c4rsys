@@ -6450,7 +6450,7 @@
     "field_signatory_name": "Signing representative",
     "field_signatory_basis": "Basis of authority",
     "operation_service_work": "service",
-    "tab_main": "Main",
+    "tab_main": "Details",
     "tab_finance": "Finance",
     "money_title": "Charges and payments",
     "money_when": "When",
@@ -6986,6 +6986,8 @@
     "leave": "Separate this card",
     "comment_of": "Comment ({{role}})",
     "also": "Also",
+    "copy_id": "Copy the ID",
+    "copied": "Copied",
     "hint": "A client, an investor and a counterparty are one person or company in different roles. The name, the contacts, the documents and the tags are common: changed in one card, they change in all. The comment, the archive and the history belong to each role.",
     "hidden_few": "and {{count}} more roles you have no access to",
     "hidden_many": "and {{count}} more roles you have no access to"

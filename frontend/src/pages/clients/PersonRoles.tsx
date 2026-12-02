@@ -84,7 +84,17 @@ export function PersonTabs({
  * client, an investor and a counterparty are one being. The line shows the roles — each opens
  * its card —, the same person as an employee, the comments of the other roles, and lets add a
  * role or say that another card is of the same being. */
-export function PersonRoles({ cardType, id }: { cardType: CardType; id: string }) {
+export function PersonRoles({
+  cardType,
+  id,
+  part,
+}: {
+  cardType: CardType;
+  id: string;
+  /** «notes» — on «Main»: the employee and the comments of the other roles; «links» — in the
+   * settings of the role: a new role and the link with another card (decision of 02.12.2026). */
+  part: "notes" | "links";
+}) {
   const { t } = useTranslation();
   const company = useCompany();
   const navigate = useNavigate();
@@ -103,17 +113,18 @@ export function PersonRoles({ cardType, id }: { cardType: CardType; id: string }
   };
   const others = data.roles.filter((r) => !r.current);
   const several = data.roles.length + data.hidden > 1;
+  const notes = part === "notes";
   // Nothing to say and nothing to do: no line.
-  if (!data.employee && !data.hidden && !data.can_add.length && !data.may_join && !others.some((r) => r.comment)) return null;
+  if (notes ? !data.employee && !data.hidden && !others.some((r) => r.comment) : !data.can_add.length && !data.may_join) return null;
   return (
-    <div className="person-roles" data-testid="person-roles">
-      {data.employee ? (
+    <div className="person-roles" data-testid={notes ? "person-notes" : "person-roles"}>
+      {notes && data.employee ? (
         <Link className="badge link" to={companyPath(company, `/clients/employees/${data.employee.id}`)}>
           {t("persons.role_employee")}
         </Link>
       ) : null}
-      {data.hidden ? <span className="muted small">{t("persons.hidden", { count: data.hidden })}</span> : null}
-      {data.can_add.map((role) => (
+      {notes && data.hidden ? <span className="muted small">{t("persons.hidden", { count: data.hidden })}</span> : null}
+      {(notes ? [] : data.can_add).map((role) => (
         <button
           key={role}
           type="button"
@@ -130,15 +141,15 @@ export function PersonRoles({ cardType, id }: { cardType: CardType; id: string }
           + {t(`persons.role_${role}`)}
         </button>
       ))}
-      {data.may_join ? (
+      {!notes && data.may_join ? (
         <button type="button" className="secondary small-button" onClick={() => setJoining(true)}>
           {t("persons.join")}
         </button>
       ) : null}
-      <Info text={t("persons.hint")} />
+      {notes ? null : <Info text={t("persons.hint")} />}
       <ErrorMessage error={add.error} />
       {others
-        .filter((r) => r.comment)
+        .filter((r) => notes && r.comment)
         .map((r) => (
           <p key={r.role} className="small person-comment">
             <span className="muted">

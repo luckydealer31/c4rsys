@@ -170,9 +170,12 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await endNow.click();
   await expect(page.getByTestId("investor-vehicle-ended")).toContainText("Client Forza");
   // The roles of the being are the tabs of its page: the investor is a client too; the tab of
-  // the client opens his card in place; a role that is missing is added by a button on «Main».
+  // the client opens his card in place; a role that is missing is added by a button in the
+  // settings of the role (customer's decision of 02.12.2026). The name stands above the tabs.
   await expect(page.getByRole("tab", { name: t("persons.role_client"), exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: t("cards.tab_main"), exact: true }).click();
+  await expect(page.getByTestId("person-head").getByRole("heading", { level: 1 })).toBeVisible();
+  await page.getByRole("tab", { name: t("cards.tab_settings"), exact: true }).click();
+  await page.getByRole("tab", { name: t("cards.settings_access"), exact: true }).click();
   const person = page.getByTestId("person-roles");
   await expect(person.getByRole("button", { name: `+ ${t("persons.role_counterparty")}`, exact: true })).toBeVisible();
   await expect(person.getByRole("button", { name: `+ ${t("persons.role_client")}`, exact: true })).toHaveCount(0);

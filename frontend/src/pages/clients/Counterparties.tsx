@@ -309,23 +309,28 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
 
   return (
     <div className="page full">
-      {/* The button «Back» stands before the tabs, outside their list. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <IconButton
-          icon="back"
-          label={t("common.back")}
-          onClick={() =>
-            route.key === "default" ? navigate(companyPath(company, listPath(of))) : navigate(-1)
-          }
-        />
-        <PersonTabs
-          cardType={of}
-          id={data.id}
-          main={tab === "main"}
-          onMain={() => setParams({ tab: "main" }, { replace: true })}
-          onOwn={() => setParams({ tab: investor ? "vehicles" : "finance" }, { replace: true })}
-        />
-      </div>
+      {/* The name is the title of the page; the tabs stand under it (02.12.2026). */}
+      <PersonHead
+        cardType={of}
+        card={data}
+        badges={<CardBadges card={data} cardType={of} />}
+        back={
+          <IconButton
+            icon="back"
+            label={t("common.back")}
+            onClick={() =>
+              route.key === "default" ? navigate(companyPath(company, listPath(of))) : navigate(-1)
+            }
+          />
+        }
+      />
+      <PersonTabs
+        cardType={of}
+        id={data.id}
+        main={tab === "main"}
+        onMain={() => setParams({ tab: "main" }, { replace: true })}
+        onOwn={() => setParams({ tab: investor ? "vehicles" : "finance" }, { replace: true })}
+      />
       {/* The tabs of the role stand under the tabs of the person (decision of 28.11.2026). */}
       {tab !== "main" ? (
         <SectionTabs
@@ -336,9 +341,8 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
           onSelect={(key) => setParams({ tab: key }, { replace: true })}
         />
       ) : null}
-      {tab !== "main" ? <PersonHead card={data} badges={<CardBadges card={data} cardType={of} />} /> : null}
       <TagsLine kind={investor ? "investor" : "counterparty"} id={data.id} />
-      {tab === "main" ? <PersonRoles cardType={of} id={data.id} /> : null}
+      {tab === "main" ? <PersonRoles part="notes" cardType={of} id={data.id} /> : null}
       {mergedInto ? (
         <div className="alert warn">
           {t("cards.merged_banner")}{" "}
@@ -348,7 +352,7 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
       {data.provisional ? <div className="alert warn">{t("cards.provisional_banner")}</div> : null}
       {tab === "main" ? (
         <>
-          <MainCard cardType={of} card={data} badges={<CardBadges card={data} cardType={of} />} onSaved={refresh} />
+          <MainCard cardType={of} card={data} onSaved={refresh} />
           <DocumentsCard cardType={of} card={data} onSaved={refresh} />
         </>
       ) : null}
@@ -379,6 +383,7 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
           access={
             <div style={{ maxWidth: 760 }}>
               <ProfileLinkCard cardType={of} cardId={data.id} cardKind={data.kind} version={data.version} onChanged={refresh} />
+              <PersonRoles part="links" cardType={of} id={data.id} />
             </div>
           }
         >

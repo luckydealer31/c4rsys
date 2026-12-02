@@ -117,18 +117,50 @@ function draftOf(card: AnyCard): MainDraft {
 
 
 /**
- * The short head of a card on the tabs of a role: the name and the contacts in one line, so that
- * it is seen whose card is open (remark of 01.12.2026). The full data stand on the tab "Main".
+ * The head of the page of a person or a company (customer's decision of 02.12.2026): the name
+ * stands above the tabs and does not move when a tab is changed; to the right, small and without
+ * a caption, the ID of the linked profile — a click copies it.
  */
-export function PersonHead({ card, badges }: { card: AnyCard; badges?: ReactNode }) {
-  const contacts = card.contacts.map((c) => c.value).filter(Boolean).join(" · ");
+export function PersonHead({
+  cardType,
+  card,
+  badges,
+  back,
+}: {
+  cardType: CardType;
+  card: AnyCard;
+  badges?: ReactNode;
+  back?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const [copied, setCopied] = useState(false);
+  // The key is shared with ProfileLinkCard.
+  const links = useApi<{ links: ProfileLink[] }>(
+    ["profile-links", company.public_id, cardType, card.id],
+    `/c/${company.public_id}/profile-links?card_type=${cardType}&card_id=${card.id}`,
+  );
+  const linked = links.data?.links[0]?.state === "accepted" ? links.data.links[0].linked_profile : null;
   return (
-    <div data-testid="person-head" style={{ margin: "8px 0 12px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <h1 style={{ margin: 0 }}>{fullName(card)}</h1>
-        {badges}
-      </div>
-      {contacts ? <div className="muted">{contacts}</div> : null}
+    <div className="person-head" data-testid="person-head">
+      {back}
+      <h1 style={{ margin: 0 }}>{fullName(card)}</h1>
+      {badges}
+      {linked ? (
+        <button
+          type="button"
+          className="person-id"
+          data-testid="person-id"
+          title={t("persons.copy_id")}
+          onClick={() => {
+            void navigator.clipboard?.writeText(linked.public_id);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1500);
+          }}
+        >
+          {copied ? t("persons.copied") : linked.public_id}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -146,17 +178,9 @@ export function MainCard({
   onSaved: () => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const company = useCompany();
   const editable = useEditable(cardType, card);
   const [editing, setEditing] = useState(false);
   const person = card.kind === "person";
-  // The ID of the linked profile stands under the name; the link itself is made and broken on
-  // the tab "More" (decision of 15.11.2026). The key is shared with ProfileLinkCard.
-  const links = useApi<{ links: ProfileLink[] }>(
-    ["profile-links", company.public_id, cardType, card.id],
-    `/c/${company.public_id}/profile-links?card_type=${cardType}&card_id=${card.id}`,
-  );
-  const linked = links.data?.links[0]?.state === "accepted" ? links.data.links[0].linked_profile : null;
   const rows: Row[] = [
     person && card.birth_date ? [t("clients.birth_date"), card.birth_date] : ["", ""],
     // Every contact under its own kind: a phone, a messenger, an email (25.11.2026).
@@ -171,14 +195,11 @@ export function MainCard({
   return (
     <div style={{ maxWidth: 760 }}>
       <Card>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <h1 style={{ margin: 0 }}>{fullName(card)}</h1>
+        {/* The name stands in the head of the page; here — the kind and the pencil. */}
+        <div className="muted" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
+          {t(`clients.kind_${card.kind}`)}
           {editable ? <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(true)} /> : null}
           {badges}
-        </div>
-        <div className="muted" style={{ marginBottom: 16 }}>
-          {linked ? <div>{t("links.profile_id", { id: linked.public_id })}</div> : null}
-          {t(`clients.kind_${card.kind}`)}
         </div>
         <Facts rows={rows} />
       </Card>

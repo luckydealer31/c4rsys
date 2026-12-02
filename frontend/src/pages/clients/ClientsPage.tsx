@@ -453,21 +453,26 @@ export function ClientPage() {
   }
   return (
     <div className="page full">
-      {/* The button «Back» stands before the tabs, outside their list. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <IconButton
-          icon="back"
-          label={t("common.back")}
-          onClick={() => (route.key === "default" ? navigate(companyPath(company, "/clients?tab=clients")) : navigate(-1))}
-        />
-        <PersonTabs
-          cardType="client"
-          id={data.id}
-          main={tab === "main"}
-          onMain={() => setParams({ tab: "main" }, { replace: true })}
-          onOwn={() => setParams({ tab: "finance" }, { replace: true })}
-        />
-      </div>
+      {/* The name is the title of the page; the tabs stand under it (02.12.2026). */}
+      <PersonHead
+        cardType="client"
+        card={data}
+        badges={<CardBadges card={data} cardType="client" />}
+        back={
+          <IconButton
+            icon="back"
+            label={t("common.back")}
+            onClick={() => (route.key === "default" ? navigate(companyPath(company, "/clients?tab=clients")) : navigate(-1))}
+          />
+        }
+      />
+      <PersonTabs
+        cardType="client"
+        id={data.id}
+        main={tab === "main"}
+        onMain={() => setParams({ tab: "main" }, { replace: true })}
+        onOwn={() => setParams({ tab: "finance" }, { replace: true })}
+      />
       {/* The tabs of the role stand under the tabs of the person (decision of 28.11.2026). */}
       {tab !== "main" ? (
         <SectionTabs
@@ -478,9 +483,8 @@ export function ClientPage() {
           onSelect={(key) => setParams({ tab: key }, { replace: true })}
         />
       ) : null}
-      {tab !== "main" ? <PersonHead card={data} badges={<CardBadges card={data} cardType="client" />} /> : null}
       <TagsLine kind="client" id={data.id} />
-      {tab === "main" ? <PersonRoles cardType="client" id={data.id} /> : null}
+      {tab === "main" ? <PersonRoles part="notes" cardType="client" id={data.id} /> : null}
       {data.merged_into ? (
         // § 6.5.2: the duplicate leads to the main card, where new operations go.
         <div className="alert warn">
@@ -492,7 +496,7 @@ export function ClientPage() {
       {data.blacklisted ? <div className="alert error">{t("cards.blacklisted_banner")}</div> : null}
       {tab === "main" ? (
         <>
-          <MainCard cardType="client" card={data} badges={<CardBadges card={data} cardType="client" />} onSaved={reload} />
+          <MainCard cardType="client" card={data} onSaved={reload} />
           <DocumentsCard cardType="client" card={data} onSaved={reload} />
         </>
       ) : null}
@@ -509,6 +513,7 @@ export function ClientPage() {
           access={
             <div style={{ maxWidth: 760 }}>
               <ProfileLinkCard cardType="client" cardId={data.id} cardKind={data.kind} version={data.version} onChanged={reload} />
+              <PersonRoles part="links" cardType="client" id={data.id} />
             </div>
           }
         >
