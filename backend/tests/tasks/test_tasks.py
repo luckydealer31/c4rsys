@@ -115,7 +115,9 @@ def test_deadline_policy_and_overdue(owner: Client, s: Scenario) -> None:
     t = _ok(_create(owner, s, assign=mechanic_id, due_date=past, due_time="09:30"), 201)
     assert t["overdue"] and t["due_has_time"]
     assert [x["id"] for x in _list(mechanic, s, "overdue=1")] == [t["id"]]
-    change = {"due_date": "2026-12-01", "expected_version": t["version"]}
+    # A date ahead of today, whatever the day of the run is: a fixed one becomes the past.
+    ahead = (timezone.localdate() + timedelta(days=30)).isoformat()
+    change = {"due_date": ahead, "expected_version": t["version"]}
     url = f"/api/c/{s.cmp}/tasks/{t['id']}"
     refused = mechanic.patch(url, data=change, content_type="application/json", headers=key())
     assert refused.status_code == 403
