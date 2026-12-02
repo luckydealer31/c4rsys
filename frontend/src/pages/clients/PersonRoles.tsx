@@ -46,7 +46,10 @@ export function RoleSwitch({ cardType, id, tab }: { cardType: CardType; id: stri
   const found = useRoles(cardType, id);
   const roles = found.data?.roles ?? [];
   const shown = ORDER.flatMap((role) => roles.filter((r) => r.role === role));
-  if (shown.length < 2) return null;
+  // The same person as an employee is one more position of the switch, for whoever sees the
+  // cards of the employees (customer's decision of 02.12.2026) — not a link of its own.
+  const employee = found.data?.employee ?? null;
+  if (shown.length + (employee ? 1 : 0) < 2) return null;
   return (
     <div className="segmented role-switch" role="group" aria-label={t("persons.role_switch")} data-testid="role-switch">
       {shown.map((r) => (
@@ -63,6 +66,15 @@ export function RoleSwitch({ cardType, id, tab }: { cardType: CardType; id: stri
           {t(`persons.role_${r.role}`) + (r.state === "archived" ? ` (${t("persons.archived")})` : "")}
         </button>
       ))}
+      {employee ? (
+        <button
+          type="button"
+          aria-pressed={false}
+          onClick={() => navigate(companyPath(company, `/clients/employees/${employee.id}`), { replace: true })}
+        >
+          {t("persons.role_employee")}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -102,14 +114,9 @@ export function PersonRoles({
   const several = data.roles.length + data.hidden > 1;
   const notes = part === "notes";
   // Nothing to say and nothing to do: no line.
-  if (notes ? !data.employee && !data.hidden && !others.some((r) => r.comment) : !data.can_add.length && !data.may_join) return null;
+  if (notes ? !data.hidden && !others.some((r) => r.comment) : !data.can_add.length && !data.may_join) return null;
   return (
     <div className="person-roles" data-testid={notes ? "person-notes" : "person-roles"}>
-      {notes && data.employee ? (
-        <Link className="badge link" to={companyPath(company, `/clients/employees/${data.employee.id}`)}>
-          {t("persons.role_employee")}
-        </Link>
-      ) : null}
       {notes && data.hidden ? <span className="muted small">{t("persons.hidden", { count: data.hidden })}</span> : null}
       {(notes ? [] : data.can_add).map((role) => (
         <button
@@ -194,25 +201,34 @@ export function PersonRoles({
   );
 }
 
-/** The cards of an employee as a client, an investor or a counterparty: he is one person. */
-export function EmployeeCards({ employmentId }: { employmentId: string }) {
+/** The card of an employee: the switch of the roles of the same person — his cards as a client,
+ * an investor or a counterparty open in place (customer's decision of 02.12.2026). With no such
+ * card there is no switch. */
+export function EmployeeRoles({ employmentId }: { employmentId: string }) {
   const { t } = useTranslation();
   const company = useCompany();
+  const navigate = useNavigate();
   const found = useApi<{ cards: { role: CardType; id: string; name: string }[] }>(
     ["person-of-employee", company.public_id, employmentId],
     `/c/${company.public_id}/persons/of-employee/${employmentId}`,
   );
-  const cards = found.data?.cards ?? [];
+  const cards = ORDER.flatMap((role) => (found.data?.cards ?? []).filter((c) => c.role === role));
   if (!cards.length) return null;
   return (
-    <p className="small" data-testid="employee-cards">
-      <span className="muted">{t("persons.also")}: </span>
-      {cards.map((c, i) => (
-        <span key={`${c.role}:${c.id}`}>
-          {i ? ", " : ""}
-          <Link to={companyPath(company, cardPath(c.role, c.id))}>{t(`persons.role_${c.role}`)}</Link>
-        </span>
+    <div className="segmented role-switch" role="group" aria-label={t("persons.role_switch")} data-testid="role-switch">
+      {cards.map((c) => (
+        <button
+          key={`${c.role}:${c.id}`}
+          type="button"
+          aria-pressed={false}
+          onClick={() => navigate(`${companyPath(company, cardPath(c.role, c.id))}?tab=${FIRST[c.role]}`, { replace: true })}
+        >
+          {t(`persons.role_${c.role}`)}
+        </button>
       ))}
-    </p>
+      <button type="button" aria-pressed>
+        {t("persons.role_employee")}
+      </button>
+    </div>
   );
 }

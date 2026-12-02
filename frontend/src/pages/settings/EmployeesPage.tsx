@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { RowTags, TagFilter, TagsLine, useTagsOf } from "../tags/Tags";
-import { EmployeeCards } from "../clients/PersonRoles";
+import { EmployeeRoles } from "../clients/PersonRoles";
 import { DiscountLimitCard } from "../orders/Discounts";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -218,6 +218,10 @@ export function EmployeePage() {
           <TagsLine kind="employee" id={data.id} />
         </div>
       </div>
+      {/* The same person in his other roles: the switch, as in their cards. */}
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <EmployeeRoles employmentId={data.id} />
+      </div>
       <Card>
         <p>
           {t("employees.position")}: {positionName(data.position, t)} ·{" "}
@@ -233,7 +237,6 @@ export function EmployeePage() {
         ) : (
           <p className="muted small">{t("employees.no_profile")}</p>
         )}
-        <EmployeeCards employmentId={data.id} />
         {data.started_at ? (
           <p className="small">
             {t("employees.started_at")}: {formatMoment(data.started_at, company.timezone ?? "UTC", i18n.language)}
