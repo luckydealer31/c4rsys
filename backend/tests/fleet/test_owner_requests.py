@@ -394,7 +394,9 @@ def test_owner_yes_links_the_counterparty_named_as_the_owner(
     )
     named = Counterparty.objects.get()
     assert named.role == "investor"
-    assert (named.last_name, named.middle_name, named.address) == ("Щукин", "Андреевич", "Phuket")
+    assert (named.last_name, named.middle_name) == ("Щукин", "Андреевич")
+    # The address of the form goes to the registration address of a person (03.12.2026).
+    assert (named.address, named.registration_address) == ("", "Phuket")
     assert card["owner"]["counterparty"] == {
         "id": str(named.id),
         "name": "Щукин Тимофей Андреевич",

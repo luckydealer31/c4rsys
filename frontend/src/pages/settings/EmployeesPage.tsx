@@ -255,7 +255,14 @@ export function EmployeePage() {
         <div style={{ maxWidth: 760 }}>
           <Card>
             <div className="block-head">
-              <h2>{t(`employees.state_${data.state}`)}</h2>
+              {/* The position is the title of the block (customer's remark of 03.12.2026); the
+                  state is marked only when the employee does not simply work. */}
+              <h2>{positionName(data.position, t)}</h2>
+              {data.state !== "active" ? (
+                <span className={`badge ${data.state === "invited" ? "warn" : ""}`} data-testid="employee-state">
+                  {t(`employees.state_${data.state}`)}
+                </span>
+              ) : null}
               {can("employee.card.edit") && data.state !== "terminated" ? (
                 <span className="block-edit">
                   <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(true)} />
@@ -266,7 +273,6 @@ export function EmployeePage() {
               rows={[
                 // First, as in the cards of the other roles (customer's remark of 03.12.2026).
                 data.user ? [t("cards.field_profile_id"), <CopyId key="id" id={data.user.public_id} />] : ["", ""],
-                [t("employees.position"), positionName(data.position, t)],
                 [t("employees.started_at"), data.started_at ? formatMoment(data.started_at, company.timezone ?? "UTC", i18n.language) : ""],
                 [t("employees.work_email"), data.work_email],
                 [t("employees.work_phone"), data.work_phone],

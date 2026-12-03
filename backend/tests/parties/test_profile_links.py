@@ -621,3 +621,38 @@ def test_old_cards_of_one_being_get_the_same_data(owner: Client, cmp: str) -> No
     # Nothing is left to level: a second run changes nothing.
     migration.level(apps, None)
     assert AuditEvent.objects.filter(action="card.common_data_levelled").count() == 2
+
+
+def test_the_old_single_address_goes_to_the_address_of_the_kind(owner: Client, cmp: str) -> None:
+    """Customer's decision of 03.12.2026: the single address of the old form is moved to the
+    registration address; when another one stands there, it is kept in the comment."""
+    import importlib
+
+    from django.apps import apps
+
+    first = ClientCard.objects.get(pk=person(owner, cmp))
+    second = ClientCard.objects.get(pk=person(owner, cmp, "+66 81 234 5679"))
+    ClientCard.objects.filter(pk=first.id).update(address="Soi 1")
+    ClientCard.objects.filter(pk=second.id).update(address="Soi 2", registration_address="Soi 9")
+
+    migration = importlib.import_module("c4rsys.parties.migrations.0023_old_address_moved")
+    migration.move(apps, None)
+
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert (first.address, first.registration_address) == ("", "Soi 1")
+    assert (second.address, second.registration_address) == ("", "Soi 9")
+    assert "Soi 2" in second.comment
+    assert AuditEvent.objects.filter(action="card.old_address_moved").count() == 2
+
+    # Given the old way in a change, the address goes where it belongs and is not kept apart.
+    third = ClientCard.objects.get(pk=person(owner, cmp, "+66 81 234 5680"))
+    changed = owner.patch(
+        f"/api/c/{cmp}/clients/{third.id}",
+        data={"address": "Soi 3", "expected_version": third.version},
+        content_type="application/json",
+        headers=key(),
+    )
+    assert changed.status_code == 200, changed.content
+    third.refresh_from_db()
+    assert (third.address, third.registration_address) == ("", "Soi 3")

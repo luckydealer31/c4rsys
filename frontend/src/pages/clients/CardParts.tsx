@@ -98,7 +98,6 @@ type MainDraft = {
   registration_address: string;
   residence_address: string;
   comment: string;
-  address: string;
   external_id: string;
   registration: string;
   category: string;
@@ -115,7 +114,6 @@ function draftOf(card: AnyCard): MainDraft {
     registration_address: card.registration_address,
     residence_address: card.residence_address,
     comment: card.comment,
-    address: card.address,
     external_id: card.external_id,
     registration: "registration" in card ? card.registration : "",
     category: "category" in card ? card.category : "",
@@ -215,8 +213,6 @@ export function MainCard({
     ...card.contacts.map((c): Row => [contactLabel(t, c), <ContactLink key={c.value} contact={c} />]),
     person ? [t("cards.field_registration_address"), card.registration_address] : ["", ""],
     person ? [t("cards.field_residence_address"), card.residence_address] : ["", ""],
-    // The single address of the old form: shown while it is filled (for example from an import).
-    [t("cards.field_address"), card.address],
     "registration" in card ? [t("cards.field_registration"), card.registration] : ["", ""],
     [t("cards.field_comment"), card.comment],
   ];
@@ -299,7 +295,6 @@ function MainForm({ cardType, card, onDone }: { cardType: CardType; card: AnyCar
         : { company_name: draft.company_name }),
       contacts,
       comment: draft.comment,
-      address: draft.address,
       external_id: draft.external_id,
       ...(cardType === "counterparty" ? { registration: draft.registration } : {}),
       expected_version: card.version,
@@ -330,8 +325,6 @@ function MainForm({ cardType, card, onDone }: { cardType: CardType; card: AnyCar
         {/* The free «registration data» repeat the requisites (decision of 15.11.2026): the
             field is offered only while it is filled, for example from an import. */}
         {"registration" in card && card.registration ? text("registration", t("cards.field_registration")) : null}
-        {/* The single address of the old form is offered only while it is filled. */}
-        {card.address ? text("address", t("cards.field_address")) : null}
       </div>
       <ContactsEditor rows={draft.contacts} onChange={(contacts) => setDraft({ ...draft, contacts })} />
       {text("comment", t("cards.field_comment"), true)}

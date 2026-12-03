@@ -189,6 +189,32 @@ def _since(value: Any) -> date | None:
     return day
 
 
+def address_field(kind: str) -> str:
+    """Where the single address of the old form goes (customer's decision of 03.12.2026): the
+    registration address of a person, the legal address of a company."""
+    return "registration_address" if kind == "person" else "legal_address"
+
+
+def with_address(fields: dict[str, Any], kind: str, address: str, held: str = "") -> dict[str, Any]:
+    """An address given the old way — by an import, by the form of the owner of a vehicle — is
+    put where it belongs now, unless an address stands there already."""
+    target = address_field(kind)
+    address = address.strip()
+    if address and not (fields.get(target) or held):
+        return {**fields, target: address[:500]}
+    return fields
+
+
+def settle_address(card: Any, changes: dict[str, Any]) -> dict[str, Any]:
+    """The single address of the old form is not kept any more (customer's decision of
+    03.12.2026): given in a change, it goes to the address of the kind of the card."""
+    if "address" not in changes:
+        return changes
+    rest = {key: value for key, value in changes.items() if key != "address"}
+    held = getattr(card, address_field(card.kind))
+    return with_address(rest, card.kind, str(changes["address"] or ""), held)
+
+
 def parse_value(name: str, value: Any) -> Any:
     if name == "id_document":
         return _id_document(value)

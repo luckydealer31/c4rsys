@@ -206,7 +206,9 @@ def test_clients_match_by_contacts_not_by_name(owner: Client) -> None:
     assert (body["loaded_count"], body["skipped_count"]) == (3, 1)
     assert ClientCard.objects.get(first_name="Anna").possible_duplicate
     sun = ClientCard.objects.get(company_name="Sun Tours")
-    assert (sun.address, sun.external_id, sun.linked_user_id) == ("Patong", "CL-7", None)
+    # The single address of the old form goes to the legal address of a company (03.12.2026).
+    assert (sun.address, sun.legal_address) == ("", "Patong")
+    assert (sun.external_id, sun.linked_user_id) == ("CL-7", None)
 
     # The external ID finds the card again; another card's phone in the same row is a conflict.
     again = checked(

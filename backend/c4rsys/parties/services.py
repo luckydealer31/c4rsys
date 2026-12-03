@@ -253,14 +253,13 @@ def create_client(
         middle_name=data.middle_name,
         birth_date=data.birth_date,
         company_name=data.company_name,
-        address=data.address,
         comment=data.comment,
         external_id=data.external_id,
         possible_duplicate=possible_duplicate,
         provisional=provisional,
         created_by_user_id=ctx.actor.user_id,
         created_at=timezone.now(),
-        **data.extended,
+        **extended.with_address(data.extended, data.kind, data.address),
     )
     write_contacts(card, contacts)
     ctx.audit("client.created", object_type="client_card", object_id=card.id, after=snapshot(card))
@@ -295,6 +294,7 @@ def update_client(
         raise errors.business_rule("CLIENT_MERGED", main=str(card.merged_into_id))
     before = snapshot(card)
     matched_before = duplicate_ids(card, duplicates_of)
+    changes = extended.settle_address(card, changes)
     for key, value in changes.items():
         setattr(card, key, value)
     ClientData(

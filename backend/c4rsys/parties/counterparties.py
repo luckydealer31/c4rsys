@@ -143,13 +143,12 @@ def create(
         birth_date=data.birth_date,
         comment=data.comment,
         registration=data.registration,
-        address=data.address,
         external_id=data.external_id,
         possible_duplicate=possible_duplicate,
         provisional=provisional,
         created_by_user_id=ctx.actor.user_id,
         created_at=timezone.now(),
-        **data.extended,
+        **extended.with_address(data.extended, data.kind, data.address),
     )
     write_contacts(card, contacts)
     ctx.audit(
@@ -199,6 +198,7 @@ def update(
     before = snapshot(card)
     matched_before = duplicate_ids(card, duplicates_of)
     _category_tag(ctx, card, str(changes.pop("category", "") or ""))
+    changes = extended.settle_address(card, changes)
     for key, value in changes.items():
         setattr(card, key, value)
     CounterpartyData(
