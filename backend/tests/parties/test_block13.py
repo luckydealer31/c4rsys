@@ -689,14 +689,15 @@ def test_counterparty_merge(owner: Client, s: Scenario) -> None:
 def test_break_with_revoke_hides_history_and_needs_reason(owner: Client, s: Scenario) -> None:
     ivan, link_id = link_person(owner, s.cmp, s.client, "ivan@example.com")
     url = f"/api/c/{s.cmp}/profile-links/{link_id}/break"
-    # The company breaks a link only to correct a mistake (customer's decision of 03.12.2026):
-    # always with the explanation, the elevated right and the access revoked.
+    # The company breaks a link with the explanation and the elevated right; a link marked as a
+    # mistake has the access to the history revoked (customer's decisions of 03.12.2026).
     no_reason = post(owner, url, {}, key())
     assert no_reason.json()["error"]["code"] == "FIELD_REQUIRED"
     editor, _ = hire(owner, s.cmp, "e@example.com", grant("client.find", "client.edit"))
     denied = post(editor, url, {"reason": "x"}, key())
     assert denied.status_code == 403
-    done = post(owner, url, {"reason": "Wrong person"}, key())
+    assert post(owner, url, {"reason": "x", "mistake": "yes"}, key()).status_code == 400
+    done = post(owner, url, {"reason": "Wrong person", "mistake": True}, key())
     assert done.status_code == 200, done.content
     assert done.json()["link"]["access_revoke_reason"] == "Wrong person"
     assert done.json()["link"]["broken_initiator"] == "company"

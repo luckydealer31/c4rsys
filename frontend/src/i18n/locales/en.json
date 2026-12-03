@@ -5104,10 +5104,11 @@
     "taken": "✓ In the card",
     "apply_replace": "Replace",
     "apply_add": "Add",
-    "break_error": "The link was made by mistake",
+    "break_error": "Break the link",
     "via_role": "The link with the profile is made in the role «{{role}}».",
     "via_role_open": "Open",
-    "break_hint_error": "The link was made by mistake: the access to the history shown is taken back. Data already downloaded do not return.",
+    "break_hint_error": "Tick it when the link was made with a wrong profile: the access to the history shown is then taken back. Data already downloaded do not return. Without the tick the history shown stays with the client.",
+    "break_mistake": "The link was a mistake",
     "break_confirm": "The company cannot bring the link back alone: a new request is needed, and the client has to confirm it.",
     "break_yes": "Confirm",
     "earlier_title": "Data of the earlier link"

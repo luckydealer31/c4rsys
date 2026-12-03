@@ -235,7 +235,6 @@ export function EmployeePage() {
             {data.user?.photo ? <Avatar file={data.user.photo} name={employeeName(data, t)} size={48} /> : null}{" "}
             {employeeName(data, t)}
           </h1>
-          {data.user ? <CopyId id={data.user.public_id} /> : null}
         </div>
         <div className="title-tags">
           <TagsLine kind="employee" id={data.id} />
@@ -251,7 +250,7 @@ export function EmployeePage() {
       />
       {/* One block (customer's remark of 02.12.2026): what the employee is, the pencil that opens
           the form of the card, and what is done with his access. The identifier of the profile
-          stands under the name. */}
+          is the first line of the data (customer's remark of 03.12.2026). */}
       {tab === "main" ? (
         <div style={{ maxWidth: 760 }}>
           <Card>
@@ -265,6 +264,8 @@ export function EmployeePage() {
             </div>
             <Facts
               rows={[
+                // First, as in the cards of the other roles (customer's remark of 03.12.2026).
+                data.user ? [t("cards.field_profile_id"), <CopyId key="id" id={data.user.public_id} />] : ["", ""],
                 [t("employees.position"), positionName(data.position, t)],
                 [t("employees.started_at"), data.started_at ? formatMoment(data.started_at, company.timezone ?? "UTC", i18n.language) : ""],
                 [t("employees.work_email"), data.work_email],

@@ -88,12 +88,13 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   await page.reload();
   await expect(page.getByTestId("given-data")).toContainText(t("data_requests.title"));
   await expect(page.getByTestId("given-data")).toContainText(t("links.field_email"));
-  // The company breaks a link only to correct a mistake (customer's decision of 03.12.2026): a
+  // The company breaks a link for any reason, with a comment (customer's decisions of 03.12.2026): a
   // small link beside the state of the link, no choice of a reason.
   await expect(page.getByTestId("break-link").getByRole("button", { name: t("links.break_error") })).toBeVisible();
   await page.getByTestId("break-link").click();
-  await expect(page.getByTestId("break-form")).toContainText(t("links.break_hint_error"));
   await expect(page.getByTestId("break-form").getByRole("combobox")).toHaveCount(0);
+  // Only a link marked as a mistake takes the shown history back (decision of 03.12.2026).
+  await expect(page.getByTestId("break-form").getByRole("checkbox", { name: t("links.break_mistake") })).not.toBeChecked();
   // A comment, then «Confirm»: without the comment the link cannot be broken; the
   // form warns that the link is not brought back by the company alone. «Cancel» leaves it.
   const breaking = page.getByTestId("break-form");

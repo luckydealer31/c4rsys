@@ -139,24 +139,30 @@ def link_cancel(request: HttpRequest, cmp: str, link_id: UUID) -> JsonResponse:
 
 @require_POST
 def link_break(request: HttpRequest, cmp: str, link_id: UUID) -> JsonResponse:
-    """The company breaks a link only to correct a mistake (§ 6.6.2, customer's decision of
-    03.12.2026) — the elevated right of the split (§ 6.5.5, PROPOSAL). The other cards of the
-    same person linked with the same profile lose their links with it too: the mistake is one."""
+    """The company breaks a link for any reason, with an explanation (§ 6.6.2, customer's
+    decisions of 03.12.2026) — the elevated right of the split (§ 6.5.5, PROPOSAL). The other
+    cards of the same person linked with the same profile lose their links with it too: the link
+    is one for the person."""
     context, actor = _actor(request, cmp)
     link = _own_link(context.company.id, link_id, actor)
-    reason = get_str(parse_json(request), "reason", max_length=500, required=False)
+    data = parse_json(request)
+    reason = get_str(data, "reason", max_length=500, required=False)
+    # The link was made with a wrong profile: only then the access to the history is revoked.
+    mistake = data.get("mistake", False)
+    if not isinstance(mistake, bool):
+        raise errors.validation_error("mistake")
     permission = REVOKE[links.list_of(link)]
     if not _has(actor, permission):
         raise errors.permission_denied(permission)
 
     def handler(ctx: CommandContext) -> CommandResult:
         others = links.same_profile_links(link)
-        found = links.break_link(ctx, context.company.id, link_id, reason=reason)
+        found = links.break_link(ctx, context.company.id, link_id, reason=reason, mistake=mistake)
         for other in others:
-            links.break_link(ctx, context.company.id, other, reason=reason)
+            links.break_link(ctx, context.company.id, other, reason=reason, mistake=mistake)
         return CommandResult(200, {"link": links.payload(found, timezone.now())})
 
-    payload = {"link_id": str(link_id), "reason": reason}
+    payload = {"link_id": str(link_id), "reason": reason, "mistake": mistake}
     return run_and_respond(request, "profile_link.break", actor, payload, handler)
 
 

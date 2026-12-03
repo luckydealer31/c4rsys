@@ -78,7 +78,7 @@ test("an employee without the right to issue is refused by the server", async ({
   await expect(tab("cards.tab_main")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("employee-journal")).toHaveCount(0);
 
-  // One block: the identifier stands under the name, the card is changed by the pencil.
+  // One block: the identifier is the first line of the data, the card is changed by the pencil.
   await expect(page.getByTestId("copy-id")).toBeVisible();
   await expect(page.getByRole("button", { name: t("common.save"), exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: t("common.edit"), exact: true }).click();

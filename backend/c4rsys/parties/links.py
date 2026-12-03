@@ -331,12 +331,16 @@ def _broken(ctx: CommandContext, link: ProfileLink) -> None:
         hook(ctx, card_type_of(link), card_id_of(link))
 
 
-def break_link(ctx: CommandContext, company_id: UUID, link_id: UUID, *, reason: str) -> ProfileLink:
-    """The company breaks a link only to correct a mistake — the link was made with a wrong
-    profile (§ 6.6.2, customer's decision of 03.12.2026): the access to the history shown to that
+def break_link(
+    ctx: CommandContext, company_id: UUID, link_id: UUID, *, reason: str, mistake: bool = False
+) -> ProfileLink:
+    """The company breaks a link for any reason, written as an explanation (§ 6.6.2, customer's
+    decision of 03.12.2026, the evening; before it — only to correct a mistake). Only when the
+    link was a mistake — made with a wrong profile — the access to the history shown to that
     profile is revoked, with the explanation; the record stays with the company and what was
-    downloaded is not returned (§ 6.5.5). The initiator and the time are recorded (§ 6.6.6); data
-    and history of the card stay (§ 6.6.1)."""
+    downloaded is not returned (§ 6.5.5). Otherwise the history shown stays with the person, as
+    after his own break (§ 6.6.3; customer's decision of 03.12.2026). The initiator and the time
+    are recorded (§ 6.6.6); data and history of the card stay (§ 6.6.1)."""
     reason = reason.strip()
     if not reason:
         raise errors.validation_error("reason", code="FIELD_REQUIRED")
@@ -345,7 +349,7 @@ def break_link(ctx: CommandContext, company_id: UUID, link_id: UUID, *, reason: 
         ProfileLink.objects.filter(company_id=company_id),
         link_id,
         ProfileLink.Initiator.COMPANY,
-        revoke=True,
+        revoke=mistake,
         reason=reason,
     )
 

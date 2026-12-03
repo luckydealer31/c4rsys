@@ -141,16 +141,19 @@ export function ProfileLinkCard({
   const cancel = useCommand<Record<string, never>, unknown>(
     () => `${base}/${links.data?.links[0]?.id}/cancel`,
   );
-  const breakLink = useCommand<{ reason: string }, unknown>(
+  const breakLink = useCommand<{ reason: string; mistake: boolean }, unknown>(
     () => `${base}/${links.data?.links[0]?.id}/break`,
   );
-  // The company breaks a link only to correct a mistake (customer's decision of 03.12.2026) —
+  // The company breaks a link for any reason, with a comment (customer's decisions of 03.12.2026) —
   // a rare action: a small link beside the state, for whoever has the right of the split. An
   // explanation is written and the break is confirmed by «Confirm»; the form warns that the
   // access to the history shown is taken back (§ 6.5.5) and that the company cannot bring the
   // link back alone (§ 6.6.6). The person breaks the link himself in his cabinet.
   const [breaking, setBreaking] = useState(false);
   const [revokeReason, setRevokeReason] = useState("");
+  // Only a link made with a wrong profile takes the shown history back; after any other break
+  // it stays with the person (customer's decision of 03.12.2026).
+  const [mistake, setMistake] = useState(false);
   // A value is taken from the snapshot of the link it was given through: the last one, or an
   // earlier one whose data stay in the card.
   const apply = useCommand<{ link_id: string; field: string; expected_version: number }, unknown>(
@@ -291,7 +294,7 @@ export function ProfileLinkCard({
             </span>
             {state === "accepted" && editable && !breaking && can(`${cardType}.split`) ? (
               <span data-testid="break-link" style={{ display: "inline-flex" }}>
-                <IconButton icon="unlink" label={t("links.break_error")} onClick={() => setBreaking(true)} />
+                <IconButton tip icon="unlink" label={t("links.break_error")} onClick={() => setBreaking(true)} />
               </span>
             ) : null}
             {startButton}
@@ -302,7 +305,13 @@ export function ProfileLinkCard({
               <Field label={t("links.revoke_reason")}>
                 <input value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} />
               </Field>
-              <p className="muted small">{t("links.break_hint_error")}</p>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <label className="small">
+                  <input type="checkbox" checked={mistake} onChange={(e) => setMistake(e.target.checked)} />{" "}
+                  {t("links.break_mistake")}
+                </label>
+                <Info text={t("links.break_hint_error")} />
+              </span>
               <p className="alert warn small" data-testid="break-confirm">{t("links.break_confirm")}</p>
               <div className="actions">
                 <button
@@ -310,8 +319,9 @@ export function ProfileLinkCard({
                   className="small"
                   disabled={breakLink.pending || !revokeReason.trim()}
                   onClick={async () => {
-                    if ((await breakLink.run({ reason: revokeReason })) !== null) {
+                    if ((await breakLink.run({ reason: revokeReason, mistake })) !== null) {
                       setBreaking(false);
+                      setMistake(false);
                       setRevokeReason("");
                       await refresh();
                     }

@@ -187,9 +187,12 @@ export function IconButton({
   onClick,
   disabled = false,
   primary = false,
+  tip = false,
 }: {
   icon: IconName;
   label: string;
+  /** The name is shown at once under the button, not after the pause of the browser. */
+  tip?: boolean;
   onClick: () => void;
   disabled?: boolean;
   primary?: boolean;
@@ -198,7 +201,8 @@ export function IconButton({
     <button
       type="button"
       className={primary ? "icon-button primary" : "icon-button"}
-      title={label}
+      title={tip ? undefined : label}
+      data-tip={tip ? label : undefined}
       aria-label={label}
       disabled={disabled}
       onClick={onClick}

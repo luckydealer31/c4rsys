@@ -526,15 +526,31 @@ def _two_cards_of_one_profile(owner: Client, cmp: str) -> tuple[Client, str, str
 
 
 def test_the_company_breaks_only_a_mistake_and_for_every_card(owner: Client, cmp: str) -> None:
-    """Customer's decision of 03.12.2026: the company breaks a link only to correct a mistake;
-    the other cards linked with the same profile lose their links with it too."""
+    """Customer's decisions of 03.12.2026: a link broken by the company as a mistake has the
+    access to the history revoked; the other cards linked with the same profile lose their links
+    with it too."""
     _somchai, client_id, other_id, first, second = _two_cards_of_one_profile(owner, cmp)
-    done = post(owner, f"/api/c/{cmp}/profile-links/{first}/break", {"reason": "Wrong man"}, key())
+    body = {"reason": "Wrong man", "mistake": True}
+    done = post(owner, f"/api/c/{cmp}/profile-links/{first}/break", body, key())
     assert done.status_code == 200, done.content
     for link_id in (first, second):
         stored = ProfileLink.objects.get(pk=link_id)
         assert stored.state == "broken" and stored.broken_initiator == "company"
         assert stored.access_revoked_at is not None and stored.broken_reason == "Wrong man"
+    assert ClientCard.objects.get(pk=client_id).linked_user_id is None
+    assert Counterparty.objects.get(pk=other_id).linked_user_id is None
+
+
+def test_the_company_breaks_a_true_link_and_the_history_stays(owner: Client, cmp: str) -> None:
+    """Customer's decision of 03.12.2026: the company breaks a link for any reason; when the
+    link was not a mistake, the history shown stays with the person — the access is not revoked."""
+    _somchai, client_id, other_id, first, second = _two_cards_of_one_profile(owner, cmp)
+    done = post(owner, f"/api/c/{cmp}/profile-links/{first}/break", {"reason": "Left"}, key())
+    assert done.status_code == 200, done.content
+    for link_id in (first, second):
+        stored = ProfileLink.objects.get(pk=link_id)
+        assert stored.state == "broken" and stored.broken_initiator == "company"
+        assert stored.access_revoked_at is None and stored.broken_reason == "Left"
     assert ClientCard.objects.get(pk=client_id).linked_user_id is None
     assert Counterparty.objects.get(pk=other_id).linked_user_id is None
 
@@ -556,3 +572,52 @@ def test_the_person_breaks_the_link_with_the_company_himself(owner: Client, cmp:
     # The company sees both in its journal.
     events = AuditEvent.objects.filter(action="profile_link.broken")
     assert events.count() == 2 and all(e.company_id is not None for e in events)
+
+
+def test_old_cards_of_one_being_get_the_same_data(owner: Client, cmp: str) -> None:
+    """Customer's decision of 03.12.2026: the cards joined into one being before the data became
+    common are levelled at once — the contacts are put together, the filled value is taken."""
+    import importlib
+
+    from django.apps import apps
+
+    from c4rsys.parties.models import ClientContact, CounterpartyContact, Party
+
+    _somchai, client_id, other_id, _first, _second = _two_cards_of_one_profile(owner, cmp)
+    client = ClientCard.objects.get(pk=client_id)
+    other = Counterparty.objects.get(pk=other_id)
+    party = client.party or other.party or Party.objects.create(company_id=client.company_id)
+    ClientCard.objects.filter(pk=client_id).update(party=party, address="", middle_name="Old")
+    Counterparty.objects.filter(pk=other_id).update(party=party, address="Soi 1", middle_name="")
+    ClientContact.objects.filter(client_id=client.id).delete()
+    CounterpartyContact.objects.filter(counterparty_id=other.id).delete()
+    ClientContact.objects.create(
+        company_id=client.company_id,
+        client_id=client.id,
+        kind="email",
+        value="one@example.com",
+        value_normalized="one@example.com",
+    )
+    for kind, value in (("email", "two@example.com"), ("phone", "+66800000001")):
+        CounterpartyContact.objects.create(
+            company_id=client.company_id,
+            counterparty_id=other.id,
+            kind=kind,
+            value=value,
+            value_normalized=value,
+        )
+
+    migration = importlib.import_module("c4rsys.parties.migrations.0022_level_party_data")
+    migration.level(apps, None)
+
+    client.refresh_from_db()
+    other.refresh_from_db()
+    expected = {"one@example.com", "two@example.com", "+66800000001"}
+    assert {c.value for c in client.contacts.all()} == expected
+    assert {c.value for c in other.contacts.all()} == expected
+    assert client.address == other.address == "Soi 1"
+    assert client.middle_name == other.middle_name == "Old"
+    assert AuditEvent.objects.filter(action="card.common_data_levelled").count() == 2
+    # Nothing is left to level: a second run changes nothing.
+    migration.level(apps, None)
+    assert AuditEvent.objects.filter(action="card.common_data_levelled").count() == 2
