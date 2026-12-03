@@ -689,19 +689,17 @@ def test_counterparty_merge(owner: Client, s: Scenario) -> None:
 def test_break_with_revoke_hides_history_and_needs_reason(owner: Client, s: Scenario) -> None:
     ivan, link_id = link_person(owner, s.cmp, s.client, "ivan@example.com")
     url = f"/api/c/{s.cmp}/profile-links/{link_id}/break"
-    no_reason = post(owner, url, {"initiator": "company", "revoke": True}, key())
+    # The company breaks a link only to correct a mistake (customer's decision of 03.12.2026):
+    # always with the explanation, the elevated right and the access revoked.
+    no_reason = post(owner, url, {}, key())
     assert no_reason.json()["error"]["code"] == "FIELD_REQUIRED"
-    # The explanation is asked whatever the reason (customer's remark of 26.11.2026).
-    plain = post(owner, url, {"initiator": "client"}, key())
-    assert plain.json()["error"]["code"] == "FIELD_REQUIRED"
     editor, _ = hire(owner, s.cmp, "e@example.com", grant("client.find", "client.edit"))
-    denied = post(editor, url, {"initiator": "company", "revoke": True, "reason": "x"}, key())
+    denied = post(editor, url, {"reason": "x"}, key())
     assert denied.status_code == 403
-    done = post(
-        owner, url, {"initiator": "company", "revoke": True, "reason": "Wrong person"}, key()
-    )
+    done = post(owner, url, {"reason": "Wrong person"}, key())
     assert done.status_code == 200, done.content
     assert done.json()["link"]["access_revoke_reason"] == "Wrong person"
+    assert done.json()["link"]["broken_initiator"] == "company"
     from c4rsys.parties import links
 
     assert links.client_cards_of_user(ClientCard.objects.get(pk=s.client).created_by_user_id) == []
@@ -770,13 +768,10 @@ def test_fresh_data_go_only_through_a_confirmed_link_of_the_giver(
 
 def test_nothing_is_given_through_a_broken_link(owner: Client, s: Scenario) -> None:
     ivan, link_id = link_person(owner, s.cmp, s.client, "ivan@example.com")
-    broken = post(
-        owner,
-        f"/api/c/{s.cmp}/profile-links/{link_id}/break",
-        {"initiator": "client", "revoke": False, "reason": "Asked to"},
-        key(),
-    )
+    broken = post(ivan, f"/api/profile-links/{link_id}/break", {}, key())
     assert broken.status_code == 200, broken.content
+    again = post(ivan, f"/api/profile-links/{link_id}/break", {}, key())
+    assert again.json()["error"]["code"] == "LINK_NOT_ACCEPTED"
     refused = post(ivan, f"/api/profile-links/{link_id}/give", {"fields": ["last_name"]}, key())
     assert refused.json()["error"]["code"] == "LINK_NOT_ACCEPTED"
 

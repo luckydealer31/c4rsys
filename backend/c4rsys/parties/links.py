@@ -331,27 +331,63 @@ def _broken(ctx: CommandContext, link: ProfileLink) -> None:
         hook(ctx, card_type_of(link), card_id_of(link))
 
 
-def break_link(
-    ctx: CommandContext,
-    company_id: UUID,
-    link_id: UUID,
-    initiator: str,
-    *,
-    revoke: bool = False,
-    reason: str = "",
-) -> ProfileLink:
-    """By the company's initiative or after the client asked (§ 6.6.2); the initiator and the time
-    are recorded (§ 6.6.6). Data and history of the card stay (§ 6.6.1). Correcting a mistake,
-    the access to the history shown to a wrong profile may be revoked as well, with a reason; the
-    record stays with the company and what was downloaded is not returned (§ 6.5.5)."""
-    if initiator not in (ProfileLink.Initiator.COMPANY, ProfileLink.Initiator.CLIENT):
-        raise errors.validation_error("initiator")
-    # The explanation is asked whatever the reason (customer's remark of 26.11.2026): later it
-    # is seen why the link was broken.
+def break_link(ctx: CommandContext, company_id: UUID, link_id: UUID, *, reason: str) -> ProfileLink:
+    """The company breaks a link only to correct a mistake — the link was made with a wrong
+    profile (§ 6.6.2, customer's decision of 03.12.2026): the access to the history shown to that
+    profile is revoked, with the explanation; the record stays with the company and what was
+    downloaded is not returned (§ 6.5.5). The initiator and the time are recorded (§ 6.6.6); data
+    and history of the card stay (§ 6.6.1)."""
     reason = reason.strip()
     if not reason:
         raise errors.validation_error("reason", code="FIELD_REQUIRED")
-    query = ProfileLink.objects.filter(company_id=company_id)
+    return _break(
+        ctx,
+        ProfileLink.objects.filter(company_id=company_id),
+        link_id,
+        ProfileLink.Initiator.COMPANY,
+        revoke=True,
+        reason=reason,
+    )
+
+
+def break_as_user(ctx: CommandContext, user_id: UUID, link_id: UUID) -> ProfileLink:
+    """The person breaks the link with a company himself, in his cabinet (§ 6.6.2, customer's
+    decision of 03.12.2026). The history shown before stays with him (§ 6.6.3), the data and the
+    snapshots — with the company (§ 6.6.1); nothing new is shared."""
+    return _break(
+        ctx,
+        ProfileLink.objects.filter(profile=Profile.PERSON, target_user_id=user_id),
+        link_id,
+        ProfileLink.Initiator.CLIENT,
+        revoke=False,
+        reason="",
+    )
+
+
+def same_profile_links(link: ProfileLink) -> list[UUID]:
+    """The confirmed links of the same company with the same profile: the other cards of the
+    person or company the link is of."""
+    found = ProfileLink.objects.filter(
+        company_id=link.company_id, state=State.ACCEPTED, profile=link.profile
+    ).exclude(pk=link.pk)
+    if link.target_user_id is not None:
+        found = found.filter(target_user_id=link.target_user_id)
+    elif link.target_company_id is not None:
+        found = found.filter(target_company_id=link.target_company_id)
+    else:
+        return []
+    return list(found.order_by("id").values_list("id", flat=True))
+
+
+def _break(
+    ctx: CommandContext,
+    query: QuerySet[ProfileLink],
+    link_id: UUID,
+    initiator: str,
+    *,
+    revoke: bool,
+    reason: str,
+) -> ProfileLink:
     peek = query.filter(pk=link_id).first()
     if peek is None:
         raise errors.not_found()
@@ -373,6 +409,7 @@ def break_link(
             object_type="profile_link",
             object_id=link.id,
             reason=link.access_revoke_reason,
+            company_id=link.company_id,
         )
     card.linked_user_id = None
     card.linked_company_id = None
@@ -398,6 +435,7 @@ def break_link(
         object_id=link.id,
         after={"initiator": initiator},
         reason=reason,
+        company_id=link.company_id,
     )
     _broken(ctx, link)
     return link

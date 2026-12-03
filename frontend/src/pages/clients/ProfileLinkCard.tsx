@@ -141,17 +141,15 @@ export function ProfileLinkCard({
   const cancel = useCommand<Record<string, never>, unknown>(
     () => `${base}/${links.data?.links[0]?.id}/cancel`,
   );
-  const breakLink = useCommand<{ initiator: string; revoke: boolean; reason: string }, unknown>(
+  const breakLink = useCommand<{ reason: string }, unknown>(
     () => `${base}/${links.data?.links[0]?.id}/break`,
   );
-  // The break is started by a button beside the state; then one reason of three is chosen
-  // (customer's decision of 26.11.2026), a comment is written and the break is confirmed by the
-  // button «Confirm» — no second «Break the link» (customer's remark of 26.11.2026); the form
-  // warns that the company cannot bring the link back alone (§ 6.6.6).
-  // «Correction of an error» takes back the access to the
-  // history shown by mistake (§ 6.5.5) and needs an explanation and the right of its own.
+  // The company breaks a link only to correct a mistake (customer's decision of 03.12.2026) —
+  // a rare action: a small link beside the state, for whoever has the right of the split. An
+  // explanation is written and the break is confirmed by «Confirm»; the form warns that the
+  // access to the history shown is taken back (§ 6.5.5) and that the company cannot bring the
+  // link back alone (§ 6.6.6). The person breaks the link himself in his cabinet.
   const [breaking, setBreaking] = useState(false);
-  const [breakReason, setBreakReason] = useState<"company" | "client" | "error">("company");
   const [revokeReason, setRevokeReason] = useState("");
   // A value is taken from the snapshot of the link it was given through: the last one, or an
   // earlier one whose data stay in the card.
@@ -279,9 +277,9 @@ export function ProfileLinkCard({
                 ? `${shown.linked_profile.name} (${shown.linked_profile.public_id})`
                 : last.target}
             </span>
-            {state === "accepted" && editable && !breaking ? (
-              <button type="button" className="secondary small" data-testid="break-link" onClick={() => setBreaking(true)}>
-                {t("links.break")}
+            {state === "accepted" && editable && !breaking && can(`${cardType}.split`) ? (
+              <button type="button" className="link small" data-testid="break-link" onClick={() => setBreaking(true)}>
+                {t("links.break_error")}
               </button>
             ) : null}
             {startButton}
@@ -289,17 +287,10 @@ export function ProfileLinkCard({
           {startForm}
           {state === "accepted" && editable && breaking ? (
             <div className="stack" data-testid="break-form" style={{ maxWidth: 420 }}>
-              <Field label={t("links.break_reason")}>
-                <select value={breakReason} onChange={(e) => setBreakReason(e.target.value as typeof breakReason)}>
-                  <option value="company">{t("links.reason_company")}</option>
-                  <option value="client">{t("links.reason_client")}</option>
-                  {can(`${cardType}.split`) ? <option value="error">{t("links.reason_error")}</option> : null}
-                </select>
-              </Field>
               <Field label={t("links.revoke_reason")}>
                 <input value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} />
               </Field>
-              <p className="muted small">{t(breakReason === "error" ? "links.break_hint_error" : "links.break_hint")}</p>
+              <p className="muted small">{t("links.break_hint_error")}</p>
               <p className="alert warn small" data-testid="break-confirm">{t("links.break_confirm")}</p>
               <div className="actions">
                 <button
@@ -307,15 +298,8 @@ export function ProfileLinkCard({
                   className="small"
                   disabled={breakLink.pending || !revokeReason.trim()}
                   onClick={async () => {
-                    const error = breakReason === "error";
-                    const body = {
-                      initiator: breakReason === "client" ? "client" : "company",
-                      revoke: error,
-                      reason: revokeReason,
-                    };
-                    if ((await breakLink.run(body)) !== null) {
+                    if ((await breakLink.run({ reason: revokeReason })) !== null) {
                       setBreaking(false);
-                      setBreakReason("company");
                       setRevokeReason("");
                       await refresh();
                     }

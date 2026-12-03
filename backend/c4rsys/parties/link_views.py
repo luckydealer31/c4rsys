@@ -139,26 +139,24 @@ def link_cancel(request: HttpRequest, cmp: str, link_id: UUID) -> JsonResponse:
 
 @require_POST
 def link_break(request: HttpRequest, cmp: str, link_id: UUID) -> JsonResponse:
+    """The company breaks a link only to correct a mistake (§ 6.6.2, customer's decision of
+    03.12.2026) — the elevated right of the split (§ 6.5.5, PROPOSAL). The other cards of the
+    same person linked with the same profile lose their links with it too: the mistake is one."""
     context, actor = _actor(request, cmp)
     link = _own_link(context.company.id, link_id, actor)
-    data = parse_json(request)
-    initiator = get_str(data, "initiator", max_length=10)
-    revoke = data.get("revoke") is True
-    reason = get_str(data, "reason", max_length=500, required=False)
-    if revoke:
-        # § 6.5.5: revoking the access is the correction of a mistake — the elevated right of the
-        # split (PROPOSAL).
-        permission = REVOKE[links.list_of(link)]
-        if not _has(actor, permission):
-            raise errors.permission_denied(permission)
+    reason = get_str(parse_json(request), "reason", max_length=500, required=False)
+    permission = REVOKE[links.list_of(link)]
+    if not _has(actor, permission):
+        raise errors.permission_denied(permission)
 
     def handler(ctx: CommandContext) -> CommandResult:
-        found = links.break_link(
-            ctx, context.company.id, link_id, initiator, revoke=revoke, reason=reason
-        )
+        others = links.same_profile_links(link)
+        found = links.break_link(ctx, context.company.id, link_id, reason=reason)
+        for other in others:
+            links.break_link(ctx, context.company.id, other, reason=reason)
         return CommandResult(200, {"link": links.payload(found, timezone.now())})
 
-    payload = {"link_id": str(link_id), "initiator": initiator, "revoke": revoke, "reason": reason}
+    payload = {"link_id": str(link_id), "reason": reason}
     return run_and_respond(request, "profile_link.break", actor, payload, handler)
 
 
@@ -247,6 +245,29 @@ def incoming_decline(request: HttpRequest, cmp: str, link_id: UUID) -> JsonRespo
 
 
 # --- A person (§ 6.3.8, § 7.1.2) --------------------------------------------------------------
+
+
+@require_POST
+def my_break(request: HttpRequest, link_id: UUID) -> JsonResponse:
+    """The person breaks the link with a company himself (§ 6.6.2, customer's decision of
+    03.12.2026): all his confirmed links with that company — the company is one for him."""
+    user, session = require_user(request)
+    link = links.links_of_user(user.id).filter(pk=link_id).first()
+    if link is None:
+        raise errors.not_found()
+
+    def handler(ctx: CommandContext) -> CommandResult:
+        others = links.same_profile_links(link)
+        found = links.break_as_user(ctx, user.id, link_id)
+        for other in others:
+            links.break_as_user(ctx, user.id, other)
+        available = accounts.shareable_profile(user)
+        return CommandResult(
+            200, {"link": links.incoming_payload(found, timezone.now(), available)}
+        )
+
+    actor = Actor(user_id=user.id, session_id=session.id)
+    return run_and_respond(request, "profile_link.break", actor, {"link_id": str(link_id)}, handler)
 
 
 @require_GET

@@ -93,12 +93,8 @@ def test_history_of_a_linked_company(owner: Client, s: Scenario) -> None:
     link_id = owner.get(f"/api/c/{s.cmp}/profile-links?card_type=client&card_id={s.client}").json()[
         "links"
     ][0]["id"]
-    post(
-        owner,
-        f"/api/c/{s.cmp}/profile-links/{link_id}/break",
-        {"initiator": "client", "reason": "Asked to"},
-        key(),
-    )
+    # The person breaks the link himself (customer's decision of 03.12.2026).
+    post(ivan, f"/api/profile-links/{link_id}/break", {}, key())
     after = ivan.get(f"/api/cabinet/companies/{companies[0]['link_id']}/history").json()
     assert len(after["orders"]) == 1
     assert ivan.get("/api/cabinet/companies").json()["companies"][0]["state"] == "broken"
@@ -165,15 +161,11 @@ def test_garage_and_the_cabinet_domain(owner: Client, s: Scenario) -> None:
     assert owner.get("/api/cabinet/companies", HTTP_HOST=CABINET).status_code == 200
 
 
-def _break(owner: Client, s: Scenario) -> None:
+def _break(owner: Client, s: Scenario, person: Client) -> None:
+    """The person breaks the link himself (customer's decision of 03.12.2026)."""
     query = f"card_type=client&card_id={s.client}"
     link_id = owner.get(f"/api/c/{s.cmp}/profile-links?{query}").json()["links"][0]["id"]
-    broken = post(
-        owner,
-        f"/api/c/{s.cmp}/profile-links/{link_id}/break",
-        {"initiator": "client", "reason": "Asked to"},
-        key(),
-    )
+    broken = post(person, f"/api/profile-links/{link_id}/break", {}, key())
     assert broken.status_code == 200, broken.content
 
 
@@ -191,7 +183,7 @@ def test_after_a_break_only_documents_from_before(owner: Client, s: Scenario) ->
     later_signer = _ok(_create(owner, s, title="Signer later"), 201)
     assert _titles(ivan) == {"Shown", "Signed"}
 
-    _break(owner, s)
+    _break(owner, s, ivan)
     # § 6.6.3: what was shared stays; nothing new comes through the broken link.
     after = _ok(_create(owner, s, title="After", links=client_link), 201)
     _ok(_do(owner, s, after, "client-visibility", visible=True))

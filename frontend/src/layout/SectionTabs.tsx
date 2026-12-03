@@ -177,7 +177,8 @@ export function SectionTabs<T extends string>({
           </button>
         ))}
       </div>
-      {end}
+      {/* The button of the order stands right after the last tab — it is of the tabs
+          (customer's remark of 03.12.2026); what the page puts at the right end stays there. */}
       {sub ? null : (
       <button
         type="button"
@@ -195,6 +196,7 @@ export function SectionTabs<T extends string>({
         <MotionIcon key={ordering ? "check" : "swap"} name={ordering ? "check" : "swap"} size={18} autoplay={pressed} />
       </button>
       )}
+      {end ? <div className="tabs-end">{end}</div> : null}
     </div>
   );
 }

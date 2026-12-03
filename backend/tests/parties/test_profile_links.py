@@ -127,15 +127,13 @@ def test_request_by_id_accept_apply_and_break(owner: Client, cmp: str) -> None:
     assert {c["value"] for c in client["contacts"]} == {"+66 81 234 5678", "somchai@example.com"}
     assert AuditEvent.objects.filter(action="profile_link.value_applied").count() == 2
 
-    broken = post(
-        owner,
-        f"/api/c/{cmp}/profile-links/{link['id']}/break",
-        {"initiator": "client", "reason": "Asked to"},
-        key(),
-    )
-    assert broken.json()["link"]["state"] == "broken"
-    assert broken.json()["link"]["broken_initiator"] == "client"
-    assert broken.json()["link"]["broken_reason"] == "Asked to"
+    # The person breaks the link himself (customer's decision of 03.12.2026).
+    broken = post(somchai, f"/api/profile-links/{link['id']}/break", {}, key())
+    assert broken.status_code == 200, broken.content
+    stored = links_of(owner, cmp, card_id)[0]
+    assert stored["state"] == "broken" and stored["broken_initiator"] == "client"
+    event = AuditEvent.objects.get(action="profile_link.broken")
+    assert str(event.company_id) == str(ClientCard.objects.get(pk=card_id).company_id)
     assert ClientCard.objects.get(pk=card_id).linked_user_id is None
     # § 6.6.3: the person still sees the link of the history given before.
     assert somchai.get("/api/profile-links").json()["links"][0]["state"] == "broken"
@@ -503,3 +501,58 @@ def test_other_documents_of_the_profile_are_added_to_the_card(owner: Client, cmp
         ("Виза", "V-7", "Посольство"),
     ]
     assert links_of(owner, cmp, card_id)[0]["compare"]["other_documents"]["status"] == "same"
+
+
+def _two_cards_of_one_profile(owner: Client, cmp: str) -> tuple[Client, str, str, str, str]:
+    """A client and a counterparty of the company, both linked with one profile."""
+    somchai, usr = user_client("somchai@example.com")
+    client_id = person(owner, cmp)
+    body = {
+        "kind": "person",
+        "first_name": "Somchai",
+        "last_name": "K",
+        "contacts": [{"kind": "phone", "value": "+66 81 234 5678"}],
+    }
+    made = post(owner, f"/api/c/{cmp}/counterparties", body, key())
+    assert made.status_code == 201, made.content
+    other_id: str = made.json()["counterparty"]["id"]
+    ids = []
+    for card_id, card_type in ((client_id, "client"), (other_id, "counterparty")):
+        link = ask(owner, cmp, card_id, usr, card_type).json()["link"]
+        accepted = post(somchai, f"/api/profile-links/{link['id']}/accept", {"fields": []}, key())
+        assert accepted.status_code == 200, accepted.content
+        ids.append(link["id"])
+    return somchai, client_id, other_id, ids[0], ids[1]
+
+
+def test_the_company_breaks_only_a_mistake_and_for_every_card(owner: Client, cmp: str) -> None:
+    """Customer's decision of 03.12.2026: the company breaks a link only to correct a mistake;
+    the other cards linked with the same profile lose their links with it too."""
+    _somchai, client_id, other_id, first, second = _two_cards_of_one_profile(owner, cmp)
+    done = post(owner, f"/api/c/{cmp}/profile-links/{first}/break", {"reason": "Wrong man"}, key())
+    assert done.status_code == 200, done.content
+    for link_id in (first, second):
+        stored = ProfileLink.objects.get(pk=link_id)
+        assert stored.state == "broken" and stored.broken_initiator == "company"
+        assert stored.access_revoked_at is not None and stored.broken_reason == "Wrong man"
+    assert ClientCard.objects.get(pk=client_id).linked_user_id is None
+    assert Counterparty.objects.get(pk=other_id).linked_user_id is None
+
+
+def test_the_person_breaks_the_link_with_the_company_himself(owner: Client, cmp: str) -> None:
+    """Customer's decision of 03.12.2026: the person breaks the link in his cabinet — all his
+    links with that company; what was shown stays with him, the access is not revoked."""
+    somchai, client_id, other_id, first, second = _two_cards_of_one_profile(owner, cmp)
+    stranger, _usr = user_client("stranger@example.com")
+    assert post(stranger, f"/api/profile-links/{first}/break", {}, key()).status_code == 404
+    done = post(somchai, f"/api/profile-links/{second}/break", {}, key())
+    assert done.status_code == 200, done.content
+    for link_id in (first, second):
+        stored = ProfileLink.objects.get(pk=link_id)
+        assert stored.state == "broken" and stored.broken_initiator == "client"
+        assert stored.access_revoked_at is None
+    assert ClientCard.objects.get(pk=client_id).linked_user_id is None
+    assert Counterparty.objects.get(pk=other_id).linked_user_id is None
+    # The company sees both in its journal.
+    events = AuditEvent.objects.filter(action="profile_link.broken")
+    assert events.count() == 2 and all(e.company_id is not None for e in events)

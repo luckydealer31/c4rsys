@@ -271,11 +271,48 @@ function CompanyHistory() {
     queryFn: async () => (await api<{ links: IncomingLink[] }>("/profile-links")).links,
   });
   const link = (links.data ?? []).find((l) => l.id === linkId && l.state === "accepted");
+  // The person breaks the link with the company himself (customer's decision of 03.12.2026): a
+  // small link, a warning and «Confirm».
+  const queryClient = useQueryClient();
+  const breakLink = useCommand<Record<string, never>, unknown>(`/profile-links/${linkId}/break`);
+  const [breaking, setBreaking] = useState(false);
   return (
     <div className="page">
       <h1>{company?.company.display_name ?? ""}</h1>
       {company?.state === "broken" ? <p className="alert warn">{t("cabinet.broken_hint")}</p> : null}
       {link ? <GiveFreshData base="/profile-links" link={link} /> : null}
+      {company?.state === "accepted" && !breaking ? (
+        <p>
+          <button type="button" className="link small" data-testid="my-break-link" onClick={() => setBreaking(true)}>
+            {t("cabinet.break")}
+          </button>
+        </p>
+      ) : null}
+      {company?.state === "accepted" && breaking ? (
+        <div className="stack" data-testid="my-break-form" style={{ maxWidth: 520 }}>
+          <p className="alert warn small">{t("cabinet.break_hint")}</p>
+          <ErrorMessage error={breakLink.error} />
+          <div className="actions">
+            <button
+              type="button"
+              className="small"
+              disabled={breakLink.pending}
+              onClick={async () => {
+                if ((await breakLink.run({})) !== null) {
+                  setBreaking(false);
+                  await queryClient.invalidateQueries({ queryKey: ["cabinet-companies"] });
+                  await queryClient.invalidateQueries({ queryKey: ["incoming-links"] });
+                }
+              }}
+            >
+              {t("links.break_yes")}
+            </button>
+            <button type="button" className="secondary small" onClick={() => setBreaking(false)}>
+              {t("common.cancel")}
+            </button>
+          </div>
+        </div>
+      ) : null}
       {history.isLoading ? <Loading /> : null}
       <ErrorMessage error={history.error as never} />
       {history.data?.orders.length === 0 ? <p className="muted">{t("cabinet.no_history")}</p> : null}

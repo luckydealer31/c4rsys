@@ -4,7 +4,7 @@ import { EmployeeRoles } from "../clients/PersonRoles";
 import { DiscountLimitCard } from "../orders/Discounts";
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { useApi } from "../../api/queries";
 import type { Employee, JournalEntry, OrgNode, PermissionCatalog, RightSpec, RightsRequest } from "../../api/types";
@@ -203,6 +203,8 @@ export function EmployeePage() {
   const can = useCan();
   const [search, setSearch] = useSearchParams();
   const [editing, setEditing] = useState(false);
+  const navigate = useNavigate();
+  const route = useLocation();
   const employee = useApi<{ employee: Employee }>(
     ["employee", company.public_id, id],
     `/c/${company.public_id}/employees/${id}`,
@@ -217,7 +219,13 @@ export function EmployeePage() {
   const tabText = { main: t("cards.tab_main"), settings: t("cards.tab_settings"), journal: t("employees.journal") };
   return (
     <div className="page">
-      <div className="title-head">
+      <div className="title-head" data-testid="employee-head">
+        {/* Back, as in the cards of the other roles (customer's remark of 03.12.2026). */}
+        <IconButton
+          icon="back"
+          label={t("common.back")}
+          onClick={() => (route.key === "default" ? navigate(companyPath(company, "/clients?tab=employees")) : navigate(-1))}
+        />
         <div className="title-block">
           <h1 style={{ margin: 0 }}>
             {data.user?.photo ? <Avatar file={data.user.photo} name={employeeName(data, t)} size={48} /> : null}{" "}

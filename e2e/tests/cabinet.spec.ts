@@ -88,14 +88,16 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   await page.reload();
   await expect(page.getByTestId("given-data")).toContainText(t("data_requests.title"));
   await expect(page.getByTestId("given-data")).toContainText(t("links.field_email"));
-  // The break is started by a button beside the state of the link; then a reason is chosen.
+  // The company breaks a link only to correct a mistake (customer's decision of 03.12.2026): a
+  // small link beside the state of the link, no choice of a reason.
+  await expect(page.getByTestId("break-link")).toHaveText(t("links.break_error"));
   await page.getByTestId("break-link").click();
-  await expect(page.getByTestId("break-form").getByLabel(t("links.break_reason"))).toBeVisible();
-  // A reason, a comment, then «Confirm»: without the comment the link cannot be broken; the
+  await expect(page.getByTestId("break-form")).toContainText(t("links.break_hint_error"));
+  await expect(page.getByTestId("break-form").getByRole("combobox")).toHaveCount(0);
+  // A comment, then «Confirm»: without the comment the link cannot be broken; the
   // form warns that the link is not brought back by the company alone. «Cancel» leaves it.
   const breaking = page.getByTestId("break-form");
   await expect(breaking.getByRole("button", { name: t("links.break_yes") })).toBeDisabled();
-  await expect(breaking.getByRole("button", { name: t("links.break") })).toHaveCount(0);
   await breaking.getByLabel(t("links.revoke_reason")).fill("Проверка");
   await expect(page.getByTestId("break-confirm")).toContainText(t("links.break_confirm"));
   await expect(breaking.getByRole("button", { name: t("links.break_yes") })).toBeEnabled();
@@ -224,21 +226,23 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   // The company interface is not served on the cabinet domain.
   await client.goto(`${s.base}/rentals`);
   await expect(client.getByRole("heading", { level: 1 })).toHaveText(t("cabinet.companies"));
+  // The person breaks the link himself, in his cabinet (customer's decision of 03.12.2026). A
+  // new request is started above, beside the state; while it waits, the data given through the
+  // earlier link stay in the card (customer's remarks of 26.11.2026).
+  await client.goto("/");
+  await client.getByRole("link", { name: /Тест Аренда/ }).first().click();
+  await client.getByTestId("my-break-link").click();
+  await expect(client.getByTestId("my-break-form")).toContainText(t("cabinet.break_hint"));
+  await client.getByTestId("my-break-form").getByRole("button", { name: t("links.break_yes"), exact: true }).click();
+  await expect(client.getByText(t("cabinet.broken_hint"))).toBeVisible();
   await cabinet.close();
-  // The link is broken with an explanation. A new request is started above, beside the state;
-  // while it waits, the data given through the earlier link stay in the card (customer's
-  // remarks of 26.11.2026).
   await page.goto(`${s.base}/clients/${s.client}?tab=settings&part=access`);
-  await page.getByTestId("break-link").click();
-  await page.getByTestId("break-form").getByLabel(t("links.revoke_reason")).fill("Клиент попросил");
-  await page.getByTestId("break-form").getByRole("button", { name: t("links.break_yes") }).click();
   const linkCard = page.locator("#profile-link");
   await expect(linkCard).toContainText(t("links.state_broken"));
-  await expect(linkCard).toContainText("Клиент попросил");
+  await expect(linkCard).toContainText(t("links.initiator_client"));
   await expect(page.getByTestId("shared-table").first()).toBeVisible();
   await page.getByTestId("start-link").click();
   await linkCard.getByRole("button", { name: t("links.send") }).click();
   await expect(linkCard).toContainText(t("links.state_pending"));
   await expect(page.getByTestId("earlier-link")).toContainText(t("links.earlier_title"));
-  await expect(page.getByTestId("earlier-link")).toContainText("Клиент попросил");
 });

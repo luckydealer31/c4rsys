@@ -80,5 +80,6 @@ urlpatterns = [
     path("profile-links", link_views.my_links),
     path("profile-links/<uuid:link_id>/accept", link_views.my_accept),
     path("profile-links/<uuid:link_id>/decline", link_views.my_decline),
+    path("profile-links/<uuid:link_id>/break", link_views.my_break),
     path("profile-links/<uuid:link_id>/give", merge_views.my_data_give),
 ]

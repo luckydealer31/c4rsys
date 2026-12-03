@@ -436,12 +436,14 @@ label.check { display: inline-flex; gap: 6px; align-items: center; margin-right:
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 20px; align-items: start; }
 /* Many tabs wrap to the next line on a narrow screen instead of scrolling the page sideways. */
 .tabs.left { justify-content: flex-start; flex-wrap: wrap; }
-/* The tabs of a section with the button of their order at the right end. */
+/* The tabs of a section with the button of their order right after the last tab (customer's
+   remark of 03.12.2026); what the page adds stands at the right end. */
 .tabs-bar { display: flex; align-items: flex-end; gap: 4px; margin-bottom: var(--gap);
   border-bottom: 1px solid var(--border); }
-.tabs-bar > .tabs { flex: 1; min-width: 0; margin-bottom: 0; border-bottom: 0; }
-.tabs-bar.centered > .tabs { justify-content: center; }
-.tabs-order { flex: none; margin-bottom: 4px; }
+.tabs-bar > .tabs { flex: 0 1 auto; min-width: 0; margin-bottom: 0; border-bottom: 0; }
+.tabs-bar.centered { justify-content: center; }
+.tabs-order { flex: none; margin: 0 0 4px 4px; }
+.tabs-end { flex: none; margin-left: auto; display: flex; align-items: flex-end; }
 /* The order is being changed: the tabs sway and are dragged; a finger moves a tab, not the page. */
 .tabs.ordering { touch-action: none; user-select: none; -webkit-user-select: none; }
 .tabs.ordering button { cursor: grab; touch-action: none; border-radius: 8px;
