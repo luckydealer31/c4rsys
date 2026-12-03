@@ -390,14 +390,10 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
       {tab === "settings" ? (
         <CardSettings
           section={`${of}_settings`}
-          access={
-            <div style={{ maxWidth: 760 }}>
-              <PersonRoles part="links" cardType={of} id={data.id} />
-            </div>
-          }
         >
           {/* § 18.1.1–18.1.2: documents of the relations with the counterparty. */}
           {investor ? null : <LinkedDocuments objectType="counterparty" objectId={data.id} />}
+          <PersonRoles part="links" cardType={of} id={data.id} />
           <MergeCard cardType={of} card={data} onChanged={refresh} />
           {data.external_id ? (
             <Card title={t("cards.other_title")}>

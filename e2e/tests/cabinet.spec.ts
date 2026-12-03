@@ -90,7 +90,7 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   await expect(page.getByTestId("given-data")).toContainText(t("links.field_email"));
   // The company breaks a link only to correct a mistake (customer's decision of 03.12.2026): a
   // small link beside the state of the link, no choice of a reason.
-  await expect(page.getByTestId("break-link")).toHaveText(t("links.break_error"));
+  await expect(page.getByTestId("break-link").getByRole("button", { name: t("links.break_error") })).toBeVisible();
   await page.getByTestId("break-link").click();
   await expect(page.getByTestId("break-form")).toContainText(t("links.break_hint_error"));
   await expect(page.getByTestId("break-form").getByRole("combobox")).toHaveCount(0);
@@ -240,6 +240,8 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   const linkCard = page.locator("#profile-link");
   await expect(linkCard).toContainText(t("links.state_broken"));
   await expect(linkCard).toContainText(t("links.initiator_client"));
+  // The data of the profile are folded when nothing is left to take.
+  await page.getByTestId("shared-fold").first().evaluate((fold) => ((fold as HTMLDetailsElement).open = true));
   await expect(page.getByTestId("shared-table").first()).toBeVisible();
   await page.getByTestId("start-link").click();
   await linkCard.getByRole("button", { name: t("links.send") }).click();

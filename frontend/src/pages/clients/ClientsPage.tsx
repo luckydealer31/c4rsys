@@ -521,16 +521,12 @@ export function ClientPage() {
       {tab === "settings" ? (
         <CardSettings
           section="client_settings"
-          access={
-            <div style={{ maxWidth: 760 }}>
-              <PersonRoles part="links" cardType="client" id={data.id} />
-            </div>
-          }
         >
           {/* Contracts, acts and other files of the client — not its personal documents. */}
           <LinkedDocuments objectType="client" objectId={data.id} />
           {data.state !== "merged" ? <RestrictionsCard clientId={data.id} onChanged={reload} /> : null}
           <ClientGroupsCard clientId={data.id} />
+          <PersonRoles part="links" cardType="client" id={data.id} />
           <MergeCard cardType="client" card={data} onChanged={reload} />
           {data.external_id ? (
             <Card title={t("cards.other_title")}>

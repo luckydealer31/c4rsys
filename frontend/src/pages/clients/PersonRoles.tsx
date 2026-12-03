@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router";
 
 import { useApi } from "../../api/queries";
 import { useCommand } from "../../api/useCommand";
-import { ErrorMessage, Info, Modal } from "../../components/ui";
+import { Card, ErrorMessage, Info, Modal } from "../../components/ui";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
 import { cardPath, type CardType } from "./cardLists";
 
@@ -118,7 +118,7 @@ export function PersonRoles({
   const notes = part === "notes";
   // Nothing to say and nothing to do: no line.
   if (notes ? !data.hidden && !others.some((r) => r.comment) : !data.may_join) return null;
-  return (
+  const body = (
     <div className="person-roles" data-testid={notes ? "person-notes" : "person-roles"}>
       {notes && data.hidden ? <span className="muted small">{t("persons.hidden", { count: data.hidden })}</span> : null}
       {!notes && data.may_join ? (
@@ -184,6 +184,8 @@ export function PersonRoles({
       ) : null}
     </div>
   );
+  // In «Settings → Other» it is a block among the others (customer's decision of 03.12.2026).
+  return notes ? body : <Card>{body}</Card>;
 }
 
 /** The card of an employee: the switch of the roles of the same person — his cards as a client,

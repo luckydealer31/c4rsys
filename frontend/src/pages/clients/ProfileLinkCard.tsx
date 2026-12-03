@@ -1,6 +1,6 @@
 import type { CardType } from "./cardLists";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 
@@ -10,7 +10,7 @@ import type { ClientContact, ProfileLink, SharedCompare } from "../../api/types"
 /** A contact of the card and how it can carry a request (decision of 25.11.2026). */
 type ReachContact = ClientContact & { reach: "profile" | "email" | "none" };
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field } from "../../components/ui";
+import { Card, ErrorMessage, Field, IconButton, Info } from "../../components/ui";
 import { deviceTimeZone, formatMoment } from "../../time";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { GivenDataPanel } from "./DataRequests";
@@ -157,6 +157,7 @@ export function ProfileLinkCard({
     (body) => `${base}/${body.link_id}/apply`,
   );
   const [target, setTarget] = useState("");
+  const [fold, setFold] = useState<boolean | null>(null);
   // A person is asked by a contact of the card confirmed in a profile — the request comes into the
   // system; without one, by a letter to an email; or by the ID of the profile (customer's
   // decisions of 25.11.2026). A company by its CMP ID.
@@ -258,8 +259,13 @@ export function ProfileLinkCard({
 
   return (
     <div id="profile-link" ref={anchor}>
-    <Card title={t("links.title")}>
-      {!last || !open ? <p className="muted">{t("links.not_linked")}</p> : null}
+    <Card>
+      {/* Short (customer's remark of 03.12.2026): the title, the explanation under «i», and
+          what is done. */}
+      <div className="block-head">
+        <h2>{t("links.title")}</h2>
+        {!last || !open ? <Info text={t("links.not_linked")} /> : null}
+      </div>
       {!last ? (
         <>
           {startButton ? <div className="actions">{startButton}</div> : null}
@@ -270,17 +276,23 @@ export function ProfileLinkCard({
         <div className="stack">
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <span>
-              <span className={`badge ${state === "accepted" ? "ok" : state === "pending" ? "warn" : ""}`}>
-                {t(`links.state_${state}`)}
-              </span>{" "}
+              {/* A confirmed link needs no mark: who it is with says it (customer's remark of
+                  03.12.2026). */}
+              {state === "accepted" ? null : (
+                <>
+                  <span className={`badge ${state === "pending" ? "warn" : ""}`}>{t(`links.state_${state}`)}</span>{" "}
+                </>
+              )}
               {shown?.linked_profile
-                ? `${shown.linked_profile.name} (${shown.linked_profile.public_id})`
+                ? shown.linked_profile.name
+                  ? `${shown.linked_profile.name} (${shown.linked_profile.public_id})`
+                  : shown.linked_profile.public_id
                 : last.target}
             </span>
             {state === "accepted" && editable && !breaking && can(`${cardType}.split`) ? (
-              <button type="button" className="link small" data-testid="break-link" onClick={() => setBreaking(true)}>
-                {t("links.break_error")}
-              </button>
+              <span data-testid="break-link" style={{ display: "inline-flex" }}>
+                <IconButton icon="unlink" label={t("links.break_error")} onClick={() => setBreaking(true)} />
+              </span>
             ) : null}
             {startButton}
           </div>
@@ -338,17 +350,17 @@ export function ProfileLinkCard({
           ) : null}
           {shown && Object.keys(shown.shared).length ? (
             <>
-              <h3>{t("links.shared_title")}</h3>
-              <p className="muted small">{t("links.shared_hint")}</p>
-              <SharedTable
-                data={shown.shared}
-                compare={shown.compare}
-                applicable={editable ? applicable : []}
-                pending={apply.pending}
-                onApply={async (field) => {
-                  if ((await apply.run({ link_id: shown.id, field, expected_version: version })) !== null) await refresh();
-                }}
-              />
+              <SharedFold title={t("links.shared_title")} hint={t("links.shared_hint")} compare={shown.compare} applicable={editable ? applicable : []} state={[fold, setFold]}>
+                <SharedTable
+                  data={shown.shared}
+                  compare={shown.compare}
+                  applicable={editable ? applicable : []}
+                  pending={apply.pending}
+                  onApply={async (field) => {
+                    if ((await apply.run({ link_id: shown.id, field, expected_version: version })) !== null) await refresh();
+                  }}
+                />
+              </SharedFold>
             </>
           ) : null}
           {earlier ? (
@@ -388,6 +400,44 @@ export function ProfileLinkCard({
       <ErrorMessage error={send.error ?? cancel.error ?? breakLink.error ?? apply.error} />
     </Card>
     </div>
+  );
+}
+
+/** The data of the profile are folded (customer's remark of 03.12.2026): they are information
+ * about the link, not something to look at each time. They stand open while there is a value
+ * that can still be taken into the card. */
+function SharedFold({
+  title,
+  hint,
+  compare,
+  applicable,
+  state,
+  children,
+}: {
+  title: string;
+  hint: string;
+  compare: Record<string, SharedCompare>;
+  applicable: string[];
+  state: [boolean | null, (open: boolean) => void];
+  children: ReactNode;
+}) {
+  const fresh = Object.entries(compare).some(
+    ([field, found]) => applicable.includes(field) && found.status !== "same" && found.status !== "absent",
+  );
+  // Once open it stays open: taking the last value does not shut the table (the block is
+  // drawn anew when the card changes, so the choice is kept by the card of the link).
+  const open = state[0] ?? fresh;
+  const setOpen = state[1];
+  useEffect(() => {
+    if (state[0] === null && fresh) setOpen(true);
+  }, [state, fresh, setOpen]);
+  return (
+    <details className="fold" data-testid="shared-fold" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        {title} <Info text={hint} />
+      </summary>
+      {children}
+    </details>
   );
 }
 

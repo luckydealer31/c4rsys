@@ -870,6 +870,8 @@ a.tag-chip:hover { border-color: var(--tag); }
 .block-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px; }
 .block-head h2 { margin: 0; }
 .block-edit { margin-left: auto; display: inline-flex; }
+/* A part of a block that is opened when it is needed. */
+.fold > summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
 .title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .title-line h1 { margin: 0; }
 .title-tags { margin-left: auto; }

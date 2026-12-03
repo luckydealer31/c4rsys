@@ -6990,7 +6990,7 @@
     "archived": "archived",
     "hidden_one": "and {{count}} more role you have no access to",
     "hidden_other": "and {{count}} more roles you have no access to",
-    "join": "Link",
+    "join": "Link with a card in another list",
     "same_title": "Already in the other lists",
     "same_add": "Make also: {{role}}",
     "same_hint": "Is it the same person or company? Then no second card is needed: the existing one gets one more role and the data stay common.",

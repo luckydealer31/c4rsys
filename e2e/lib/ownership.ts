@@ -175,9 +175,9 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await expect(role("client")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("person-head").getByRole("heading", { level: 1 })).toBeVisible();
   await page.getByRole("tab", { name: t("cards.tab_settings"), exact: true }).click();
-  await page.getByRole("tab", { name: t("cards.settings_access"), exact: true }).click();
   // A role is not added from the card (customer's decision of 03.12.2026): no such buttons.
   await expect(page.getByTestId("person-roles").getByRole("button", { name: /^\+ / })).toHaveCount(0);
+  await expect(page.getByTestId("person-roles")).toBeVisible();
   // A tab every role has is kept when the role is changed; the card of the client opens in place.
   await role("client").click();
   await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}\?tab=settings$/);
