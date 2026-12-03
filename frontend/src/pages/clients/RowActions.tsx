@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useCommand } from "../../api/useCommand";
+import { MotionIcon } from "../../components/motion/MotionIcon";
 import { useDismiss } from "../../components/useDismiss";
 import { ErrorMessage, Field, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
@@ -51,7 +52,7 @@ export function RowActions({
         aria-haspopup="true"
         onClick={() => setOpen(!open)}
       >
-        ⋯
+        <MotionIcon name="more" size={16} />
       </button>
       {open ? (
         <div className="popup row-menu-pop" role="menu">

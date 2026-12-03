@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import swap from "./arrow-left-right-push.svg?raw";
 import bell from "./bell-ring.svg?raw";
 import check from "./check-write.svg?raw";
+import more from "./more-horizontal-wave.svg?raw";
 import box from "./package-open.svg?raw";
 import settings from "./settings-ratchet.svg?raw";
 import wallet from "./wallet-fill.svg?raw";
@@ -14,7 +15,7 @@ import wrench from "./wrench-turn.svg?raw";
  * decision of 11.11.2026). People who ask for reduced motion get the still drawing.
  * `autoplay` — it also plays once by itself when it appears: a drawing that replaces another one
  * under the pointer, or on a screen that has no pointer to come. */
-const DRAWINGS = { wallet, settings, bell, box, wrench, swap, check } as const;
+const DRAWINGS = { wallet, settings, bell, box, wrench, swap, check, more } as const;
 // The part of the loop worth showing once, in seconds — as the source of the icon advises.
 const PLAY = {
   wallet: [0.18, 2.5],
@@ -24,6 +25,7 @@ const PLAY = {
   wrench: [0.25, 3.1],
   swap: [0.25, 1.3],
   check: [0.25, 1.3],
+  more: [0.25, 1.85],
 } as const;
 
 export type MotionName = keyof typeof DRAWINGS;

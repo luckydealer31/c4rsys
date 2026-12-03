@@ -33,3 +33,9 @@ https://gentleface.com/motion/check-write.svg (pages: https://gentleface.com/ico
 and https://gentleface.com/icons/check). The customer chose them for the button of the order of
 the tabs and for its state «Done» (decision of 17.11.2026). The part worth playing once is
 0.25–1.3 s for both, as the pages of the icons say.
+
+`more-horizontal-wave.svg` is the animated «more horizontal» icon of Gentleface, downloaded
+unchanged from https://gentleface.com/motion/more-horizontal-wave.svg (page:
+https://gentleface.com/icons/more-horizontal). The customer chose it for the button of the
+actions of a row in the lists (decision of 03.12.2026). The part worth playing once is
+0.25–1.85 s, as the page of the icon says.

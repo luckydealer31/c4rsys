@@ -887,7 +887,7 @@ a.tag-chip:hover { border-color: var(--tag); }
 /* The actions of a row of a list of contacts: a small menu at its right end. */
 .row-menu-cell { width: 44px; text-align: right; }
 .row-menu { position: relative; display: inline-block; }
-.row-menu-button { padding: 0 8px; background: transparent; border: 0; color: var(--muted); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.row-menu-button { display: inline-flex; align-items: center; padding: 4px 8px; background: transparent; border: 0; color: var(--muted); line-height: 1; cursor: pointer; }
 .row-menu-button:hover { color: var(--accent); }
 .row-menu-pop { right: 0; top: calc(100% + 4px); width: 220px; text-align: left; }
 /* A contact that opens the chat or the mail. */
