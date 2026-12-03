@@ -754,12 +754,14 @@ test("base example from registration to closing survives a restart", async ({ pa
   const rented = page.getByRole("row").filter({ hasText: t("cards.kind_rental") });
   await expect(rented).toHaveCount(1);
   await expect(rented).toContainText("Toyota Yaris");
-  await page.getByRole("tab", { name: t("cards.tab_settings") }).click();
+  // The link stands with the data, in the window the pencil opens (customer's decision of
+  // 03.12.2026).
+  await page.goto(`${page.url().split("?")[0]}?tab=main#profile-link`);
   // The link is asked from the card: by a contact confirmed in a profile, by a letter to an email,
   // or by an ID (customer's decisions of 25.11.2026). No contact of this card is confirmed and it
   // has no email, so only the ID is left.
-  const linking = card(page, t("links.title"));
-  await linking.getByRole("button", { name: t("links.start") }).click();
+  const linking = page.locator("#profile-link");
+  await page.getByTestId("start-link").click();
   await expect(linking).toContainText(t("links.none_confirmed_no_email"));
   // The phone and the Telegram nickname are offered, but cannot be chosen.
   const disabled = linking.locator("option[disabled]");

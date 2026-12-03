@@ -873,9 +873,27 @@ a.tag-chip:hover { border-color: var(--tag); }
 .copy-id { display: block; padding: 0; background: transparent; border: 0; color: var(--muted); font-size: 0.8rem; cursor: pointer; text-align: left; }
 .role-switch { flex: none; margin: 0 4px 4px 0; }
 .role-switch button { padding: 4px 12px; font-size: 0.85rem; }
-.tag-filter { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.tag-filter select { width: auto; }
-.tag-filter-chosen { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; min-height: 0; background: transparent; border: 0; color: var(--muted); cursor: pointer; }
+/* The heading of the column of tags opens the filter of the list by them. */
+.tags-head { position: relative; display: inline-block; }
+.tags-head-button { display: inline-flex; align-items: center; gap: 6px; padding: 0; background: transparent; border: 0;
+  color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.tags-head-button.chosen { color: var(--accent); }
+.tags-head-count { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: #fff;
+  font-size: 0.75rem; line-height: 18px; text-align: center; }
+.tags-head-pop { left: 0; top: calc(100% + 6px); width: 240px; gap: 6px; max-height: 320px; overflow: auto;
+  font-weight: 400; }
+.tags-head-option { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.tags-head-option input { width: auto; }
+/* The actions of a row of a list of contacts: a small menu at its right end. */
+.row-menu-cell { width: 44px; text-align: right; }
+.row-menu { position: relative; display: inline-block; }
+.row-menu-button { padding: 0 8px; background: transparent; border: 0; color: var(--muted); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.row-menu-button:hover { color: var(--accent); }
+.row-menu-pop { right: 0; top: calc(100% + 4px); width: 220px; text-align: left; }
+/* A contact that opens the chat or the mail. */
+.contact-link { color: inherit; text-decoration: underline dotted; }
+.contact-link:hover { color: var(--accent); text-decoration: underline; }
+.contact-copy { padding: 0; color: inherit; background: transparent; border: 0; font: inherit; cursor: pointer; text-align: left; }
 .row-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
 .row-tags .tag-chip { font-size: 0.75rem; padding: 0 8px; }
 .card-head .tags-line { margin-bottom: 0; }

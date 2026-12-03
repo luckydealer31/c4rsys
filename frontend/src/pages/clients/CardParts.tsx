@@ -4,8 +4,11 @@
  * changed by a stray key — the data are edited in a window opened by the pencil, with the
  * captions inside the fields. The documents of a person (the driving licence first: the system is
  * about vehicles) and the requisites of a company stand in a card of their own. */
-import { apiList, type CardType } from "./cardLists";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { ContactLink } from "./ContactLink";
+import { apiList, cardPath, type CardType } from "./cardLists";
+import { useRoles } from "./PersonRoles";
+import { ProfileLinkCard } from "./ProfileLinkCard";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
@@ -116,11 +119,37 @@ function draftOf(card: AnyCard): MainDraft {
 }
 
 
+const ROLES: CardType[] = ["client", "investor", "counterparty"];
+
+/** The profile the person or company is linked with (customer's decision of 03.12.2026: the data
+ * are one for every role, and so is the link). The link is kept by the card of a role: the one
+ * of this card first, else the one of another role of the same being. `via` — the role whose
+ * card keeps it, when it is not this one. */
+function useLinkedProfile(cardType: CardType, cardId: string) {
+  const company = useCompany();
+  const roles = useRoles(cardType, cardId).data?.roles ?? [];
+  const idOf = (role: CardType) => (role === cardType ? cardId : (roles.find((r) => r.role === role)?.id ?? ""));
+  const url = (role: CardType) => `/c/${company.public_id}/profile-links?card_type=${role}&card_id=${idOf(role)}`;
+  // The key is shared with ProfileLinkCard. One query for a role: the hooks stand in one order.
+  const key = (role: CardType) => ["profile-links", company.public_id, role, idOf(role)];
+  const client = useApi<{ links: ProfileLink[] }>(key("client"), url("client"), Boolean(idOf("client")));
+  const investor = useApi<{ links: ProfileLink[] }>(key("investor"), url("investor"), Boolean(idOf("investor")));
+  const counterparty = useApi<{ links: ProfileLink[] }>(key("counterparty"), url("counterparty"), Boolean(idOf("counterparty")));
+  const found = { client, investor, counterparty };
+  const accepted = (role: CardType) => {
+    const last = found[role].data?.links[0];
+    return last?.state === "accepted" ? last.linked_profile : null;
+  };
+  const own = accepted(cardType);
+  if (own) return { profile: own, via: null as CardType | null, viaId: "" };
+  const other = ROLES.find((role) => role !== cardType && accepted(role));
+  return other ? { profile: accepted(other), via: other, viaId: idOf(other) } : { profile: null, via: null, viaId: "" };
+}
+
 /**
  * The head of the page of a person or a company (customer's decisions of 02.12.2026): the name
- * stands above the tabs and does not move when a tab is changed; under it, small and without a
- * caption, the ID of the linked profile — a click copies it; at the right — the tags, as in the
- * card of a vehicle.
+ * stands above the tabs and does not move when a tab is changed; at the right — the tags, as in
+ * the card of a vehicle. The ID of the linked profile stands in the data (decision of 03.12.2026).
  */
 export function PersonHead({
   cardType,
@@ -135,22 +164,14 @@ export function PersonHead({
   back?: ReactNode;
   tags?: ReactNode;
 }) {
-  const company = useCompany();
-  // The key is shared with ProfileLinkCard.
-  const links = useApi<{ links: ProfileLink[] }>(
-    ["profile-links", company.public_id, cardType, card.id],
-    `/c/${company.public_id}/profile-links?card_type=${cardType}&card_id=${card.id}`,
-  );
-  const linked = links.data?.links[0]?.state === "accepted" ? links.data.links[0].linked_profile : null;
   return (
-    <div className="title-head" data-testid="person-head">
+    <div className="title-head" data-testid="person-head" data-card={cardType}>
       {back}
       <div className="title-block">
         <div className="title-line">
           <h1>{fullName(card)}</h1>
           {badges}
         </div>
-        {linked ? <CopyId id={linked.public_id} /> : null}
       </div>
       {tags ? <div className="title-tags">{tags}</div> : null}
     </div>
@@ -173,10 +194,21 @@ export function MainCard({
   const editable = useEditable(cardType, card);
   const [editing, setEditing] = useState(false);
   const person = card.kind === "person";
+  const company = useCompany();
+  const linked = useLinkedProfile(cardType, card.id);
+  // A notification of an answer to the request of the link leads here: the window is open.
+  useEffect(() => {
+    if (window.location.hash === "#profile-link") setEditing(true);
+  }, []);
   const rows: Row[] = [
+    // The linked profile first (customer's decision of 03.12.2026): the ID is here while the
+    // link is confirmed; a press copies it.
+    linked.profile
+      ? [t(person ? "cards.field_profile_id" : "cards.field_company_id"), <CopyId key="id" id={linked.profile.public_id} />]
+      : ["", ""],
     person && card.birth_date ? [t("clients.birth_date"), card.birth_date] : ["", ""],
     // Every contact under its own kind: a phone, a messenger, an email (25.11.2026).
-    ...card.contacts.map((c): Row => [contactLabel(t, c), c.value]),
+    ...card.contacts.map((c): Row => [contactLabel(t, c), <ContactLink key={c.value} contact={c} />]),
     person ? [t("cards.field_registration_address"), card.registration_address] : ["", ""],
     person ? [t("cards.field_residence_address"), card.residence_address] : ["", ""],
     // The single address of the old form: shown while it is filled (for example from an import).
@@ -197,7 +229,21 @@ export function MainCard({
       </Card>
       {editing ? (
         <Modal wide title={fullName(card)} onClose={() => setEditing(false)}>
+          {/* The link with the profile is of the data (customer's decision of 03.12.2026): it
+              is asked, seen and — to correct a mistake — broken here, in the window of the
+              pencil, once for every role. */}
+          {linked.via ? (
+            <p className="muted small" data-testid="link-via-role">
+              {t("links.via_role", { role: t(`persons.role_${linked.via}`) })}{" "}
+              <Link to={`${companyPath(company, cardPath(linked.via, linked.viaId))}?tab=main#profile-link`}>
+                {t("links.via_role_open")}
+              </Link>
+            </p>
+          ) : (
+            <ProfileLinkCard cardType={cardType} cardId={card.id} cardKind={card.kind} version={card.version} onChanged={onSaved} />
+          )}
           <MainForm
+            key={card.version}
             cardType={cardType}
             card={card}
             onDone={async (saved) => {

@@ -75,17 +75,20 @@ test("tags of the company and personal tags are put on records and find them tog
   await page.goto(`${s.base}/clients`);
   await expect(page.locator("table tbody tr")).toHaveCount(2);
   await expect(page.locator("table tbody tr .row-tags .tag-chip")).toHaveText(["VIP"]);
-  await page.getByTestId("tag-filter").getByRole("combobox").selectOption({ label: "VIP" });
+  // The tags are a column; its heading opens the filter (customer's remark of 03.12.2026).
+  await page.getByTestId("tag-filter").getByRole("button", { name: new RegExp(t("tags.title")) }).click();
+  await page.getByTestId("tag-filter").getByLabel("VIP").check();
   await expect(page.locator("table tbody tr")).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Plain Client" })).toHaveCount(0);
-  await page.getByTestId("tag-filter").getByRole("button", { name: new RegExp(t("tags.filter_remove")) }).click();
+  await page.getByTestId("tag-filter").getByRole("button", { name: t("tags.filter_reset"), exact: true }).click();
   await expect(page.locator("table tbody tr")).toHaveCount(2);
   await page.goto(`${s.base}/clients/investors/${investor}`);
   await choose(page, ["VIP"]);
   await expect(page.locator(".tags-line .tag-chip")).toHaveText(["VIP"]);
   await page.goto(`${s.base}/clients?tab=investors`);
   await expect(page.locator("table tbody tr")).toHaveCount(2);
-  await page.getByTestId("tag-filter").getByRole("combobox").selectOption({ label: "VIP" });
+  await page.getByTestId("tag-filter").getByRole("button", { name: new RegExp(t("tags.title")) }).click();
+  await page.getByTestId("tag-filter").getByLabel("VIP").check();
   await expect(page.locator("table tbody tr")).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Tagged Capital" })).toBeVisible();
   // The category of a counterparty is not a field any more.
@@ -158,4 +161,31 @@ test("tags of the company and personal tags are put on records and find them tog
   await rows.filter({ hasText: "Gold" }).getByRole("button", { name: t("tags.restore"), exact: true }).click();
   await page.goto(`${s.base}/vehicles/${s.vehicle}`);
   await expect(page.locator(".tags-line .tag-chip")).toHaveText(["Gold", "Проверить"]);
+
+  // A role is added where a card is made (customer's decision of 03.12.2026): the form of a new
+  // counterparty finds the same company among the clients, and it gets the role — no second card.
+  await page.goto(`${s.base}/clients/counterparties/new`);
+  await page.getByRole("button", { name: t("wizard.next"), exact: true }).click();
+  await page.getByRole("textbox").first().fill("Plain Client");
+  await page.getByRole("button", { name: t("wizard.next"), exact: true }).click();
+  await page.getByTestId("contacts-editor").locator("select").first().selectOption("phone");
+  await page.getByTestId("contacts-editor").getByLabel(t("clients.contact_value_phone")).fill("+66 80 111 2222");
+  const same = page.getByTestId("same-being").getByRole("listitem").filter({ hasText: "Plain Client" });
+  await same.getByRole("button").click();
+  await expect(page).toHaveURL(/\/clients\/counterparties\/[0-9a-f-]{36}$/);
+  await expect(page.getByTestId("role-switch")).toBeVisible();
+  // The pencil opens the data with the link with the profile above them.
+  await page.getByRole("button", { name: t("common.edit"), exact: true }).first().click();
+  await expect(page.getByRole("dialog").locator("#profile-link")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A role is taken away in its own list: the card goes to the archive from its row; the card
+  // of the client stays.
+  await page.goto(`${s.base}/clients?tab=counterparties`);
+  const line = page.locator("table tbody tr").filter({ hasText: "Plain Client" });
+  await line.getByTestId("row-actions").getByRole("button").click();
+  await line.getByRole("menuitem", { name: t("cards.archive"), exact: true }).click();
+  await expect(line).toHaveCount(0);
+  await page.goto(`${s.base}/clients`);
+  await expect(page.getByRole("link", { name: "Plain Client" })).toBeVisible();
 });

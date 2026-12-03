@@ -1,10 +1,10 @@
 import { apiList, cardPath as pathOfCard, listPath, type CardType } from "./cardLists";
-import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 
-import { ApiError, uploadPages } from "../../api/client";
+import { api, ApiError, uploadPages } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { Client, Counterparty } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
@@ -31,6 +31,60 @@ type Form = {
  * fields of the card the creation takes (customer's decision of 28.11.2026). */
 type Reading = { kind: "person" | "company"; document_kind: string; card: Record<string, unknown> };
 const NAMES = ["last_name", "first_name", "middle_name", "birth_date", "company_name"];
+
+const ROLES: CardType[] = ["client", "investor", "counterparty"];
+type Found = { role: CardType; id: string; name: string; kind: string; matched: string[] };
+
+/** The same person or company in the lists of the other roles (customer's decision of
+ * 03.12.2026): a role is added where a card is made — the form finds whom the entered data
+ * match, and the found one gets the role instead of a second card. The rule of the match is the
+ * one of § 6.1.11; a list the employee does not see is not searched. */
+function useSameBeing(form: Form, cardType: CardType) {
+  const company = useCompany();
+  const draft = JSON.stringify({
+    first_name: form.first_name.trim(),
+    last_name: form.last_name.trim(),
+    company_name: form.company_name.trim(),
+    ...(form.kind === "person" && form.birth_date ? { birth_date: form.birth_date } : {}),
+    ...phoneAndEmail(form.contacts),
+  });
+  const [debounced, setDebounced] = useState(draft);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(draft), 400);
+    return () => window.clearTimeout(timer);
+  }, [draft]);
+  const body = JSON.parse(debounced) as Record<string, string>;
+  const filled = Boolean(
+    (body.first_name && body.last_name) || body.company_name || (body.phone ?? "").length >= 5 || (body.email ?? "").includes("@"),
+  );
+  return useQuery({
+    queryKey: ["same-being", company.public_id, cardType, form.kind, debounced],
+    enabled: filled,
+    retry: false,
+    queryFn: async () => {
+      const sent = Object.fromEntries(Object.entries(body).filter(([, value]) => value));
+      const found: Found[] = [];
+      for (const role of ROLES.filter((r) => r !== cardType)) {
+        try {
+          const got = await api<{ matches: { client?: Client; counterparty?: Counterparty; matched: string[] }[] }>(
+            `/c/${company.public_id}/${apiList(role)}/matches`,
+            { method: "POST", body: sent },
+          );
+          for (const match of got.matches) {
+            const card = match.client ?? match.counterparty;
+            if (card && card.kind === form.kind && card.state === "active") {
+              const name = match.client ? clientName(match.client) : (match.counterparty?.name ?? "");
+              found.push({ role, id: card.id, name, kind: card.kind, matched: match.matched });
+            }
+          }
+        } catch {
+          // The list of this role is not open to the employee.
+        }
+      }
+      return found;
+    },
+  });
+}
 
 export function NewClientPage() {
   return <NewCardWizard cardType="client" />;
@@ -127,6 +181,11 @@ function NewCardWizard({ cardType }: { cardType: CardType }) {
   }
   // Possible existing clients for the entered data (§ 6.1.11); the manager compares and decides.
   const matches = useMatches({ ...form, ...phoneAndEmail(form.contacts) }, cardType === "client");
+  // The same one in the other lists: he gets the role instead of a second card.
+  const same = useSameBeing(form, cardType);
+  const addRole = useCommand<Record<string, unknown>, { role: CardType; id: string }>(
+    `/c/${company.public_id}/persons/add-role`,
+  );
 
   const steps: Step[] = [
     // No step of an ID: the card is made of the data; the link with a profile is asked from the
@@ -264,7 +323,38 @@ function NewCardWizard({ cardType }: { cardType: CardType }) {
             </ul>
           </div>
         ) : null}
-        <ErrorMessage error={create.error} />
+        {!isMini() && (same.data ?? []).length > 0 ? (
+          <div className="alert" data-testid="same-being">
+            <strong>{t("persons.same_title")}</strong>
+            <ul>
+              {(same.data ?? []).map((found) => (
+                <li key={`${found.role}:${found.id}`}>
+                  {t(`persons.role_${found.role}`)}:{" "}
+                  <Link to={companyPath(company, pathOfCard(found.role, found.id))}>{found.name}</Link>{" "}
+                  <span className="small">({found.matched.map((m) => t(`clients.matched_${m}`)).join(", ")})</span>{" "}
+                  <button
+                    type="button"
+                    className="secondary small-button"
+                    style={{ marginLeft: 8 }}
+                    disabled={addRole.pending}
+                    onClick={async () => {
+                      const made = await addRole.run({ card_type: found.role, card_id: found.id, role: cardType });
+                      if (made !== null) {
+                        await queryClient.invalidateQueries({ queryKey: [path, company.public_id] });
+                        await queryClient.invalidateQueries({ queryKey: ["person-roles", company.public_id] });
+                        navigate(companyPath(company, pathOfCard(made.role, made.id)));
+                      }
+                    }}
+                  >
+                    {t("persons.same_add", { role: t(`persons.role_${cardType}`) })}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="small muted">{t("persons.same_hint")}</p>
+          </div>
+        ) : null}
+        <ErrorMessage error={create.error ?? addRole.error} />
       </div>
     );
   }

@@ -168,8 +168,7 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await endNow.click();
   await expect(page.getByTestId("investor-vehicle-ended")).toContainText("Client Forza");
   // The being has two roles: a switch at the right of the tabs changes the role, the tabs are
-  // those of the chosen one; a role that is missing is added by a button in the settings of
-  // the role (customer's decisions of 02.12.2026). The name stands above the tabs.
+  // those of the chosen one (customer's decisions of 02.12.2026). The name stands above the tabs.
   const roles = page.getByTestId("role-switch");
   const role = (name: string) => roles.getByRole("button", { name: t(`persons.role_${name}`), exact: true });
   await expect(role("investor")).toHaveAttribute("aria-pressed", "true");
@@ -177,9 +176,8 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await expect(page.getByTestId("person-head").getByRole("heading", { level: 1 })).toBeVisible();
   await page.getByRole("tab", { name: t("cards.tab_settings"), exact: true }).click();
   await page.getByRole("tab", { name: t("cards.settings_access"), exact: true }).click();
-  const person = page.getByTestId("person-roles");
-  await expect(person.getByRole("button", { name: `+ ${t("persons.role_counterparty")}`, exact: true })).toBeVisible();
-  await expect(person.getByRole("button", { name: `+ ${t("persons.role_client")}`, exact: true })).toHaveCount(0);
+  // A role is not added from the card (customer's decision of 03.12.2026): no such buttons.
+  await expect(page.getByTestId("person-roles").getByRole("button", { name: /^\+ / })).toHaveCount(0);
   // A tab every role has is kept when the role is changed; the card of the client opens in place.
   await role("client").click();
   await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}\?tab=settings$/);

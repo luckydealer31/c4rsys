@@ -25,7 +25,7 @@ type Roles = {
 const FIRST = "main";
 const ORDER: CardType[] = ["client", "investor", "counterparty"];
 
-function useRoles(cardType: CardType, id: string) {
+export function useRoles(cardType: CardType, id: string) {
   const company = useCompany();
   return useApi<Roles>(
     ["person-roles", company.public_id, cardType, id],
@@ -101,10 +101,8 @@ export function PersonRoles({
 }) {
   const { t } = useTranslation();
   const company = useCompany();
-  const navigate = useNavigate();
   const client = useQueryClient();
   const found = useRoles(cardType, id);
-  const add = useCommand<Record<string, unknown>, { role: CardType; id: string }>(`/c/${company.public_id}/persons/add-role`);
   const join = useCommand<Record<string, unknown>, Roles>(`/c/${company.public_id}/persons/join`);
   const leave = useCommand<Record<string, unknown>, Roles>(`/c/${company.public_id}/persons/leave`);
   const [joining, setJoining] = useState(false);
@@ -119,34 +117,16 @@ export function PersonRoles({
   const several = data.roles.length + data.hidden > 1;
   const notes = part === "notes";
   // Nothing to say and nothing to do: no line.
-  if (notes ? !data.hidden && !others.some((r) => r.comment) : !data.can_add.length && !data.may_join) return null;
+  if (notes ? !data.hidden && !others.some((r) => r.comment) : !data.may_join) return null;
   return (
     <div className="person-roles" data-testid={notes ? "person-notes" : "person-roles"}>
       {notes && data.hidden ? <span className="muted small">{t("persons.hidden", { count: data.hidden })}</span> : null}
-      {(notes ? [] : data.can_add).map((role) => (
-        <button
-          key={role}
-          type="button"
-          className="secondary small-button"
-          disabled={add.pending}
-          onClick={async () => {
-            const made = await add.run({ ...here, role });
-            if (made !== null) {
-              await refresh();
-              navigate(companyPath(company, cardPath(made.role, made.id)));
-            }
-          }}
-        >
-          + {t(`persons.role_${role}`)}
-        </button>
-      ))}
       {!notes && data.may_join ? (
         <button type="button" className="secondary small-button" onClick={() => setJoining(true)}>
           {t("persons.join")}
         </button>
       ) : null}
       {notes ? null : <Info text={t("persons.hint")} />}
-      <ErrorMessage error={add.error} />
       {others
         .filter((r) => notes && r.comment)
         .map((r) => (

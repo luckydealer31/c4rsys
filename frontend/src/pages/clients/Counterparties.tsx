@@ -2,7 +2,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { ProfileLinkCard } from "./ProfileLinkCard";
 import { CardSettings } from "./CardSettings";
 import { apiList, cardPath, listPath, type PartyList } from "./cardLists";
 
@@ -12,7 +11,9 @@ import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
-import { RowTags, TagFilter, TagsLine, useTagsOf } from "../tags/Tags";
+import { RowTags, TagsHead, TagsLine, useTagsOf } from "../tags/Tags";
+import { ContactsCell } from "./ContactLink";
+import { RowActions } from "./RowActions";
 import { CardBadges } from "./ClientsPage";
 import { PersonRoles, RoleSwitch } from "./PersonRoles";
 import { ContactsEditor, contactsOf, type ContactRow } from "./ContactsEditor";
@@ -81,7 +82,6 @@ export function CounterpartiesList({ list: of = "counterparty" }: { list?: Party
               aria-label={t("counterparties.search")}
               data-testid={`${api}-search`}
             />
-            <TagFilter kind={kind} chosen={tags} onChange={setTags} />
             <label>
               <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
               {t("counterparties.show_archived")}
@@ -90,15 +90,33 @@ export function CounterpartiesList({ list: of = "counterparty" }: { list?: Party
           {list.isLoading ? <Loading /> : null}
           {list.data?.counterparties.length === 0 ? <p className="muted">{t(`${api}.none`)}</p> : null}
           <table>
+            <thead>
+              <tr>
+                <th>{t("cards.column_name")}</th>
+                <th>{t("cards.column_kind")}</th>
+                <th>{t("cards.column_contacts")}</th>
+                <th>
+                  <TagsHead kind={kind} chosen={tags} onChange={setTags} />
+                </th>
+                <th aria-label={t("cards.row_actions")} />
+              </tr>
+            </thead>
             <tbody>
               {(list.data?.counterparties ?? []).map((card) => (
                 <tr key={card.id}>
                   <td>
-                    <Link to={companyPath(company, cardPath(of, card.id))}>{card.name}</Link>{" "}
-                    <RowTags tags={tagsOf(card.id)} />
+                    <Link to={companyPath(company, cardPath(of, card.id))}>{card.name}</Link>
                   </td>
                   <td>{t(`clients.kind_${card.kind}`)}</td>
-                  <td className="small muted">{card.contacts.map((c) => c.value).join(", ")}</td>
+                  <td className="small muted">
+                    <ContactsCell contacts={card.contacts} />
+                  </td>
+                  <td>
+                    <RowTags tags={tagsOf(card.id)} />
+                  </td>
+                  <td className="row-menu-cell">
+                    <RowActions cardType={of} card={card} onChanged={async () => void (await list.refetch())} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -374,7 +392,6 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
           section={`${of}_settings`}
           access={
             <div style={{ maxWidth: 760 }}>
-              <ProfileLinkCard cardType={of} cardId={data.id} cardKind={data.kind} version={data.version} onChanged={refresh} />
               <PersonRoles part="links" cardType={of} id={data.id} />
             </div>
           }

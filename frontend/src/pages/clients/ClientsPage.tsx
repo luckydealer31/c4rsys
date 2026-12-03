@@ -5,7 +5,6 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 
 import { api } from "../../api/client";
 import { useApi } from "../../api/queries";
-import { ProfileLinkCard } from "./ProfileLinkCard";
 import { CardSettings } from "./CardSettings";
 import { ClientGroupsCard } from "../orders/Discounts";
 import type { CardDuplicate, Client, ClientContact } from "../../api/types";
@@ -16,7 +15,9 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { useFirstTab } from "../../layout/tabOrder";
-import { RowTags, TagFilter, TagsLine, useTagsOf } from "../tags/Tags";
+import { RowTags, TagsHead, TagsLine, useTagsOf } from "../tags/Tags";
+import { ContactsCell } from "./ContactLink";
+import { RowActions } from "./RowActions";
 import { PersonRoles, RoleSwitch } from "./PersonRoles";
 import { EmployeesList, InviteForm } from "../settings/EmployeesPage";
 import { cardPath, type CardType } from "./cardLists";
@@ -230,7 +231,6 @@ function ClientsList() {
               placeholder={t("clients.search")}
               aria-label={t("clients.search")}
             />
-            <TagFilter kind="client" chosen={tags} onChange={setTags} />
             {/* § 6.6.4: archived cards are found with the «Archive» filter. */}
             <label>
               <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
@@ -238,15 +238,34 @@ function ClientsList() {
             </label>
           </div>
           {list.isLoading ? <Loading /> : null}
+          {/* The tags are a column; its heading filters the list (remark of 03.12.2026). */}
           <table>
+            <thead>
+              <tr>
+                <th>{t("cards.column_name")}</th>
+                <th>{t("cards.column_contacts")}</th>
+                <th>
+                  <TagsHead kind="client" chosen={tags} onChange={setTags} />
+                </th>
+                <th aria-label={t("cards.row_actions")} />
+              </tr>
+            </thead>
             <tbody>
               {(list.data?.clients ?? []).map((client) => (
                 <tr key={client.id}>
                   <td>
                     <Link to={companyPath(company, `/clients/${client.id}`)}>{client.name || clientName(client)}</Link>{" "}
-                    <CardBadges card={client} /> <RowTags tags={tagsOf(client.id)} />
+                    <CardBadges card={client} />
                   </td>
-                  <td className="small muted">{client.contacts.map((c) => c.value).join(", ")}</td>
+                  <td className="small muted">
+                    <ContactsCell contacts={client.contacts} />
+                  </td>
+                  <td>
+                    <RowTags tags={tagsOf(client.id)} />
+                  </td>
+                  <td className="row-menu-cell">
+                    <RowActions cardType="client" card={client} onChanged={async () => void (await list.refetch())} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -504,7 +523,6 @@ export function ClientPage() {
           section="client_settings"
           access={
             <div style={{ maxWidth: 760 }}>
-              <ProfileLinkCard cardType="client" cardId={data.id} cardKind={data.kind} version={data.version} onChanged={reload} />
               <PersonRoles part="links" cardType="client" id={data.id} />
             </div>
           }

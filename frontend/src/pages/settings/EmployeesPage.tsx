@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { RowTags, TagFilter, TagsLine, useTagsOf } from "../tags/Tags";
+import { RowTags, TagsHead, TagsLine, useTagsOf } from "../tags/Tags";
 import { EmployeeRoles } from "../clients/PersonRoles";
 import { DiscountLimitCard } from "../orders/Discounts";
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
@@ -76,7 +76,6 @@ export function EmployeesList() {
       </p>
       <Card>
         {employees.isLoading ? <Loading /> : null}
-        <TagFilter kind="employee" chosen={tags} onChange={setTags} />
         <table>
           <thead>
             <tr>
@@ -84,6 +83,9 @@ export function EmployeesList() {
               <th>{t("employees.position")}</th>
               <th>{t("employees.state")}</th>
               <th>{t("employees.rights")}</th>
+              <th>
+                <TagsHead kind="employee" chosen={tags} onChange={setTags} />
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -92,8 +94,7 @@ export function EmployeesList() {
                 <td>
                   <Link to={companyPath(company, `/clients/employees/${employee.id}`)}>
                     {employeeName(employee, t)}
-                  </Link>{" "}
-                  <RowTags tags={tagsOf(employee.id)} />
+                  </Link>
                   <div className="muted small">{employee.user?.public_id ?? ""}</div>
                 </td>
                 <td>{positionName(employee.position, t)}</td>
@@ -104,6 +105,9 @@ export function EmployeesList() {
                     : employee.rights
                         .map((r) => (r.set ? setName(r.set, catalog.data, t) : permissionName(r.permission ?? "", t)))
                         .join(", ") || "—"}
+                </td>
+                <td>
+                  <RowTags tags={tagsOf(employee.id)} />
                 </td>
               </tr>
             ))}

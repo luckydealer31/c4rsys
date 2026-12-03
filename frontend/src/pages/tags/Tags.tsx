@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import { api, ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import { Icon } from "../../components/icons";
+import { useDismiss } from "../../components/useDismiss";
 import { ErrorMessage, Info, Loading, Modal } from "../../components/ui";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
 
@@ -101,46 +102,52 @@ export function useTagsOf(kind: TagKind) {
       .sort((a, b) => Number(a.personal) - Number(b.personal) || a.name.localeCompare(b.name));
 }
 
-/** The filter of a list by tags (customer's decision of 28.11.2026): the tags offered for the
- * kind are chosen one by one; the list shows the records that carry every chosen tag. */
-export function TagFilter({ kind, chosen, onChange }: { kind: TagKind; chosen: string[]; onChange: (ids: string[]) => void }) {
+/** The tags as a column of a list (customer's remark of 03.12.2026): the heading of the column
+ * opens the tags the list may be filtered by — one or several are marked, and the list shows
+ * the rows that carry all of them. The number of the marked ones stands in the heading. */
+export function TagsHead({ kind, chosen, onChange }: { kind: TagKind; chosen: string[]; onChange: (ids: string[]) => void }) {
   const { t } = useTranslation();
   const tags = useTags();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, close, root);
   const offered = (tags.data?.tags ?? []).filter((tag) => !tag.archived && offeredFor(tag, tags.data?.groups ?? [], kind));
-  if (!offered.length) return null;
-  const picked = offered.filter((tag) => chosen.includes(tag.id));
-  const rest = offered.filter((tag) => !chosen.includes(tag.id));
+  if (!offered.length) return <>{t("tags.title")}</>;
   return (
-    <span className="tag-filter" data-testid="tag-filter">
-      {picked.map((tag) => (
-        <button
-          key={tag.id}
-          type="button"
-          className="tag-filter-chosen"
-          aria-label={`${t("tags.filter_remove")}: ${tag.name}`}
-          title={t("tags.filter_remove")}
-          onClick={() => onChange(chosen.filter((id) => id !== tag.id))}
-        >
-          <TagChip tag={tag} /> ×
-        </button>
-      ))}
-      {rest.length ? (
-        <select
-          value=""
-          aria-label={t("tags.filter")}
-          onChange={(e) => {
-            if (e.target.value) onChange([...chosen, e.target.value]);
-          }}
-        >
-          <option value="">{t(picked.length ? "tags.filter_more" : "tags.filter")}</option>
-          {rest.map((tag) => (
-            <option key={tag.id} value={tag.id}>
-              {tag.name}
-            </option>
+    <div className="tags-head" ref={root} data-testid="tag-filter">
+      <button
+        type="button"
+        className={`tags-head-button${chosen.length ? " chosen" : ""}`}
+        aria-expanded={open}
+        aria-haspopup="true"
+        title={t("tags.filter_hint")}
+        onClick={() => setOpen(!open)}
+      >
+        {t("tags.title")}
+        {chosen.length ? <span className="tags-head-count">{chosen.length}</span> : null}
+        <span aria-hidden="true">▾</span>
+      </button>
+      {open ? (
+        <div className="popup tags-head-pop" role="group" aria-label={t("tags.filter_hint")}>
+          {offered.map((tag) => (
+            <label key={tag.id} className="tags-head-option">
+              <input
+                type="checkbox"
+                checked={chosen.includes(tag.id)}
+                onChange={(e) => onChange(e.target.checked ? [...chosen, tag.id] : chosen.filter((id) => id !== tag.id))}
+              />
+              <TagChip tag={tag} />
+            </label>
           ))}
-        </select>
+          {chosen.length ? (
+            <button type="button" className="link small" onClick={() => onChange([])}>
+              {t("tags.filter_reset")}
+            </button>
+          ) : null}
+        </div>
       ) : null}
-    </span>
+    </div>
   );
 }
 

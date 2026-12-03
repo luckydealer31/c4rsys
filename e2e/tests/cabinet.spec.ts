@@ -66,7 +66,7 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   // The company: the notification of the answer leads straight to the link in the card, where
   // each given value stands beside what the card holds now (customer's remark of 25.11.2026).
   // (The notifications are raised by the schedule, not run here: the address it leads to.)
-  await page.goto(`${s.base}/clients/${s.client}?tab=settings&part=access#profile-link`);
+  await page.goto(`${s.base}/clients/${s.client}?tab=main#profile-link`);
   const shared = page.getByTestId("shared-table");
   await expect(shared).toContainText(t("links.from_profile"));
   await expect(shared).toContainText(t("links.in_card"));
@@ -236,7 +236,7 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   await client.getByTestId("my-break-form").getByRole("button", { name: t("links.break_yes"), exact: true }).click();
   await expect(client.getByText(t("cabinet.broken_hint"))).toBeVisible();
   await cabinet.close();
-  await page.goto(`${s.base}/clients/${s.client}?tab=settings&part=access`);
+  await page.goto(`${s.base}/clients/${s.client}?tab=main#profile-link`);
   const linkCard = page.locator("#profile-link");
   await expect(linkCard).toContainText(t("links.state_broken"));
   await expect(linkCard).toContainText(t("links.initiator_client"));

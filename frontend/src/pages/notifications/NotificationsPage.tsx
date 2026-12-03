@@ -57,7 +57,7 @@ function objectHref(n: CentreNotification): string | null {
   const path = n.object_type && n.object_id && OBJECT_PATHS[n.object_type];
   if (!path) return null;
   const answer = n.event === "link.answered" || n.event === "link.data_answered" || n.event === "link.data_given";
-  return `/c/${n.company.public_id}${path}${n.object_id}${answer ? "?tab=settings&part=access#profile-link" : ""}`;
+  return `/c/${n.company.public_id}${path}${n.object_id}${answer ? "?tab=main#profile-link" : ""}`;
 }
 
 // How many notifications the popup of the bell shows; the rest is on the page of all.
