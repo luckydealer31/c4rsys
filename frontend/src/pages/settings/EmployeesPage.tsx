@@ -255,10 +255,12 @@ export function EmployeePage() {
       {tab === "main" ? (
         <div style={{ maxWidth: 760 }}>
           <Card>
-            <div className="muted" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
-              {t(`employees.state_${data.state}`)}
+            <div className="block-head">
+              <h2>{t(`employees.state_${data.state}`)}</h2>
               {can("employee.card.edit") && data.state !== "terminated" ? (
-                <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(true)} />
+                <span className="block-edit">
+                  <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(true)} />
+                </span>
               ) : null}
             </div>
             <Facts

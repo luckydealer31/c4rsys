@@ -62,9 +62,13 @@ export function Facts({ rows }: { rows: Row[] }) {
 
 function Head({ title, edit }: { title: ReactNode; edit?: { label: string; onClick: () => void } | null }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-      <h2 style={{ margin: 0 }}>{title}</h2>
-      {edit ? <IconButton icon="edit" label={edit.label} onClick={edit.onClick} /> : null}
+    <div className="block-head">
+      <h2>{title}</h2>
+      {edit ? (
+        <span className="block-edit">
+          <IconButton icon="edit" label={edit.label} onClick={edit.onClick} />
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -219,11 +223,17 @@ export function MainCard({
   return (
     <div style={{ maxWidth: 760 }}>
       <Card>
-        {/* The name stands in the head of the page; here — the kind and the pencil. */}
-        <div className="muted" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
-          {t(`clients.kind_${card.kind}`)}
-          {editable ? <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(true)} /> : null}
+        {/* The name stands in the head of the page; here — the kind as the title of the block
+            and the pencil in its right corner: it edits the whole block, not the word beside it
+            (customer's remark of 03.12.2026). */}
+        <div className="block-head">
+          <h2>{t(`clients.kind_${card.kind}`)}</h2>
           {badges}
+          {editable ? (
+            <span className="block-edit">
+              <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(true)} />
+            </span>
+          ) : null}
         </div>
         <Facts rows={rows} />
       </Card>

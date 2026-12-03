@@ -866,6 +866,10 @@ a.tag-chip:hover { border-color: var(--tag); }
 .title-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; margin-bottom: 8px; }
 .title-head > .icon-button { margin-top: 2px; }
 .title-block { min-width: 0; }
+/* The head of a block: its title and, in the right corner, the pencil of the whole block. */
+.block-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px; }
+.block-head h2 { margin: 0; }
+.block-edit { margin-left: auto; display: inline-flex; }
 .title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .title-line h1 { margin: 0; }
 .title-tags { margin-left: auto; }
