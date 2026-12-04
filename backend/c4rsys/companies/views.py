@@ -387,7 +387,11 @@ def location_detail(request: HttpRequest, cmp: str, location_id: UUID) -> JsonRe
         user, session = require_user(request)
         context = services.resolve_company(user, cmp, session.id)
         location = locations.get_location(context.company.id, location_id)
-        return JsonResponse({"location": _location_payload(location)})
+        # With history a location is only deactivated: the page asks before offering to delete
+        # (customer's decision of 04.12.2026).
+        shown = _location_payload(location)
+        kept = locations.has_history(context.company.id, location_id)
+        return JsonResponse({"location": shown, "has_history": kept})
 
     if request.method == "DELETE":
         # Only a location without history (decision 23.10.2026); otherwise LOCATION_HAS_HISTORY.

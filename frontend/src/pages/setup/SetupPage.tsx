@@ -226,9 +226,9 @@ function ReadinessCheck({ readiness }: { readiness: Readiness }) {
   const { t } = useTranslation();
   const company = useCompany();
   const links: Record<string, string> = {
-    timezone: "/company/settings",
-    main_currency: "/company/settings",
-    display_name: "/company/settings",
+    timezone: "/company",
+    main_currency: "/company",
+    display_name: "/company",
     no_timezone: "/company",
     no_context: "/company",
     no_tariff: "/rentals/tariffs",

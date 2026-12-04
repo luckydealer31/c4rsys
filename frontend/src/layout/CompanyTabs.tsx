@@ -42,7 +42,7 @@ function Strip({
   );
 }
 
-export type CompanyTab = "about" | "garage" | "contacts" | "documents" | "tags" | "apps" | "settings";
+export type CompanyTab = "about" | "garage" | "contacts" | "documents" | "tags" | "apps";
 
 export function useCompanyTabs(): StripTab[] {
   const { t } = useTranslation();
@@ -62,15 +62,10 @@ export function useCompanyTabs(): StripTab[] {
     // The tags of the company and the user's own (decision of 17.11.2026): seen by everybody.
     ["tags", t("company.tab_tags"), "/company/tags"],
     // The applications of the company (decision of 16.11.2026) are switched on by whoever may
-    // change its settings; the tab is shown to them (PROPOSAL) and stands before «Settings»
-    // (PROPOSAL).
+    // change its settings; the tab is shown to them (PROPOSAL). The settings of the company are
+    // not a tab here: they are in the menu on the left (customer's decision of 04.12.2026).
     ...(can("company.settings")
       ? [["apps", t("company.tab_apps"), "/company/apps"] as [string, string, string]]
-      : []),
-    // The profile of the company, its public fields and their history: for whoever may change
-    // the settings of the company (decision of 14.11.2026).
-    ...(can("company.settings")
-      ? [["settings", t("company.tab_settings"), "/company/settings"] as [string, string, string]]
       : []),
   ];
   return tabs;

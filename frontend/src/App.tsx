@@ -55,7 +55,6 @@ import { BookingPage, NewRentalPage } from "./pages/rentals/Booking";
 import { RentalPage } from "./pages/rentals/RentalPage";
 import { RentalsPage } from "./pages/rentals/RentalsPage";
 import { ExtraServicePage, ExtraServicesPage, NewServiceOrderPage, ServiceLinePage } from "./pages/rentals/Services";
-import { CompanyProfilePage } from "./pages/settings/CompanyProfilePage";
 import { RentalPolicyPage } from "./pages/settings/RentalPolicyPage";
 import { NotificationRulesPage } from "./pages/notifications/RulesPage";
 import { LocationPage } from "./pages/settings/LocationsPage";
@@ -265,9 +264,10 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
         <Route path="company/apps" element={<AppsPage />} />
         <Route path="company/tags" element={<TagsPage />} />
         <Route path="company/tags/:id" element={<TagPage />} />
-        <Route path="company/settings" element={<CompanyProfilePage />} />
-        {/* The settings of the company are a tab of «Company» (decision of 14.11.2026). */}
-        <Route path="settings/company" element={<Navigate to="../company/settings" replace />} />
+        {/* The settings are one place, in the menu on the left (decision of 04.12.2026); the old
+            addresses lead there. */}
+        <Route path="company/settings" element={<Navigate to="../settings" replace />} />
+        <Route path="settings/company" element={<Navigate to="../settings" replace />} />
         <Route path="settings/org" element={<OrgPage />} />
         <Route path="settings/positions" element={<PositionsPage />} />
         <Route path="settings/permission-sets" element={<PermissionSetsPage />} />

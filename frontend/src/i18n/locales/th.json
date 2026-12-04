@@ -481,7 +481,6 @@
     "phone_label": "หมายเลขของใคร",
     "identifier_add": "เพิ่มหมายเลขประจำตัว",
     "phone_add": "เพิ่มหมายเลขโทรศัพท์",
-    "tab_settings": "การตั้งค่า",
     "extra_phones": "เบอร์โทรเพิ่มเติม",
     "tab_apps": "แอปพลิเคชัน",
     "tab_tags": "แท็ก"
@@ -1505,7 +1504,9 @@
     "create": "Create location",
     "create_title": "New location",
     "deactivate": "Deactivate",
-    "deactivate_hint": "A location without history can be deleted; with history it is only deactivated and keeps its history.",
+    "kept_hint": "สถานที่ที่มีประวัติปิดใช้งานได้เท่านั้น ประวัติยังคงอยู่",
+    "delete_ask": "ลบสถานที่ “{{name}}” หรือไม่? ไม่สามารถกู้คืนได้",
+    "delete_button": "ลบสถานที่",
     "delete": "Delete",
     "delete_confirm": "Delete permanently",
     "disable_context": "Switch off",
@@ -2181,6 +2182,11 @@
     "mechanic": "ช่าง"
   },
   "settings": {
+    "tab_company": "บริษัท",
+    "tab_staff": "พนักงานและสิทธิ์",
+    "tab_rental": "เช่า",
+    "tab_notifications": "การแจ้งเตือน",
+    "tab_data": "ข้อมูล",
     "employees": "Employees",
     "employees_hint": "Invitations, rights, access and journal.",
     "language": "Language",

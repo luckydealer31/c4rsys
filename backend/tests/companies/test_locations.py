@@ -267,6 +267,10 @@ def _version(owner: Client, cmp: str, location_id: str) -> int:
 def test_empty_location_is_deleted_with_its_contexts(owner: Client, cmp: str) -> None:
     # Decision 23.10.2026: a location without history may be deleted.
     location_id = _create_location(owner, cmp, contexts=["service"]).json()["location"]["id"]
+    # The page asks first whether there is history; asking changes nothing.
+    asked = owner.get(f"/api/c/{cmp}/locations/{location_id}").json()
+    assert asked["has_history"] is False
+    assert Location.objects.count() == 1 and ActivityContext.objects.count() == 1
 
     response = owner.delete(
         f"/api/c/{cmp}/locations/{location_id}", headers={"Idempotency-Key": "d"}
@@ -287,6 +291,7 @@ def test_location_referred_to_by_rights_is_not_deleted(owner: Client, cmp: str) 
         "m@example.com",
         [{"type": "set", "set": "rental_manager", "locations": [location_id]}],
     )
+    assert owner.get(f"/api/c/{cmp}/locations/{location_id}").json()["has_history"] is True
 
     response = owner.delete(
         f"/api/c/{cmp}/locations/{location_id}", headers={"Idempotency-Key": "d"}

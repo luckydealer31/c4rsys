@@ -9,7 +9,6 @@ import { Avatar, ImagePicker } from "../../components/images";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect";
 import { Card, ErrorMessage, Field, FloatField, IconButton, Loading } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
-import { CompanyTabs } from "../../layout/CompanyTabs";
 import { currencies, deviceTimeZone, formatMoment } from "../../time";
 
 type RequisiteField = "legal_name" | "legal_form" | "legal_address" | "actual_address" | "email" | "website";
@@ -36,26 +35,6 @@ function requisitesOf(company: Company): Requisites {
   };
 }
 
-/** Settings of the company: what is public, how others see it and the history of its data.
- * The data themselves are changed by the pencil in the card of the company (customer's decision
- * of 04.12.2026). */
-export function CompanyProfilePage() {
-  const { t } = useTranslation();
-  const company = useCompany();
-  const can = useCan();
-  return (
-    <div className="page full">
-      <CompanyTabs current="settings" />
-      <h1 className="sr-only">{t("company.settings")}</h1>
-      {company.employment?.is_top_authority || company.employment?.has_full_rights ? (
-        <PublicFieldsCard key={company.version} />
-      ) : null}
-      <SearchCardPreview />
-      {can("company.settings") ? <ProfileHistoryCard /> : null}
-    </div>
-  );
-}
-
 // § 3.1.8: additional profile fields that may be made public.
 const PUBLIC_FIELDS = [
   "legal_name",
@@ -71,7 +50,7 @@ const PUBLIC_FIELDS = [
 
 /** A switch of publicity for each additional field (§ 3.1.8). It does not reach documents,
  * owners or the internal history. */
-function PublicFieldsCard() {
+export function PublicFieldsCard() {
   const { t } = useTranslation();
   const company = useCompany();
   const client = useQueryClient();
@@ -119,7 +98,7 @@ function PublicFieldsCard() {
 }
 
 /** How others see the company when searching by its exact ID (§ 3.5.3). */
-function SearchCardPreview() {
+export function SearchCardPreview() {
   const { t } = useTranslation();
   const company = useCompany();
   const card = useApi<{ company: PartyCard }>(
@@ -152,7 +131,7 @@ function SearchCardPreview() {
 }
 
 /** § 3.5.2: initiator, time, changed fields with the old and new values. */
-function ProfileHistoryCard() {
+export function ProfileHistoryCard() {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const history = useApi<{ history: JournalEntry[] }>(

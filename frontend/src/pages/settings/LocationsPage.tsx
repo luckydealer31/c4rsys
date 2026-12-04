@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import type { ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { ContextType, Location } from "../../api/types";
+import { MotionIcon } from "../../components/motion/MotionIcon";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -257,7 +258,7 @@ function LocationCard({
     timezone: location.timezone ?? "",
     address: location.address,
   });
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [asking, setAsking] = useState(false);
   const update = useCommand<Record<string, unknown>, unknown>(base, "PATCH");
   const addContext = useCommand<{ type: string }, unknown>(`${base}/contexts`);
   const state = useCommand<{ action: string; expected_version: number }, unknown>(
@@ -271,8 +272,16 @@ function LocationCard({
   const missingTypes = CONTEXT_TYPES.filter(
     (type) => connected(company, type) && !location.contexts.some((c) => c.type === type),
   );
+  // Whether the location has history is asked when «Delete» is pressed: with history it is
+  // only deactivated (§ 4.4.1).
+  const check = useApi<{ location: Location; has_history: boolean }>(
+    ["location-history", company.public_id, location.id, location.version],
+    base,
+    asking,
+  );
+  const withHistory = Boolean(check.data?.has_history) || remove.error?.code === "LOCATION_HAS_HISTORY";
   const error =
-    update.error ?? addContext.error ?? state.error ?? contextState.error ?? remove.error;
+    update.error ?? addContext.error ?? state.error ?? contextState.error ?? (remove.error?.code === "LOCATION_HAS_HISTORY" ? null : remove.error);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -368,48 +377,73 @@ function LocationCard({
             </Field>
           </div>
           <Refusal error={error} />
-          <div className="actions">
-            <button type="submit" disabled={update.pending}>
-              {t("common.save")}
-            </button>
-          </div>
-          <div className="actions">
-            <button
-              type="button"
-              className="secondary"
-              disabled={state.pending}
-              onClick={() =>
-                void run(state, { action: deactivated ? "restore" : "deactivate", expected_version: location.version })
-              }
-            >
-              {deactivated ? t("locations.restore") : t("locations.deactivate")}
-            </button>
-            {confirmDelete ? (
-              <>
+          {/* «Save» and «Delete the location» by default. «Delete» puts a warning with its own
+              two buttons in their place: «Delete» and «Cancel» for a location without history,
+              «Deactivate» and «Cancel» for one with history (customer's decision of 04.12.2026). */}
+          {asking ? (
+            check.data ? (
+              <div className="alert warn with-icon" role="alert" data-testid="location-ask">
+                <MotionIcon name="alert" size={18} autoplay />
+                <div>
+                  {withHistory ? t("locations.kept_hint") : t("locations.delete_ask", { name: location.name })}
+                  <div className="actions" style={{ marginTop: 8 }}>
+                    {withHistory ? (
+                      deactivated ? null : (
+                        <button
+                          type="button"
+                          disabled={state.pending}
+                          onClick={async () => {
+                            await run(state, { action: "deactivate", expected_version: location.version });
+                            setAsking(false);
+                          }}
+                        >
+                          {t("locations.deactivate")}
+                        </button>
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        className="danger"
+                        disabled={remove.pending}
+                        onClick={async () => {
+                          if ((await remove.run({})) !== null) {
+                            await refresh();
+                            navigate(companyPath(company, "/company"));
+                          }
+                        }}
+                      >
+                        {t("locations.delete")}
+                      </button>
+                    )}
+                    <button type="button" className="secondary" onClick={() => setAsking(false)}>
+                      {t("common.cancel")}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <Loading />
+            )
+          ) : (
+            <div className="actions">
+              <button type="submit" disabled={update.pending}>
+                {t("common.save")}
+              </button>
+              {deactivated ? (
                 <button
                   type="button"
-                  className="danger"
-                  disabled={remove.pending}
-                  onClick={async () => {
-                    if ((await remove.run({})) !== null) {
-                      await refresh();
-                      navigate(companyPath(company, "/company"));
-                    }
-                  }}
+                  className="secondary"
+                  disabled={state.pending}
+                  onClick={() => void run(state, { action: "restore", expected_version: location.version })}
                 >
-                  {t("locations.delete_confirm")}
+                  {t("locations.restore")}
                 </button>
-                <button type="button" className="secondary" onClick={() => setConfirmDelete(false)}>
-                  {t("common.cancel")}
-                </button>
-              </>
-            ) : (
-              <button type="button" className="secondary" onClick={() => setConfirmDelete(true)}>
-                {t("locations.delete")}
+              ) : null}
+              <button type="button" className="secondary" onClick={() => setAsking(true)}>
+                {t("locations.delete_button")}
               </button>
-            )}
-          </div>
-          <p className="muted small">{t("locations.deactivate_hint")}</p>
+            </div>
+          )}
         </form>
       ) : null}
     </Card>

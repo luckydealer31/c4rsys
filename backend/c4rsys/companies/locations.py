@@ -219,6 +219,26 @@ def restore_location(
     return location
 
 
+class _Undo(Exception):
+    pass
+
+
+def has_history(company_id: UUID, location_id: UUID) -> bool:
+    """Whether the location could not be deleted. The references themselves decide, as in
+    `delete_location`: the delete is tried and taken back, nothing is changed."""
+    location = get_location(company_id, location_id)
+    try:
+        with transaction.atomic():
+            LocationSchedule.objects.filter(location=location).delete()
+            ActivityContext.objects.filter(location=location).delete()
+            location.delete()
+            raise _Undo
+    except _Undo:
+        return False
+    except (ProtectedError, RestrictedError, IntegrityError):
+        return True
+
+
 def delete_location(ctx: CommandContext, company_id: UUID, location_id: UUID) -> None:
     """A location without history may be deleted (decision 23.10.2026): nothing refers to it —
     no operations, vehicles, tariffs or rights. With history it is only

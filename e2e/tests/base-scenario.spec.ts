@@ -128,10 +128,11 @@ test("base example from registration to closing survives a restart", async ({ pa
   await expect(page).toHaveURL(/\/c\/CMP-[A-Z0-9]+\/setup$/);
   const base = new URL(page.url()).pathname.replace(/\/setup$/, "");
 
-  // The settings of the company are a tab of «Company»; the old address leads there.
+  // The settings are one place in the menu on the left, in tabs; «Company» has no tab
+  // «Settings», and the old addresses lead to the settings.
   await page.goto(`${base}/settings/company`);
-  await expect(page).toHaveURL(/\/company\/settings$/);
-  await expect(page.getByRole("tab", { name: t("company.tab_settings") })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole("tab", { name: t("settings.tab_company") })).toHaveAttribute("aria-selected", "true");
   // The data of the company are changed in a window opened by the pencil in its card.
   await expect(page.getByLabel(t("companies.main_currency"))).toHaveCount(0);
   await page.goto(`${base}/company`);

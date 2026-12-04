@@ -481,7 +481,6 @@
     "phone_label": "Whose number",
     "identifier_add": "Add an identifier",
     "phone_add": "Add a phone",
-    "tab_settings": "Settings",
     "extra_phones": "Further phones",
     "tab_apps": "Applications",
     "tab_tags": "Tags"
@@ -1505,7 +1504,9 @@
     "create": "Create location",
     "create_title": "New location",
     "deactivate": "Deactivate",
-    "deactivate_hint": "A location without history can be deleted; with history it is only deactivated and keeps its history.",
+    "kept_hint": "A location with history can only be deactivated. Its history stays.",
+    "delete_ask": "Delete the location “{{name}}”? It cannot be brought back.",
+    "delete_button": "Delete the location",
     "delete": "Delete",
     "delete_confirm": "Delete permanently",
     "disable_context": "Switch off",
@@ -2181,6 +2182,11 @@
     "mechanic": "Mechanic"
   },
   "settings": {
+    "tab_company": "Company",
+    "tab_staff": "Staff and rights",
+    "tab_rental": "Rental",
+    "tab_notifications": "Notifications",
+    "tab_data": "Data",
     "employees": "Employees",
     "employees_hint": "Invitations, rights, access and journal.",
     "language": "Language",
