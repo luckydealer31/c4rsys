@@ -231,6 +231,14 @@ th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
 .image-picker { display: flex; gap: 16px; align-items: flex-start; }
 .profile-head { display: flex; gap: 16px; align-items: center; }
 .company-link { display: flex; gap: 12px; align-items: center; }
+.company-tiles { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.company-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 168px; min-height: 150px;
+  padding: 16px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+  color: var(--text); text-decoration: none; text-align: center; font: inherit; overflow-wrap: anywhere; }
+a.company-tile:hover, button.company-tile:hover { border-color: var(--accent); background: var(--surface); }
+button.company-tile { cursor: pointer; }
+.company-tile.create { border-style: dashed; color: var(--accent); }
+.company-tile-plus { display: flex; align-items: center; justify-content: center; width: 72px; height: 72px; }
 
 .tabs { display: flex; justify-content: center; gap: 4px; margin-bottom: var(--gap);
   border-bottom: 1px solid var(--border); }

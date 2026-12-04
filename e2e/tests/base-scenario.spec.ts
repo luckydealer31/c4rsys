@@ -119,7 +119,9 @@ test("base example from registration to closing survives a restart", async ({ pa
 
   // Company, its currency, location with the rental context, cash desk.
   await page.goto("/companies");
-  const create = card(page, t("companies.create_title"));
+  // The companies are tiles; one more tile opens the window that creates a company.
+  await page.getByTestId("company-tiles").getByRole("button", { name: t("companies.create_title") }).click();
+  const create = page.getByRole("dialog");
   await create.getByLabel(t("companies.display_name")).fill("Тест Аренда");
   await create.getByLabel(t("companies.timezone")).selectOption("Asia/Bangkok");
   await create.getByRole("button", { name: t("companies.create") }).click();

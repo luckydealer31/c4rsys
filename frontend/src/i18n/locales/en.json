@@ -5280,7 +5280,6 @@
     "working_title": "Where you work",
     "client_title": "Where you are a client",
     "working_owner": "Owner",
-    "working_open": "Open in the working interface",
     "withdraw_start": "Take back the consent to the management",
     "withdraw_load": "For this vehicle now: rentals that last — {{rentals}}, bookings — {{bookings}}.",
     "withdraw_warning": "“{{company}}” loses your confirmation, and you get no new data from it. What you already got stays with you. The consent is taken back at once.",

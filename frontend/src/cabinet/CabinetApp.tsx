@@ -174,23 +174,22 @@ function CabinetHome() {
       <h1>{t("cabinet.companies")}</h1>
       <LinkRequests base="/profile-links" title={t("links.my_title")} hideEmpty pendingOnly />
       {/* The companies the person owns or works in stand apart from those the person is a
-          client of (decision of 14.11.2026): a card with the name only; the company itself opens
-          in the working interface. */}
+          client of (decision of 14.11.2026): tiles with the name only. They do not lead to the
+          working interface: the cabinet is the person's own side, a company is not managed from
+          it (customer's decision of 04.12.2026). */}
       {working.length ? (
         <Card title={t("cabinet.working_title")}>
-          {working.map((c) => (
-            <a key={c.public_id} className="list-link" href={c.url}>
-              <span>
-                <strong>{c.display_name}</strong> <span className="muted small">{c.public_id}</span>
-                <br />
+          <div className="company-tiles" data-testid="working-companies">
+            {working.map((c) => (
+              <div key={c.public_id} className="company-tile">
+                <strong>{c.display_name}</strong>
+                <span className="muted small">{c.public_id}</span>
                 <span className="muted small">
                   {c.position_name || (c.position_code ? t(`positions.${c.position_code}`) : t("cabinet.working_owner"))}
-                  {" · "}
-                  {t("cabinet.working_open")}
                 </span>
-              </span>
-            </a>
-          ))}
+              </div>
+            ))}
+          </div>
         </Card>
       ) : null}
       <Card title={t("cabinet.client_title")}>

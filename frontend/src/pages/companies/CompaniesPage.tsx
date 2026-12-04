@@ -8,47 +8,50 @@ import type { Company, CompanySummary, User } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Avatar, ImagePicker } from "../../components/images";
 import { InvitationsSection } from "../account/InvitationsPage";
-import { LinkRequests } from "../account/LinkRequests";
-import { OwnerRequests } from "../account/OwnerRequests";
 import { OwnershipRequestsSection } from "../account/OwnershipRequests";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect";
-import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
+import { Icon } from "../../components/icons";
+import { ErrorMessage, Field, Loading, Modal } from "../../components/ui";
 import { deviceTimeZone } from "../../time";
 
-/** Companies of the user (§ 2.1.8) and creation of a new one (§ 3.1.1, § 22.1.4). */
+/** Companies of the user (§ 2.1.8) and creation of a new one (§ 3.1.1, § 22.1.4). The companies
+ * are small tiles — logo, name, ID under it — and one more tile creates a company. What a person
+ * is asked as a client or an owner of a vehicle is not here: it belongs to the personal cabinet
+ * (customer's decisions of 04.12.2026). */
 export function CompaniesPage({ user }: { user: User }) {
   const { t } = useTranslation();
   const companies = useQuery({
     queryKey: ["companies"],
     queryFn: async () => (await api<{ companies: CompanySummary[] }>("/companies")).companies,
   });
+  const [creating, setCreating] = useState(false);
 
   return (
     <div className="page">
       <h1>{t("companies.title")}</h1>
       <InvitationsSection user={user} />
-      {/* § 6.3.8: a person answers in the personal area; it moves to the cabinet in К6. */}
-      <LinkRequests base="/profile-links" title={t("links.my_title")} hideEmpty />
-      <OwnerRequests base="/owner-requests" title={t("owner_requests.my_title")} hideEmpty />
       <OwnershipRequestsSection />
-      <Card>
-        {companies.isLoading ? <Loading /> : null}
-        {companies.data?.length === 0 ? <p className="muted">{t("companies.none")}</p> : null}
+      {companies.isLoading ? <Loading /> : null}
+      <div className="company-tiles" data-testid="company-tiles">
         {(companies.data ?? []).map((company) => (
-          <Link
-            key={company.public_id}
-            className="list-link company-link"
-            to={`/c/${company.public_id}`}
-          >
-            <Avatar file={company.logo} name={company.display_name} size={36} square />
-            <span>
-              <strong>{company.display_name}</strong>{" "}
-              <span className="muted small">{company.public_id}</span>
-            </span>
+          <Link key={company.public_id} className="company-tile" to={`/c/${company.public_id}`}>
+            <Avatar file={company.logo} name={company.display_name} size={72} square />
+            <strong>{company.display_name}</strong>
+            <span className="muted small">{company.public_id}</span>
           </Link>
         ))}
-      </Card>
-      <CreateCompany user={user} />
+        <button type="button" className="company-tile create" onClick={() => setCreating(true)}>
+          <span className="company-tile-plus">
+            <Icon name="plus" size={28} />
+          </span>
+          <strong>{t("companies.create_title")}</strong>
+        </button>
+      </div>
+      {creating ? (
+        <Modal title={t("companies.create_title")} onClose={() => setCreating(false)}>
+          <CreateCompany user={user} />
+        </Modal>
+      ) : null}
     </div>
   );
 }
@@ -80,14 +83,14 @@ function CreateCompany({ user }: { user: User }) {
   }
 
   return (
-    <Card title={t("companies.create_title")}>
+    <>
       {!user.has_full_name ? (
         <div className="alert warn">
           {t("companies.name_required")} <Link to="/profile">{t("companies.to_profile")}</Link>
         </div>
       ) : null}
       <form className="stack" onSubmit={submit}>
-        <div className="row">
+        <div className="stack">
           <Field label={t("companies.display_name")}>
             <input value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
@@ -111,6 +114,6 @@ function CreateCompany({ user }: { user: User }) {
           </button>
         </div>
       </form>
-    </Card>
+    </>
   );
 }
