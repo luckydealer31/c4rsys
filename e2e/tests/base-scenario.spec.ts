@@ -227,13 +227,14 @@ test("base example from registration to closing survives a restart", async ({ pa
   // A client, an investor and a counterparty are added from the window too, by a photo of a
   // document or by hand (customer's decision of 28.11.2026); the card made is said in the menu.
   await page.goto(`${base}/app`);
-  for (const key of ["add_client", "add_investor", "add_counterparty"]) {
-    await expect(page.getByRole("link", { name: t(`miniapp.${key}`), exact: true })).toBeVisible();
-  }
-  await page.getByRole("link", { name: t("miniapp.add_investor"), exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`${base}/clients/investors/new$`));
-  await page.goto(`${base}/app`);
-  await page.getByRole("link", { name: t("miniapp.add_client"), exact: true }).click();
+  // One button; what the contact is, is chosen on its page (customer's decision of 04.12.2026).
+  await page.getByRole("link", { name: t("miniapp.add_contact"), exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${base}/clients/contact/new$`));
+  const role = (key: string) => page.getByTestId("contact-role").getByRole("radio", { name: t(`persons.role_${key}`), exact: true });
+  await expect(role("client")).toBeChecked();
+  await role("investor").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("investors.create_title"));
+  await role("client").click();
   await page.getByRole("button", { name: t("wizard.next"), exact: true }).click();
   await page.getByLabel(t("profile.first_name"), { exact: true }).fill("Мини");
   await page.getByLabel(t("profile.last_name"), { exact: true }).fill("Клиентов");

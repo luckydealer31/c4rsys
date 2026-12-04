@@ -187,6 +187,7 @@ const MOVING: Record<string, MotionName> = {
   trash: "trash",
   logout: "logout",
   exit: "logout",
+  calendar: "calendar",
 };
 
 export type IconName = keyof typeof PATHS;

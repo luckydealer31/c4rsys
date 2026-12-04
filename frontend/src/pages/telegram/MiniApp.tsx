@@ -6,6 +6,7 @@ import { Link, Navigate, useLocation } from "react-router";
 import { api } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { CompanySummary, Inspection } from "../../api/types";
+import { MotionIcon } from "../../components/motion/MotionIcon";
 import { Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { ExpenseDrafts } from "../finance/ExpenseDrafts";
@@ -57,10 +58,14 @@ export function MiniMenu() {
     [can("warehouse.receive"), "/warehouse/receipts/new", t("miniapp.add_invoice")],
     [true, "/app/receipts", t("miniapp.add_receipt")],
     [true, "/app/inspections", t("miniapp.inspections")],
-    // A new card, filled by a photo of a document (customer's decision of 28.11.2026).
-    [can("client.create"), "/clients/new", t("miniapp.add_client")],
-    [can("investor.create"), "/clients/investors/new", t("miniapp.add_investor")],
-    [can("counterparty.create"), "/clients/counterparties/new", t("miniapp.add_counterparty")],
+    // A new contact, filled by a photo of a document: one button, and what the contact is — a
+    // client, an investor or a counterparty — is chosen on its page (customer's decision of
+    // 04.12.2026; before it — three buttons, decision of 28.11.2026).
+    [
+      can("client.create") || can("investor.create") || can("counterparty.create"),
+      "/clients/contact/new",
+      t("miniapp.add_contact"),
+    ],
   ];
   return (
     <div className="page">
@@ -75,7 +80,13 @@ export function MiniMenu() {
           .filter(([may]) => may)
           .map(([, path, label]) => (
             <Link key={path} className="tile" to={companyPath(company, path)}>
-              {label}
+              {path === "/clients/contact/new" ? (
+                <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                  <MotionIcon name="images" size={18} /> {label}
+                </span>
+              ) : (
+                label
+              )}
             </Link>
           ))}
       </div>

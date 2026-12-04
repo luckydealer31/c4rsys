@@ -6980,9 +6980,7 @@
     "none_done": "There are no inspections made.",
     "menu": "Menu",
     "vehicle_made": "The vehicle is created.",
-    "add_client": "Add a client",
-    "add_investor": "Add an investor",
-    "add_counterparty": "Add a counterparty",
+    "add_contact": "Fill a contact by a photo",
     "card_made": "The card is created."
   },
   "persons": {

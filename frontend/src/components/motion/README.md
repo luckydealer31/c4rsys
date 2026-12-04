@@ -46,3 +46,9 @@ unchanged from https://gentleface.com/motion/<file> (pages: https://gentleface.c
 /icons/trash, /icons/log-out and /icons/alert-triangle). The customer chose them for the buttons
 that break a link, delete and leave, and for warnings (decision of 04.12.2026). The parts worth
 playing once are 0.2–1.95 s, 0.2–1.8 s, 0.25–1.8 s and 0.2–2.1 s, as the pages of the icons say.
+
+`calendar-flip.svg` and `images-deal.svg` are the animated «calendar» and «images» icons of
+Gentleface, downloaded unchanged from https://gentleface.com/motion/<file> (pages:
+https://gentleface.com/icons/calendar and /icons/images). The customer chose them for the
+calendar and for the buttons that fill a form by a photo (decision of 04.12.2026). The parts
+worth playing once are 0.25–2.2 s and 0.3–2.2 s, as the pages of the icons say.

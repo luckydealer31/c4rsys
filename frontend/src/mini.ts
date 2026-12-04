@@ -30,7 +30,7 @@ const PAGES = [
   /^\/vehicles\/new$/,
   // A client, an investor and a counterparty by a photo of a document (customer's decision of
   // 28.11.2026).
-  /^\/clients\/((investors|counterparties)\/)?new$/,
+  /^\/clients\/((investors|counterparties|contact)\/)?new$/,
   /^\/warehouse\/receipts\/(new|[0-9a-f-]{36})$/,
   /^\/inspections\/(new|[0-9a-f-]{36}|drafts\/[^/]+)$/,
   /^\/damages\/[0-9a-f-]{36}$/,

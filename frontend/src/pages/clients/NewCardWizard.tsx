@@ -8,8 +8,9 @@ import { api, ApiError, uploadPages } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { Client, Counterparty } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
+import { MotionIcon } from "../../components/motion/MotionIcon";
 import { Card, ErrorMessage, Field, Info } from "../../components/ui";
-import { companyPath, useCompany } from "../../layout/CompanyShell";
+import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { isMini } from "../../mini";
 import { clientName, useMatches } from "./ClientsPage";
 import { ContactsEditor, contactValid, contactsOf, phoneAndEmail, type ContactRow } from "./ContactsEditor";
@@ -86,6 +87,16 @@ function useSameBeing(form: Form, cardType: CardType) {
   });
 }
 
+/** One way in for a contact filled by a photo (customer's decision of 04.12.2026): the photo is
+ * read first, and what the contact is — a client, an investor or a counterparty — is chosen on
+ * the same page, among the roles the employee may create. */
+export function NewContactPage() {
+  const can = useCan();
+  const roles = (["client", "investor", "counterparty"] as const).filter((role) => can(`${role}.create`));
+  const [role, setRole] = useState<CardType>(roles[0] ?? "client");
+  return <NewCardWizard cardType={role} roles={roles} onRole={setRole} />;
+}
+
 export function NewClientPage() {
   return <NewCardWizard cardType="client" />;
 }
@@ -105,7 +116,16 @@ export function NewInvestorPage() {
  * contact», the kind first, then the value (customer's remarks of 25.11.2026). The link with a
  * profile is asked from the card afterwards, by a contact or by an ID. The minimum of § 6.2.7–6.2.8 stays:
  * the first and the last name or the company name, and a phone or an email. */
-function NewCardWizard({ cardType }: { cardType: CardType }) {
+function NewCardWizard({
+  cardType,
+  roles,
+  onRole,
+}: {
+  cardType: CardType;
+  /** The roles to choose among, when the page is not of one role. */
+  roles?: readonly CardType[];
+  onRole?: (role: CardType) => void;
+}) {
   const { t } = useTranslation();
   const company = useCompany();
   const navigate = useNavigate();
@@ -368,11 +388,27 @@ function NewCardWizard({ cardType }: { cardType: CardType }) {
         </p>
       )}
       <h1>{t(`${path}.create_title`)}</h1>
+      {roles && roles.length > 1 ? (
+        <div className="actions" role="radiogroup" aria-label={t("persons.roles")} data-testid="contact-role" style={{ marginBottom: 12 }}>
+          {roles.map((role) => (
+            <button
+              key={role}
+              type="button"
+              role="radio"
+              aria-checked={role === cardType}
+              className={role === cardType ? "small" : "secondary small"}
+              onClick={() => onRole?.(role)}
+            >
+              {t(`persons.role_${role}`)}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <p className="muted">{t("wizard.step", { n: index + 1, total: steps.length })}</p>
       {able.data?.available ? (
         <div className="paper-reading">
           <label className={`button secondary${uploading || reading.pending ? " disabled" : ""}`}>
-            {uploading || reading.pending ? t("vehicles.paper_reading") : t("vehicles.paper_read")}
+            <MotionIcon name="images" size={18} /> {uploading || reading.pending ? t("vehicles.paper_reading") : t("vehicles.paper_read")}
             <input
               type="file"
               hidden

@@ -24,7 +24,7 @@ import { RegisterPage } from "./pages/auth/RegisterPage";
 import { CompaniesPage } from "./pages/companies/CompaniesPage";
 import { ClientPage, ClientsPage } from "./pages/clients/ClientsPage";
 import { CounterpartyPage, InvestorPage } from "./pages/clients/Counterparties";
-import { NewClientPage, NewCounterpartyPage, NewInvestorPage } from "./pages/clients/NewCardWizard";
+import { NewClientPage, NewContactPage, NewCounterpartyPage, NewInvestorPage } from "./pages/clients/NewCardWizard";
 import { LinkRequestsPage } from "./pages/company/LinkRequestsPage";
 import { AppsPage } from "./pages/company/AppsPage";
 import { TagPage, TagsPage } from "./pages/tags/TagsPage";
@@ -222,6 +222,7 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
         <Route path="settings/inspection-policy" element={<InspectionPolicyPage />} />
         <Route path="clients" element={<ClientsPage />} />
         <Route path="clients/new" element={<NewClientPage />} />
+        <Route path="clients/contact/new" element={<NewContactPage />} />
         <Route path="clients/counterparties/new" element={<NewCounterpartyPage />} />
         <Route path="clients/counterparties/:id" element={<CounterpartyPage />} />
         <Route path="clients/investors/new" element={<NewInvestorPage />} />

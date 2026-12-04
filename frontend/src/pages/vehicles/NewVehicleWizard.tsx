@@ -7,6 +7,7 @@ import { ApiError, uploadPages } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { CatalogMake, CatalogModel, Vehicle, VehicleOptions } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
+import { MotionIcon } from "../../components/motion/MotionIcon";
 import { Card, ErrorMessage, Field, Info, Loading } from "../../components/ui";
 import { NO_OWNER, OwnerCardPicker, ownerBody, type OwnerValue } from "./OwnerCardPicker";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -789,7 +790,7 @@ export function NewVehiclePage() {
       {o.paper_recognition ? (
         <div className="paper-reading">
           <label className={`button secondary${uploading || reading.pending ? " disabled" : ""}`}>
-            {uploading || reading.pending ? t("vehicles.paper_reading") : t("vehicles.paper_read")}
+            <MotionIcon name="images" size={18} /> {uploading || reading.pending ? t("vehicles.paper_reading") : t("vehicles.paper_read")}
             <input
               type="file"
               hidden

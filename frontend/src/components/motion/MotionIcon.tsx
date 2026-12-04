@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
 
 import alert from "./alert-triangle-drop.svg?raw";
+import calendar from "./calendar-flip.svg?raw";
 import swap from "./arrow-left-right-push.svg?raw";
 import bell from "./bell-ring.svg?raw";
 import check from "./check-write.svg?raw";
+import images from "./images-deal.svg?raw";
 import logout from "./log-out-exit.svg?raw";
 import more from "./more-horizontal-wave.svg?raw";
 import box from "./package-open.svg?raw";
@@ -19,7 +21,7 @@ import wrench from "./wrench-turn.svg?raw";
  * decision of 11.11.2026). People who ask for reduced motion get the still drawing.
  * `autoplay` — it also plays once by itself when it appears: a drawing that replaces another one
  * under the pointer, or on a screen that has no pointer to come. */
-const DRAWINGS = { wallet, settings, bell, box, wrench, swap, check, more, unlink, trash, logout, alert } as const;
+const DRAWINGS = { wallet, settings, bell, box, wrench, swap, check, more, unlink, trash, logout, alert, calendar, images } as const;
 // The part of the loop worth showing once, in seconds — as the source of the icon advises.
 const PLAY = {
   wallet: [0.18, 2.5],
@@ -34,6 +36,8 @@ const PLAY = {
   trash: [0.2, 1.8],
   logout: [0.25, 1.8],
   alert: [0.2, 2.1],
+  calendar: [0.25, 2.2],
+  images: [0.3, 2.2],
 } as const;
 
 export type MotionName = keyof typeof DRAWINGS;
@@ -46,7 +50,7 @@ export function MotionIcon({ name, size = 20, autoplay = false }: { name: Motion
     if (!span || !svg || typeof svg.pauseAnimations !== "function") return;
     svg.pauseAnimations();
     svg.setCurrentTime(0);
-    const host: Element = span.closest("a, button") ?? span;
+    const host: Element = span.closest("a, button, label") ?? span;
     const [from, to] = PLAY[name];
     let timer = 0;
     const play = () => {
