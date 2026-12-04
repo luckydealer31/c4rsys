@@ -80,7 +80,13 @@ h3 { font-size: 1rem; margin: 0 0 8px; }
 /* The first one is as wide as the three choices of the owner above it (customer's remark of
    24.11.2026). */
 .row.short-fields > :first-child { flex: 0 1 440px; }
-.row.short-fields > .icon-button { flex: none; }
+.row.short-fields > .icon-button, .row > .icon-button { flex: none; }
+.card-corner { flex: none; margin: -6px -8px 0 -8px; }
+.row-menu-button.upright { padding: 8px 4px; }
+.row-menu-button.upright svg { transform: rotate(90deg); }
+/* A warning with its moving drawing: the drawing stands before the text. */
+.alert.with-icon { display: flex; gap: 8px; align-items: flex-start; }
+.alert.with-icon > span:first-child { flex: none; margin-top: 1px; }
 .muted { color: var(--muted); }
 .small { font-size: 0.875rem; }
 

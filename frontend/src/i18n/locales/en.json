@@ -445,6 +445,7 @@
     "to_profile": "Go to profile"
   },
   "company": {
+    "edit_title": "Company data",
     "actual_address": "Actual address",
     "card": "Company card",
     "country": "Country of registration",
@@ -2723,7 +2724,8 @@
     "end_management_then": "After that",
     "end_management_archive": "archive the card",
     "end_management_client": "keep it as a client vehicle",
-    "end_management_hint": "The vehicle becomes a client one; the card and its history stay. Finish the running and future operations first.",
+    "end_management_hint": "The vehicle becomes a client one; the card and its history stay.",
+    "end_management_busy": "Finish the running and future operations first.",
     "archive_hint": "The archived card stays for its history only. Running and future operations must be finished first.",
     "end_management_button": "End the management",
     "take_into_management_button": "Take into management",

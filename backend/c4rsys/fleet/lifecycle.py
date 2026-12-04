@@ -147,6 +147,11 @@ def _blockers(card: VehicleCard, now: datetime) -> list[dict[str, Any]]:
     return found
 
 
+def has_operations(card: VehicleCard, now: datetime) -> bool:
+    """Whether running or future operations keep the vehicle from leaving (§ 8.7.5)."""
+    return bool(_blockers(card, now))
+
+
 def _require_free(card: VehicleCard, now: datetime) -> None:
     found = _blockers(card, now)
     if found:

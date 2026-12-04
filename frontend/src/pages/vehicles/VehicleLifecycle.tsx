@@ -7,6 +7,7 @@ import { DocumentChecklist } from "./VehicleDocuments";
 import type { Vehicle, VehicleRestriction } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { FilePreview } from "../../components/FilePreview";
+import { MotionIcon } from "../../components/motion/MotionIcon";
 import { Card, ErrorMessage, Field, Info, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment, fromLocalInput, toLocalInput } from "../../time";
@@ -429,7 +430,7 @@ export function EndManagementModal({
   // The owner — an investor — becomes a client. With clients alike him one of them, and only of
   // them, or a new card is chosen; nothing is chosen beforehand (customer's decisions of
   // 27.11.2026).
-  const alike = useApi<{ clients: { id: string; name: string; kind: string; matched: string[] }[] }>(
+  const alike = useApi<{ busy: boolean; clients: { id: string; name: string; kind: string; matched: string[] }[] }>(
     ["vehicle-end-clients", company.public_id, vehicle.id, vehicle.version],
     `/c/${company.public_id}/vehicles/${vehicle.id}/end-management`,
   );
@@ -454,7 +455,16 @@ export function EndManagementModal({
       <Field label={t("vehicles.lifecycle_reason")}>
         <input value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
-      <p className="muted small">{t("vehicles.end_management_hint")}</p>
+      {/* Operations to finish first are told only when there are such; while they are, what
+          comes after the end is of no use yet (customer's decision of 04.12.2026). */}
+      {alike.data?.busy ? (
+        <div className="alert warn with-icon small" data-testid="end-busy">
+          <MotionIcon name="alert" size={18} autoplay />
+          <span>{t("vehicles.end_management_busy")}</span>
+        </div>
+      ) : alike.data ? (
+        <p className="muted small">{t("vehicles.end_management_hint")}</p>
+      ) : null}
       {passable.length ? (
         vehicle.documents_recipient ? (
           <>

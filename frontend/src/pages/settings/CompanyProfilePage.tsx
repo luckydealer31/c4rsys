@@ -36,8 +36,9 @@ function requisitesOf(company: Company): Requisites {
   };
 }
 
-/** Settings of the company (decision of 24.10.2026): name, logo, time zone and currency are
- * changed here, not on the company's card; with them the optional data of § 3.1.5. */
+/** Settings of the company: what is public, how others see it and the history of its data.
+ * The data themselves are changed by the pencil in the card of the company (customer's decision
+ * of 04.12.2026). */
 export function CompanyProfilePage() {
   const { t } = useTranslation();
   const company = useCompany();
@@ -46,7 +47,6 @@ export function CompanyProfilePage() {
     <div className="page full">
       <CompanyTabs current="settings" />
       <h1 className="sr-only">{t("company.settings")}</h1>
-      <CompanyProfileForm withRequisites />
       {company.employment?.is_top_authority || company.employment?.has_full_rights ? (
         <PublicFieldsCard key={company.version} />
       ) : null}
@@ -230,9 +230,12 @@ export function countries(locale: string): { code: string; name: string }[] {
 export function CompanyProfileForm({
   onSaved,
   withRequisites = false,
+  onClose,
 }: {
   onSaved?: () => void;
   withRequisites?: boolean;
+  /** The form stands in a window: it is open at once, and saving or cancelling closes it. */
+  onClose?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
@@ -253,7 +256,7 @@ export function CompanyProfileForm({
   // The settings open closed (customer's decision of 15.11.2026): nothing can be changed by a
   // stray key until «Edit»; saving or cancelling closes the form again. The setup wizard, where
   // the form is filled for the first time, stays open.
-  const [editing, setEditing] = useState(!withRequisites);
+  const [editing, setEditing] = useState(!withRequisites || Boolean(onClose));
   const allowed = can("company.settings");
   const editable = allowed && editing;
   const initial = () => ({
@@ -266,6 +269,7 @@ export function CompanyProfileForm({
     setForm(initial());
     setExtra(requisitesOf(company));
     setEditing(false);
+    onClose?.();
   }
   const text = (key: RequisiteField) => (
     <FloatField label={t(`company.${key}`)}>
@@ -305,13 +309,13 @@ export function CompanyProfileForm({
       setSaved(true);
       if (withRequisites) setEditing(false);
       onSaved?.();
+      onClose?.();
     }
   }
 
-  return (
-    <Card>
+  const form_ = (
       <form className="stack" onSubmit={submit}>
-        <p className="muted small card-head" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <p className="muted small card-head" style={{ justifyContent: "space-between", alignItems: "center", display: onClose ? "none" : undefined }}>
           {company.public_id}
           {allowed && !editing ? (
             <IconButton
@@ -489,6 +493,6 @@ export function CompanyProfileForm({
           </div>
         ) : null}
       </form>
-    </Card>
   );
+  return onClose ? form_ : <Card>{form_}</Card>;
 }

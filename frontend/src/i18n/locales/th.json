@@ -445,6 +445,7 @@
     "to_profile": "Go to profile"
   },
   "company": {
+    "edit_title": "ข้อมูลบริษัท",
     "actual_address": "Actual address",
     "card": "Company card",
     "country": "Country of registration",
@@ -2723,7 +2724,8 @@
     "end_management_then": "หลังจากนั้น",
     "end_management_archive": "เก็บการ์ดถาวร",
     "end_management_client": "เก็บเป็นรถลูกค้า",
-    "end_management_hint": "รถจะกลายเป็นรถลูกค้า การ์ดและประวัติยังคงอยู่ ต้องปิดการดำเนินการที่กำลังทำและในอนาคตก่อน",
+    "end_management_hint": "รถจะกลายเป็นรถลูกค้า การ์ดและประวัติยังคงอยู่",
+    "end_management_busy": "ต้องปิดการดำเนินการที่กำลังทำและในอนาคตก่อน",
     "archive_hint": "การ์ดที่เก็บถาวรใช้ดูประวัติเท่านั้น ต้องปิดการดำเนินการก่อน",
     "end_management_button": "สิ้นสุดการจัดการ",
     "take_into_management_button": "รับเข้าการจัดการ",

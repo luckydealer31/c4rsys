@@ -73,6 +73,9 @@ def test_end_of_management_with_a_booking_is_refused_then_archives(
 ) -> None:
     managed = _managed(owner, s)
     now = timezone.now()
+    window = f"/api/c/{s.cmp}/vehicles/{managed['id']}/end-management"
+    # The window is told whether operations stand in the way (decision of 04.12.2026).
+    assert owner.get(window).json()["busy"] is False
     booked = post(
         owner,
         f"/api/c/{s.cmp}/bookings",
@@ -84,6 +87,7 @@ def test_end_of_management_with_a_booking_is_refused_then_archives(
         key(),
     )
     assert booked.status_code == 201, booked.content
+    assert owner.get(window).json()["busy"] is True
     refused = _do(owner, s, managed, "end-management", reason="Owner took it back")
     assert refused.json()["error"]["code"] == "VEHICLE_HAS_OPERATIONS"
     assert refused.json()["error"]["params"]["blockers"][0]["kind"] == "booking"

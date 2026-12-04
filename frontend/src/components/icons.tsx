@@ -182,6 +182,11 @@ const MOVING: Record<string, MotionName> = {
   bell: "bell",
   warehouse: "box",
   service: "wrench",
+  // The buttons that break, delete and leave (customer's decision of 04.12.2026).
+  unlink: "unlink",
+  trash: "trash",
+  logout: "logout",
+  exit: "logout",
 };
 
 export type IconName = keyof typeof PATHS;

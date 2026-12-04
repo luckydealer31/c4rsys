@@ -9,6 +9,7 @@ from typing import Any
 from uuid import UUID
 
 from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from c4rsys.companies import access
@@ -267,8 +268,9 @@ def end_management(request: HttpRequest, cmp: str, card_id: UUID) -> JsonRespons
     _require(actor, "vehicle.relation", card)
     if request.method == "GET":
         # What the window asks before the end: the clients alike the owner (customer's decision
-        # of 27.11.2026).
-        return JsonResponse({"clients": owners.clients_like_owner(card)})
+        # of 27.11.2026) and whether operations stand in the way (decision of 04.12.2026).
+        busy = lifecycle.has_operations(card, timezone.now())
+        return JsonResponse({"busy": busy, "clients": owners.clients_like_owner(card)})
     body = parse_json(request)
     expected_version = get_int(body, "expected_version")
     reason = get_str(body, "reason", max_length=REASON_MAX)

@@ -39,3 +39,10 @@ unchanged from https://gentleface.com/motion/more-horizontal-wave.svg (page:
 https://gentleface.com/icons/more-horizontal). The customer chose it for the button of the
 actions of a row in the lists (decision of 03.12.2026). The part worth playing once is
 0.25–1.85 s, as the page of the icon says.
+
+`unlink-snap.svg`, `trash-drop.svg`, `log-out-exit.svg` and `alert-triangle-drop.svg` are the
+animated «unlink», «trash», «log out» and «alert triangle» icons of Gentleface, downloaded
+unchanged from https://gentleface.com/motion/<file> (pages: https://gentleface.com/icons/unlink,
+/icons/trash, /icons/log-out and /icons/alert-triangle). The customer chose them for the buttons
+that break a link, delete and leave, and for warnings (decision of 04.12.2026). The parts worth
+playing once are 0.2–1.95 s, 0.2–1.8 s, 0.25–1.8 s and 0.2–2.1 s, as the pages of the icons say.

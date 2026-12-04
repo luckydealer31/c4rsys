@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 
 import { Icon } from "../../components/icons";
 import { Avatar } from "../../components/images";
-import { Card, IconButton, Modal } from "../../components/ui";
+import { MotionIcon } from "../../components/motion/MotionIcon";
+import { Card, Modal } from "../../components/ui";
+import { useDismiss } from "../../components/useDismiss";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
+import { CompanyProfileForm } from "../settings/CompanyProfilePage";
 import { CreateLocationForm, LocationsEditor } from "../settings/LocationsPage";
 import { zoneShort } from "../../time";
 
@@ -20,6 +23,11 @@ export function CompanyPage() {
   const can = useCan();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const menuRoot = useRef<HTMLDivElement>(null);
+  const closeMenu = useCallback(() => setMenu(false), []);
+  useDismiss(menu, closeMenu, menuRoot);
   const country = company.country
     ? new Intl.DisplayNames([i18n.language], { type: "region" }).of(company.country)
     : "";
@@ -63,12 +71,7 @@ export function CompanyPage() {
                   <div className="profile-head">
                     {company.logo ? null : <Avatar file={null} name={company.display_name} size={72} square />}
                     <div>
-                      {/* «Leave the company» stands next to its name (decision of 14.11.2026);
-                          it returns to «My companies» (decision of 24.10.2026). */}
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <h1 style={{ margin: 0 }}>{company.display_name}</h1>
-                        <IconButton icon="exit" label={t("company.leave")} onClick={() => navigate("/companies")} />
-                      </div>
+                      <h1 style={{ margin: 0 }}>{company.display_name}</h1>
                       <div className="muted">{company.public_id}</div>
                     </div>
                   </div>
@@ -85,6 +88,43 @@ export function CompanyPage() {
                   ) : null}
                 </div>
                 {company.logo ? <Avatar file={company.logo} name={company.display_name} size={220} square /> : null}
+                {/* Three dots, one above another, in the right corner of the card, to the right
+                    of the logo: they open «Edit» and «Leave the company» (customer's decisions
+                    of 04.12.2026). «Edit» opens the data of the company in a window; leaving
+                    returns to «My companies» (decision of 24.10.2026). */}
+                <div className="row-menu card-corner" ref={menuRoot} data-testid="company-menu">
+                  <button
+                    type="button"
+                    className="row-menu-button upright"
+                    aria-label={t("vehicles.actions_title")}
+                    title={t("vehicles.actions_title")}
+                    aria-expanded={menu}
+                    aria-haspopup="true"
+                    onClick={() => setMenu(!menu)}
+                  >
+                    <MotionIcon name="more" size={18} />
+                  </button>
+                  {menu ? (
+                    <div className="popup row-menu-pop" role="menu">
+                      {can("company.settings") ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="menu-row"
+                          onClick={() => {
+                            setMenu(false);
+                            setEditing(true);
+                          }}
+                        >
+                          <Icon name="edit" size={18} /> {t("common.edit")}
+                        </button>
+                      ) : null}
+                      <button type="button" role="menuitem" className="menu-row" onClick={() => navigate("/companies")}>
+                        <Icon name="exit" size={18} /> {t("company.leave")}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </Card>
           </div>
@@ -107,6 +147,11 @@ export function CompanyPage() {
           </aside>
         ) : null}
       </div>
+      {editing ? (
+        <Modal wide title={t("company.edit_title")} onClose={() => setEditing(false)}>
+          <CompanyProfileForm withRequisites onClose={() => setEditing(false)} />
+        </Modal>
+      ) : null}
       {adding ? (
         <Modal wide title={t("locations.create_title")} onClose={() => setAdding(false)}>
           <CreateLocationForm bare onDone={() => setAdding(false)} />
