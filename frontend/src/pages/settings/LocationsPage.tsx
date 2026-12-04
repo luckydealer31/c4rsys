@@ -172,7 +172,8 @@ const CONTEXT_ICONS: Record<ContextType, IconName> = {
 };
 
 /** A small card of a location (decision of 24.10.2026): name, address, its contexts as icons
- * and «Edit», which opens the location's own page. */
+ * and «Edit», which opens the location's own page. The pencil stands in the right upper corner,
+ * as in the other blocks (customer's decision of 04.12.2026). */
 function LocationTile({ location }: { location: Location }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -184,6 +185,13 @@ function LocationTile({ location }: { location: Location }) {
         {location.state !== "active" ? (
           <span className="badge warn">{t(`locations.state_${location.state}`)}</span>
         ) : null}
+        <span className="block-edit">
+          <IconButton
+            icon="edit"
+            label={t("common.edit")}
+            onClick={() => navigate(companyPath(company, `/company/locations/${location.id}`))}
+          />
+        </span>
       </div>
       {location.address ? <p className="muted small">{location.address}</p> : null}
       <div className="context-icons">
@@ -201,13 +209,6 @@ function LocationTile({ location }: { location: Location }) {
             <Icon name={CONTEXT_ICONS[c.type]} size={22} />
           </span>
         ))}
-      </div>
-      <div className="actions">
-        <IconButton
-          icon="edit"
-          label={t("common.edit")}
-          onClick={() => navigate(companyPath(company, `/company/locations/${location.id}`))}
-        />
       </div>
     </section>
   );

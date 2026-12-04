@@ -3,63 +3,104 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/queries";
-import type { DataRequest, IncomingLink } from "../../api/types";
+import type { DataRequest, IncomingLink, ProfileLink, SharedCompare } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { ErrorMessage } from "../../components/ui";
+import { ErrorMessage, Info } from "../../components/ui";
 import { useCompany } from "../../layout/CompanyShell";
-import { deviceTimeZone, formatMoment } from "../../time";
-import { orderedFields, SharedTable, sharedValue } from "./ProfileLinkCard";
+import { orderedFields, sharedValue } from "./ProfileLinkCard";
 
-/** § 6.4.4: the fresh data the holder of the linked profile gave on his own (customer's decision
- * of 26.11.2026 — the company does not ask for them). Each is a new snapshot whose values are
- * taken one by one (§ 6.4.2). Nothing is shown until something is given. */
-export function GivenDataPanel({
-  linkId,
-  editable,
+/** What a linked profile gave and the card does not hold yet (customer's decision of
+ * 04.12.2026): the data given with the link and the fresh data given later (§ 6.4.4) are one
+ * list; of each field the latest value counts. A value the card already holds — taken or simply
+ * the same — is not shown, and with nothing new there is no block at all. */
+export function ProfileNews({
+  link,
+  withUpdates,
   applicable,
   version,
   onApplied,
 }: {
-  linkId: string;
-  editable: boolean;
+  link: ProfileLink;
+  /** The link is in force: the fresh data given through it are looked at too. */
+  withUpdates: boolean;
   applicable: string[];
   version: number;
   onApplied: () => Promise<void>;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const company = useCompany();
   const queryClient = useQueryClient();
   const base = `/c/${company.public_id}`;
-  const key = ["data-requests", company.public_id, linkId];
-  const given = useApi<{ requests: DataRequest[] }>(key, `${base}/profile-links/${linkId}/data-requests`);
-  const apply = useCommand<{ field: string; expected_version: number; data_request_id: string }, unknown>(
-    `${base}/profile-links/${linkId}/apply`,
+  const key = ["data-requests", company.public_id, link.id];
+  const given = useApi<{ requests: DataRequest[] }>(key, `${base}/profile-links/${link.id}/data-requests`, withUpdates);
+  const apply = useCommand<{ field: string; expected_version: number; data_request_id?: string }, unknown>(
+    `${base}/profile-links/${link.id}/apply`,
   );
-  const when = (value: string) => formatMoment(value, company.timezone || deviceTimeZone(), i18n.language);
-  const items = (given.data?.requests ?? []).filter((r) => Object.keys(r.shared).length);
-  if (!items.length) return null;
+  const latest = new Map<string, { value: unknown; found?: SharedCompare; request?: string }>();
+  for (const [field, value] of Object.entries(link.shared)) latest.set(field, { value, found: link.compare[field] });
+  const fresh = (withUpdates ? (given.data?.requests ?? []) : [])
+    .filter((r) => Object.keys(r.shared).length)
+    .sort((a, b) => (a.shared_at ?? a.created_at).localeCompare(b.shared_at ?? b.created_at));
+  for (const r of fresh)
+    for (const [field, value] of Object.entries(r.shared)) latest.set(field, { value, found: r.compare[field], request: r.id });
+  const rows = orderedFields(Object.fromEntries([...latest].map(([field, one]) => [field, one.value])))
+    .flatMap(([field]) => {
+      const one = latest.get(field);
+      return one ? [{ field, ...one, status: one.found?.status ?? "empty" }] : [];
+    })
+    .filter((row) => row.status === "empty" || row.status === "different");
+  if (!rows.length) return <ErrorMessage error={apply.error} />;
 
   return (
-    <div className="stack" data-testid="given-data">
-      <h3>{t("data_requests.title")}</h3>
-      {items.map((r) => (
-        <div key={r.id} className="stack">
-          <p className="muted small">{t("data_requests.given_at", { at: when(r.shared_at ?? r.created_at) })}</p>
-          <SharedTable
-            data={r.shared}
-            compare={r.compare}
-            applicable={editable ? applicable : []}
-            pending={apply.pending}
-            onApply={async (field) => {
-              const body = { field, expected_version: version, data_request_id: r.id };
-              if ((await apply.run(body)) !== null) {
-                await queryClient.invalidateQueries({ queryKey: key });
-                await onApplied();
-              }
-            }}
-          />
-        </div>
-      ))}
+    <div className="stack" data-testid="profile-news">
+      <h3>
+        {t("links.shared_title")} <Info text={t("links.shared_hint")} />
+      </h3>
+      <table className="table">
+        <thead>
+          <tr>
+            <th />
+            <th>{t("links.from_profile")}</th>
+            <th>{t("links.in_card")}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ field, value, found, status, request }) => (
+            <tr key={field}>
+              <td>{t(`links.field_${field}`)}</td>
+              <td>{sharedValue(value, t)}</td>
+              <td className={status === "different" ? "" : "muted"}>
+                {found?.current ? sharedValue(found.current, t) : "—"}
+              </td>
+              <td>
+                {applicable.includes(field) ? (
+                  <button
+                    type="button"
+                    className="secondary small"
+                    disabled={apply.pending}
+                    onClick={async () => {
+                      const body = { field, expected_version: version, ...(request ? { data_request_id: request } : {}) };
+                      if ((await apply.run(body)) !== null) {
+                        await queryClient.invalidateQueries({ queryKey: key });
+                        await onApplied();
+                      }
+                    }}
+                  >
+                    {t(
+                      status === "empty"
+                        ? "links.apply"
+                        : field === "email" || field === "phone"
+                          ? "links.apply_add"
+                          : "links.apply_replace",
+                    )}
+                  </button>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <ErrorMessage error={apply.error} />
     </div>
   );

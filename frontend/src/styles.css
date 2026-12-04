@@ -259,7 +259,8 @@ dl.facts dd { margin: 0; }
   margin-bottom: var(--gap); }
 .tile { margin-bottom: 0; display: flex; flex-direction: column; }
 .tile .actions { margin-top: auto; padding-top: 12px; }
-.tile-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.tile-head { display: flex; gap: 8px; align-items: center; }
+.tile-head .block-edit { margin: -6px -8px -6px auto; }
 .tile-head h3 { margin: 0; }
 .context-icons { display: flex; gap: 8px; margin-top: 10px; }
 .context-icon { display: inline-flex; padding: 6px; border-radius: 8px; background: var(--bg);

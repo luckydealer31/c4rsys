@@ -5058,7 +5058,7 @@
     "hint_person": "The client confirms the link and chooses which data to give. Without a profile with this email the client gets an invitation to register.",
     "hint_company": "The company's director or an employee with the right answers the request.",
     "shared_title": "Data from the profile",
-    "shared_hint": "Given when the link was confirmed. They do not change the card by themselves: compare with what the card holds now and take what is needed.",
+    "shared_hint": "Only what the card does not hold yet or holds differently. They do not change the card by themselves: take what is needed.",
     "apply": "Take into the card",
     "break": "Break the link",
     "my_title": "Links with companies",
@@ -5102,8 +5102,6 @@
     "none_confirmed_no_email": "No contact is confirmed in c4rsys and there is no email: add an email to the card or give the ID of the profile. SMS comes later.",
     "from_profile": "From the profile",
     "in_card": "Now in the card",
-    "no_such_field": "no such field",
-    "taken": "✓ In the card",
     "apply_replace": "Replace",
     "apply_add": "Add",
     "break_error": "Break the link",
@@ -6548,8 +6546,6 @@
     "paper_read_check": "Check the name on the next steps. The rest is written to the card and can be corrected there. The photo is kept in the card."
   },
   "data_requests": {
-    "title": "Updates from the profile",
-    "given_at": "Given {{at}}",
     "give_start": "Update the data given",
     "given": "The data are given",
     "choose": "Choose what to give to «{{company}}». It receives only what is ticked.",

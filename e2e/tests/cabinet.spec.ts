@@ -67,13 +67,14 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   // each given value stands beside what the card holds now (customer's remark of 25.11.2026).
   // (The notifications are raised by the schedule, not run here: the address it leads to.)
   await page.goto(`${s.base}/clients/${s.client}?tab=main#profile-link`);
-  const shared = page.getByTestId("shared-table");
+  const shared = page.getByTestId("profile-news");
   await expect(shared).toContainText(t("links.from_profile"));
   await expect(shared).toContainText(t("links.in_card"));
-  // The email is not in the card yet; taken, it shows «In the card».
+  // The email is not in the card yet; taken, it is not shown any more — and with nothing new
+  // left there is no block (customer's decision of 04.12.2026).
   const email = shared.getByRole("row").filter({ hasText: t("links.field_email") });
   await email.getByRole("button", { name: t("links.apply") }).click();
-  await expect(email).toContainText(t("links.taken"));
+  await expect(shared).toHaveCount(0);
 
   // The linked company and its history: the order with the rental of Toyota Yaris.
   await client.getByRole("link", { name: /Тест Аренда/ }).click();
@@ -86,8 +87,9 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   await giving.getByRole("button", { name: t("data_requests.give") }).click();
   await expect(client.getByText(t("data_requests.given"))).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId("given-data")).toContainText(t("data_requests.title"));
-  await expect(page.getByTestId("given-data")).toContainText(t("links.field_email"));
+  // The same value given anew is nothing new: it is not shown.
+  await expect(page.getByTestId("break-link")).toBeVisible();
+  await expect(page.getByTestId("profile-news")).toHaveCount(0);
   // The company breaks a link for any reason, with a comment (customer's decisions of 03.12.2026): a
   // small link beside the state of the link, no choice of a reason.
   await expect(page.getByTestId("break-link").getByRole("button", { name: t("links.break_error") })).toBeVisible();
@@ -241,9 +243,7 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   const linkCard = page.locator("#profile-link");
   await expect(linkCard).toContainText(t("links.state_broken"));
   await expect(linkCard).toContainText(t("links.initiator_client"));
-  // The data of the profile are folded when nothing is left to take.
-  await page.getByTestId("shared-fold").first().evaluate((fold) => ((fold as HTMLDetailsElement).open = true));
-  await expect(page.getByTestId("shared-table").first()).toBeVisible();
+  await expect(page.getByTestId("profile-news")).toHaveCount(0);
   await page.getByTestId("start-link").click();
   await linkCard.getByRole("button", { name: t("links.send") }).click();
   await expect(linkCard).toContainText(t("links.state_pending"));

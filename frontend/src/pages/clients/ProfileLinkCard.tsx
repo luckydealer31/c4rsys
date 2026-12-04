@@ -1,11 +1,11 @@
 import type { CardType } from "./cardLists";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 
 import { useApi } from "../../api/queries";
-import type { ClientContact, ProfileLink, SharedCompare } from "../../api/types";
+import type { ClientContact, ProfileLink } from "../../api/types";
 
 /** A contact of the card and how it can carry a request (decision of 25.11.2026). */
 type ReachContact = ClientContact & { reach: "profile" | "email" | "none" };
@@ -13,7 +13,7 @@ import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, IconButton, Info } from "../../components/ui";
 import { deviceTimeZone, formatMoment } from "../../time";
 import { useCan, useCompany } from "../../layout/CompanyShell";
-import { GivenDataPanel } from "./DataRequests";
+import { ProfileNews } from "./DataRequests";
 import { contactLabel } from "./ContactsEditor";
 
 /** Fields of the snapshot that can be taken into the working data of a card (§ 6.4.2). */
@@ -154,13 +154,7 @@ export function ProfileLinkCard({
   // Only a link made with a wrong profile takes the shown history back; after any other break
   // it stays with the person (customer's decision of 03.12.2026).
   const [mistake, setMistake] = useState(false);
-  // A value is taken from the snapshot of the link it was given through: the last one, or an
-  // earlier one whose data stay in the card.
-  const apply = useCommand<{ link_id: string; field: string; expected_version: number }, unknown>(
-    (body) => `${base}/${body.link_id}/apply`,
-  );
   const [target, setTarget] = useState("");
-  const [fold, setFold] = useState<boolean | null>(null);
   // A person is asked by a contact of the card confirmed in a profile — the request comes into the
   // system; without one, by a letter to an email; or by the ID of the profile (customer's
   // decisions of 25.11.2026). A company by its CMP ID.
@@ -217,6 +211,7 @@ export function ProfileLinkCard({
         .slice(1)
         .find((l) => (l.state === "accepted" || l.state === "broken") && Object.keys(l.shared).length > 0);
 
+  const news = shown ?? earlier;
   // A new request is started above, beside the state of the link — where the break is
   // (customer's remark of 26.11.2026), not under the data of the profile.
   const startButton =
@@ -358,21 +353,6 @@ export function ProfileLinkCard({
               </button>
             </div>
           ) : null}
-          {shown && Object.keys(shown.shared).length ? (
-            <>
-              <SharedFold title={t("links.shared_title")} hint={t("links.shared_hint")} compare={shown.compare} applicable={editable ? applicable : []} state={[fold, setFold]}>
-                <SharedTable
-                  data={shown.shared}
-                  compare={shown.compare}
-                  applicable={editable ? applicable : []}
-                  pending={apply.pending}
-                  onApply={async (field) => {
-                    if ((await apply.run({ link_id: shown.id, field, expected_version: version })) !== null) await refresh();
-                  }}
-                />
-              </SharedFold>
-            </>
-          ) : null}
           {earlier ? (
             <div className="stack" data-testid="earlier-link">
               <h3>{t("links.earlier_title")}</h3>
@@ -382,22 +362,14 @@ export function ProfileLinkCard({
                   ? `${t("links.broken_at", { at: formatDateTime(earlier.broken_at) })} (${t(`links.initiator_${earlier.broken_initiator}`)})${earlier.broken_reason ? `: ${earlier.broken_reason}` : ""}`
                   : ""}
               </p>
-              <SharedTable
-                data={earlier.shared}
-                compare={earlier.compare}
-                applicable={editable ? applicable : []}
-                pending={apply.pending}
-                onApply={async (field) => {
-                  if ((await apply.run({ link_id: earlier.id, field, expected_version: version })) !== null) await refresh();
-                }}
-              />
             </div>
           ) : null}
-          {state === "accepted" ? (
-            <GivenDataPanel
-              linkId={last.id}
-              editable={editable}
-              applicable={applicable}
+          {/* Only what the card does not hold yet (customer's decision of 04.12.2026). */}
+          {news ? (
+            <ProfileNews
+              link={news}
+              withUpdates={state === "accepted"}
+              applicable={editable ? applicable : []}
               version={version}
               onApplied={refresh}
             />
@@ -407,102 +379,8 @@ export function ProfileLinkCard({
           ) : null}
         </div>
       ) : null}
-      <ErrorMessage error={send.error ?? cancel.error ?? breakLink.error ?? apply.error} />
+      <ErrorMessage error={send.error ?? cancel.error ?? breakLink.error} />
     </Card>
     </div>
-  );
-}
-
-/** The data of the profile are folded (customer's remark of 03.12.2026): they are information
- * about the link, not something to look at each time. They stand open while there is a value
- * that can still be taken into the card. */
-function SharedFold({
-  title,
-  hint,
-  compare,
-  applicable,
-  state,
-  children,
-}: {
-  title: string;
-  hint: string;
-  compare: Record<string, SharedCompare>;
-  applicable: string[];
-  state: [boolean | null, (open: boolean) => void];
-  children: ReactNode;
-}) {
-  const fresh = Object.entries(compare).some(
-    ([field, found]) => applicable.includes(field) && found.status !== "same" && found.status !== "absent",
-  );
-  // Once open it stays open: taking the last value does not shut the table (the block is
-  // drawn anew when the card changes, so the choice is kept by the card of the link).
-  const open = state[0] ?? fresh;
-  const setOpen = state[1];
-  useEffect(() => {
-    if (state[0] === null && fresh) setOpen(true);
-  }, [state, fresh, setOpen]);
-  return (
-    <details className="fold" data-testid="shared-fold" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>
-        {title} <Info text={hint} />
-      </summary>
-      {children}
-    </details>
-  );
-}
-
-/** The values given by a profile beside what the card holds now, so it is seen what is new, what
- * is the same and what differs before taking a value; a taken value shows «In the card»
- * (customer's remark of 25.11.2026). */
-export function SharedTable({
-  data,
-  compare,
-  applicable,
-  pending,
-  onApply,
-}: {
-  data: Record<string, unknown>;
-  compare: Record<string, SharedCompare>;
-  applicable: string[];
-  pending: boolean;
-  onApply: (field: string) => Promise<void>;
-}) {
-  const { t } = useTranslation();
-  return (
-    <table className="table" data-testid="shared-table">
-      <thead>
-        <tr>
-          <th />
-          <th>{t("links.from_profile")}</th>
-          <th>{t("links.in_card")}</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        {orderedFields(data).map(([field, value]) => {
-          const found = compare[field];
-          const status = found?.status ?? "empty";
-          const contact = field === "email" || field === "phone";
-          return (
-            <tr key={field}>
-              <td>{t(`links.field_${field}`)}</td>
-              <td>{sharedValue(value, t)}</td>
-              <td className={status === "different" ? "" : "muted"}>
-                {status === "absent" ? t("links.no_such_field") : found?.current ? sharedValue(found.current, t) : "—"}
-              </td>
-              <td>
-                {status === "same" ? (
-                  <span className="badge ok" style={{ whiteSpace: "nowrap" }}>{t("links.taken")}</span>
-                ) : status !== "absent" && applicable.includes(field) ? (
-                  <button type="button" className="secondary small" disabled={pending} onClick={() => void onApply(field)}>
-                    {t(status === "empty" ? "links.apply" : contact ? "links.apply_add" : "links.apply_replace")}
-                  </button>
-                ) : null}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
   );
 }
