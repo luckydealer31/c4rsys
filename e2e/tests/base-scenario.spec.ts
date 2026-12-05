@@ -746,9 +746,9 @@ test("base example from registration to closing survives a restart", async ({ pa
   await expect(documents).toContainText("AXA");
   await expect(documents).toContainText("75 1234567");
   // Finance: the debt, the overpayment and the deposit; what was charged and paid, with links.
-  // The page of a person is one: «Data» and the tabs of the role stand in one row; with one
-  // role there is no switch of the roles (customer's decision of 02.12.2026).
-  await expect(page.getByTestId("role-switch")).toHaveCount(0);
+  // The page of a person is one: «Data» and the tabs of the role stand in one row; a single
+  // role is shown at the right too, as a hint (customer's decision of 04.12.2026).
+  await expect(page.getByTestId("role-switch").getByRole("button")).toHaveText([t("persons.role_client")]);
   await page.getByRole("tab", { name: t("cards.tab_finance"), exact: true }).click();
   await expect(page.getByRole("tab", { name: t("cards.tab_finance") })).toHaveAttribute("aria-selected", "true");
   await expect(card(page, t("cards.money_now"))).toContainText(t("cards.money_deposit"));

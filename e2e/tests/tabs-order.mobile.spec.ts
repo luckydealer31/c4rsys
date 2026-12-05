@@ -89,7 +89,7 @@ test("the tabs are put in order by a finger on a phone", async ({ page }, info) 
   await tabOf(page, park).tap();
   await expect(page).toHaveURL(/tab=park/);
   // The park fits a narrow screen: its filter stands in a few lines.
-  await expect(page.getByRole("button", { name: t("rentals.park_limited"), exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: t("rentals.park_rented"), exact: true })).toBeVisible();
   expect(await sideScroll(page)).toBeLessThanOrEqual(1);
   await page.reload();
   await expect(tabOf(page, park)).toBeVisible();

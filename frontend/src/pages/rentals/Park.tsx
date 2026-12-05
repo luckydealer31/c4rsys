@@ -11,18 +11,18 @@ import { useLocations } from "../settings/LocationsPage";
 import { RowTags, useTagsOf } from "../tags/Tags";
 import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 
-type Status = "free" | "rented" | "booked";
+type Status = "free" | "rented";
 // What the list is filtered by: the occupancy, or the vehicles whose rental is restricted.
-type Filter = Status | "limited";
-const FILTERS: Filter[] = ["free", "rented", "booked", "limited"];
+const FILTERS: Status[] = ["free", "rented"];
 const FLEET = ["own", "managed"] as const;
 
 /** The park of the rental (customer's decisions of 17.11.2026): the own and the managed vehicles
  * — those a rental and a booking are made of; the client ones are in the garage only. A vehicle
  * on a warehouse is a stock item and is not shown. The list is filtered by the occupancy — free,
- * in a rental, booked. A vehicle whose rental is restricted stays in the list, greyed: in place
- * of the buttons of its row stands the red mark «Restricted» with the reason under the pointer,
- * and it is not counted as free. A booking and a rental are begun from the row. */
+ * in a rental — and searched by the name, the ID, the plate and the VIN: the state is that of the moment, a booking of a later day does not make a vehicle
+ * occupied and is a line under the state (customer's decision of 04.12.2026). A vehicle whose rental is restricted stays in the list, greyed: in place
+ * of the buttons of its row stands the red mark «Restricted» with the reason under the pointer;
+ * a restriction is not an occupancy, and such a vehicle is always in the list. A booking and a rental are begun from the row. */
 export function Park() {
   const { t, i18n } = useTranslation();
   const company = useCompany();
@@ -30,7 +30,8 @@ export function Park() {
   const vehicles = useVehicles();
   const locations = useLocations().data?.locations ?? [];
   const rentals = useRentals(can("rental.view")).data?.rentals ?? [];
-  const [status, setStatus] = useState<Filter | "">("");
+  const [status, setStatus] = useState<Status | "">("");
+  const [text, setText] = useState("");
   const tagsOf = useTagsOf("vehicle");
   const [shown, setShown] = useState<Set<string>>(new Set(FLEET));
   // Both switches are on at first; the last one that is on stays on.
@@ -55,13 +56,19 @@ export function Park() {
     list.sort((a, b) => (a.booking?.planned_start ?? "").localeCompare(b.booking?.planned_start ?? ""));
   }
   // One state for a vehicle: a rental going on comes before a booking waiting.
-  const statusOf = (v: Vehicle): Status => (active.has(v.id) ? "rented" : booked.has(v.id) ? "booked" : "free");
+  const statusOf = (v: Vehicle): Status => (active.has(v.id) ? "rented" : "free");
   /** Restricted: not admitted to the rental, or under a manual restriction forbidding the issue. */
   const limited = (v: Vehicle) =>
     !v.rental_readiness.ready || (v.restriction?.state === "active" && v.restriction.forbid_rental_issue);
-  // A restricted vehicle is not free, though nothing holds it.
-  const passes = (v: Vehicle) =>
-    !status || (status === "limited" ? limited(v) : statusOf(v) === status && !(status === "free" && limited(v)));
+  // A restriction is not an occupancy: a restricted vehicle is free or in a rental like any other,
+  // with the mark in its row, and is always in the list (customer's decision of 05.12.2026).
+  const query = text.trim().toLowerCase();
+  const found = (v: Vehicle) =>
+    !query ||
+    [v.name, v.vehicle_id, v.characteristics.plate, v.characteristics.vin].some((part) =>
+      (part ?? "").toLowerCase().includes(query),
+    );
+  const passes = (v: Vehicle) => (!status || statusOf(v) === status) && found(v);
 
   const fleet = (vehicles.data?.vehicles ?? []).filter(
     // A card in the archive is not a part of the park.
@@ -98,6 +105,8 @@ export function Park() {
 
   return (
     <>
+      {/* The occupancy at the left; at the right end, over the edge of the list — the search and,
+          after it, the switches glued into one control (customer's remark of 05.12.2026). */}
       <div className="list-bar">
         <div className="segmented" role="group" aria-label={t("vehicles.occupancy")}>
           <button type="button" aria-pressed={status === ""} onClick={() => setStatus("")}>
@@ -109,11 +118,23 @@ export function Park() {
             </button>
           ))}
         </div>
-        {FLEET.map((key) => (
-          <button key={key} type="button" className="toggle-chip" aria-pressed={shown.has(key)} onClick={() => toggle(key)}>
-            {t(`vehicles.tab_${key}`)}
-          </button>
-        ))}
+        <div className="bar-end">
+          <input
+            type="search"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t("search.section_placeholder")}
+            aria-label={t("search.section_placeholder")}
+            style={{ width: 220 }}
+          />
+          <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")}>
+            {FLEET.map((key) => (
+              <button key={key} type="button" aria-pressed={shown.has(key)} onClick={() => toggle(key)}>
+                {t(`vehicles.tab_${key}`)}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
       {vehicles.isLoading ? <Loading /> : null}
       {vehicles.data && list.length === 0 ? (
@@ -168,13 +189,7 @@ export function Park() {
                           </div>
                         </td>
                         <td data-label={t("vehicles.occupancy")}>
-                          {restricted && state === "free" ? (
-                            <span className="muted">—</span>
-                          ) : (
-                            <span className={`badge ${state === "free" ? "ok" : state === "rented" ? "warn" : ""}`}>
-                              {t(`rentals.park_${state}`)}
-                            </span>
-                          )}
+                          <span className={`badge ${state === "free" ? "ok" : "warn"}`}>{t(`rentals.park_${state}`)}</span>
                           {rental ? (
                             <div className="small">
                               <Link to={companyPath(company, `/rentals/${rental.id}`)}>

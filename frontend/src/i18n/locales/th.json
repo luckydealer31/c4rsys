@@ -2138,7 +2138,6 @@
     "park_all": "ทั้งหมด",
     "park_free": "ว่าง",
     "park_rented": "กำลังเช่า",
-    "park_booked": "จองแล้ว",
     "park_not_admitted": "ไม่อนุญาตให้เช่า",
     "park_until": "ถึง {{when}}",
     "park_rental": "การเช่า",
@@ -2147,6 +2146,7 @@
     "park_book": "จอง",
     "park_issue": "ส่งมอบ",
     "park_limited": "ถูกจำกัด",
+    "park_shown": "แสดง",
     "catalog_archived": "ที่เก็บถาวร",
     "catalog_no_active_tariffs": "ไม่มีอัตราค่าเช่าที่ใช้งานอยู่",
     "catalog_no_active_services": "ไม่มีบริการที่ใช้งานอยู่"

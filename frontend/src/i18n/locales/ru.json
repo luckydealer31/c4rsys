@@ -2138,7 +2138,6 @@
     "park_all": "Все",
     "park_free": "Свободно",
     "park_rented": "В аренде",
-    "park_booked": "Забронировано",
     "park_not_admitted": "Не допущено к аренде",
     "park_until": "до {{when}}",
     "park_rental": "аренда",
@@ -2147,6 +2146,7 @@
     "park_book": "Забронировать",
     "park_issue": "Выдать",
     "park_limited": "Ограничено",
+    "park_shown": "Показывать",
     "catalog_archived": "Архивные",
     "catalog_no_active_tariffs": "Действующих тарифов нет.",
     "catalog_no_active_services": "Действующих услуг нет."

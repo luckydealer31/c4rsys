@@ -569,6 +569,15 @@ tr.opens { cursor: pointer; }
 .multi-pick-pop label.check { margin-right: 0; min-height: 28px; }
 .list-bar select, .list-bar input[type="date"], .list-bar input[type="datetime-local"] { width: auto; }
 .toggle-chip.plain::before { content: none; }
+/* Switches glued into one control: no mark; one that is on is tinted, one that is off is grey. */
+.toggle-group { display: inline-flex; border: 1px solid var(--border); border-radius: 999px;
+  overflow: hidden; background: var(--surface); }
+.toggle-group button { background: transparent; color: var(--muted); border: 0; border-radius: 0;
+  padding: 5px 12px; font-size: 0.9rem; }
+.toggle-group button + button { border-left: 1px solid var(--border); }
+.toggle-group button[aria-pressed="true"] { color: var(--text);
+  background: color-mix(in srgb, var(--accent) 14%, transparent); }
+@media (max-width: 760px) { .toggle-group { flex-wrap: wrap; max-width: 100%; border-radius: 20px; } }
 /* The period of a list in one control at the right end of the filter line: its name, its
    dates, the calendar that opens a small window. */
 /* The days and the search at the right end of a filter line, kept together: the search keeps

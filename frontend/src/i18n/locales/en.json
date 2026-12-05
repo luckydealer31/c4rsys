@@ -2138,7 +2138,6 @@
     "park_all": "All",
     "park_free": "Free",
     "park_rented": "In rental",
-    "park_booked": "Booked",
     "park_not_admitted": "Not admitted to rental",
     "park_until": "until {{when}}",
     "park_rental": "rental",
@@ -2147,6 +2146,7 @@
     "park_book": "Book",
     "park_issue": "Issue",
     "park_limited": "Restricted",
+    "park_shown": "Shown",
     "catalog_archived": "Archived",
     "catalog_no_active_tariffs": "No active tariffs.",
     "catalog_no_active_services": "No active services."

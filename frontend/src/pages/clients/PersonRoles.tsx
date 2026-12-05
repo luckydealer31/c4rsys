@@ -38,8 +38,9 @@ const SHARED = ["main", "settings"];
 
 /** The page of a person or a company is one (customer's decisions of 28.11 and 02.12.2026): the
  * role — a client, an investor, a counterparty — is chosen by a switch at the right of the
- * tabs, and the tabs are those of the chosen role; «Data» are the same in every role. With one
- * role there is no switch. Another role opens its card in place. */
+ * tabs, and the tabs are those of the chosen role; «Data» are the same in every role. A single
+ * role is shown there too, as a hint of what the card is (customer's decision of 04.12.2026).
+ * Another role opens its card in place. */
 export function RoleSwitch({ cardType, id, tab }: { cardType: CardType; id: string; tab: string }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -50,7 +51,7 @@ export function RoleSwitch({ cardType, id, tab }: { cardType: CardType; id: stri
   // The same person as an employee is one more position of the switch, for whoever sees the
   // cards of the employees (customer's decision of 02.12.2026) — not a link of its own.
   const employee = found.data?.employee ?? null;
-  if (shown.length + (employee ? 1 : 0) < 2) return null;
+  if (!shown.length) return null;
   return (
     <div className="segmented role-switch" role="group" aria-label={t("persons.role_switch")} data-testid="role-switch">
       {shown.map((r) => (

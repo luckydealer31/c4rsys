@@ -81,10 +81,12 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(rows).toHaveCount(3);
   const row = (name: string) => rows.filter({ hasText: name });
   await expect(row("Toyota Yaris")).toContainText(t("rentals.park_rented"));
-  await expect(row("Honda Civic")).toContainText(t("rentals.park_booked"));
-  // A restricted vehicle is greyed and not said to be free; in place of the buttons of its row
-  // stands the mark with the reason under the pointer.
-  await expect(row("Mazda 3")).not.toContainText(t("rentals.park_free"));
+  // A booking of a later day does not occupy a vehicle: it is free, and the booking is a line.
+  await expect(row("Honda Civic")).toContainText(t("rentals.park_free"));
+  await expect(row("Honda Civic").getByRole("link", { name: /№/ })).toBeVisible();
+  // A restriction is not an occupancy: a restricted vehicle is greyed and free, and in place of
+  // the buttons of its row stands the mark with the reason under the pointer.
+  await expect(row("Mazda 3")).toContainText(t("rentals.park_free"));
   const mark = row("Mazda 3").getByRole("note");
   await expect(mark).toHaveText(t("rentals.park_limited"));
   await expect(mark).toHaveAttribute("data-tip", new RegExp(t("rentals.park_not_admitted")));
@@ -100,15 +102,17 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await filter("rented").click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("Toyota Yaris");
-  await filter("booked").click();
-  await expect(rows).toContainText("Honda Civic");
-  // Nothing is free: the third vehicle is restricted, and is found by that.
+  // The booked vehicle and the restricted one are free.
   await filter("free").click();
-  await expect(rows).toHaveCount(0);
-  await filter("limited").click();
+  await expect(rows).toHaveCount(2);
+  await filter("all").click();
+  await expect(rows).toHaveCount(3);
+  // The search of the section.
+  const parkSearch = page.getByRole("searchbox", { name: t("search.section_placeholder") });
+  await parkSearch.fill("mazda");
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("Mazda 3");
-  await filter("all").click();
+  await parkSearch.fill("");
   await expect(rows).toHaveCount(3);
 
   // A restricted vehicle is greyed, but its card is still opened from its name.
