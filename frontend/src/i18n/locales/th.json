@@ -6841,7 +6841,7 @@
     "style_sample": "แท็ก",
     "style_fill": "เติมสี ขอบมน",
     "style_square": "เติมสี มุมเหลี่ยม",
-    "style_outline": "เส้นขอบ",
+    "group_outlined": "มีเส้นขอบ",
     "style_diagonal": "ลายทแยง",
     "style_diagonal_back": "ลายทแยงอีกด้าน",
     "style_horizontal": "ลายแนวนอน",

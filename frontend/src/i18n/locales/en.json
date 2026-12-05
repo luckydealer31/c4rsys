@@ -6841,7 +6841,7 @@
     "style_sample": "Tag",
     "style_fill": "Filled, round",
     "style_square": "Filled, square corners",
-    "style_outline": "Outline",
+    "group_outlined": "With an outline",
     "style_diagonal": "Diagonal stripes",
     "style_diagonal_back": "Diagonal stripes, the other way",
     "style_horizontal": "Horizontal stripes",

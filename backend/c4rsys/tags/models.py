@@ -30,6 +30,7 @@ class TagGroup(models.Model):
     # How the tags of the group are drawn, so that the groups are told apart (customer's decision
     # of 05.12.2026): one of `services.STYLES`; «fill» is the look of a tag of no group.
     style = models.CharField(max_length=20, default="fill")
+    outlined = models.BooleanField(default=False)
     created_by_user_id = models.UUIDField()
     created_at = models.DateTimeField(default=now)
     version = models.PositiveIntegerField(default=1)

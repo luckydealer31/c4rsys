@@ -36,8 +36,9 @@ export type TagGroup = {
   code?: string;
   kinds: string[];
   /** How the tags of the group are drawn, so that the groups are told apart (customer's
-   * decision of 05.12.2026): one of `TagList.styles`; «fill» is the look of a tag of no group. */
+   * decision of 05.12.2026): one of `TagList.styles`. The tags of a group are always filled; `outlined` — with an outline. */
   style: string;
+  outlined: boolean;
   members: { id: string; name: string }[];
   can_create: boolean;
   version: number;
@@ -171,12 +172,27 @@ export function RowTags({ tags }: { tags: Tag[] }) {
 /** A tag as it is shown everywhere: a filled pill for a tag of the company — or the look of its
  * group (customer's decision of 05.12.2026) —, a plain mark with a dot of its colour for
  * a personal one (the dot is the look of the personal tags alone). `look` draws a sample of a look, whatever the group. */
-export function TagChip({ tag, link = false, look }: { tag: Tag; link?: boolean; look?: string }) {
+export function TagChip({
+  tag,
+  link = false,
+  look,
+  outlined,
+}: {
+  tag: Tag;
+  link?: boolean;
+  look?: string;
+  outlined?: boolean;
+}) {
   const { t } = useTranslation();
   const company = useCompany();
   const groups = useTags().data?.groups;
-  const style = tag.personal ? "" : (look ?? groups?.find((g) => g.id === tag.group_id)?.style ?? "");
-  const className = `tag-chip tag-${tag.color}${tag.personal ? " personal" : ""}${style && style !== "fill" ? ` look-${style}` : ""}`;
+  const group = tag.personal ? undefined : groups?.find((g) => g.id === tag.group_id);
+  // A tag of no group and a personal one are not filled: an outline of the colour (customer's
+  // decision of 05.12.2026); the tags of a group are filled, in the look of the group.
+  const free = tag.personal || (look === undefined && !tag.group_id);
+  const style = free ? "" : (look ?? group?.style ?? "");
+  const framed = !free && (outlined ?? group?.outlined ?? false);
+  const className = `tag-chip tag-${tag.color}${free ? " free" : ""}${tag.personal ? " personal" : ""}${style && style !== "fill" ? ` look-${style}` : ""}${framed ? " outlined" : ""}`;
   const inside = tag.name;
   const title = tag.personal ? t("tags.personal_mark") : undefined;
   return link ? (
@@ -287,7 +303,7 @@ export function TagForm({
       </div>
       {name.trim() ? (
         <div>
-          <TagChip tag={{ id: "", name: name.trim(), color, personal: tag?.personal ?? personal, archived: false, version: 0 }} />
+          <TagChip tag={{ id: "", name: name.trim(), color, personal: tag?.personal ?? personal, archived: false, version: 0, group_id: grouped ? group || null : null }} />
         </div>
       ) : null}
       <ErrorMessage error={error} />

@@ -6841,7 +6841,7 @@
     "style_sample": "Тег",
     "style_fill": "Заливка, округлые края",
     "style_square": "Заливка, прямые углы",
-    "style_outline": "Обводка",
+    "group_outlined": "С обводкой",
     "style_diagonal": "Диагональная полоска",
     "style_diagonal_back": "Диагональная полоска в другую сторону",
     "style_horizontal": "Горизонтальная полоска",

@@ -335,11 +335,17 @@ def test_a_group_of_tags_has_a_look(owner: Client, s: Scenario) -> None:
     assert (looks["Plain"]["style"], looks["Dots"]["style"]) == ("fill", "speckled")
 
     dots = looks["Dots"]
-    change = {"style": "outline", "expected_version": dots["version"]}
+    assert (looks["Plain"]["outlined"], dots["outlined"]) == (False, False)
+    # The tags of a group are always filled: the outline is a mark of its own, not a look.
+    assert _code(post(owner, groups, {"name": "C", "style": "outline"}, key())) == (
+        "TAG_GROUP_STYLE_UNKNOWN"
+    )
+    change = {"style": "square", "outlined": True, "expected_version": dots["version"]}
     assert _send(owner, "patch", f"{groups}/{dots['id']}", change).status_code == 200
     after = {g["name"]: g for g in owner.get(f"/api/c/{s.cmp}/tags").json()["groups"]}
-    assert after["Dots"]["style"] == "outline"
+    assert (after["Dots"]["style"], after["Dots"]["outlined"]) == ("square", True)
     event = AuditEvent.objects.filter(action="tag_group.changed").latest("occurred_at")
-    assert ((event.before or {})["style"], (event.after or {})["style"]) == ("speckled", "outline")
+    assert ((event.before or {})["style"], (event.after or {})["style"]) == ("speckled", "square")
+    assert ((event.before or {})["outlined"], (event.after or {})["outlined"]) == (False, True)
     bad = {"style": "zigzag", "expected_version": after["Dots"]["version"]}
     assert _code(_send(owner, "patch", f"{groups}/{dots['id']}", bad)) == "TAG_GROUP_STYLE_UNKNOWN"

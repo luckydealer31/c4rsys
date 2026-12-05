@@ -207,6 +207,7 @@ function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; 
   const [name, setName] = useState(group?.name ?? "");
   const [kinds, setKinds] = useState<Set<string>>(() => new Set(group?.kinds ?? []));
   const [style, setStyle] = useState(group?.style ?? list.styles[0] ?? "fill");
+  const [outlined, setOutlined] = useState(group?.outlined ?? false);
   const [members, setMembers] = useState<Set<string>>(() => new Set((group?.members ?? []).map((m) => m.id)));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -222,7 +223,7 @@ function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; 
     setPending(true);
     setError(null);
     try {
-      const body = { name, kinds: [...kinds], style, member_ids: [...members] };
+      const body = { name, kinds: [...kinds], style, outlined, member_ids: [...members] };
       await api(method === "POST" ? base : `${base}/${group?.id}`, {
         method,
         body: method === "DELETE" ? undefined : method === "PATCH" ? { ...body, expected_version: group?.version } : body,
@@ -291,10 +292,14 @@ function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; 
               <TagChip
                 tag={{ id: key, name: t("tags.style_sample"), color: "blue", personal: false, archived: false, version: 0 }}
                 look={key}
+                outlined={outlined}
               />
             </button>
           ))}
         </div>
+        <label>
+          <input type="checkbox" checked={outlined} onChange={() => setOutlined(!outlined)} /> {t("tags.group_outlined")}
+        </label>
       </fieldset>
       <fieldset className="tag-checks">
         <legend>

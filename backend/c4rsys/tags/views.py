@@ -224,6 +224,12 @@ def tag_links(request: HttpRequest, cmp: str) -> JsonResponse:
 # --- Groups of tags -----------------------------------------------------------------------------
 
 
+def _flag(data: dict[str, Any], key: str) -> bool:
+    if not isinstance(data.get(key), bool):
+        raise errors.validation_error(key)
+    return bool(data[key])
+
+
 def _strings(value: Any, key: str) -> list[str]:
     if (
         not isinstance(value, list)
@@ -245,16 +251,18 @@ def group_list(request: HttpRequest, cmp: str) -> JsonResponse:
     name = get_str(data, "name", max_length=NAME_MAX)
     kinds = _strings(data.get("kinds", []), "kinds")
     style = get_str(data, "style", max_length=20) if "style" in data else services.STYLES[0]
+    outlined = _flag(data, "outlined") if "outlined" in data else False
     members = {_uuid(x, "member_ids") for x in _strings(data.get("member_ids", []), "member_ids")}
 
     def handler(ctx: CommandContext) -> CommandResult:
-        group = services.create_group(ctx, company_id, name, kinds, members, style)
+        group = services.create_group(ctx, company_id, name, kinds, members, style, outlined)
         return CommandResult(201, {"group_id": str(group.id)})
 
     payload = {
         "name": name,
         "kinds": kinds,
         "style": style,
+        "outlined": outlined,
         "member_ids": sorted(str(m) for m in members),
     }
     return run_and_respond(request, "tag_group.create", actor, payload, handler)
@@ -280,6 +288,7 @@ def group_detail(request: HttpRequest, cmp: str, group_id: UUID) -> JsonResponse
     name = get_str(data, "name", max_length=NAME_MAX) if "name" in data else None
     kinds = _strings(data["kinds"], "kinds") if "kinds" in data else None
     style = get_str(data, "style", max_length=20) if "style" in data else None
+    outlined = _flag(data, "outlined") if "outlined" in data else None
     members = (
         {_uuid(x, "member_ids") for x in _strings(data["member_ids"], "member_ids")}
         if "member_ids" in data
@@ -296,6 +305,7 @@ def group_detail(request: HttpRequest, cmp: str, group_id: UUID) -> JsonResponse
             kinds=kinds,
             member_ids=members,
             style=style,
+            outlined=outlined,
         )
         return CommandResult(200, {"group_id": str(group_id)})
 
@@ -304,6 +314,7 @@ def group_detail(request: HttpRequest, cmp: str, group_id: UUID) -> JsonResponse
         "name": name,
         "kinds": kinds,
         "style": style,
+        "outlined": outlined,
         "member_ids": sorted(str(m) for m in members) if members is not None else None,
         "expected_version": expected_version,
     }
