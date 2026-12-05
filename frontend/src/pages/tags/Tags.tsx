@@ -35,6 +35,9 @@ export type TagGroup = {
    * is the interface's, and it is not removed. */
   code?: string;
   kinds: string[];
+  /** How the tags of the group are drawn, so that the groups are told apart (customer's
+   * decision of 05.12.2026): one of `TagList.styles`; «fill» is the look of a tag of no group. */
+  style: string;
   members: { id: string; name: string }[];
   can_create: boolean;
   version: number;
@@ -45,6 +48,8 @@ export type TagList = {
   can_manage: boolean;
   palette: string[];
   kinds: string[];
+  /** The looks a group of tags is given. */
+  styles: string[];
   /** Whom a group may name; given to whoever manages the tags. */
   employees?: { id: string; name: string }[];
 };
@@ -163,18 +168,16 @@ export function RowTags({ tags }: { tags: Tag[] }) {
   );
 }
 
-/** A tag as it is shown everywhere: a filled pill for a tag of the company, an outlined square
- * mark with a little person for a personal one. */
-export function TagChip({ tag, link = false }: { tag: Tag; link?: boolean }) {
+/** A tag as it is shown everywhere: a filled pill for a tag of the company — or the look of its
+ * group (customer's decision of 05.12.2026) —, a plain mark with a dot of its colour for
+ * a personal one (the dot is the look of the personal tags alone). `look` draws a sample of a look, whatever the group. */
+export function TagChip({ tag, link = false, look }: { tag: Tag; link?: boolean; look?: string }) {
   const { t } = useTranslation();
   const company = useCompany();
-  const className = `tag-chip tag-${tag.color}${tag.personal ? " personal" : ""}`;
-  const inside = (
-    <>
-      {tag.personal ? <Icon name="user" size={12} /> : null}
-      {tag.name}
-    </>
-  );
+  const groups = useTags().data?.groups;
+  const style = tag.personal ? "" : (look ?? groups?.find((g) => g.id === tag.group_id)?.style ?? "");
+  const className = `tag-chip tag-${tag.color}${tag.personal ? " personal" : ""}${style && style !== "fill" ? ` look-${style}` : ""}`;
+  const inside = tag.name;
   const title = tag.personal ? t("tags.personal_mark") : undefined;
   return link ? (
     <Link className={className} title={title} to={companyPath(company, `/company/tags/${tag.id}`)}>

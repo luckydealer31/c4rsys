@@ -206,6 +206,7 @@ function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; 
   const client = useQueryClient();
   const [name, setName] = useState(group?.name ?? "");
   const [kinds, setKinds] = useState<Set<string>>(() => new Set(group?.kinds ?? []));
+  const [style, setStyle] = useState(group?.style ?? list.styles[0] ?? "fill");
   const [members, setMembers] = useState<Set<string>>(() => new Set((group?.members ?? []).map((m) => m.id)));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -221,7 +222,7 @@ function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; 
     setPending(true);
     setError(null);
     try {
-      const body = { name, kinds: [...kinds], member_ids: [...members] };
+      const body = { name, kinds: [...kinds], style, member_ids: [...members] };
       await api(method === "POST" ? base : `${base}/${group?.id}`, {
         method,
         body: method === "DELETE" ? undefined : method === "PATCH" ? { ...body, expected_version: group?.version } : body,
@@ -267,6 +268,34 @@ function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; 
           </fieldset>
         </>
       )}
+      {/* The look of the tags of the group: a sample of each; the chosen one is framed. */}
+      <fieldset className="tag-checks">
+        <legend>
+          {t("tags.group_style")}
+          <Info text={t("tags.group_style_hint")} />
+        </legend>
+        <div className="tag-choices" role="radiogroup" aria-label={t("tags.group_style")} data-testid="group-style">
+          {list.styles.map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              className="tag-choice"
+              aria-checked={style === key}
+              aria-pressed={style === key}
+              title={t(`tags.style_${key}`)}
+              aria-label={t(`tags.style_${key}`)}
+              data-style={key}
+              onClick={() => setStyle(key)}
+            >
+              <TagChip
+                tag={{ id: key, name: t("tags.style_sample"), color: "blue", personal: false, archived: false, version: 0 }}
+                look={key}
+              />
+            </button>
+          ))}
+        </div>
+      </fieldset>
       <fieldset className="tag-checks">
         <legend>
           {t("tags.group_members")}

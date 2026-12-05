@@ -67,6 +67,7 @@ def tag_list(request: HttpRequest, cmp: str) -> JsonResponse:
             "can_manage": may,
             "palette": list(services.PALETTE),
             "kinds": list(services.GROUP_KINDS),
+            "styles": list(services.STYLES),
         }
         if may:
             # Whom a group may name: the employees of the company.
@@ -243,13 +244,19 @@ def group_list(request: HttpRequest, cmp: str) -> JsonResponse:
     data = parse_json(request)
     name = get_str(data, "name", max_length=NAME_MAX)
     kinds = _strings(data.get("kinds", []), "kinds")
+    style = get_str(data, "style", max_length=20) if "style" in data else services.STYLES[0]
     members = {_uuid(x, "member_ids") for x in _strings(data.get("member_ids", []), "member_ids")}
 
     def handler(ctx: CommandContext) -> CommandResult:
-        group = services.create_group(ctx, company_id, name, kinds, members)
+        group = services.create_group(ctx, company_id, name, kinds, members, style)
         return CommandResult(201, {"group_id": str(group.id)})
 
-    payload = {"name": name, "kinds": kinds, "member_ids": sorted(str(m) for m in members)}
+    payload = {
+        "name": name,
+        "kinds": kinds,
+        "style": style,
+        "member_ids": sorted(str(m) for m in members),
+    }
     return run_and_respond(request, "tag_group.create", actor, payload, handler)
 
 
@@ -272,6 +279,7 @@ def group_detail(request: HttpRequest, cmp: str, group_id: UUID) -> JsonResponse
     expected_version = get_int(data, "expected_version")
     name = get_str(data, "name", max_length=NAME_MAX) if "name" in data else None
     kinds = _strings(data["kinds"], "kinds") if "kinds" in data else None
+    style = get_str(data, "style", max_length=20) if "style" in data else None
     members = (
         {_uuid(x, "member_ids") for x in _strings(data["member_ids"], "member_ids")}
         if "member_ids" in data
@@ -280,7 +288,14 @@ def group_detail(request: HttpRequest, cmp: str, group_id: UUID) -> JsonResponse
 
     def handler(ctx: CommandContext) -> CommandResult:
         services.change_group(
-            ctx, company_id, group_id, expected_version, name=name, kinds=kinds, member_ids=members
+            ctx,
+            company_id,
+            group_id,
+            expected_version,
+            name=name,
+            kinds=kinds,
+            member_ids=members,
+            style=style,
         )
         return CommandResult(200, {"group_id": str(group_id)})
 
@@ -288,6 +303,7 @@ def group_detail(request: HttpRequest, cmp: str, group_id: UUID) -> JsonResponse
         "group_id": str(group_id),
         "name": name,
         "kinds": kinds,
+        "style": style,
         "member_ids": sorted(str(m) for m in members) if members is not None else None,
         "expected_version": expected_version,
     }

@@ -29,6 +29,11 @@ test("a group of tags names its makers and where its tags are offered", async ({
   await expect(pop).toHaveCount(0);
   await dialog.getByRole("checkbox", { name: t("search.kind_item"), exact: true }).check();
   await dialog.getByRole("checkbox", { name: /Петрова/ }).check();
+  // The look of the tags of the group (customer's decision of 05.12.2026): filled at first.
+  const looks = dialog.getByTestId("group-style").getByRole("radio");
+  await expect(looks).toHaveCount(8);
+  await expect(dialog.getByRole("radio", { name: t("tags.style_fill"), exact: true })).toHaveAttribute("aria-checked", "true");
+  await dialog.getByRole("radio", { name: t("tags.style_speckled"), exact: true }).click();
   await save();
   await expect(dialog).toHaveCount(0);
   const group = page.locator("section.tag-group", { hasText: "Категории запчастей" });
@@ -45,6 +50,9 @@ test("a group of tags names its makers and where its tags are offered", async ({
   await dialog.getByLabel(t("tags.name")).fill("VIP");
   await save();
   await expect(page.locator("section.card", { hasText: t("tags.no_group") }).locator(".tag-rows li")).toHaveText([/VIP/]);
+  // The tag of the group is drawn in its look; the one of no group is filled.
+  await expect(group.locator(".tag-chip")).toHaveClass(/look-speckled/);
+  await expect(page.locator("section.card", { hasText: t("tags.no_group") }).locator(".tag-chip")).not.toHaveClass(/look-/);
 
   // In the card of a vehicle the group is not offered: it is for the items.
   await page.goto(`${s.base}/vehicles/${s.vehicle}`);
@@ -65,6 +73,7 @@ test("a group of tags names its makers and where its tags are offered", async ({
   await dialog.getByRole("button", { name: "Тормоза", exact: true }).click();
   await save();
   await expect(page.locator(".tags-line .tag-chip")).toHaveText(["Тормоза"]);
+  await expect(page.locator(".tags-line .tag-chip")).toHaveClass(/look-speckled/);
 
   // The group removed, its tag stays — without a group.
   await page.goto(`${s.base}/company/tags`);

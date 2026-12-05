@@ -313,3 +313,33 @@ def test_a_group_for_clients_becomes_a_group_for_the_contacts(owner: Client, s: 
     for group in (old, kept, free):
         group.refresh_from_db()
     assert (old.kinds, kept.kinds, free.kinds) == (["contact", "vehicle"], ["item"], [])
+
+
+def test_a_group_of_tags_has_a_look(owner: Client, s: Scenario) -> None:
+    """Customer's decision of 05.12.2026: the tags of a group are drawn in the look chosen for the
+    group — one of a fixed set —, so that the groups are told apart."""
+    groups = f"/api/c/{s.cmp}/tag-groups"
+    assert _code(post(owner, groups, {"name": "A", "style": "zigzag"}, key())) == (
+        "TAG_GROUP_STYLE_UNKNOWN"
+    )
+    # A group made without a look is filled, as a tag of no group is.
+    assert post(owner, groups, {"name": "Plain"}, key()).status_code == 201
+    assert post(owner, groups, {"name": "Dots", "style": "speckled"}, key()).status_code == 201
+    listed = owner.get(f"/api/c/{s.cmp}/tags").json()
+    assert "diagonal_back" in listed["styles"] and listed["styles"][0] == "fill"
+    # The dot is the look of the personal tags: a group is not given it.
+    assert _code(post(owner, groups, {"name": "B", "style": "dot"}, key())) == (
+        "TAG_GROUP_STYLE_UNKNOWN"
+    )
+    looks = {g["name"]: g for g in listed["groups"]}
+    assert (looks["Plain"]["style"], looks["Dots"]["style"]) == ("fill", "speckled")
+
+    dots = looks["Dots"]
+    change = {"style": "outline", "expected_version": dots["version"]}
+    assert _send(owner, "patch", f"{groups}/{dots['id']}", change).status_code == 200
+    after = {g["name"]: g for g in owner.get(f"/api/c/{s.cmp}/tags").json()["groups"]}
+    assert after["Dots"]["style"] == "outline"
+    event = AuditEvent.objects.filter(action="tag_group.changed").latest("occurred_at")
+    assert ((event.before or {})["style"], (event.after or {})["style"]) == ("speckled", "outline")
+    bad = {"style": "zigzag", "expected_version": after["Dots"]["version"]}
+    assert _code(_send(owner, "patch", f"{groups}/{dots['id']}", bad)) == "TAG_GROUP_STYLE_UNKNOWN"

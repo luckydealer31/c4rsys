@@ -47,6 +47,27 @@ CONTACTS = ("client", "counterparty", "investor", "employee")
 GROUP_KINDS = (CONTACT, *(kind for kind in LISTED if kind not in CONTACTS))
 
 
+# The looks of the tags of a group (customer's decision of 05.12.2026): filled with round or
+# square corners, outlined, striped four ways, speckled. The first one is the look of a tag of no
+# group and of a new group. The dot is the look of the personal tags: a group is not given it.
+STYLES = (
+    "fill",
+    "square",
+    "outline",
+    "diagonal",
+    "diagonal_back",
+    "horizontal",
+    "vertical",
+    "speckled",
+)
+
+
+def _style(value: str) -> str:
+    if value not in STYLES:
+        raise errors.validation_error("style", code="TAG_GROUP_STYLE_UNKNOWN")
+    return value
+
+
 def group_kind(object_type: str) -> str:
     """The kind of a group the records of this kind belong to."""
     return CONTACT if object_type in CONTACTS else object_type
@@ -532,6 +553,7 @@ def group_payloads(company_id: UUID, actor: Actor, may_manage: bool) -> list[dic
             "name": g.name,
             "code": g.code,
             "kinds": list(g.kinds),
+            "style": g.style,
             "members": sorted(
                 (
                     {"id": str(m.employment_id), "name": names.get(m.employment_id, "")}
@@ -574,11 +596,21 @@ def _set_members(ctx: CommandContext, group: TagGroup, member_ids: set[UUID]) ->
 
 def _group_state(group: TagGroup) -> dict[str, Any]:
     members = sorted(str(i) for i in group.members.values_list("employment_id", flat=True))
-    return {"name": group.name, "kinds": list(group.kinds), "members": members}
+    return {
+        "name": group.name,
+        "kinds": list(group.kinds),
+        "style": group.style,
+        "members": members,
+    }
 
 
 def create_group(
-    ctx: CommandContext, company_id: UUID, name: str, kinds: list[str], member_ids: set[UUID]
+    ctx: CommandContext,
+    company_id: UUID,
+    name: str,
+    kinds: list[str],
+    member_ids: set[UUID],
+    style: str = STYLES[0],
 ) -> TagGroup:
     name = _name(name)
     try:
@@ -588,6 +620,7 @@ def create_group(
                 name=name,
                 name_key=name.lower(),
                 kinds=_kinds(kinds),
+                style=_style(style),
                 created_by_user_id=ctx.actor.user_id,
             )
     except IntegrityError as exc:
@@ -608,6 +641,7 @@ def change_group(
     name: str | None,
     kinds: list[str] | None,
     member_ids: set[UUID] | None,
+    style: str | None = None,
 ) -> TagGroup:
     group = TagGroup.objects.select_for_update().filter(company_id=company_id, pk=group_id).first()
     if group is None:
@@ -621,12 +655,15 @@ def change_group(
         group.name_key = group.name.lower()
     if kinds is not None and not group.code:
         group.kinds = _kinds(kinds)
+    # The look is changed in a group of the system too: it says nothing of its purpose.
+    if style is not None:
+        group.style = _style(style)
     if member_ids is not None:
         _set_members(ctx, group, member_ids)
     group.version += 1
     try:
         with transaction.atomic():
-            group.save(update_fields=["name", "name_key", "kinds", "version"])
+            group.save(update_fields=["name", "name_key", "kinds", "style", "version"])
     except IntegrityError as exc:
         raise errors.validation_error("name", code="TAG_GROUP_EXISTS") from exc
     ctx.audit(
