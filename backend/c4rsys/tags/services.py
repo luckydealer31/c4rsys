@@ -47,24 +47,18 @@ CONTACTS = ("client", "counterparty", "investor", "employee")
 GROUP_KINDS = (CONTACT, *(kind for kind in LISTED if kind not in CONTACTS))
 
 
-# The looks of the tags of a group (customer's decisions of 05.12.2026): always filled — plainly
-# with round or square corners, striped four ways, speckled —, with an outline or without one
-# (`TagGroup.outlined`). The first one is the look of a new group. A tag of no group and a personal
-# one are not filled: an outline of the colour, the personal one with a dot.
-STYLES = (
-    "fill",
-    "square",
-    "diagonal",
-    "diagonal_back",
-    "horizontal",
-    "vertical",
-    "speckled",
-)
+# The look of the tags of a group (customer's decisions of 05–06.12.2026), each part chosen
+# apart: the filling — the tags of a group are always filled —, the shape and the outline. The
+# first of each is that of a new group. A tag of no group and a personal one are not filled: an
+# outline of the colour, the personal one with a dot.
+STYLES = ("fill", "diagonal", "diagonal_back", "horizontal", "vertical", "speckled")
+SHAPES = ("round", "square")
+BORDERS = ("none", "solid", "dashed")
 
 
-def _style(value: str) -> str:
-    if value not in STYLES:
-        raise errors.validation_error("style", code="TAG_GROUP_STYLE_UNKNOWN")
+def _one_of(value: str, known: tuple[str, ...], field: str) -> str:
+    if value not in known:
+        raise errors.validation_error(field, code="TAG_GROUP_STYLE_UNKNOWN")
     return value
 
 
@@ -92,7 +86,27 @@ def _lookup(
     return platform_search.lookup(actor, company_id, object_type, object_id)
 
 
-PALETTE = ("gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink")
+# The colours a tag is given (the palette was widened by the customer's decision of 06.12.2026).
+PALETTE = (
+    "gray",
+    "brown",
+    "red",
+    "coral",
+    "orange",
+    "amber",
+    "yellow",
+    "lime",
+    "green",
+    "mint",
+    "teal",
+    "cyan",
+    "blue",
+    "indigo",
+    "purple",
+    "violet",
+    "magenta",
+    "pink",
+)
 # How many records of one kind the page of a tag shows.
 PER_KIND = 200
 
@@ -242,6 +256,38 @@ def set_archived(
     tag.save(update_fields=["archived_at", "version"])
     _journal(ctx, "archived" if archived else "restored", tag, after={"name": tag.name})
     return tag
+
+
+def is_used(tag: Tag) -> bool:
+    """Whether the tag is put on any record."""
+    return TagLink.objects.filter(tag=tag).exists()
+
+
+def remove(
+    ctx: CommandContext, company_id: UUID, tag_id: UUID, expected_version: int
+) -> Tag | None:
+    """A tag put on nothing is deleted; one put on records is only archived, so that its marks
+    are kept (customer's decision of 06.12.2026). Returns the tag archived, or nothing."""
+    tag = _locked(company_id, ctx.actor.user_id, tag_id, expected_version)
+    if is_used(tag):
+        if tag.archived_at is not None:
+            raise errors.validation_error("tag", code="TAG_UNCHANGED")
+        tag.archived_at = now()
+        tag.version += 1
+        tag.save(update_fields=["archived_at", "version"])
+        _journal(ctx, "archived", tag, after={"name": tag.name})
+        return tag
+    if tag.owner_user_id is None:
+        ctx.audit(
+            "tag.removed",
+            object_type="tag",
+            object_id=tag.id,
+            before={"name": tag.name, "color": tag.color},
+        )
+    else:
+        ctx.audit("tag.personal_removed", object_type="personal_tag", object_id=tag.id)
+    tag.delete()
+    return None
 
 
 def may_see(actor: Actor, company_id: UUID, object_type: str, object_id: UUID) -> bool:
@@ -554,7 +600,8 @@ def group_payloads(company_id: UUID, actor: Actor, may_manage: bool) -> list[dic
             "code": g.code,
             "kinds": list(g.kinds),
             "style": g.style,
-            "outlined": g.outlined,
+            "shape": g.shape,
+            "border": g.border,
             "members": sorted(
                 (
                     {"id": str(m.employment_id), "name": names.get(m.employment_id, "")}
@@ -601,7 +648,8 @@ def _group_state(group: TagGroup) -> dict[str, Any]:
         "name": group.name,
         "kinds": list(group.kinds),
         "style": group.style,
-        "outlined": group.outlined,
+        "shape": group.shape,
+        "border": group.border,
         "members": members,
     }
 
@@ -613,7 +661,8 @@ def create_group(
     kinds: list[str],
     member_ids: set[UUID],
     style: str = STYLES[0],
-    outlined: bool = False,
+    shape: str = SHAPES[0],
+    border: str = BORDERS[0],
 ) -> TagGroup:
     name = _name(name)
     try:
@@ -623,8 +672,9 @@ def create_group(
                 name=name,
                 name_key=name.lower(),
                 kinds=_kinds(kinds),
-                style=_style(style),
-                outlined=outlined,
+                style=_one_of(style, STYLES, "style"),
+                shape=_one_of(shape, SHAPES, "shape"),
+                border=_one_of(border, BORDERS, "border"),
                 created_by_user_id=ctx.actor.user_id,
             )
     except IntegrityError as exc:
@@ -646,7 +696,8 @@ def change_group(
     kinds: list[str] | None,
     member_ids: set[UUID] | None,
     style: str | None = None,
-    outlined: bool | None = None,
+    shape: str | None = None,
+    border: str | None = None,
 ) -> TagGroup:
     group = TagGroup.objects.select_for_update().filter(company_id=company_id, pk=group_id).first()
     if group is None:
@@ -662,15 +713,19 @@ def change_group(
         group.kinds = _kinds(kinds)
     # The look is changed in a group of the system too: it says nothing of its purpose.
     if style is not None:
-        group.style = _style(style)
-    if outlined is not None:
-        group.outlined = outlined
+        group.style = _one_of(style, STYLES, "style")
+    if shape is not None:
+        group.shape = _one_of(shape, SHAPES, "shape")
+    if border is not None:
+        group.border = _one_of(border, BORDERS, "border")
     if member_ids is not None:
         _set_members(ctx, group, member_ids)
     group.version += 1
     try:
         with transaction.atomic():
-            group.save(update_fields=["name", "name_key", "kinds", "style", "outlined", "version"])
+            group.save(
+                update_fields=["name", "name_key", "kinds", "style", "shape", "border", "version"]
+            )
     except IntegrityError as exc:
         raise errors.validation_error("name", code="TAG_GROUP_EXISTS") from exc
     ctx.audit(

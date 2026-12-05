@@ -152,13 +152,33 @@ test("tags of the company and personal tags are put on records and find them tog
   await page.goto(`${s.base}/company/tags`);
   // The client, the investor, the vehicle and the booking.
   await expect(rows.filter({ hasText: "Gold" })).toContainText(t("tags.count", { count: 4 }));
-  await rows.filter({ hasText: "Gold" }).getByRole("button", { name: t("tags.archive"), exact: true }).click();
+  // A tag is removed in the window its tile opens by the pencil (customer's decisions of
+  // 06.12.2026). One put on nothing is deleted.
+  await makeTag(page, t("tags.new"), "Лишний", "mint");
+  const tile = page.getByTestId("tags-loose");
+  await expect(tile.locator(".tag-rows li")).toHaveCount(2);
+  await expect(tile.getByRole("button", { name: t("tags.edit"), exact: true })).toHaveCount(0);
+  await tile.getByRole("button", { name: t("tags.manage_named", { group: t("tags.company_title") }), exact: true }).click();
+  const managed = dialog.getByTestId("tag-manage").locator("li");
+  await managed.filter({ hasText: "Лишний" }).getByRole("button", { name: t("tags.remove"), exact: true }).click();
+  const ask = dialog.getByTestId("tag-remove-ask");
+  await expect(ask).toContainText(t("tags.remove_ask", { name: "Лишний" }));
+  await ask.getByRole("button", { name: t("tags.remove"), exact: true }).click();
+  await expect(managed).toHaveCount(1);
+  // One put on records is only archived — said before it is done.
+  await managed.filter({ hasText: "Gold" }).getByRole("button", { name: t("tags.remove"), exact: true }).click();
+  await expect(ask).toContainText(t("tags.remove_used", { name: "Gold", count: 4 }));
+  await ask.getByRole("button", { name: t("tags.archive"), exact: true }).click();
+  await expect(managed.filter({ hasText: "Gold" })).toContainText(t("tags.archived"));
+  await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(1);
   await page.goto(`${s.base}/vehicles/${s.vehicle}`);
   await expect(page.locator(".tags-line .tag-chip")).toHaveText(["Проверить"]);
   await page.goto(`${s.base}/company/tags`);
   await page.getByRole("switch", { name: t("tags.show_archived") }).check();
-  await rows.filter({ hasText: "Gold" }).getByRole("button", { name: t("tags.restore"), exact: true }).click();
+  await tile.getByRole("button", { name: t("tags.manage_named", { group: t("tags.company_title") }), exact: true }).click();
+  await managed.filter({ hasText: "Gold" }).getByRole("button", { name: t("tags.restore"), exact: true }).click();
+  await expect(managed.filter({ hasText: "Gold" })).not.toContainText(t("tags.archived"));
   await page.goto(`${s.base}/vehicles/${s.vehicle}`);
   await expect(page.locator(".tags-line .tag-chip")).toHaveText(["Gold", "Проверить"]);
 

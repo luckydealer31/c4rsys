@@ -6,70 +6,41 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { api, ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import { Icon } from "../../components/icons";
+import { MotionIcon } from "../../components/motion/MotionIcon";
 import { Card, ErrorMessage, IconButton, Info, Loading, Modal, Switch } from "../../components/ui";
 import { CompanyTabs } from "../../layout/CompanyTabs";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
 import { hitDetail, hitPath, hitTitle, type SearchHit } from "../search/SearchPage";
-import { TagChip, TagForm, useTags, type Tag, type TagGroup, type TagList } from "./Tags";
+import { TagChip, TagForm, useTags, type Tag, type TagGroup, type TagList, type TagLook } from "./Tags";
 
 type Editing = { tag?: Tag; personal: boolean; groupId?: string | null };
+/** What the window of a tile is opened for: a group — by its id, or «new» —, the tags of no
+ * group, the personal tags. */
+type Managing = { group: string } | "new" | "loose" | "mine";
 
 /** The tab «Tags» of the company (customer's decisions of 17.11.2026): the tags of the company
  * by their groups — seen by everybody; made and changed with the right «Manage tags» or, in a
  * group, by the employees named in it — and the user's own personal tags. A tag leads to
- * everything it is put on. */
+ * everything it is put on. The groups stand as tiles; a tag is changed and removed in the window
+ * its tile opens by the pencil (customer's decisions of 06.12.2026). */
 export function TagsPage() {
   const { t } = useTranslation();
-  const company = useCompany();
-  const client = useQueryClient();
   const list = useTags();
   const [editing, setEditing] = useState<Editing | null>(null);
-  // The group being changed, or «new» for a new one.
-  const [grouping, setGrouping] = useState<TagGroup | "new" | null>(null);
+  const [managing, setManaging] = useState<Managing | null>(null);
   const [archived, setArchived] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
   const data = list.data;
-  const shown = (data?.tags ?? []).filter((tag) => archived || !tag.archived);
-  const hasArchived = (data?.tags ?? []).some((tag) => tag.archived);
+  const every = data?.tags ?? [];
+  const shown = every.filter((tag) => archived || !tag.archived);
+  const hasArchived = every.some((tag) => tag.archived);
 
-  async function setState(tag: Tag, action: "archive" | "restore") {
-    setError(null);
-    try {
-      await api(`/c/${company.public_id}/tags/${tag.id}/${action}`, {
-        method: "POST",
-        body: { expected_version: tag.version },
-        idempotencyKey: crypto.randomUUID(),
-      });
-      await client.invalidateQueries({ queryKey: ["tags", company.public_id] });
-      await client.invalidateQueries({ queryKey: ["tag-links", company.public_id] });
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught : new ApiError(0, null));
-    }
-  }
-
-  const rows = (tags: Tag[], may: boolean) => (
+  const rows = (tags: Tag[]) => (
     <ul className="tag-rows">
       {tags.map((tag) => (
         <li key={tag.id} className={tag.archived ? "archived" : undefined}>
           <TagChip tag={tag} link />
           <span className="muted small">{t("tags.count", { count: tag.count ?? 0 })}</span>
           {tag.archived ? <span className="badge">{t("tags.archived")}</span> : null}
-          {may ? (
-            <span className="tag-row-actions">
-              {tag.archived ? (
-                <IconButton icon="restore" label={t("tags.restore")} onClick={() => void setState(tag, "restore")} />
-              ) : (
-                <>
-                  <IconButton
-                    icon="edit"
-                    label={t("tags.edit")}
-                    onClick={() => setEditing({ tag, personal: tag.personal, groupId: tag.group_id })}
-                  />
-                  <IconButton icon="archive" label={t("tags.archive")} onClick={() => void setState(tag, "archive")} />
-                </>
-              )}
-            </span>
-          ) : null}
         </li>
       ))}
     </ul>
@@ -78,9 +49,12 @@ export function TagsPage() {
   const groups = data?.groups ?? [];
   // A group of the system is named by the interface.
   const groupName = (group: TagGroup) => (group.code ? t(`tags.system_group_${group.code}`) : group.name);
-  const ofCompany = shown.filter((tag) => !tag.personal);
-  const loose = ofCompany.filter((tag) => !groups.some((g) => g.id === tag.group_id));
+  const isLoose = (tag: Tag) => !tag.personal && !groups.some((g) => g.id === tag.group_id);
+  const loose = shown.filter(isLoose);
   const mine = shown.filter((tag) => tag.personal);
+  const looseTitle = t(groups.length ? "tags.no_group" : "tags.company_title");
+  const managed = typeof managing === "object" && managing ? groups.find((g) => g.id === managing.group) : undefined;
+  const edit = (tag: Tag) => setEditing({ tag, personal: tag.personal, groupId: tag.group_id });
   return (
     <div className="page full">
       <h1 className="sr-only">{t("tags.title")}</h1>
@@ -88,7 +62,7 @@ export function TagsPage() {
       <div className="split">
         <div>
           {list.isLoading ? <Loading /> : null}
-          <ErrorMessage error={(list.error as ApiError | null) ?? error} />
+          <ErrorMessage error={list.error as ApiError | null} />
           {hasArchived ? (
             <div className="list-bar">
               <Switch name={t("tags.show_archived")} checked={archived} onChange={setArchived}>
@@ -97,15 +71,25 @@ export function TagsPage() {
             </div>
           ) : null}
           {data ? (
-            <>
+            <div className="tag-tiles">
               {/* The tags of no group: «Tags of the company», or «Without a group» beside groups. */}
               {loose.length || !groups.length ? (
-                <Card title={t(groups.length ? "tags.no_group" : "tags.company_title")}>
-                  {loose.length ? rows(loose, data.can_manage) : <p className="muted">{t("tags.none")}</p>}
-                </Card>
+                <section className="card" data-testid="tags-loose">
+                  <div className="tag-group-head">
+                    <h2>{looseTitle}</h2>
+                    {data.can_manage && every.some(isLoose) ? (
+                      <IconButton
+                        icon="edit"
+                        label={t("tags.manage_named", { group: looseTitle })}
+                        onClick={() => setManaging("loose")}
+                      />
+                    ) : null}
+                  </div>
+                  {loose.length ? rows(loose) : <p className="muted">{t("tags.none")}</p>}
+                </section>
               ) : null}
               {groups.map((group) => {
-                const tags = ofCompany.filter((tag) => tag.group_id === group.id);
+                const tags = shown.filter((tag) => tag.group_id === group.id);
                 return (
                   <section key={group.id} className="card tag-group">
                     <div className="tag-group-head">
@@ -121,11 +105,11 @@ export function TagsPage() {
                           <Icon name="plus" size={12} /> {t("tags.add")}
                         </button>
                       ) : null}
-                      {data.can_manage ? (
+                      {data.can_manage || group.can_create ? (
                         <IconButton
                           icon="edit"
                           label={t("tags.group_edit_named", { group: groupName(group) })}
-                          onClick={() => setGrouping(group)}
+                          onClick={() => setManaging({ group: group.id })}
                         />
                       ) : null}
                     </div>
@@ -141,18 +125,27 @@ export function TagsPage() {
                         ? ` · ${t("tags.group_makers", { names: group.members.map((m) => m.name).join(", ") })}`
                         : ""}
                     </p>
-                    {tags.length ? rows(tags, group.can_create) : <p className="muted">{t("tags.none")}</p>}
+                    {tags.length ? rows(tags) : <p className="muted">{t("tags.none")}</p>}
                   </section>
                 );
               })}
-              <section className="card">
-                <h2>
-                  {t("tags.personal_title")}
-                  <Info text={t("tags.personal_hint")} />
-                </h2>
-                {mine.length ? rows(mine, true) : <p className="muted">{t("tags.none_personal")}</p>}
+              <section className="card" data-testid="tags-mine">
+                <div className="tag-group-head">
+                  <h2>
+                    {t("tags.personal_title")}
+                    <Info text={t("tags.personal_hint")} />
+                  </h2>
+                  {every.some((tag) => tag.personal) ? (
+                    <IconButton
+                      icon="edit"
+                      label={t("tags.manage_named", { group: t("tags.personal_title") })}
+                      onClick={() => setManaging("mine")}
+                    />
+                  ) : null}
+                </div>
+                {mine.length ? rows(mine) : <p className="muted">{t("tags.none_personal")}</p>}
               </section>
-            </>
+            </div>
           ) : null}
         </div>
         <aside className="side-actions" aria-label={t("vehicles.actions_title")}>
@@ -161,7 +154,7 @@ export function TagsPage() {
               <button type="button" className="button secondary" onClick={() => setEditing({ personal: false })}>
                 <Icon name="plus" size={16} /> {t("tags.new")}
               </button>
-              <button type="button" className="button secondary" onClick={() => setGrouping("new")}>
+              <button type="button" className="button secondary" onClick={() => setManaging("new")}>
                 <Icon name="plus" size={16} /> {t("tags.group_new")}
               </button>
             </>
@@ -171,6 +164,34 @@ export function TagsPage() {
           </button>
         </aside>
       </div>
+      {/* The window of a tile: the group itself — for whoever manages the tags — and its tags. */}
+      {managing === "new" && data ? (
+        <Modal title={t("tags.group_new")} onClose={() => setManaging(null)}>
+          <GroupForm list={data} onClose={() => setManaging(null)} />
+        </Modal>
+      ) : null}
+      {managed && data ? (
+        <Modal
+          title={managed.code || !data.can_manage ? groupName(managed) : t("tags.group_edit")}
+          onClose={() => setManaging(null)}
+        >
+          <div className="tag-manage">
+            {data.can_manage ? <GroupForm group={managed} list={data} onClose={() => setManaging(null)} /> : null}
+            <h3>{t("tags.group_tags")}</h3>
+            <TagManager tags={every.filter((tag) => tag.group_id === managed.id)} may={managed.can_create} onEdit={edit} />
+          </div>
+        </Modal>
+      ) : null}
+      {managing === "loose" && data ? (
+        <Modal title={looseTitle} onClose={() => setManaging(null)}>
+          <TagManager tags={every.filter(isLoose)} may={data.can_manage} onEdit={edit} />
+        </Modal>
+      ) : null}
+      {managing === "mine" && data ? (
+        <Modal title={t("tags.personal_title")} onClose={() => setManaging(null)}>
+          <TagManager tags={every.filter((tag) => tag.personal)} may onEdit={edit} />
+        </Modal>
+      ) : null}
       {editing && data ? (
         <Modal
           title={t(editing.tag ? "tags.edit" : editing.personal ? "tags.new_personal" : "tags.new")}
@@ -187,27 +208,100 @@ export function TagsPage() {
           />
         </Modal>
       ) : null}
-      {grouping && data ? (
-        <Modal
-          title={grouping === "new" ? t("tags.group_new") : grouping.code ? groupName(grouping) : t("tags.group_edit")}
-          onClose={() => setGrouping(null)}
-        >
-          <GroupForm group={grouping === "new" ? undefined : grouping} list={data} onClose={() => setGrouping(null)} />
-        </Modal>
-      ) : null}
     </div>
   );
 }
 
-/** A group of tags: its name, where its tags are offered and who makes them. */
+/** The tags of a tile in its window: each is changed, removed or brought back from the archive.
+ * A tag put on records is not deleted but archived — said before it is done (customer's decision
+ * of 06.12.2026). */
+function TagManager({ tags, may, onEdit }: { tags: Tag[]; may: boolean; onEdit: (tag: Tag) => void }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const client = useQueryClient();
+  const [asking, setAsking] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  async function act(tag: Tag, action: "remove" | "restore") {
+    setPending(true);
+    setError(null);
+    try {
+      await api(`/c/${company.public_id}/tags/${tag.id}/${action}`, {
+        method: "POST",
+        body: { expected_version: tag.version },
+        idempotencyKey: crypto.randomUUID(),
+      });
+      await client.invalidateQueries({ queryKey: ["tags", company.public_id] });
+      await client.invalidateQueries({ queryKey: ["tag-links", company.public_id] });
+      setAsking(null);
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught : new ApiError(0, null));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (!tags.length) return <p className="muted">{t("tags.none")}</p>;
+  return (
+    <>
+      <ul className="tag-rows" data-testid="tag-manage">
+        {tags.map((tag) => {
+          const used = (tag.count ?? 0) > 0;
+          return (
+            <li key={tag.id} className={tag.archived ? "archived" : undefined} style={{ flexWrap: "wrap" }}>
+              <TagChip tag={tag} />
+              <span className="muted small">{t("tags.count", { count: tag.count ?? 0 })}</span>
+              {tag.archived ? <span className="badge">{t("tags.archived")}</span> : null}
+              {may ? (
+                <span className="tag-row-actions">
+                  {tag.archived ? (
+                    <IconButton icon="restore" label={t("tags.restore")} disabled={pending} onClick={() => void act(tag, "restore")} />
+                  ) : (
+                    <IconButton icon="edit" label={t("tags.edit")} onClick={() => onEdit(tag)} />
+                  )}
+                  {tag.archived && used ? null : (
+                    <IconButton icon="trash" label={t("tags.remove")} onClick={() => setAsking(tag.id)} />
+                  )}
+                </span>
+              ) : null}
+              {asking === tag.id ? (
+                <div className="alert warn with-icon small" role="alert" data-testid="tag-remove-ask" style={{ flexBasis: "100%", margin: "4px 0" }}>
+                  <MotionIcon name="alert" size={18} autoplay />
+                  <div>
+                    {used ? t("tags.remove_used", { name: tag.name, count: tag.count ?? 0 }) : t("tags.remove_ask", { name: tag.name })}
+                    <div className="actions" style={{ marginTop: 8 }}>
+                      <button type="button" className="danger" disabled={pending} onClick={() => void act(tag, "remove")}>
+                        {t(used ? "tags.archive" : "tags.remove")}
+                      </button>
+                      <button type="button" className="secondary" disabled={pending} onClick={() => setAsking(null)}>
+                        {t("common.cancel")}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      <ErrorMessage error={error} />
+    </>
+  );
+}
+
+/** A group of tags: its name, where its tags are offered, how they look and who makes them. */
 function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; onClose: () => void }) {
   const { t } = useTranslation();
   const company = useCompany();
   const client = useQueryClient();
   const [name, setName] = useState(group?.name ?? "");
   const [kinds, setKinds] = useState<Set<string>>(() => new Set(group?.kinds ?? []));
-  const [style, setStyle] = useState(group?.style ?? list.styles[0] ?? "fill");
-  const [outlined, setOutlined] = useState(group?.outlined ?? false);
+  const [look, setLook] = useState<TagLook>({
+    style: group?.style ?? list.styles[0] ?? "fill",
+    shape: group?.shape ?? list.shapes[0] ?? "round",
+    border: group?.border ?? list.borders[0] ?? "none",
+  });
   const [members, setMembers] = useState<Set<string>>(() => new Set((group?.members ?? []).map((m) => m.id)));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -223,7 +317,7 @@ function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; 
     setPending(true);
     setError(null);
     try {
-      const body = { name, kinds: [...kinds], style, outlined, member_ids: [...members] };
+      const body = { name, kinds: [...kinds], ...look, member_ids: [...members] };
       await api(method === "POST" ? base : `${base}/${group?.id}`, {
         method,
         body: method === "DELETE" ? undefined : method === "PATCH" ? { ...body, expected_version: group?.version } : body,
@@ -237,6 +331,33 @@ function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; 
       setPending(false);
     }
   }
+
+  // One part of the look: a sample of each of its values, drawn with the other parts as chosen.
+  const choice = (part: keyof TagLook, values: string[]) => (
+    <div className="tag-look-line">
+      <span>{t(`tags.group_${part}`)}</span>
+      <div className="tag-choices" role="radiogroup" aria-label={t(`tags.group_${part}`)} data-testid={`group-${part}`}>
+        {values.map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="radio"
+            className="tag-choice"
+            aria-checked={look[part] === key}
+            aria-pressed={look[part] === key}
+            title={t(`tags.${part}_${key}`)}
+            aria-label={t(`tags.${part}_${key}`)}
+            onClick={() => setLook({ ...look, [part]: key })}
+          >
+            <TagChip
+              tag={{ id: key, name: t("tags.style_sample"), color: "blue", personal: false, archived: false, version: 0 }}
+              look={{ ...look, [part]: key }}
+            />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <form
@@ -269,37 +390,15 @@ function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; 
           </fieldset>
         </>
       )}
-      {/* The look of the tags of the group: a sample of each; the chosen one is framed. */}
+      {/* The look of the tags of the group: the shape, the outline and the filling, each apart. */}
       <fieldset className="tag-checks">
         <legend>
-          {t("tags.group_style")}
+          {t("tags.group_look")}
           <Info text={t("tags.group_style_hint")} />
         </legend>
-        <div className="tag-choices" role="radiogroup" aria-label={t("tags.group_style")} data-testid="group-style">
-          {list.styles.map((key) => (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              className="tag-choice"
-              aria-checked={style === key}
-              aria-pressed={style === key}
-              title={t(`tags.style_${key}`)}
-              aria-label={t(`tags.style_${key}`)}
-              data-style={key}
-              onClick={() => setStyle(key)}
-            >
-              <TagChip
-                tag={{ id: key, name: t("tags.style_sample"), color: "blue", personal: false, archived: false, version: 0 }}
-                look={key}
-                outlined={outlined}
-              />
-            </button>
-          ))}
-        </div>
-        <label>
-          <input type="checkbox" checked={outlined} onChange={() => setOutlined(!outlined)} /> {t("tags.group_outlined")}
-        </label>
+        {choice("shape", list.shapes)}
+        {choice("border", list.borders)}
+        {choice("style", list.styles)}
       </fieldset>
       <fieldset className="tag-checks">
         <legend>

@@ -36,9 +36,11 @@ export type TagGroup = {
   code?: string;
   kinds: string[];
   /** How the tags of the group are drawn, so that the groups are told apart (customer's
-   * decision of 05.12.2026): one of `TagList.styles`. The tags of a group are always filled; `outlined` — with an outline. */
+   * decisions of 05–06.12.2026), each chosen apart: the filling — `TagList.styles` —, the shape
+   * — `TagList.shapes` — and the outline — `TagList.borders`. */
   style: string;
-  outlined: boolean;
+  shape: string;
+  border: string;
   members: { id: string; name: string }[];
   can_create: boolean;
   version: number;
@@ -49,8 +51,10 @@ export type TagList = {
   can_manage: boolean;
   palette: string[];
   kinds: string[];
-  /** The looks a group of tags is given. */
+  /** The fillings, the shapes and the outlines a group of tags is given. */
   styles: string[];
+  shapes: string[];
+  borders: string[];
   /** Whom a group may name; given to whoever manages the tags. */
   employees?: { id: string; name: string }[];
 };
@@ -172,17 +176,9 @@ export function RowTags({ tags }: { tags: Tag[] }) {
 /** A tag as it is shown everywhere: a filled pill for a tag of the company — or the look of its
  * group (customer's decision of 05.12.2026) —, a plain mark with a dot of its colour for
  * a personal one (the dot is the look of the personal tags alone). `look` draws a sample of a look, whatever the group. */
-export function TagChip({
-  tag,
-  link = false,
-  look,
-  outlined,
-}: {
-  tag: Tag;
-  link?: boolean;
-  look?: string;
-  outlined?: boolean;
-}) {
+export type TagLook = { style: string; shape: string; border: string };
+
+export function TagChip({ tag, link = false, look }: { tag: Tag; link?: boolean; look?: TagLook }) {
   const { t } = useTranslation();
   const company = useCompany();
   const groups = useTags().data?.groups;
@@ -190,9 +186,14 @@ export function TagChip({
   // A tag of no group and a personal one are not filled: an outline of the colour (customer's
   // decision of 05.12.2026); the tags of a group are filled, in the look of the group.
   const free = tag.personal || (look === undefined && !tag.group_id);
-  const style = free ? "" : (look ?? group?.style ?? "");
-  const framed = !free && (outlined ?? group?.outlined ?? false);
-  const className = `tag-chip tag-${tag.color}${free ? " free" : ""}${tag.personal ? " personal" : ""}${style && style !== "fill" ? ` look-${style}` : ""}${framed ? " outlined" : ""}`;
+  const drawn = free ? undefined : (look ?? group);
+  const classes = ["tag-chip", `tag-${tag.color}`];
+  if (free) classes.push("free");
+  if (tag.personal) classes.push("personal");
+  if (drawn && drawn.style !== "fill") classes.push(`look-${drawn.style}`);
+  if (drawn && drawn.shape !== "round") classes.push(`shape-${drawn.shape}`);
+  if (drawn && drawn.border !== "none") classes.push(`border-${drawn.border}`);
+  const className = classes.join(" ");
   const inside = tag.name;
   const title = tag.personal ? t("tags.personal_mark") : undefined;
   return link ? (

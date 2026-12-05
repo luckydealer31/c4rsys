@@ -316,36 +316,78 @@ def test_a_group_for_clients_becomes_a_group_for_the_contacts(owner: Client, s: 
 
 
 def test_a_group_of_tags_has_a_look(owner: Client, s: Scenario) -> None:
-    """Customer's decision of 05.12.2026: the tags of a group are drawn in the look chosen for the
-    group — one of a fixed set —, so that the groups are told apart."""
+    """Customer's decisions of 05–06.12.2026: the tags of a group are drawn in the look chosen
+    for the group, so that the groups are told apart. The filling, the shape and the outline are
+    chosen apart, each from a fixed set."""
     groups = f"/api/c/{s.cmp}/tag-groups"
-    assert _code(post(owner, groups, {"name": "A", "style": "zigzag"}, key())) == (
-        "TAG_GROUP_STYLE_UNKNOWN"
-    )
-    # A group made without a look is filled, as a tag of no group is.
+    for field, bad_value in (("style", "zigzag"), ("shape", "star"), ("border", "double")):
+        assert _code(post(owner, groups, {"name": "A", field: bad_value}, key())) == (
+            "TAG_GROUP_STYLE_UNKNOWN"
+        )
+    # The dot is the look of the personal tags, the bare outline — of the tags of no group:
+    # the tags of a group are always filled.
+    for gone in ("dot", "outline", "square"):
+        assert _code(post(owner, groups, {"name": "B", "style": gone}, key())) == (
+            "TAG_GROUP_STYLE_UNKNOWN"
+        )
+    # A group made without a look: plainly filled, round, without an outline.
     assert post(owner, groups, {"name": "Plain"}, key()).status_code == 201
-    assert post(owner, groups, {"name": "Dots", "style": "speckled"}, key()).status_code == 201
+    made = {"name": "Dots", "style": "speckled", "shape": "square", "border": "dashed"}
+    assert post(owner, groups, made, key()).status_code == 201
     listed = owner.get(f"/api/c/{s.cmp}/tags").json()
     assert "diagonal_back" in listed["styles"] and listed["styles"][0] == "fill"
-    # The dot is the look of the personal tags: a group is not given it.
-    assert _code(post(owner, groups, {"name": "B", "style": "dot"}, key())) == (
-        "TAG_GROUP_STYLE_UNKNOWN"
+    assert (listed["shapes"], listed["borders"]) == (
+        ["round", "square"],
+        ["none", "solid", "dashed"],
     )
     looks = {g["name"]: g for g in listed["groups"]}
-    assert (looks["Plain"]["style"], looks["Dots"]["style"]) == ("fill", "speckled")
+
+    def look(group: dict[str, str]) -> tuple[str, str, str]:
+        return group["style"], group["shape"], group["border"]
+
+    assert look(looks["Plain"]) == ("fill", "round", "none")
+    assert look(looks["Dots"]) == ("speckled", "square", "dashed")
 
     dots = looks["Dots"]
-    assert (looks["Plain"]["outlined"], dots["outlined"]) == (False, False)
-    # The tags of a group are always filled: the outline is a mark of its own, not a look.
-    assert _code(post(owner, groups, {"name": "C", "style": "outline"}, key())) == (
-        "TAG_GROUP_STYLE_UNKNOWN"
-    )
-    change = {"style": "square", "outlined": True, "expected_version": dots["version"]}
+    change = {"style": "diagonal", "border": "solid", "expected_version": dots["version"]}
     assert _send(owner, "patch", f"{groups}/{dots['id']}", change).status_code == 200
     after = {g["name"]: g for g in owner.get(f"/api/c/{s.cmp}/tags").json()["groups"]}
-    assert (after["Dots"]["style"], after["Dots"]["outlined"]) == ("square", True)
+    assert look(after["Dots"]) == ("diagonal", "square", "solid")
     event = AuditEvent.objects.filter(action="tag_group.changed").latest("occurred_at")
-    assert ((event.before or {})["style"], (event.after or {})["style"]) == ("speckled", "square")
-    assert ((event.before or {})["outlined"], (event.after or {})["outlined"]) == (False, True)
-    bad = {"style": "zigzag", "expected_version": after["Dots"]["version"]}
+    before_state, after_state = event.before or {}, event.after or {}
+    assert (before_state["style"], after_state["style"]) == ("speckled", "diagonal")
+    assert (before_state["border"], after_state["border"]) == ("dashed", "solid")
+    bad = {"border": "double", "expected_version": after["Dots"]["version"]}
     assert _code(_send(owner, "patch", f"{groups}/{dots['id']}", bad)) == "TAG_GROUP_STYLE_UNKNOWN"
+
+
+def test_a_tag_put_on_nothing_is_deleted_and_a_used_one_is_archived(
+    owner: Client, s: Scenario
+) -> None:
+    """Customer's decision of 06.12.2026: a tag is deleted; one put on records is only archived,
+    so that its marks are kept."""
+    mechanic, _ = hire(owner, s.cmp, "m@example.com", [{"type": "set", "set": "mechanic"}])
+    spare = _tag(owner, s, "Spare").json()["tag"]
+    used = _tag(owner, s, "Used").json()["tag"]
+    _put(owner, s, "vehicle", s.vehicle, [used["id"]])
+    base = f"/api/c/{s.cmp}/tags"
+
+    def remove(who: Client, tag: dict[str, Any]) -> Any:
+        return post(who, f"{base}/{tag['id']}/remove", {"expected_version": tag["version"]}, key())
+
+    assert remove(mechanic, spare).status_code == 403
+    assert remove(owner, spare).json() == {"tag": None}
+    assert AuditEvent.objects.filter(action="tag.removed", object_id=spare["id"]).count() == 1
+    kept = remove(owner, used).json()["tag"]
+    assert kept["archived"] is True
+    names = {t["name"]: t for t in owner.get(base).json()["tags"]}
+    assert set(names) == {"Used"} and names["Used"]["archived"] is True
+    # Restored, its marks are back; asked again of an archived one, nothing changes.
+    assert remove(owner, kept).json()["tag"]["version"] == kept["version"]
+    restore = post(
+        owner, f"{base}/{used['id']}/restore", {"expected_version": kept["version"]}, key()
+    )
+    assert restore.status_code == 200
+    assert _of(owner, s, "vehicle", s.vehicle) == ["Used"]
+    # A colour of the wider palette.
+    assert _tag(owner, s, "Mint", color="mint").status_code == 201

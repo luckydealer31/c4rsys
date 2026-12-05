@@ -27,10 +27,12 @@ class TagGroup(models.Model):
     # (`storage_places`): one in a company, not removed; its name is the interface's. Empty — a
     # group of the company's own.
     code = models.CharField(max_length=30, blank=True, default="")
-    # How the tags of the group are drawn, so that the groups are told apart (customer's decision
-    # of 05.12.2026): one of `services.STYLES`; «fill» is the look of a tag of no group.
+    # How the tags of the group are drawn, so that the groups are told apart (customer's
+    # decisions of 05–06.12.2026), each chosen apart: the filling — one of `services.STYLES` —,
+    # the shape — `services.SHAPES` — and the outline — `services.BORDERS`.
     style = models.CharField(max_length=20, default="fill")
-    outlined = models.BooleanField(default=False)
+    shape = models.CharField(max_length=20, default="round")
+    border = models.CharField(max_length=20, default="none")
     created_by_user_id = models.UUIDField()
     created_at = models.DateTimeField(default=now)
     version = models.PositiveIntegerField(default=1)
@@ -87,7 +89,8 @@ class Tag(models.Model):
     name_key = models.CharField(max_length=NAME_MAX)
     # A key of the palette of the interface.
     color = models.CharField(max_length=20)
-    # A tag no longer needed is archived, not deleted: its marks come back with it.
+    # A tag put on records is archived, not deleted: its marks come back with it. One put on
+    # nothing is deleted (customer's decision of 06.12.2026).
     archived_at = models.DateTimeField(null=True, blank=True)
     created_by_user_id = models.UUIDField()
     created_at = models.DateTimeField(default=now)

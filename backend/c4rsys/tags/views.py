@@ -68,6 +68,8 @@ def tag_list(request: HttpRequest, cmp: str) -> JsonResponse:
             "palette": list(services.PALETTE),
             "kinds": list(services.GROUP_KINDS),
             "styles": list(services.STYLES),
+            "shapes": list(services.SHAPES),
+            "borders": list(services.BORDERS),
         }
         if may:
             # Whom a group may name: the employees of the company.
@@ -140,13 +142,28 @@ def tag_detail(request: HttpRequest, cmp: str, tag_id: UUID) -> JsonResponse:
 
 @require_POST
 def tag_action(request: HttpRequest, cmp: str, tag_id: UUID, action: str) -> JsonResponse:
-    if action not in ("archive", "restore"):
+    if action not in ("archive", "restore", "remove"):
         raise errors.not_found()
     context, actor = _actor(request, cmp)
     company_id = context.company.id
     tag = services.get(company_id, actor.user_id, tag_id)
     _require_owner_or_right(actor, tag)
     expected_version = get_int(parse_json(request), "expected_version")
+    payload = {"tag_id": str(tag_id), "expected_version": expected_version}
+    if action == "remove":
+        # Put on records and archived already: there is nothing more to do.
+        if (
+            tag.archived_at is not None
+            and services.is_used(tag)
+            and tag.version == expected_version
+        ):
+            return JsonResponse({"tag": services.payload(tag)})
+
+        def remove(ctx: CommandContext) -> CommandResult:
+            kept = services.remove(ctx, company_id, tag_id, expected_version)
+            return CommandResult(200, {"tag": services.payload(kept) if kept else None})
+
+        return run_and_respond(request, "tag.remove", actor, payload, remove)
     if (tag.archived_at is not None) == (action == "archive") and tag.version == expected_version:
         return JsonResponse({"tag": services.payload(tag)})
 
@@ -154,7 +171,6 @@ def tag_action(request: HttpRequest, cmp: str, tag_id: UUID, action: str) -> Jso
         tag = services.set_archived(ctx, company_id, tag_id, expected_version, action == "archive")
         return CommandResult(200, {"tag": services.payload(tag)})
 
-    payload = {"tag_id": str(tag_id), "expected_version": expected_version}
     return run_and_respond(request, f"tag.{action}", actor, payload, handler)
 
 
@@ -224,12 +240,6 @@ def tag_links(request: HttpRequest, cmp: str) -> JsonResponse:
 # --- Groups of tags -----------------------------------------------------------------------------
 
 
-def _flag(data: dict[str, Any], key: str) -> bool:
-    if not isinstance(data.get(key), bool):
-        raise errors.validation_error(key)
-    return bool(data[key])
-
-
 def _strings(value: Any, key: str) -> list[str]:
     if (
         not isinstance(value, list)
@@ -251,18 +261,20 @@ def group_list(request: HttpRequest, cmp: str) -> JsonResponse:
     name = get_str(data, "name", max_length=NAME_MAX)
     kinds = _strings(data.get("kinds", []), "kinds")
     style = get_str(data, "style", max_length=20) if "style" in data else services.STYLES[0]
-    outlined = _flag(data, "outlined") if "outlined" in data else False
+    shape = get_str(data, "shape", max_length=20) if "shape" in data else services.SHAPES[0]
+    border = get_str(data, "border", max_length=20) if "border" in data else services.BORDERS[0]
     members = {_uuid(x, "member_ids") for x in _strings(data.get("member_ids", []), "member_ids")}
 
     def handler(ctx: CommandContext) -> CommandResult:
-        group = services.create_group(ctx, company_id, name, kinds, members, style, outlined)
+        group = services.create_group(ctx, company_id, name, kinds, members, style, shape, border)
         return CommandResult(201, {"group_id": str(group.id)})
 
     payload = {
         "name": name,
         "kinds": kinds,
         "style": style,
-        "outlined": outlined,
+        "shape": shape,
+        "border": border,
         "member_ids": sorted(str(m) for m in members),
     }
     return run_and_respond(request, "tag_group.create", actor, payload, handler)
@@ -288,7 +300,8 @@ def group_detail(request: HttpRequest, cmp: str, group_id: UUID) -> JsonResponse
     name = get_str(data, "name", max_length=NAME_MAX) if "name" in data else None
     kinds = _strings(data["kinds"], "kinds") if "kinds" in data else None
     style = get_str(data, "style", max_length=20) if "style" in data else None
-    outlined = _flag(data, "outlined") if "outlined" in data else None
+    shape = get_str(data, "shape", max_length=20) if "shape" in data else None
+    border = get_str(data, "border", max_length=20) if "border" in data else None
     members = (
         {_uuid(x, "member_ids") for x in _strings(data["member_ids"], "member_ids")}
         if "member_ids" in data
@@ -305,7 +318,8 @@ def group_detail(request: HttpRequest, cmp: str, group_id: UUID) -> JsonResponse
             kinds=kinds,
             member_ids=members,
             style=style,
-            outlined=outlined,
+            shape=shape,
+            border=border,
         )
         return CommandResult(200, {"group_id": str(group_id)})
 
@@ -314,7 +328,8 @@ def group_detail(request: HttpRequest, cmp: str, group_id: UUID) -> JsonResponse
         "name": name,
         "kinds": kinds,
         "style": style,
-        "outlined": outlined,
+        "shape": shape,
+        "border": border,
         "member_ids": sorted(str(m) for m in members) if members is not None else None,
         "expected_version": expected_version,
     }
