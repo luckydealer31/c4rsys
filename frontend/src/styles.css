@@ -969,8 +969,10 @@ a.tag-chip:hover { border-color: var(--tag); }
 /* The samples of the looks are all seen at full strength: the frame alone marks the chosen one. */
 .tag-choice[role="radio"] { opacity: 1; }
 .tag-new { margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
-.tag-palette { display: flex; flex-wrap: wrap; gap: 8px; }
-.tag-swatch { width: 28px; height: 28px; min-height: 0 !important; padding: 0; border-radius: 50%;
+/* The 18 colours in two even rows of nine; on a phone — three rows of six (customer's decision
+   of 06.12.2026). */
+.tag-palette { display: grid; grid-template-columns: repeat(9, 32px); gap: 10px; }
+.tag-swatch { width: 32px; height: 32px; min-height: 0 !important; padding: 0; border-radius: 50%;
   background: var(--tag); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border); }
 .tag-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--accent); }
 .tag-rows { list-style: none; margin: 0; padding: 0; }
@@ -1007,10 +1009,15 @@ a.tag-chip:hover { border-color: var(--tag); }
 .tag-group-note { margin: 4px 0 8px; }
 .tag-checks { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin: 0;
   display: flex; flex-wrap: wrap; gap: 6px 16px; }
+/* The ticks in two columns (customer's decision of 06.12.2026). */
+.tag-checks.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tag-checks.cols label { display: flex; align-items: flex-start; gap: 6px; }
+.tag-checks.cols label input { margin-top: 4px; flex: none; }
 .tag-checks legend { padding: 0 4px; font-size: 0.9rem; color: var(--muted); }
 @media (pointer: coarse), (max-width: 760px) {
   .tag-add, .tag-choice, .tag-swatch { min-height: 44px !important; }
   .tag-swatch { width: 44px; }
+  .tag-palette { grid-template-columns: repeat(6, 44px); gap: 8px; }
 }
 /* A mark with its explanation under the pointer, shown to the left of it: it stands at the
    right end of a row. A press shows it on a screen without a pointer. */

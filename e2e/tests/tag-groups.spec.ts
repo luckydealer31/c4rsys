@@ -31,13 +31,18 @@ test("a group of tags names its makers and where its tags are offered", async ({
   await dialog.getByRole("checkbox", { name: /Петрова/ }).check();
   // The look of the tags of the group (customer's decisions of 05–06.12.2026): the shape, the
   // outline and the filling are chosen apart; plainly filled, round and without an outline at first.
-  await expect(dialog.getByTestId("group-style").getByRole("radio")).toHaveCount(6);
-  await expect(dialog.getByTestId("group-shape").getByRole("radio")).toHaveCount(2);
-  await expect(dialog.getByTestId("group-border").getByRole("radio")).toHaveCount(3);
-  for (const key of ["style_fill", "shape_round", "border_none"])
-    await expect(dialog.getByRole("radio", { name: t(`tags.${key}`), exact: true })).toHaveAttribute("aria-checked", "true");
-  for (const key of ["style_speckled", "shape_square", "border_dashed"])
-    await dialog.getByRole("radio", { name: t(`tags.${key}`), exact: true }).click();
+  // Each is chosen by ticks, one tick in a part: ticking another moves it (customer's decision
+  // of 06.12.2026).
+  await expect(dialog.getByTestId("group-style").getByRole("checkbox")).toHaveCount(6);
+  await expect(dialog.getByTestId("group-shape").getByRole("checkbox")).toHaveCount(2);
+  await expect(dialog.getByTestId("group-border").getByRole("checkbox")).toHaveCount(3);
+  for (const [part, was, now] of [["style", "fill", "speckled"], ["shape", "round", "square"], ["border", "none", "dashed"]]) {
+    const ticks = dialog.getByTestId(`group-${part}`);
+    await expect(ticks.getByRole("checkbox", { name: t(`tags.${part}_${was}`), exact: true })).toBeChecked();
+    await ticks.getByRole("checkbox", { name: t(`tags.${part}_${now}`), exact: true }).check();
+    await expect(ticks.getByRole("checkbox", { checked: true })).toHaveCount(1);
+  }
+  await expect(dialog.getByTestId("group-look").locator(".tag-chip")).toHaveClass(/look-speckled/);
   await save();
   await expect(dialog).toHaveCount(0);
   const group = page.locator("section.tag-group", { hasText: "Категории запчастей" });
@@ -51,15 +56,22 @@ test("a group of tags names its makers and where its tags are offered", async ({
   await page.getByRole("button", { name: t("tags.new"), exact: true }).click();
   await dialog.getByLabel(t("tags.name")).fill("Тормоза");
   await expect(dialog.getByLabel(t("tags.group")).locator("option")).toHaveText([
-    t("tags.no_group"),
-    "Категории запчастей",
     t("tags.new_personal"),
+    "Категории запчастей",
+    t("tags.no_group"),
   ]);
   await dialog.getByLabel(t("tags.group")).selectOption({ label: "Категории запчастей" });
+  // The colours stand in two even rows of nine.
+  const swatches = await dialog.locator(".tag-swatch").evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().top)));
+  expect(swatches).toHaveLength(18);
+  expect(new Set(swatches.slice(0, 9)).size).toBe(1);
+  expect(new Set(swatches.slice(9)).size).toBe(1);
+  expect(swatches[9]).toBeGreaterThan(swatches[0]);
   await save();
   await expect(group.locator(".tag-rows li")).toHaveText([/Тормоза/]);
   await page.getByRole("button", { name: t("tags.new"), exact: true }).click();
   await dialog.getByLabel(t("tags.name")).fill("VIP");
+  await dialog.getByLabel(t("tags.group")).selectOption({ label: t("tags.no_group") });
   await save();
   await expect(page.locator("section.card", { hasText: t("tags.no_group") }).locator(".tag-rows li")).toHaveText([/VIP/]);
   // The tag of the group is drawn in its look; the one of no group is filled.

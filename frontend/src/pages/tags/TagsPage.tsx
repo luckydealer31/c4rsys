@@ -317,31 +317,18 @@ function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; 
     }
   }
 
-  // One part of the look: a sample of each of its values, drawn with the other parts as chosen.
+  // One part of the look, by ticks like «Where it is offered» — but one tick only: ticking
+  // another moves it (customer's decision of 06.12.2026).
   const choice = (part: keyof TagLook, values: string[]) => (
-    <div className="tag-look-line">
-      <span>{t(`tags.group_${part}`)}</span>
-      <div className="tag-choices" role="radiogroup" aria-label={t(`tags.group_${part}`)} data-testid={`group-${part}`}>
-        {values.map((key) => (
-          <button
-            key={key}
-            type="button"
-            role="radio"
-            className="tag-choice"
-            aria-checked={look[part] === key}
-            aria-pressed={look[part] === key}
-            title={t(`tags.${part}_${key}`)}
-            aria-label={t(`tags.${part}_${key}`)}
-            onClick={() => setLook({ ...look, [part]: key })}
-          >
-            <TagChip
-              tag={{ id: key, name: t("tags.style_sample"), color: "blue", personal: false, archived: false, version: 0 }}
-              look={{ ...look, [part]: key }}
-            />
-          </button>
-        ))}
-      </div>
-    </div>
+    <fieldset className="tag-checks cols" data-testid={`group-${part}`}>
+      <legend>{t(`tags.group_${part}`)}</legend>
+      {values.map((key) => (
+        <label key={key}>
+          <input type="checkbox" checked={look[part] === key} onChange={() => setLook({ ...look, [part]: key })} />{" "}
+          {t(`tags.${part}_${key}`)}
+        </label>
+      ))}
+    </fieldset>
   );
 
   return (
@@ -361,7 +348,7 @@ function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; 
             <span>{t("tags.group_name")}</span>
             <input value={name} maxLength={40} autoFocus onChange={(e) => setName(e.target.value)} />
           </label>
-          <fieldset className="tag-checks">
+          <fieldset className="tag-checks cols">
             <legend>
               {t("tags.group_kinds")}
               <Info text={t("tags.group_kinds_hint")} />
@@ -376,15 +363,19 @@ function GroupForm({ group, list, onClose }: { group?: TagGroup; list: TagList; 
         </>
       )}
       {/* The look of the tags of the group: the shape, the outline and the filling, each apart. */}
-      <fieldset className="tag-checks">
-        <legend>
+      {choice("shape", list.shapes)}
+      {choice("border", list.borders)}
+      {choice("style", list.styles)}
+      <div className="tag-look-line" data-testid="group-look">
+        <span>
           {t("tags.group_look")}
           <Info text={t("tags.group_style_hint")} />
-        </legend>
-        {choice("shape", list.shapes)}
-        {choice("border", list.borders)}
-        {choice("style", list.styles)}
-      </fieldset>
+        </span>
+        <TagChip
+          tag={{ id: "sample", name: t("tags.style_sample"), color: "blue", personal: false, archived: false, version: 0 }}
+          look={look}
+        />
+      </div>
       <fieldset className="tag-checks">
         <legend>
           {t("tags.group_members")}

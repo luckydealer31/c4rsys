@@ -238,7 +238,7 @@ export function TagForm({
   const client = useQueryClient();
   const [name, setName] = useState(tag?.name ?? "");
   const [color, setColor] = useState(tag?.color ?? palette[0] ?? "gray");
-  const [group, setGroup] = useState(tag ? (tag.group_id ?? "") : places && !places.loose ? MINE : "");
+  const [group, setGroup] = useState(tag ? (tag.group_id ?? "") : places ? MINE : "");
   const own = tag ? tag.personal : places ? group === MINE : personal;
   const grouped = !own;
   const [pending, setPending] = useState(false);
@@ -282,7 +282,10 @@ export function TagForm({
         <label className="field">
           <span>{t("tags.group")}</span>
           <select value={group} onChange={(e) => setGroup(e.target.value)}>
-            {!places || tag || places.loose ? <option value="">{t("tags.no_group")}</option> : null}
+            {/* A new tag: «My tag» first, then the groups, then no group (customer's decision of
+                06.12.2026). */}
+            {places && !tag ? <option value={MINE}>{t("tags.new_personal")}</option> : null}
+            {tag ? <option value="">{t("tags.no_group")}</option> : null}
             {groups
               .filter((g) => !places || tag || g.can_create)
               .map((g) => (
@@ -290,7 +293,7 @@ export function TagForm({
                   {g.code ? t(`tags.system_group_${g.code}`) : g.name}
                 </option>
               ))}
-            {places && !tag ? <option value={MINE}>{t("tags.new_personal")}</option> : null}
+            {places?.loose && !tag ? <option value="">{t("tags.no_group")}</option> : null}
           </select>
         </label>
       ) : null}
