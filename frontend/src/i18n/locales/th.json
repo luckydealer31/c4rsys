@@ -6874,7 +6874,6 @@
     "group_where": "แสดงที่: {{kinds}}",
     "group_everywhere": "ทุกที่",
     "group_makers": "สร้างโดย: {{names}}",
-    "add_to_group": "แท็กในกลุ่ม «{{group}}»",
     "system_group_storage_places": "ตำแหน่งจัดเก็บ",
     "system_where_storage_places": "แสดงที่คลังสินค้า: ตำแหน่งของชิ้นหรือล็อต",
     "add_first": "เพิ่มแท็ก",

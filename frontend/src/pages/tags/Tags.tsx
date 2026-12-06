@@ -208,12 +208,15 @@ export function TagChip({ tag, link = false, look }: { tag: Tag; link?: boolean;
 }
 
 /** The name and the colour of a tag: a new one, or one being changed. */
+/** The choice «My tag» among the groups of a new tag. */
+const MINE = "~mine";
+
 export function TagForm({
   tag,
   personal,
   palette,
   groups = [],
-  groupId = null,
+  places,
   canMove = false,
   onClose,
 }: {
@@ -222,8 +225,10 @@ export function TagForm({
   palette: string[];
   /** The groups a tag of the company may stand in. */
   groups?: TagGroup[];
-  /** The group of a new tag. */
-  groupId?: string | null;
+  /** A new tag made by the one button of the tab: where it stands is chosen in the form — no
+   * group (for whoever manages the tags), a group the employee makes tags in, or «My tag»
+   * (customer's decision of 06.12.2026). */
+  places?: { loose: boolean };
   /** The group is chosen and changed by whoever manages the tags. */
   canMove?: boolean;
   onClose: (saved?: Tag) => void;
@@ -233,8 +238,9 @@ export function TagForm({
   const client = useQueryClient();
   const [name, setName] = useState(tag?.name ?? "");
   const [color, setColor] = useState(tag?.color ?? palette[0] ?? "gray");
-  const [group, setGroup] = useState(tag ? (tag.group_id ?? "") : (groupId ?? ""));
-  const grouped = !personal && !tag?.personal;
+  const [group, setGroup] = useState(tag ? (tag.group_id ?? "") : places && !places.loose ? MINE : "");
+  const own = tag ? tag.personal : places ? group === MINE : personal;
+  const grouped = !own;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -252,7 +258,7 @@ export function TagForm({
           })
         : await api<{ tag: Tag }>(base, {
             method: "POST",
-            body: { name, color, personal, ...(grouped ? { group_id: group || null } : {}) },
+            body: { name, color, personal: own, ...(grouped ? { group_id: group || null } : {}) },
             idempotencyKey: crypto.randomUUID(),
           });
       await client.invalidateQueries({ queryKey: ["tags", company.public_id] });
@@ -272,16 +278,19 @@ export function TagForm({
         <span>{t("tags.name")}</span>
         <input value={name} maxLength={40} autoFocus onChange={(e) => setName(e.target.value)} />
       </label>
-      {grouped && canMove && groups.length ? (
+      {(places && !tag) || (grouped && canMove && groups.length) ? (
         <label className="field">
           <span>{t("tags.group")}</span>
           <select value={group} onChange={(e) => setGroup(e.target.value)}>
-            <option value="">{t("tags.no_group")}</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.code ? t(`tags.system_group_${g.code}`) : g.name}
-              </option>
-            ))}
+            {!places || tag || places.loose ? <option value="">{t("tags.no_group")}</option> : null}
+            {groups
+              .filter((g) => !places || tag || g.can_create)
+              .map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.code ? t(`tags.system_group_${g.code}`) : g.name}
+                </option>
+              ))}
+            {places && !tag ? <option value={MINE}>{t("tags.new_personal")}</option> : null}
           </select>
         </label>
       ) : null}
@@ -304,7 +313,7 @@ export function TagForm({
       </div>
       {name.trim() ? (
         <div>
-          <TagChip tag={{ id: "", name: name.trim(), color, personal: tag?.personal ?? personal, archived: false, version: 0, group_id: grouped ? group || null : null }} />
+          <TagChip tag={{ id: "", name: name.trim(), color, personal: own, archived: false, version: 0, group_id: grouped ? group || null : null }} />
         </div>
       ) : null}
       <ErrorMessage error={error} />

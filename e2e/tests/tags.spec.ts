@@ -7,10 +7,15 @@ import { t } from "../lib/i18n";
 // are put on records of any section and find them together on the page of the tag; a personal
 // tag is made by any employee for themself and is drawn in another shape.
 
-async function makeTag(page: Page, button: string, name: string, color: string) {
-  await page.getByRole("button", { name: button, exact: true }).click();
+// One button makes a tag of any kind: «My tag» is chosen among the groups in the form
+// (customer's decision of 06.12.2026).
+async function makeTag(page: Page, place: string | null, name: string, color: string) {
+  await expect(page.getByRole("button", { name: t("tags.new_personal"), exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: t("tags.new"), exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(t("tags.name")).fill(name);
+  await expect(dialog.getByLabel(t("tags.group"))).toHaveValue("");
+  if (place) await dialog.getByLabel(t("tags.group")).selectOption({ label: place });
   await dialog.getByRole("radio", { name: t(`tags.color_${color}`), exact: true }).click();
   await dialog.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -35,7 +40,7 @@ test("tags of the company and personal tags are put on records and find them tog
   await page.getByRole("tab", { name: t("company.tab_tags"), exact: true }).click();
   await expect(page).toHaveURL(/\/company\/tags$/);
   await expect(page.getByText(t("tags.none"), { exact: true })).toBeVisible();
-  await makeTag(page, t("tags.new"), "VIP", "red");
+  await makeTag(page, null, "VIP", "red");
   await makeTag(page, t("tags.new_personal"), "Проверить", "green");
   const rows = page.locator(".tag-rows li");
   await expect(rows).toHaveCount(2);
@@ -154,7 +159,7 @@ test("tags of the company and personal tags are put on records and find them tog
   await expect(rows.filter({ hasText: "Gold" })).toContainText(t("tags.count", { count: 4 }));
   // A tag is removed in the window its tile opens by the pencil (customer's decisions of
   // 06.12.2026). One put on nothing is deleted.
-  await makeTag(page, t("tags.new"), "Лишний", "mint");
+  await makeTag(page, null, "Лишний", "mint");
   const tile = page.getByTestId("tags-loose");
   await expect(tile.locator(".tag-rows li")).toHaveCount(2);
   await expect(tile.getByRole("button", { name: t("tags.edit"), exact: true })).toHaveCount(0);

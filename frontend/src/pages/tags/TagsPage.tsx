@@ -13,7 +13,7 @@ import { companyPath, useCompany } from "../../layout/CompanyShell";
 import { hitDetail, hitPath, hitTitle, type SearchHit } from "../search/SearchPage";
 import { TagChip, TagForm, useTags, type Tag, type TagGroup, type TagList, type TagLook } from "./Tags";
 
-type Editing = { tag?: Tag; personal: boolean; groupId?: string | null };
+type Editing = { tag?: Tag };
 /** What the window of a tile is opened for: a group — by its id, or «new» —, the tags of no
  * group, the personal tags. */
 type Managing = { group: string } | "new" | "loose" | "mine";
@@ -54,7 +54,7 @@ export function TagsPage() {
   const mine = shown.filter((tag) => tag.personal);
   const looseTitle = t(groups.length ? "tags.no_group" : "tags.company_title");
   const managed = typeof managing === "object" && managing ? groups.find((g) => g.id === managing.group) : undefined;
-  const edit = (tag: Tag) => setEditing({ tag, personal: tag.personal, groupId: tag.group_id });
+  const edit = (tag: Tag) => setEditing({ tag });
   return (
     <div className="page full">
       <h1 className="sr-only">{t("tags.title")}</h1>
@@ -94,17 +94,6 @@ export function TagsPage() {
                   <section key={group.id} className="card tag-group">
                     <div className="tag-group-head">
                       <h2>{groupName(group)}</h2>
-                      {group.can_create ? (
-                        <button
-                          type="button"
-                          className="tag-add"
-                          aria-label={t("tags.add_to_group", { group: groupName(group) })}
-                          title={t("tags.add_to_group", { group: groupName(group) })}
-                          onClick={() => setEditing({ personal: false, groupId: group.id })}
-                        >
-                          <Icon name="plus" size={12} /> {t("tags.add")}
-                        </button>
-                      ) : null}
                       {data.can_manage || group.can_create ? (
                         <IconButton
                           icon="edit"
@@ -149,19 +138,15 @@ export function TagsPage() {
           ) : null}
         </div>
         <aside className="side-actions" aria-label={t("vehicles.actions_title")}>
-          {data?.can_manage ? (
-            <>
-              <button type="button" className="button secondary" onClick={() => setEditing({ personal: false })}>
-                <Icon name="plus" size={16} /> {t("tags.new")}
-              </button>
-              <button type="button" className="button secondary" onClick={() => setManaging("new")}>
-                <Icon name="plus" size={16} /> {t("tags.group_new")}
-              </button>
-            </>
-          ) : null}
-          <button type="button" className="button secondary" onClick={() => setEditing({ personal: true })}>
-            <Icon name="plus" size={16} /> {t("tags.new_personal")}
+          {/* One button makes a tag of any kind: where it stands is chosen in the form. */}
+          <button type="button" className="button secondary" onClick={() => setEditing({})}>
+            <Icon name="plus" size={16} /> {t("tags.new")}
           </button>
+          {data?.can_manage ? (
+            <button type="button" className="button secondary" onClick={() => setManaging("new")}>
+              <Icon name="plus" size={16} /> {t("tags.group_new")}
+            </button>
+          ) : null}
         </aside>
       </div>
       {/* The window of a tile: the group itself — for whoever manages the tags — and its tags. */}
@@ -194,15 +179,15 @@ export function TagsPage() {
       ) : null}
       {editing && data ? (
         <Modal
-          title={t(editing.tag ? "tags.edit" : editing.personal ? "tags.new_personal" : "tags.new")}
+          title={t(editing.tag ? "tags.edit" : "tags.new")}
           onClose={() => setEditing(null)}
         >
           <TagForm
             tag={editing.tag}
-            personal={editing.personal}
+            personal={editing.tag?.personal ?? false}
             palette={data.palette}
             groups={groups}
-            groupId={editing.groupId}
+            places={{ loose: data.can_manage }}
             canMove={data.can_manage}
             onClose={() => setEditing(null)}
           />

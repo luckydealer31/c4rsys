@@ -6874,7 +6874,6 @@
     "group_where": "Где: {{kinds}}",
     "group_everywhere": "везде",
     "group_makers": "создают: {{names}}",
-    "add_to_group": "Тег в группу «{{group}}»",
     "system_group_storage_places": "Места хранения",
     "system_where_storage_places": "Где: склад — место экземпляра или партии.",
     "add_first": "Добавить тег",

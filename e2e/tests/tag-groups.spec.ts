@@ -45,9 +45,17 @@ test("a group of tags names its makers and where its tags are offered", async ({
   await expect(group).toContainText("Петрова");
 
   // A tag made in the group, and one of no group.
-  await group.getByRole("button", { name: t("tags.add_to_group", { group: "Категории запчастей" }), exact: true }).click();
+  // One button makes every tag: its group is chosen in the form, the tile has no button of its
+  // own (customer's decision of 06.12.2026).
+  await expect(group.getByRole("button")).toHaveCount(1);
+  await page.getByRole("button", { name: t("tags.new"), exact: true }).click();
   await dialog.getByLabel(t("tags.name")).fill("Тормоза");
-  await expect(dialog.getByLabel(t("tags.group"))).toHaveValue(/.+/);
+  await expect(dialog.getByLabel(t("tags.group")).locator("option")).toHaveText([
+    t("tags.no_group"),
+    "Категории запчастей",
+    t("tags.new_personal"),
+  ]);
+  await dialog.getByLabel(t("tags.group")).selectOption({ label: "Категории запчастей" });
   await save();
   await expect(group.locator(".tag-rows li")).toHaveText([/Тормоза/]);
   await page.getByRole("button", { name: t("tags.new"), exact: true }).click();

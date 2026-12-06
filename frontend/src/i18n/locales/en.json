@@ -6874,7 +6874,6 @@
     "group_where": "Offered for: {{kinds}}",
     "group_everywhere": "everywhere",
     "group_makers": "made by: {{names}}",
-    "add_to_group": "A tag in the group «{{group}}»",
     "system_group_storage_places": "Storage places",
     "system_where_storage_places": "Offered at the warehouse: the place of a unit or a lot.",
     "add_first": "Add a tag",
