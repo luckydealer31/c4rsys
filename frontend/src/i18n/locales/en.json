@@ -2980,6 +2980,7 @@
     "already_archived": "The company keeps this vehicle in the archive: “{{name}}”. A second card is not made — restore the earlier one.",
     "already_archived_open": "Open the card and restore it",
     "archive_switch": "Archive",
+    "list_menu": "More",
     "conflicts_closed_title": "Closed conflicts of identifiers",
     "split_title": "Split of merged cards",
     "card_finance": "Finance",

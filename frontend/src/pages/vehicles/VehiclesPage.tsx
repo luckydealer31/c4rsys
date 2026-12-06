@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -7,6 +7,8 @@ import { useApi } from "../../api/queries";
 import type { RentalSummary, Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Icon } from "../../components/icons";
+import { MotionIcon } from "../../components/motion/MotionIcon";
+import { useDismiss } from "../../components/useDismiss";
 import { Card, CopyId, ErrorMessage, Field, IconButton, Info, Loading } from "../../components/ui";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -83,6 +85,48 @@ type HistoryPart = "rentals" | "moves" | "finance" | "ownership";
 // The settings of the card are split into tabs under the tab (customer's decision of 24.11.2026).
 type SettingsPart = "general" | "tariffs" | "documents" | "access" | "card" | "history";
 const SETTINGS_PARTS: SettingsPart[] = ["general", "tariffs", "documents", "access", "card", "history"];
+
+/** What is rarely asked of the list, under the upright dots at the end of its bar: the archive
+ * (customer's decision of 06.12.2026). */
+function ListMenu({ archive, onArchive }: { archive: boolean; onArchive: () => void }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, close, root);
+  return (
+    <div className="row-menu" ref={root}>
+      <button
+        type="button"
+        className="row-menu-button upright"
+        aria-label={t("vehicles.list_menu")}
+        title={t("vehicles.list_menu")}
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen(!open)}
+      >
+        <MotionIcon name="more" size={16} />
+      </button>
+      {open ? (
+        <div className="popup row-menu-pop" role="menu">
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={archive}
+            className="menu-row"
+            onClick={() => {
+              setOpen(false);
+              onArchive();
+            }}
+          >
+            {archive ? "✓ " : ""}
+            {t("vehicles.archive_switch")}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 /** Garage (§ 8.7.2; customer's decisions of 24.10.2026 and 11.11.2026). Own and managed vehicles
  * are one list, grouped by location, with the switches «own» / «managed»; the schedule is the
@@ -212,26 +256,25 @@ export function VehiclesPage() {
       />
       <div className={allowed.length ? "split" : ""}>
         <div>
-          <div className="list-bar">
-            {/* The list is either the fleet or the client vehicles; the two never mix. The
-                switches «own» / «managed» belong to the fleet only. */}
-            {view === "client"
-              ? null
-              : FLEET.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className="toggle-chip"
-                    aria-pressed={shown.has(key)}
-                    onClick={() => toggle(key)}
-                  >
+          {/* One bar in both parks — of the garage and of the rental (customer's decision of
+              06.12.2026): the kinds of vehicles at the left, glued into one control — of the fleet
+              only, the client vehicles never mix with it; at the right end the search and, under
+              the upright dots, the archive. */}
+          <div className="list-bar" data-testid="garage-bar">
+            {view === "client" ? null : (
+              <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")}>
+                {FLEET.map((key) => (
+                  <button key={key} type="button" aria-pressed={shown.has(key)} onClick={() => toggle(key)}>
                     {t(`vehicles.tab_${key}`)}
                   </button>
                 ))}
-            <button type="button" className="toggle-chip" aria-pressed={archive} onClick={() => go({ archive: !archive })}>
-              {t("vehicles.archive_switch")}
-            </button>
-            <SectionSearch compact value={q} onSearch={(text) => go({ q: text })} />
+              </div>
+            )}
+            <div className="bar-end">
+              {archive ? <span className="badge">{t("vehicles.archive_switch")}</span> : null}
+              <SectionSearch compact value={q} onSearch={(text) => go({ q: text })} />
+              <ListMenu archive={archive} onArchive={() => go({ archive: !archive })} />
+            </div>
           </div>
           {only ? (
             <p className="small muted">

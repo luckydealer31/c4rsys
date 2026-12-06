@@ -79,6 +79,40 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
 
   const rows = page.locator("table tbody tr");
   await expect(rows).toHaveCount(3);
+  // The park of the rental and the park of the garage have one bar (customer's decision of
+  // 06.12.2026): the kinds of vehicles — «own», «managed» — at the left, glued into one control;
+  // at the right end the occupancy and the search (the rental), the search and the upright dots
+  // with the archive (the garage).
+  const boxOf = async (locator: ReturnType<typeof page.locator>) => (await locator.boundingBox())!;
+  const parkBar = page.getByTestId("park-bar");
+  const fleetKinds = parkBar.getByRole("group", { name: t("rentals.park_shown") });
+  await expect(fleetKinds.getByRole("button")).toHaveText([t("vehicles.tab_own"), t("vehicles.tab_managed")]);
+  const [barBox, kindsBox, occupancyBox, searchBox] = [
+    await boxOf(parkBar),
+    await boxOf(fleetKinds),
+    await boxOf(parkBar.getByRole("group", { name: t("vehicles.occupancy") })),
+    await boxOf(parkBar.getByRole("searchbox")),
+  ];
+  expect(kindsBox.x - barBox.x).toBeLessThan(4);
+  expect(occupancyBox.x).toBeGreaterThan(kindsBox.x + kindsBox.width + 100);
+  expect(searchBox.x).toBeGreaterThan(occupancyBox.x + occupancyBox.width);
+  expect(barBox.x + barBox.width - (searchBox.x + searchBox.width)).toBeLessThan(4);
+  await page.goto(`${s.base}/vehicles`);
+  const garageBar = page.getByTestId("garage-bar");
+  const fleetPair = garageBar.getByRole("group", { name: t("rentals.park_shown") });
+  await expect(fleetPair.getByRole("button")).toHaveText([t("vehicles.tab_own"), t("vehicles.tab_managed")]);
+  await expect(garageBar.getByRole("button", { name: t("vehicles.archive_switch"), exact: true })).toHaveCount(0);
+  const listDots = garageBar.getByRole("button", { name: t("vehicles.list_menu"), exact: true });
+  const [garageBox, pairBox, findBox, dotsBox] = [await boxOf(garageBar), await boxOf(fleetPair), await boxOf(garageBar.getByRole("searchbox")), await boxOf(listDots)];
+  expect(pairBox.x - garageBox.x).toBeLessThan(4);
+  expect(Math.abs(pairBox.height - kindsBox.height)).toBeLessThan(2);
+  expect(findBox.x).toBeGreaterThan(pairBox.x + pairBox.width + 100);
+  expect(dotsBox.x).toBeGreaterThan(findBox.x + findBox.width - 1);
+  await listDots.click();
+  await expect(page.getByRole("menuitemcheckbox", { name: t("vehicles.archive_switch") })).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
+  await page.goto(`${s.base}/rentals?tab=park`);
+  await expect(rows).toHaveCount(3);
   const row = (name: string) => rows.filter({ hasText: name });
   await expect(row("Toyota Yaris")).toContainText(t("rentals.park_rented"));
   // A booking of a later day does not occupy a vehicle: it is free, and the booking is a line.
