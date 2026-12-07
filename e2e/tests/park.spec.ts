@@ -435,6 +435,19 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await moving.getByRole("button", { name: t("vehicles.transfer_button"), exact: true }).click();
   await expect(moving).toHaveCount(0);
   await expect(page.getByRole("button", { name: t("vehicles.garage_button"), exact: true })).toBeVisible();
+  // On the warehouse the vehicle stands in the list of the stock as one more line of the same
+  // table, of the category of vehicles; it opens its own card (customer's remark of 07.12.2026).
+  await page.goto(`${s.base}/warehouse?tab=stock`);
+  const lying = page.getByTestId("stock-vehicle");
+  await expect(lying).toHaveCount(1);
+  await expect(lying).toContainText(t("stock.category_vehicle"));
+  await expect(lying.locator("xpath=ancestor::table")).toHaveClass(/stock-table/);
+  await expect(page.getByRole("heading", { name: t("vehicles.stored_title"), exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: t("stock.more_columns"), exact: true }).click();
+  await expect(lying.getByRole("textbox")).toHaveCount(1);
+  await lying.getByRole("link", { name: "Stored Vios", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/vehicles/${kept.id}`));
+  await page.goto(`${s.base}/rentals?tab=park`);
   // The park has no period (customer's decision of 20.11.2026): the occupancy is of now.
   await expect(page.getByRole("button", { name: t("period.choose"), exact: true })).toHaveCount(0);
 

@@ -3301,6 +3301,7 @@
     "state_completed": "Completed"
   },
   "stock": {
+    "category_vehicle": "Vehicle",
     "title": "Stock",
     "empty": "No stock. Add it with «New receipt».",
     "item_empty": "This item is not in stock.",

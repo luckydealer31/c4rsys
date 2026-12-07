@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 
 import { useApi } from "../../api/queries";
-import type { Counterparty, ItemPrices, ItemStock, StockRow, Storage, SupplierArticle, WarehouseItem } from "../../api/types";
+import type { Counterparty, ItemPrices, ItemStock, StockRow, Storage, SupplierArticle, Vehicle, WarehouseItem } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Icon } from "../../components/icons";
 import { MultiPick } from "../../components/MultiPick";
@@ -73,6 +73,7 @@ export function StockList() {
   // The view is remembered in the browser: it is a habit of the employee, not a filter.
   const [view, setView] = useState<View>(storedView);
   const tagsOf = useTagsOf("item");
+  const vehicleTagsOf = useTagsOf("vehicle");
   const categoryLabel = useCategoryLabel();
   const regions = new Intl.DisplayNames([i18n.language], { type: "region" });
   // «100 THB», or «100–150 THB» when the units differ; empty when nothing is known.
@@ -103,10 +104,18 @@ export function StockList() {
       return here && Number(here.quantity) > 0 ? [{ ...row, quantity: here.quantity, tags: here.tags, places: [here] }] : [];
     });
   const picked = view === "places" && chosen.size > 0;
-  const stored = (vehicles.data?.vehicles ?? []).filter((v) => v.storage && (!picked || chosen.has(v.storage.context_id)));
+  // The vehicles that lie on a warehouse stand in the same list as the items (customer's remark
+  // of 07.12.2026); the search looks in their name, identifier and plate.
+  const asked = query.trim().toLowerCase();
+  const stored = (vehicles.data?.vehicles ?? []).filter(
+    (v) =>
+      v.storage &&
+      (!picked || chosen.has(v.storage.context_id)) &&
+      (!asked || [v.name, v.vehicle_id, v.characteristics.plate].some((text) => text.toLowerCase().includes(asked))),
+  );
   const placeName = (id: string) => places.find((p) => p.context_id === id)?.location_name ?? "";
 
-  const table = (stock: StockRow[], withPlaces: boolean, place = "") => (
+  const table = (stock: StockRow[], withPlaces: boolean, place = "", cars: Vehicle[] = []) => (
     <div className="table-scroll">
       <table className={`stock-table${more ? " wide" : ""}`}>
         <thead>
@@ -195,6 +204,42 @@ export function StockList() {
               <td className="more-col" />
             </tr>
           ))}
+          {cars.map((v) => {
+            const card = companyPath(company, `/vehicles/${v.id}`);
+            const made = v.characteristics.manufacture_country ?? "";
+            return (
+              <tr key={v.id} className="opens" data-testid="stock-vehicle" onDoubleClick={() => void navigate(card)}>
+                <td>
+                  <Link to={card}>{v.name}</Link>
+                  <div className="muted small">{v.vehicle_id}</div>
+                </td>
+                <td>—</td>
+                <td className="small">{v.characteristics.model_name || "—"}</td>
+                <td className="small">{t("stock.category_vehicle")}</td>
+                <td className="small">—</td>
+                <td className="nowrap">{quantity(1, "piece")}</td>
+                {withPlaces ? <td className="small">{placeName(v.storage?.context_id ?? "")}</td> : null}
+                {more ? (
+                  <>
+                    <td>{v.characteristics.make_name || "—"}</td>
+                    <td>{/^[A-Z]{2}$/.test(made) ? (regions.of(made) ?? made) : made || "—"}</td>
+                    <td>1</td>
+                    <td className="nowrap">{v.acquisition ? `${Number(v.acquisition.cost)} ${v.acquisition.currency}` : "—"}</td>
+                    <td>
+                      <StoredPrice vehicleId={v.id} />
+                    </td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td>
+                      <RowTags tags={vehicleTagsOf(v.id)} />
+                    </td>
+                    <td className="small">—</td>
+                  </>
+                ) : null}
+                <td className="more-col" />
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -266,46 +311,25 @@ export function StockList() {
         {rows.isLoading ? <Loading /> : null}
         {view === "items" || places.length < 2 ? (
           <>
-            {rows.data && all.length === 0 ? <p className="muted">{t("stock.empty")}</p> : null}
-            {all.length ? table(items.size ? all.filter((row) => items.has(row.item.id)) : all, true) : null}
+            {rows.data && all.length === 0 && stored.length === 0 ? <p className="muted">{t("stock.empty")}</p> : null}
+            {/* Vehicles are not items of the list above: with items picked out they are not shown. */}
+            {all.length || stored.length
+              ? table(items.size ? all.filter((row) => items.has(row.item.id)) : all, true, "", items.size ? [] : stored)
+              : null}
           </>
         ) : (
-          blocks.map(({ place, stock }) => (
-            <section key={place.context_id} className="stock-block" aria-label={place.location_name}>
-              <h3>{place.location_name}</h3>
-              {rows.data && stock.length === 0 ? <p className="muted">{t("stock.empty_here")}</p> : null}
-              {stock.length ? table(stock, false, place.context_id) : null}
-            </section>
-          ))
+          blocks.map(({ place, stock }) => {
+            const cars = stored.filter((v) => v.storage?.context_id === place.context_id);
+            return (
+              <section key={place.context_id} className="stock-block" aria-label={place.location_name}>
+                <h3>{place.location_name}</h3>
+                {rows.data && stock.length + cars.length === 0 ? <p className="muted">{t("stock.empty_here")}</p> : null}
+                {stock.length + cars.length ? table(stock, false, place.context_id, cars) : null}
+              </section>
+            );
+          })
         )}
       </Card>
-      {stored.length ? (
-        <Card title={t("vehicles.stored_title")}>
-          <table>
-            <thead>
-              <tr>
-                <th>{t("warehouse.name")}</th>
-                <th>{t("stock.warehouse")}</th>
-                <th>{t("stock.sale_price")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stored.map((v) => (
-                <tr key={v.id}>
-                  <td>
-                    <Link to={companyPath(company, `/vehicles/${v.id}`)}>{v.name}</Link>{" "}
-                    <span className="muted small">{v.vehicle_id}</span>
-                  </td>
-                  <td>{placeName(v.storage?.context_id ?? "")}</td>
-                  <td>
-                    <StoredPrice vehicleId={v.id} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      ) : null}
     </>
   );
 }
