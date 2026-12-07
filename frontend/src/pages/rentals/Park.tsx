@@ -10,24 +10,13 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { RowTags, useTagsOf } from "../tags/Tags";
-import { FleetCells, FleetHead, fleetMatches, NO_FILTER, rentalLimited, StateMenu, type FleetFilter } from "../vehicles/fleetColumns";
+import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, rentalLimited, StateMenu, type FleetLook } from "../vehicles/fleetColumns";
 import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 
 type Status = "free" | "rented";
 // What the list is filtered by: the occupancy, or the vehicles whose rental is restricted.
 const FILTERS: Status[] = ["free", "rented"];
 const FLEET = ["own", "managed"] as const;
-
-// The widths of the columns: the same in the headings and in the table of every location.
-const COLUMNS = (
-  <colgroup>
-    <col />
-    <col className="col-model" />
-    <col className="col-plate" />
-    <col className="col-odometer" />
-    <col className="col-state" />
-  </colgroup>
-);
 
 /** The park of the rental (customer's decisions of 17.11.2026): the own and the managed vehicles
  * — those a rental and a booking are made of; the client ones are in the garage only. A vehicle
@@ -44,9 +33,9 @@ export function Park() {
   const locations = useLocations().data?.locations ?? [];
   const rentals = useRentals(can("rental.view")).data?.rentals ?? [];
   const [status, setStatus] = useState<Status | "">("");
-  // Each column is searched by its own line, opened by its heading (customer's decisions of
-  // 07.12.2026).
-  const [filter, setFilter] = useState<FleetFilter>(NO_FILTER);
+  // One list, as in the garage (customer's decision of 07.12.2026): the location is a column,
+  // the headings open the order and the choice of their columns.
+  const [look, setLook] = useState<FleetLook>(NO_LOOK);
   const tagsOf = useTagsOf("vehicle");
   const [shown, setShown] = useState<Set<string>>(new Set(FLEET));
   // Both switches are on at first; the last one that is on stays on.
@@ -76,22 +65,16 @@ export function Park() {
   const limited = rentalLimited;
   // A restriction is not an occupancy: a restricted vehicle is free or in a rental like any other,
   // with the mark in its row, and is always in the list (customer's decision of 05.12.2026).
-  const passes = (v: Vehicle) => (!status || statusOf(v) === status) && fleetMatches(v, filter, tagsOf(v.id));
 
   const fleet = (vehicles.data?.vehicles ?? []).filter(
     // A card in the archive is not a part of the park.
     (v) => FLEET.some((r) => r === v.relation) && v.storage === null && v.state !== "archived",
   );
-  const list = fleet.filter((v) => shown.has(v.relation) && passes(v));
-  const groups = [
-    ...locations.map((l) => ({ id: l.id, name: l.name, zone: l.timezone, vehicles: list.filter((v) => v.location_id === l.id) })),
-    {
-      id: "none",
-      name: t("vehicles.no_location"),
-      zone: null,
-      vehicles: list.filter((v) => !v.location_id || !locations.some((l) => l.id === v.location_id)),
-    },
-  ].filter((group) => group.vehicles.length > 0);
+  const placeOf = (v: Vehicle) => locations.find((l) => l.id === v.location_id)?.name ?? t("vehicles.no_location");
+  const scoped = fleet.filter((v) => shown.has(v.relation) && (!status || statusOf(v) === status));
+  const list = fleetRows(scoped, look, tagsOf, placeOf, locations.map((l) => l.name));
+  // What the ticks of a column offer: what the park has.
+  const distinct = (values: string[]) => [...new Set(values)].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
 
   /** What restricts the rental of the vehicle: what its admission lacks and the manual
    * restriction that forbids the issue now. */
@@ -112,11 +95,10 @@ export function Park() {
   };
 
   return (
-    <div className={can("vehicle.create") ? "split" : undefined}>
-      <div>
-      {/* One bar in both parks — of the rental and of the garage (customer's decision of
-          06.12.2026): the kinds of vehicles at the left, glued into one control; at the right end —
-          the occupancy. The list is searched by its columns. */}
+    <div>
+      {/* One bar in both parks — of the rental and of the garage (customer's decisions of
+          06–07.12.2026): the kinds of vehicles at the left, glued into one control; at the right
+          end — the occupancy and, at its right, a new vehicle. The list takes the whole width. */}
       <div className="list-bar" data-testid="park-bar">
         <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")}>
           {FLEET.map((key) => (
@@ -125,7 +107,7 @@ export function Park() {
             </button>
           ))}
         </div>
-        <div className="bar-end">
+        <div className="bar-end garage-end">
           <div className="segmented" role="group" aria-label={t("vehicles.occupancy")}>
             <button type="button" aria-pressed={status === ""} onClick={() => setStatus("")}>
               {t("rentals.park_all")}
@@ -136,28 +118,43 @@ export function Park() {
               </button>
             ))}
           </div>
+          {can("vehicle.create") ? (
+            <Link className="button secondary" to={companyPath(company, "/vehicles/new?relation=own")}>
+              <Icon name="plus" size={16} /> {t("vehicles.create_button")}
+            </Link>
+          ) : null}
         </div>
       </div>
       {vehicles.isLoading ? <Loading /> : null}
-      {vehicles.data && fleet.length ? (
-        <FleetHead filter={filter} onChange={setFilter} columns={COLUMNS} rest={[t("vehicles.odometer"), t("vehicles.occupancy")]} />
-      ) : null}
-      {vehicles.data && groups.length === 0 ? (
+      {vehicles.data && fleet.length === 0 ? (
         <Card>
-          <p className="muted">{t(fleet.length ? "rentals.none_found" : "vehicles.none")}</p>
+          <p className="muted">{t("vehicles.none")}</p>
         </Card>
       ) : null}
-      {groups.map((group) => {
-        const zone = group.zone ?? company.timezone ?? "UTC";
-        const when = (moment: string | null | undefined) => formatMoment(moment, zone, i18n.language);
-        return (
-          <Card key={group.id} title={group.name}>
-            <div className="table-scroll">
-              {/* The columns are of one width in every location, so they stand in one vertical. */}
-              <table className="fleet-table">
-                {COLUMNS}
-                <tbody>
-                  {group.vehicles.map((vehicle) => {
+      {vehicles.data && fleet.length ? (
+        <Card>
+          <div className="table-scroll">
+            <table className="fleet-table flat">
+              <colgroup>
+                <col />
+                <col className="col-model" />
+                <col className="col-plate" />
+                <col className="col-odometer" />
+                <col className="col-location" />
+                <col className="col-state" />
+              </colgroup>
+              <FleetHeads
+                look={look}
+                onChange={setLook}
+                models={distinct(scoped.map(modelOf))}
+                locations={distinct(scoped.map(placeOf))}
+                odometer={t("vehicles.odometer")}
+                rest={[t("vehicles.occupancy")]}
+              />
+              <tbody>
+                  {list.map((vehicle) => {
+                    const zone = locations.find((l) => l.id === vehicle.location_id)?.timezone ?? company.timezone ?? "UTC";
+                    const when = (moment: string | null | undefined) => formatMoment(moment, zone, i18n.language);
                     const state = statusOf(vehicle);
                     const rental = active.get(vehicle.id);
                     const next = booked.get(vehicle.id)?.[0];
@@ -180,9 +177,17 @@ export function Park() {
                             </div>
                           </div>
                         </td>
-                        <FleetCells vehicle={vehicle} />
+                        <td data-label={t("vehicles.model_column")}>
+                          <span>{modelOf(vehicle) || "—"}</span>
+                        </td>
+                        <td data-label={t("vehicles.plate_column")}>
+                          <span>{vehicle.characteristics.plate || "—"}</span>
+                        </td>
                         <td data-label={t("vehicles.odometer")}>
                           {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : "—"}
+                        </td>
+                        <td data-label={t("vehicles.location")}>
+                          <span>{placeOf(vehicle)}</span>
                         </td>
                         <td data-label={t("vehicles.occupancy")}>
                           {/* The occupancy is pressed: what is done with the vehicle — to book, to
@@ -242,21 +247,11 @@ export function Park() {
                       </tr>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        );
-      })}
-      </div>
-      {/* The list does not take the whole width: what is begun from it stands in a column at
-          its right, from the level of its bar (customer's decision of 07.12.2026). */}
-      {can("vehicle.create") ? (
-        <aside className="side-actions" aria-label={t("vehicles.actions_title")}>
-          <Link className="button secondary" to={companyPath(company, "/vehicles/new?relation=own")}>
-            <Icon name="plus" size={16} /> {t("vehicles.create_button")}
-          </Link>
-        </aside>
+              </tbody>
+            </table>
+          </div>
+          {list.length === 0 && (isNarrowed(look) || status) ? <p className="muted">{t("rentals.none_found")}</p> : null}
+        </Card>
       ) : null}
     </div>
   );

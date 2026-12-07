@@ -42,27 +42,24 @@ test("on a phone the park and the garage show a vehicle across the width of the 
     const labels = await row
       .locator("td[data-label]")
       .evaluateAll((cells) => cells.map((td) => getComputedStyle(td, "::before").content.replace(/"/g, "")));
-    const garage = path === "/vehicles";
-    // In the garage the location is a column too (customer's decision of 07.12.2026).
+    // The location is a column in both parks (customer's decisions of 07.12.2026).
     expect(labels).toEqual([
       t("vehicles.model_column"),
-      ...(garage ? [t("vehicles.location")] : []),
       t("vehicles.plate_column"),
       t("vehicles.odometer"),
+      t("vehicles.location"),
       t("vehicles.occupancy"),
     ]);
     // The columns are searched on a phone too: their headings stand over the rows.
     const plate = t("vehicles.plate_column");
-    const heading = page.getByRole("button", { name: garage ? plate : t("vehicles.search_by", { column: plate }), exact: true }).first();
+    const heading = page.locator("thead").getByRole("button", { name: plate, exact: true });
     await expect(heading).toBeVisible();
-    if (garage) {
-      // The menu of a heading is seen whole on the screen.
-      await heading.click();
-      const pop = (await page.locator(".head-pop").boundingBox())!;
-      expect(pop.x).toBeGreaterThanOrEqual(0);
-      expect(pop.x + pop.width).toBeLessThanOrEqual(width);
-      await page.keyboard.press("Escape");
-    }
+    // The menu of a heading is seen whole on the screen.
+    await heading.click();
+    const pop = (await page.locator(".head-pop").boundingBox())!;
+    expect(pop.x).toBeGreaterThanOrEqual(0);
+    expect(pop.x + pop.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press("Escape");
   }
   await page.goto(`${s.base}/rentals?tab=park`);
   await expect(page.locator("table tbody tr").first()).toBeVisible();

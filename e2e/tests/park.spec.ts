@@ -80,12 +80,12 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const rows = page.locator("table tbody tr");
   await expect(rows).toHaveCount(3);
   // The park of the rental and the park of the garage look alike (customer's decisions of
-  // 06–07.12.2026): the kinds of vehicles — «own», «managed» — glued into one control; no search
-  // of the section — each of the columns «Name», «Make and model», «Plate» is searched by a line
-  // its heading opens.
+  // 06–07.12.2026): the kinds of vehicles — «own», «managed» — glued into one control; one list
+  // across the width with the location as a column; the headings open the choice of their
+  // columns, the two arrows beside them order the list.
   const boxOf = async (locator: ReturnType<typeof page.locator>) => (await locator.boundingBox())!;
   const heads = [t("vehicles.name"), t("vehicles.model_column"), t("vehicles.plate_column")];
-  const headOf = (label: string) => page.getByRole("button", { name: t("vehicles.search_by", { column: label }), exact: true });
+  const headOf = (label: string) => page.locator("thead").getByRole("button", { name: label, exact: true });
   const lineOf = (label: string) => page.getByRole("searchbox", { name: t("vehicles.search_by", { column: label }), exact: true });
   const parkBar = page.getByTestId("park-bar");
   const fleetKinds = parkBar.getByRole("group", { name: t("rentals.park_shown") });
@@ -97,18 +97,16 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
     await boxOf(parkBar.getByRole("group", { name: t("vehicles.occupancy") })),
   ];
   expect(kindsBox.x - barBox.x).toBeLessThan(4);
-  // The occupancy keeps the right end of the bar. The list does not take the whole width: a
-  // new vehicle is begun from a column at its right, which starts at the level of the bar
-  // (customer's decisions of 07.12.2026).
-  expect(barBox.x + barBox.width - (occupancyBox.x + occupancyBox.width)).toBeLessThan(4);
-  const parkSide = page.locator(".side-actions");
-  const newBox = await boxOf(parkSide.getByRole("link", { name: t("vehicles.create_button") }));
-  expect(newBox.x).toBeGreaterThan(barBox.x + barBox.width);
-  expect(Math.abs(newBox.y - barBox.y)).toBeLessThan(12);
-  // The headings of the columns stand once, over all the locations, not in each of them.
-  await expect(page.locator("table thead")).toHaveCount(1);
-  // The occupancy is the last column: what is done with a vehicle opens from it.
-  await expect(page.locator("table thead th")).toHaveText([...heads, t("vehicles.odometer"), t("vehicles.occupancy")]);
+  // At the right end of the bar — the occupancy and, at its right, a new vehicle; the list
+  // takes the whole width (customer's decision of 07.12.2026).
+  await expect(page.locator(".side-actions")).toHaveCount(0);
+  const newBox = await boxOf(parkBar.getByRole("link", { name: t("vehicles.create_button") }));
+  expect(barBox.x + barBox.width - (newBox.x + newBox.width)).toBeLessThan(4);
+  expect(occupancyBox.x + occupancyBox.width).toBeLessThan(newBox.x + 1);
+  expect((await boxOf(page.locator("table").first())).width).toBeGreaterThan(barBox.width * 0.9);
+  // One table; the occupancy is the last column: what is done with a vehicle opens from it.
+  await expect(page.locator("table")).toHaveCount(1);
+  await expect(page.locator("table thead th")).toHaveText([heads[0], heads[1], heads[2], t("vehicles.odometer"), t("vehicles.location"), t("vehicles.occupancy")]);
   // The heading of the name stands over the name, not over the picture.
   const nameAt = await boxOf(rows.first().getByRole("link").first());
   expect(Math.abs((await boxOf(headOf(heads[0]))).x - nameAt.x)).toBeLessThan(4);
@@ -143,9 +141,13 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   expect(archiveAt.x + archiveAt.width).toBeLessThan(newAt.x + 1);
   expect(tableAt.width).toBeGreaterThan(pageAt.width * 0.85);
   // The location is a column: one table, not a card for every location.
-  const garageHeads = [heads[0], heads[1], t("vehicles.location"), heads[2]];
+  // The columns stand as the customer named them (07.12.2026): the location after the odometer.
+  const garageHeads = [...heads, t("vehicles.odometer"), t("vehicles.location")];
   await expect(page.locator("table")).toHaveCount(1);
-  await expect(page.locator("table thead th")).toHaveText([...garageHeads, t("vehicles.odometer"), t("vehicles.occupancy")]);
+  await expect(page.locator("table thead th")).toHaveText([...garageHeads, t("vehicles.occupancy")]);
+  // The arrows of the order stand before the name of the column.
+  const plateHead = page.locator("thead th").nth(2);
+  expect((await boxOf(plateHead.locator(".head-sort"))).x).toBeLessThan((await boxOf(plateHead.locator(".head-search"))).x);
   // The occupancy is pressed in the garage too (customer's decision of 07.12.2026): a service
   // is begun from it without opening the card, and a booking or a rental as in the park of the
   // rental. A vehicle not admitted to the rental has the service alone.
@@ -239,8 +241,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(rows).toHaveCount(2);
   await filter("all").click();
   await expect(rows).toHaveCount(3);
-  // The search of a column: by the name; with nothing found the headings stay, and the line is
-  // cleared by «Escape».
+  // The choice of a column: by the name; with nothing found the headings stay.
   await headOf(heads[0]).click();
   await lineOf(heads[0]).fill("mazda");
   await expect(rows).toHaveCount(1);
@@ -248,8 +249,13 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await lineOf(heads[0]).fill("нет такого");
   await expect(rows).toHaveCount(0);
   await expect(page.getByText(t("rentals.none_found"), { exact: true })).toBeVisible();
-  await lineOf(heads[0]).press("Escape");
+  await expect(page.locator("table thead th")).toHaveCount(6);
+  await lineOf(heads[0]).fill("");
+  await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(3);
+  // The two arrows order the park too.
+  await page.locator("thead").getByRole("button", { name: t("vehicles.sort_by", { column: heads[0] }), exact: true }).click();
+  expect(await rows.locator("td:first-child a").first().textContent()).toBe("Honda Civic");
 
   // A restricted vehicle is greyed, but its card is still opened from its name.
   await row("Mazda 3").getByRole("link", { name: "Mazda 3", exact: true }).click();
@@ -313,11 +319,14 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
     location_id: other,
     odometer_unit: "km",
   });
+  // Both parks are one list each: the locations are named in their column and chosen by its
+  // ticks (customer's decision of 07.12.2026).
   await page.goto(`${s.base}/rentals?tab=park`);
-  await expect(page.locator("section.card table")).toHaveCount(2);
-  const lefts = (index: number) =>
-    page.locator("section.card table").nth(index).locator("tbody tr").first().locator("td").evaluateAll((cells) => cells.map((c) => Math.round(c.getBoundingClientRect().left)));
-  expect(await lefts(1)).toEqual(await lefts(0));
+  await expect(page.locator("section.card table")).toHaveCount(1);
+  await expect(rows).toHaveCount(4);
+  await page.locator("thead").getByRole("button", { name: t("vehicles.location"), exact: true }).click();
+  await page.locator(".head-pop").getByRole("checkbox", { name: "Чалонг", exact: true }).check();
+  await expect(rows).toHaveCount(1);
   // The garage is one list: the locations are named in their column and chosen by its ticks
   // (customer's decision of 07.12.2026).
   await page.goto(`${s.base}/vehicles`);

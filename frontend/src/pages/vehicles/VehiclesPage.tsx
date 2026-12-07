@@ -241,9 +241,9 @@ export function VehiclesPage() {
               <colgroup>
                 <col />
                 <col className="col-model" />
-                {view === "client" ? null : <col className="col-location" />}
                 <col className="col-plate" />
                 <col className="col-odometer" />
+                {view === "client" ? null : <col className="col-location" />}
                 {view === "client" ? null : <col className="col-state" />}
               </colgroup>
               <FleetHeads
@@ -251,7 +251,8 @@ export function VehiclesPage() {
                 onChange={setLook}
                 models={models}
                 locations={placeNames}
-                rest={[t("vehicles.odometer"), ...(view === "client" ? [] : [t("vehicles.occupancy")])]}
+                odometer={t("vehicles.odometer")}
+                rest={view === "client" ? [] : [t("vehicles.occupancy")]}
               />
               <tbody>
                 {list.map((vehicle) => (
@@ -273,17 +274,17 @@ export function VehiclesPage() {
                     <td data-label={t("vehicles.model_column")}>
                       <span>{modelOf(vehicle) || "—"}</span>
                     </td>
-                    {view === "client" ? null : (
-                      <td data-label={t("vehicles.location")}>
-                        <span>{placeOf(vehicle)}</span>
-                      </td>
-                    )}
                     <td data-label={t("vehicles.plate_column")}>
                       <span>{vehicle.characteristics.plate || "—"}</span>
                     </td>
                     <td data-label={t("vehicles.odometer")}>
                       {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : "—"}
                     </td>
+                    {view === "client" ? null : (
+                      <td data-label={t("vehicles.location")}>
+                        <span>{placeOf(vehicle)}</span>
+                      </td>
+                    )}
                     {view === "client" ? null : (
                       <td data-label={t("vehicles.occupancy")}>
                         {/* The occupancy is pressed in the garage too (customer's decision of
