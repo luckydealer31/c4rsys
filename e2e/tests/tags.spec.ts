@@ -110,15 +110,17 @@ test("tags of the company and personal tags are put on records and find them tog
 
   // The search inside a section finds by the tag too: in the garage — the vehicle it is put on.
   await page.goto(`${s.base}/vehicles`);
-  const box = page.getByRole("searchbox", { name: t("search.section_placeholder") });
+  // The garage is searched by its columns (customer's decisions of 07.12.2026): the column of
+  // the name — by what its cell shows, the tags too.
+  const column = t("vehicles.search_by", { column: t("vehicles.name") });
+  await page.getByRole("button", { name: column, exact: true }).click();
+  const box = page.getByRole("searchbox", { name: column, exact: true });
   await box.fill("VIP");
-  await box.press("Enter");
   const found = page.locator("table tbody tr");
   await expect(found).toHaveCount(1);
   await expect(found).toContainText("Toyota Yaris");
   await box.fill("нет такого тега");
-  await box.press("Enter");
-  await expect(found).toHaveCount(0);
+  await expect(found).toHaveText([t("rentals.none_found")]);
 
   // The list of rentals and bookings is searched too — by what a row shows and by a tag.
   const booking = (

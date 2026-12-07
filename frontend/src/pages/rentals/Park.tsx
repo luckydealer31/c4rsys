@@ -9,6 +9,7 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { RowTags, useTagsOf } from "../tags/Tags";
+import { FleetCells, fleetMatches, isFiltering, NO_FILTER, SearchHead, type FleetFilter } from "../vehicles/fleetColumns";
 import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 
 type Status = "free" | "rented";
@@ -31,7 +32,10 @@ export function Park() {
   const locations = useLocations().data?.locations ?? [];
   const rentals = useRentals(can("rental.view")).data?.rentals ?? [];
   const [status, setStatus] = useState<Status | "">("");
-  const [text, setText] = useState("");
+  // Each column is searched by its own line, opened by its heading (customer's decisions of
+  // 07.12.2026); the table a line is typed in stays in place with nothing found.
+  const [filter, setFilter] = useState<FleetFilter>(NO_FILTER);
+  const [held, setHeld] = useState<string | null>(null);
   const tagsOf = useTagsOf("vehicle");
   const [shown, setShown] = useState<Set<string>>(new Set(FLEET));
   // Both switches are on at first; the last one that is on stays on.
@@ -62,13 +66,7 @@ export function Park() {
     !v.rental_readiness.ready || (v.restriction?.state === "active" && v.restriction.forbid_rental_issue);
   // A restriction is not an occupancy: a restricted vehicle is free or in a rental like any other,
   // with the mark in its row, and is always in the list (customer's decision of 05.12.2026).
-  const query = text.trim().toLowerCase();
-  const found = (v: Vehicle) =>
-    !query ||
-    [v.name, v.vehicle_id, v.characteristics.plate, v.characteristics.vin].some((part) =>
-      (part ?? "").toLowerCase().includes(query),
-    );
-  const passes = (v: Vehicle) => (!status || statusOf(v) === status) && found(v);
+  const passes = (v: Vehicle) => (!status || statusOf(v) === status) && fleetMatches(v, filter, tagsOf(v.id));
 
   const fleet = (vehicles.data?.vehicles ?? []).filter(
     // A card in the archive is not a part of the park.
@@ -83,7 +81,7 @@ export function Park() {
       zone: null,
       vehicles: list.filter((v) => !v.location_id || !locations.some((l) => l.id === v.location_id)),
     },
-  ].filter((group) => group.vehicles.length > 0);
+  ].filter((group) => group.vehicles.length > 0 || group.id === held);
 
   /** What restricts the rental of the vehicle: what its admission lacks and the manual
    * restriction that forbids the issue now. */
@@ -107,7 +105,7 @@ export function Park() {
     <>
       {/* One bar in both parks — of the rental and of the garage (customer's decision of
           06.12.2026): the kinds of vehicles at the left, glued into one control; at the right end —
-          the search and the occupancy. */}
+          the occupancy. The list is searched by its columns. */}
       <div className="list-bar" data-testid="park-bar">
         <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")}>
           {FLEET.map((key) => (
@@ -117,17 +115,6 @@ export function Park() {
           ))}
         </div>
         <div className="bar-end">
-          {/* The search looks and stands as in the garage; the occupancy keeps the right end
-              (customer's decision of 07.12.2026). */}
-          <div className="section-search compact">
-            <input
-              type="search"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={t("search.section_placeholder")}
-              aria-label={t("search.section_placeholder")}
-            />
-          </div>
           <div className="segmented" role="group" aria-label={t("vehicles.occupancy")}>
             <button type="button" aria-pressed={status === ""} onClick={() => setStatus("")}>
               {t("rentals.park_all")}
@@ -141,9 +128,14 @@ export function Park() {
         </div>
       </div>
       {vehicles.isLoading ? <Loading /> : null}
-      {vehicles.data && list.length === 0 ? (
+      {vehicles.data && groups.length === 0 ? (
         <Card>
           <p className="muted">{t(fleet.length ? "rentals.none_found" : "vehicles.none")}</p>
+          {isFiltering(filter) ? (
+            <button type="button" className="secondary" onClick={() => setFilter(NO_FILTER)}>
+              {t("vehicles.search_reset")}
+            </button>
+          ) : null}
         </Card>
       ) : null}
       {groups.map((group) => {
@@ -156,19 +148,37 @@ export function Park() {
               <table className="fleet-table">
                 <colgroup>
                   <col />
+                  <col className="col-model" />
+                  <col className="col-plate" />
                   <col className="col-state" />
                   <col className="col-odometer" />
                   <col className="col-actions" />
                 </colgroup>
                 <thead>
                   <tr>
-                    <th>{t("vehicles.name")}</th>
+                    {(["name", "model", "plate"] as const).map((column) => (
+                      <SearchHead
+                        key={column}
+                        column={column}
+                        label={t(column === "name" ? "vehicles.name" : `vehicles.${column}_column`)}
+                        filter={filter}
+                        onChange={setFilter}
+                        onHold={(on) => setHeld(on ? group.id : null)}
+                      />
+                    ))}
                     <th>{t("vehicles.occupancy")}</th>
                     <th>{t("vehicles.odometer")}</th>
                     <th />
                   </tr>
                 </thead>
                 <tbody>
+                  {group.vehicles.length ? null : (
+                    <tr>
+                      <td colSpan={6} className="muted">
+                        {t("rentals.none_found")}
+                      </td>
+                    </tr>
+                  )}
                   {group.vehicles.map((vehicle) => {
                     const state = statusOf(vehicle);
                     const rental = active.get(vehicle.id);
@@ -192,6 +202,7 @@ export function Park() {
                             </div>
                           </div>
                         </td>
+                        <FleetCells vehicle={vehicle} />
                         <td data-label={t("vehicles.occupancy")}>
                           <span className={`badge ${state === "free" ? "ok" : "warn"}`}>{t(`rentals.park_${state}`)}</span>
                           {rental ? (

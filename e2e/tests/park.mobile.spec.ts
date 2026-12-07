@@ -42,7 +42,9 @@ test("on a phone the park and the garage show a vehicle across the width of the 
     const labels = await row
       .locator("td[data-label]")
       .evaluateAll((cells) => cells.map((td) => getComputedStyle(td, "::before").content.replace(/"/g, "")));
-    expect(labels).toEqual([t("vehicles.occupancy"), t("vehicles.odometer")]);
+    expect(labels).toEqual([t("vehicles.model_column"), t("vehicles.plate_column"), t("vehicles.occupancy"), t("vehicles.odometer")]);
+    // The columns are searched on a phone too: their headings stand over the rows.
+    await expect(page.getByRole("button", { name: t("vehicles.search_by", { column: t("vehicles.plate_column") }), exact: true }).first()).toBeVisible();
   }
   await page.goto(`${s.base}/rentals?tab=park`);
   await expect(page.locator("table tbody tr").first()).toBeVisible();

@@ -79,40 +79,63 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
 
   const rows = page.locator("table tbody tr");
   await expect(rows).toHaveCount(3);
-  // The park of the rental and the park of the garage have one bar (customer's decision of
-  // 06.12.2026): the kinds of vehicles — «own», «managed» — at the left, glued into one control;
-  // at the right end the search and the occupancy (the rental), the search and the upright dots
-  // with the archive (the garage).
+  // The park of the rental and the park of the garage look alike (customer's decisions of
+  // 06–07.12.2026): the kinds of vehicles — «own», «managed» — glued into one control; no search
+  // of the section — each of the columns «Name», «Make and model», «Plate» is searched by a line
+  // its heading opens.
   const boxOf = async (locator: ReturnType<typeof page.locator>) => (await locator.boundingBox())!;
+  const heads = [t("vehicles.name"), t("vehicles.model_column"), t("vehicles.plate_column")];
+  const headOf = (label: string) => page.getByRole("button", { name: t("vehicles.search_by", { column: label }), exact: true });
+  const lineOf = (label: string) => page.getByRole("searchbox", { name: t("vehicles.search_by", { column: label }), exact: true });
   const parkBar = page.getByTestId("park-bar");
   const fleetKinds = parkBar.getByRole("group", { name: t("rentals.park_shown") });
   await expect(fleetKinds.getByRole("button")).toHaveText([t("vehicles.tab_own"), t("vehicles.tab_managed")]);
-  const [barBox, kindsBox, occupancyBox, searchBox] = [
+  await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
+  const [barBox, kindsBox, occupancyBox] = [
     await boxOf(parkBar),
     await boxOf(fleetKinds),
     await boxOf(parkBar.getByRole("group", { name: t("vehicles.occupancy") })),
-    await boxOf(parkBar.getByRole("searchbox")),
   ];
   expect(kindsBox.x - barBox.x).toBeLessThan(4);
-  // The search stands before the occupancy, which keeps the right end (customer's decision of
-  // 07.12.2026).
-  expect(searchBox.x).toBeGreaterThan(kindsBox.x + kindsBox.width + 100);
-  expect(occupancyBox.x).toBeGreaterThan(searchBox.x + searchBox.width);
   expect(barBox.x + barBox.width - (occupancyBox.x + occupancyBox.width)).toBeLessThan(4);
+  await expect(page.locator("table thead tr").first().locator("th")).toHaveText([
+    ...heads,
+    t("vehicles.occupancy"),
+    t("vehicles.odometer"),
+    "",
+  ]);
+  // The heading of the name stands over the name, not over the picture.
+  const nameAt = await boxOf(rows.first().getByRole("link").first());
+  expect(Math.abs((await boxOf(headOf(heads[0]))).x - nameAt.x)).toBeLessThan(4);
+  // The table fits the page: the buttons of a row are not cut.
+  const cut = await page.locator(".table-scroll").first().evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(cut).toBeLessThanOrEqual(1);
   await page.goto(`${s.base}/vehicles`);
+  // In the garage all of it stands on the line of the two lists: the kinds, the archive — a
+  // switch —, a new vehicle; the list takes the whole width.
   const garageBar = page.getByTestId("garage-bar");
   const fleetPair = garageBar.getByRole("group", { name: t("rentals.park_shown") });
   await expect(fleetPair.getByRole("button")).toHaveText([t("vehicles.tab_own"), t("vehicles.tab_managed")]);
-  await expect(garageBar.getByRole("button", { name: t("vehicles.archive_switch"), exact: true })).toHaveCount(0);
-  const listDots = garageBar.getByRole("button", { name: t("vehicles.list_menu"), exact: true });
-  const [garageBox, pairBox, findBox, dotsBox] = [await boxOf(garageBar), await boxOf(fleetPair), await boxOf(garageBar.getByRole("searchbox")), await boxOf(listDots)];
-  expect(pairBox.x - garageBox.x).toBeLessThan(4);
-  expect(Math.abs(pairBox.height - kindsBox.height)).toBeLessThan(2);
-  expect(findBox.x).toBeGreaterThan(pairBox.x + pairBox.width + 100);
-  expect(dotsBox.x).toBeGreaterThan(findBox.x + findBox.width - 1);
-  await listDots.click();
-  await expect(page.getByRole("menuitemcheckbox", { name: t("vehicles.archive_switch") })).toHaveAttribute("aria-checked", "false");
-  await page.keyboard.press("Escape");
+  await expect(garageBar.getByRole("switch", { name: t("vehicles.archive_switch") })).not.toBeChecked();
+  await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
+  await expect(page.locator(".row-menu-button")).toHaveCount(0);
+  const [tabAt, pairAt, newAt, tableAt] = [
+    await boxOf(page.getByRole("tab", { name: t("vehicles.tab_client"), exact: true })),
+    await boxOf(fleetPair),
+    await boxOf(garageBar.getByRole("link", { name: t("vehicles.create_button") })),
+    await boxOf(page.locator("table").first()),
+  ];
+  expect(Math.abs(pairAt.y + pairAt.height / 2 - (tabAt.y + tabAt.height / 2))).toBeLessThan(12);
+  expect(Math.abs(newAt.y + newAt.height / 2 - (tabAt.y + tabAt.height / 2))).toBeLessThan(12);
+  expect(newAt.x + newAt.width).toBeGreaterThan(tableAt.x + tableAt.width - 40);
+  await expect(page.locator("table thead tr").first().locator("th")).toHaveText([...heads, t("vehicles.occupancy"), t("vehicles.odometer")]);
+  // A column is searched by its own line.
+  await headOf(heads[0]).click();
+  await lineOf(heads[0]).fill("mazda");
+  await expect(rows).toHaveCount(1);
+  await lineOf(heads[0]).press("Escape");
+  await expect(rows).toHaveCount(3);
+  await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
   await page.goto(`${s.base}/rentals?tab=park`);
   await expect(rows).toHaveCount(3);
   const row = (name: string) => rows.filter({ hasText: name });
@@ -143,12 +166,16 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(rows).toHaveCount(2);
   await filter("all").click();
   await expect(rows).toHaveCount(3);
-  // The search of the section.
-  const parkSearch = page.getByRole("searchbox", { name: t("search.section_placeholder") });
-  await parkSearch.fill("mazda");
+  // The search of a column: by the name; with nothing found the table stays while its line is
+  // typed in, and the search is reset by a button once it is left.
+  await headOf(heads[0]).click();
+  await lineOf(heads[0]).fill("mazda");
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("Mazda 3");
-  await parkSearch.fill("");
+  await lineOf(heads[0]).fill("нет такого");
+  await expect(rows).toHaveText([t("rentals.none_found")]);
+  await page.mouse.click(5, 400);
+  await page.getByRole("button", { name: t("vehicles.search_reset"), exact: true }).click();
   await expect(rows).toHaveCount(3);
 
   // A restricted vehicle is greyed, but its card is still opened from its name.

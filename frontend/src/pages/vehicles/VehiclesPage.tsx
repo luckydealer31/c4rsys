@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -7,9 +7,7 @@ import { useApi } from "../../api/queries";
 import type { RentalSummary, Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Icon } from "../../components/icons";
-import { MotionIcon } from "../../components/motion/MotionIcon";
-import { useDismiss } from "../../components/useDismiss";
-import { Card, CopyId, ErrorMessage, Field, IconButton, Info, Loading } from "../../components/ui";
+import { Card, CopyId, ErrorMessage, Field, IconButton, Info, Loading, Switch } from "../../components/ui";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs, workHome } from "../../layout/CompanyTabs";
@@ -18,7 +16,7 @@ import { VehicleInspectionsSplit, VehicleRentalsSplit } from "./VehiclePeek";
 import { VehicleTariffTerms } from "./VehicleTariffTerms";
 import { useFirstTab } from "../../layout/tabOrder";
 import { useLocations } from "../settings/LocationsPage";
-import { SectionSearch } from "../search/SearchPage";
+import { FleetCells, fleetMatches, isFiltering, NO_FILTER, SearchHead, type FleetFilter } from "./fleetColumns";
 import { VehicleFinance } from "./VehicleFinance";
 import { VehicleJournal } from "./VehicleJournal";
 import { VehicleService } from "../service/VehicleService";
@@ -86,48 +84,6 @@ type HistoryPart = "rentals" | "moves" | "finance" | "ownership";
 type SettingsPart = "general" | "tariffs" | "documents" | "access" | "card" | "history";
 const SETTINGS_PARTS: SettingsPart[] = ["general", "tariffs", "documents", "access", "card", "history"];
 
-/** What is rarely asked of the list, under the upright dots at the end of its bar: the archive
- * (customer's decision of 06.12.2026). */
-function ListMenu({ archive, onArchive }: { archive: boolean; onArchive: () => void }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
-  useDismiss(open, close, root);
-  return (
-    <div className="row-menu" ref={root}>
-      <button
-        type="button"
-        className="row-menu-button upright"
-        aria-label={t("vehicles.list_menu")}
-        title={t("vehicles.list_menu")}
-        aria-expanded={open}
-        aria-haspopup="true"
-        onClick={() => setOpen(!open)}
-      >
-        <MotionIcon name="more" size={16} />
-      </button>
-      {open ? (
-        <div className="popup row-menu-pop" role="menu">
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={archive}
-            className="menu-row"
-            onClick={() => {
-              setOpen(false);
-              onArchive();
-            }}
-          >
-            {archive ? "✓ " : ""}
-            {t("vehicles.archive_switch")}
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 /** Garage (§ 8.7.2; customer's decisions of 24.10.2026 and 11.11.2026). Own and managed vehicles
  * are one list, grouped by location, with the switches «own» / «managed»; the schedule is the
  * second view of the same vehicles with the same switches. The list is switched between the
@@ -145,14 +101,12 @@ export function VehiclesPage() {
   const can = useCan();
   const [params, setParams] = useSearchParams();
   const scope = useScope();
-  // § 2.8.3: by the c4rsys ID, a part of the name, the VIN and the plate.
-  const q = params.get("q") ?? "";
+  // Each column is searched by its own line, opened by its heading (customer's decisions of
+  // 07.12.2026, instead of the search of the section); the table a line is typed in stays in
+  // place with nothing found.
+  const [filter, setFilter] = useState<FleetFilter>(NO_FILTER);
+  const [held, setHeld] = useState<string | null>(null);
   const all = useVehicles();
-  const found = useApi<{ vehicles: Vehicle[] }>(
-    ["vehicles", company.public_id, "q", q],
-    `/c/${company.public_id}/vehicles?q=${encodeURIComponent(q)}`,
-    Boolean(q),
-  );
   // § 21.3.1: the list a block of the company overview is counted from.
   const only = ["unavailable", "identifier_conflict"].includes(params.get("only") ?? "") ? (params.get("only") ?? "") : "";
   const filtered = useApi<{ vehicles: Vehicle[] }>(
@@ -160,7 +114,7 @@ export function VehiclesPage() {
     `/c/${company.public_id}/vehicles?only=${only}`,
     Boolean(only),
   );
-  const vehicles = only ? filtered : q ? found : all;
+  const vehicles = only ? filtered : all;
   const locations = useLocations();
   const rentals = useRentals(can("rental.view"));
   const tagsOf = useTagsOf("vehicle");
@@ -175,14 +129,13 @@ export function VehiclesPage() {
   // The cards in the archive are not shown until asked for, and then only they are (customer's
   // decision of 24.11.2026).
   const archive = params.get("archive") === "1";
-  const go = (changes: { view?: View; rel?: string; q?: string; archive?: boolean }) => {
-    const next = { view, rel, q, archive, ...changes };
+  const go = (changes: { view?: View; rel?: string; archive?: boolean }) => {
+    const next = { view, rel, archive, ...changes };
     setParams(
       Object.fromEntries(
         Object.entries({
           tab: next.view === "client" ? "client" : "",
           rel: next.view === "client" ? "" : next.rel,
-          q: next.q,
           archive: next.archive ? "1" : "",
         }).filter(([, value]) => value),
       ),
@@ -200,7 +153,8 @@ export function VehiclesPage() {
     (v) =>
       (only ? true : shown.has(v.relation as Relation)) &&
       v.storage === null &&
-      (v.state === "archived") === archive,
+      (v.state === "archived") === archive &&
+      fleetMatches(v, filter, tagsOf(v.id)),
   );
   const groups = (view === "client"
     ? [{ id: "client", name: "", vehicles: list }]
@@ -217,7 +171,7 @@ export function VehiclesPage() {
         (v) => !v.location_id || !locations.data?.locations.some((l) => l.id === v.location_id),
       ),
     },
-  ]).filter((group) => group.vehicles.length > 0);
+  ]).filter((group) => group.vehicles.length > 0 || group.id === held);
   const busy = new Set((rentals.data?.rentals ?? []).filter((r) => r.state === "active").map((r) => r.vehicle_card_id));
   // A new vehicle starts with the relation of the list it is created from.
   const newRelation = view === "client" ? "client" : shown.size === 1 && shown.has("managed") ? "managed" : "own";
@@ -253,14 +207,10 @@ export function VehiclesPage() {
           { key: "client" as View, text: t("vehicles.tab_client") },
         ]}
         onSelect={(key) => go(key === "client" ? { view: "client", rel: "" } : { view: "list" })}
-      />
-      <div className={allowed.length ? "split" : ""}>
-        <div>
-          {/* One bar in both parks — of the garage and of the rental (customer's decision of
-              06.12.2026): the kinds of vehicles at the left, glued into one control — of the fleet
-              only, the client vehicles never mix with it; at the right end the search and, under
-              the upright dots, the archive. */}
-          <div className="list-bar" data-testid="garage-bar">
+        end={
+          // On the line of the two lists (customer's decisions of 07.12.2026): the kinds of the
+          // fleet — gone with the client vehicles —, the archive of the list shown, a new vehicle.
+          <div className="garage-head" data-testid="garage-bar">
             {view === "client" ? null : (
               <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")}>
                 {FLEET.map((key) => (
@@ -270,12 +220,19 @@ export function VehiclesPage() {
                 ))}
               </div>
             )}
-            <div className="bar-end">
-              {archive ? <span className="badge">{t("vehicles.archive_switch")}</span> : null}
-              <SectionSearch compact value={q} onSearch={(text) => go({ q: text })} />
-              <ListMenu archive={archive} onArchive={() => go({ archive: !archive })} />
-            </div>
+            <Switch name={t("vehicles.archive_switch")} checked={archive} onChange={(on) => go({ archive: on })}>
+              {t("vehicles.archive_switch")}
+            </Switch>
+            {allowed.map(([, path, label]) => (
+              <Link key={path} className="button secondary" to={companyPath(company, path)}>
+                <Icon name="plus" size={16} /> {label}
+              </Link>
+            ))}
           </div>
+        }
+      />
+      <div>
+        <div>
           {only ? (
             <p className="small muted">
               {t(`vehicles.only_${only}`)} ·{" "}
@@ -293,9 +250,14 @@ export function VehiclesPage() {
                 canCreate={can("inspection.create")}
               />
               {vehicles.isLoading ? <Loading /> : null}
-              {vehicles.data && list.length === 0 ? (
+              {vehicles.data && groups.length === 0 ? (
                 <Card>
-                  <p className="muted">{t("vehicles.none")}</p>
+                  <p className="muted">{t(isFiltering(filter) ? "rentals.none_found" : "vehicles.none")}</p>
+                  {isFiltering(filter) ? (
+                    <button type="button" className="secondary" onClick={() => setFilter(NO_FILTER)}>
+                      {t("vehicles.search_reset")}
+                    </button>
+                  ) : null}
                 </Card>
               ) : null}
               {groups.map((group) => (
@@ -306,17 +268,35 @@ export function VehiclesPage() {
                     <table className="fleet-table">
                       <colgroup>
                         <col />
+                        <col className="col-model" />
+                        <col className="col-plate" />
                         {view === "client" ? null : <col className="col-state" />}
                         <col className="col-odometer" />
                       </colgroup>
                       <thead>
                         <tr>
-                          <th>{t("vehicles.name")}</th>
+                          {(["name", "model", "plate"] as const).map((column) => (
+                            <SearchHead
+                              key={column}
+                              column={column}
+                              label={t(column === "name" ? "vehicles.name" : `vehicles.${column}_column`)}
+                              filter={filter}
+                              onChange={setFilter}
+                              onHold={(on) => setHeld(on ? group.id : null)}
+                            />
+                          ))}
                           {view === "client" ? null : <th>{t("vehicles.occupancy")}</th>}
                           <th>{t("vehicles.odometer")}</th>
                         </tr>
                       </thead>
                       <tbody>
+                        {group.vehicles.length ? null : (
+                          <tr>
+                            <td colSpan={5} className="muted">
+                              {t("rentals.none_found")}
+                            </td>
+                          </tr>
+                        )}
                         {group.vehicles.map((vehicle) => (
                           <tr key={vehicle.id}>
                             <td>
@@ -336,6 +316,7 @@ export function VehiclesPage() {
                                 </div>
                               </div>
                             </td>
+                            <FleetCells vehicle={vehicle} />
                             {view === "client" ? null : (
                               <td data-label={t("vehicles.occupancy")}>
                                 {busy.has(vehicle.id) ? (
@@ -358,15 +339,6 @@ export function VehiclesPage() {
             </>
           )}
         </div>
-        {allowed.length ? (
-          <aside className="side-actions" aria-label={t("vehicles.actions_title")}>
-            {allowed.map(([, path, label]) => (
-              <Link key={path} className="button secondary" to={companyPath(company, path)}>
-                <Icon name="plus" size={16} /> {label}
-              </Link>
-            ))}
-          </aside>
-        ) : null}
       </div>
     </div>
   );

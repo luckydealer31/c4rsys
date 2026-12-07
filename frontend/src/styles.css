@@ -761,10 +761,24 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 /* The lists of vehicles — one table for a location (the park, the garage). The widths of the
    columns are set, not left to what a table holds: else the same column stood in a different
    vertical in every location (customer's remark of 18.11.2026). The name takes what is left. */
-.fleet-table { table-layout: fixed; min-width: 660px; }
-.fleet-table .col-state { width: 240px; }
-.fleet-table .col-odometer { width: 150px; }
-.fleet-table .col-actions { width: 240px; }
+.fleet-table { table-layout: fixed; min-width: 900px; }
+.fleet-table .col-model { width: 14%; }
+.fleet-table .col-plate { width: 11%; }
+.fleet-table .col-state { width: 19%; }
+.fleet-table .col-odometer { width: 9%; }
+.fleet-table .col-actions { width: 212px; }
+/* The heading of the name stands over the name, not over the picture of the vehicle (64 wide,
+   12 apart). A searched column: its heading is pressed and becomes the line it is searched by
+   (customer's decisions of 07.12.2026). */
+.fleet-table th.name-head { padding-left: 84px; }
+.head-search { display: inline-flex; align-items: center; gap: 5px; padding: 0; min-height: 0 !important;
+  background: transparent; border: 0; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.head-search svg { opacity: 0.55; }
+.head-search:hover { color: var(--accent); }
+.search-head input { width: 100%; max-width: 220px; padding: 3px 8px; font-size: 0.85rem; border-radius: 999px; }
+/* The line of the two lists of the garage: the kinds, the archive and a new vehicle at its end. */
+.garage-head { display: flex; align-items: center; gap: 14px; padding-bottom: 6px; }
+.garage-head .button { padding: 5px 12px; font-size: 0.9rem; }
 .fleet-table td { overflow-wrap: anywhere; }
 .fleet-table .badge { white-space: nowrap; }
 /* On a narrow screen a row of the park and of the garage is a block of its own: the vehicle on
@@ -773,7 +787,15 @@ th.num, td.num { text-align: right; white-space: nowrap; }
    pixels on an iPhone). */
 @media (max-width: 760px) {
   .fleet-table { min-width: 0; table-layout: auto; }
-  .fleet-table colgroup, .fleet-table thead { display: none; }
+  .fleet-table colgroup { display: none; }
+  /* The headings are gone but the searched ones: they stand in a line over the rows. */
+  .fleet-table thead { display: block; }
+  .fleet-table thead tr { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 0 8px; }
+  .fleet-table thead th { display: none; padding: 0; border: 0; }
+  .fleet-table thead th.search-head { display: block; padding: 0; }
+  .tabs-bar:has(.garage-head) { flex-wrap: wrap; }
+  .tabs-bar:has(.garage-head) .tabs-end { margin-left: 0; width: 100%; }
+  .garage-head { flex-wrap: wrap; padding-top: 8px; }
   .fleet-table, .fleet-table tbody, .fleet-table tr, .fleet-table td { display: block; width: auto; }
   .fleet-table tr { border-bottom: 1px solid var(--border); padding: 10px 0; }
   .fleet-table tr:last-child { border-bottom: 0; }
@@ -1017,7 +1039,7 @@ a.tag-chip:hover { border-color: var(--tag); }
 .tag-checks.cols label input { margin-top: 4px; flex: none; }
 .tag-checks legend { padding: 0 4px; font-size: 0.9rem; color: var(--muted); }
 @media (pointer: coarse), (max-width: 760px) {
-  .tag-add, .tag-choice, .tag-swatch { min-height: 44px !important; }
+  .tag-add, .tag-choice, .tag-swatch, .head-search { min-height: 44px !important; }
   .tag-swatch { width: 44px; }
   .tag-palette { grid-template-columns: repeat(6, 44px); gap: 8px; }
 }

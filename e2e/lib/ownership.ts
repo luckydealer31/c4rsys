@@ -219,23 +219,18 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await expect(page.locator(".tabs.ordering")).toHaveCount(2);
   await page.getByRole("button", { name: t("common.tabs_order_done"), exact: true }).click();
   await expect(page.locator(".tabs.ordering")).toHaveCount(0);
-  // The bar of the client vehicles is that of the park, without the kinds: the search and, under
-  // the upright dots at the right end, the archive (customer's decision of 06.12.2026).
+  // The line of the client vehicles is that of the park without the kinds: the archive is a
+  // switch on it, beside a new vehicle (customer's decisions of 07.12.2026).
   const garageBar = page.getByTestId("garage-bar");
   await expect(garageBar.getByRole("group")).toHaveCount(0);
-  await expect(garageBar.getByRole("button", { name: t("vehicles.archive_switch"), exact: true })).toHaveCount(0);
-  const dots = garageBar.getByRole("button", { name: t("vehicles.list_menu"), exact: true });
-  const [find, last] = [(await garageBar.getByRole("searchbox").boundingBox())!, (await dots.boundingBox())!];
-  expect(last.x).toBeGreaterThan(find.x + find.width - 1);
-  expect(last.height).toBeGreaterThan(last.width);
-  await dots.click();
-  await page.getByRole("menuitemcheckbox", { name: t("vehicles.archive_switch") }).click();
-  // The archive alone is shown, and the bar says so.
+  await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
+  await expect(garageBar.getByRole("link", { name: t("vehicles.create_button") })).toBeVisible();
+  const archiveSwitch = garageBar.getByRole("switch", { name: t("vehicles.archive_switch") });
+  // The switch follows the address of the page, which changes a moment after the press.
+  await archiveSwitch.click();
+  // The archive alone is shown.
   await expect(page).toHaveURL(/archive=1/);
-  await expect(garageBar.locator(".badge")).toHaveText(t("vehicles.archive_switch"));
-  await dots.click();
-  await expect(page.getByRole("menuitemcheckbox", { name: t("vehicles.archive_switch") })).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("Escape");
+  await expect(archiveSwitch).toBeChecked();
   await expect(page.getByRole("link", { name: "Client Forza" })).toBeVisible();
   // A card is restored as what it was archived from, with no choice: a client one asks the
   // reason only.

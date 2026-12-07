@@ -161,6 +161,7 @@ const PATHS: Record<string, ReactNode> = {
     </>
   ),
   back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  search: <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.9-3.9" />,
   // To unfold what stands under a line and to fold it back: two chevrons (customer's remark of
   // 24.11.2026).
   expand: <path d="M6 6l6 6 6-6M6 13l6 6 6-6" />,
