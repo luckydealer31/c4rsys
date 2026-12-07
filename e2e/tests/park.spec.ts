@@ -420,18 +420,16 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await page.goto(`${s.base}/rentals?tab=park`);
   await expect(page.getByRole("link", { name: "Stored Vios" })).toBeVisible();
   // Back to the warehouse: what follows counts the park without it.
-  // The button of the move to a warehouse is always in the card, so that it is found; while
-  // the vehicle is used it waits and says what stands in the way (customer's remark of
+  // The button of the move to a warehouse is always in the card, so that it is found; the move
+  // switches the rental off by itself, and the window says so (customer's decisions of
   // 07.12.2026).
   await page.goto(`${s.base}/vehicles/${kept.id}?tab=moves`);
-  const toShelf = page.getByRole("button", { name: t("vehicles.transfer_button"), exact: true });
-  await expect(toShelf).toBeDisabled();
-  await expect(page.getByTestId("transfer-used")).toContainText(t("contexts.rental"));
-  const moved = (await ok(page, "GET", `/c/${s.cmp}/vehicles/${kept.id}`)).vehicle as { version: number };
-  await ok(page, "PATCH", `/c/${s.cmp}/vehicles/${kept.id}`, { contexts: [], expected_version: moved.version });
-  await page.reload();
-  await expect(page.getByTestId("transfer-used")).toHaveCount(0);
-  await toShelf.click();
+  await page.getByRole("button", { name: t("vehicles.transfer_button"), exact: true }).click();
+  await expect(moving.getByTestId("transfer-used")).toContainText(t("contexts.rental"));
+  // «Cancel» stands beside the action and closes the window with nothing done.
+  await moving.getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  await expect(moving).toHaveCount(0);
+  await page.getByRole("button", { name: t("vehicles.transfer_button"), exact: true }).click();
   // The only warehouse stands chosen.
   await expect(moving.getByLabel(t("vehicles.transfer_target"))).toHaveValue(shelf.id);
   await moving.getByRole("button", { name: t("vehicles.transfer_button"), exact: true }).click();

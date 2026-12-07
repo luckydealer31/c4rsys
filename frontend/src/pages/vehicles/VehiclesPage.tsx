@@ -871,9 +871,10 @@ export function VehiclePage() {
 }
 
 /** A vehicle in a warehouse is moved to the garage as the same vehicle with its history
- * (§ 8.4.1). It moves only into a usage: the contexts connected in its location are offered and
- * at least one is marked; with none in the location the button waits (customer's decision of
- * 07.12.2026). */
+ * (§ 8.4.1). It moves to any location of the company, as it goes from the garage to any
+ * warehouse, and only into a usage: the locations with a usage context are offered, the
+ * contexts of the chosen one are marked — at least one; with no such location the button waits
+ * (customer's decisions of 07.12.2026). */
 function ReturnToGarage({ vehicle }: { vehicle: Vehicle }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -881,23 +882,33 @@ function ReturnToGarage({ vehicle }: { vehicle: Vehicle }) {
   const client = useQueryClient();
   const locations = useLocations();
   const [asking, setAsking] = useState(false);
+  const [target, setTarget] = useState("");
   const [marked, setMarked] = useState<string[]>([]);
-  const move = useCommand<{ expected_version: number; contexts: string[] }, unknown>(
+  const move = useCommand<{ expected_version: number; contexts: string[]; location_id: string }, unknown>(
     `/c/${company.public_id}/vehicles/${vehicle.id}/to-garage`,
   );
   if (!can("vehicle.transfer_to_warehouse")) return null;
-  const place = (locations.data?.locations ?? []).find((l) => l.id === vehicle.location_id);
-  const offered = USAGE_CONTEXTS.filter((type) => place?.contexts.some((c) => c.type === type && c.state === "enabled"));
+  const usageOf = (place: { contexts: { type: string; state: string }[] }) =>
+    USAGE_CONTEXTS.filter((type) => place.contexts.some((c) => c.type === type && c.state === "enabled"));
+  const places = (locations.data?.locations ?? []).filter((l) => l.state !== "deactivated" && usageOf(l).length > 0);
+  const chosen = places.find((l) => l.id === target);
+  const offered = chosen ? usageOf(chosen) : [];
+  // The location chosen, its only context stands marked.
+  const choose = (id: string) => {
+    const usage = usageOf(places.find((l) => l.id === id) ?? { contexts: [] });
+    setTarget(id);
+    setMarked(usage.length === 1 ? [...usage] : []);
+  };
   return (
     <Card>
       <div className="row-actions" style={{ justifyContent: "flex-start" }}>
         <button
           type="button"
           className="secondary small-button"
-          disabled={offered.length === 0}
+          disabled={places.length === 0}
           onClick={() => {
-            // The only context there is stands marked.
-            setMarked(offered.length === 1 ? [...offered] : []);
+            // At first — the location of the warehouse the vehicle lies in, if it suits.
+            choose(places.find((l) => l.id === vehicle.location_id)?.id ?? (places.length === 1 ? (places[0]?.id ?? "") : ""));
             setAsking(true);
           }}
         >
@@ -905,34 +916,46 @@ function ReturnToGarage({ vehicle }: { vehicle: Vehicle }) {
         </button>
         <Info text={t("vehicles.garage_text")} />
       </div>
-      {place && offered.length === 0 ? (
+      {locations.data && places.length === 0 ? (
         <p className="muted small" data-testid="garage-no-context">
-          {t("vehicles.garage_no_context", { location: place.name })}{" "}
-          <Link to={companyPath(company, `/company/locations/${place.id}`)}>{t("vehicles.garage_open_location")}</Link>
+          {t("vehicles.garage_no_context")}{" "}
+          <Link to={companyPath(company, "/company/locations")}>{t("vehicles.garage_open_location")}</Link>
         </p>
       ) : null}
       {asking ? (
-        <Modal title={`${t("vehicles.garage_button")}: ${vehicle.name}`} onClose={() => setAsking(false)}>
-          <fieldset className="choice" data-testid="garage-use">
-            <legend>{t("vehicles.garage_use")}</legend>
-            {offered.map((type) => (
-              <label key={type} style={{ display: "block" }}>
-                <input
-                  type="checkbox"
-                  checked={marked.includes(type)}
-                  onChange={() => setMarked(marked.includes(type) ? marked.filter((m) => m !== type) : [...marked, type])}
-                />{" "}
-                {t(`contexts.${type}`)}
-              </label>
-            ))}
-          </fieldset>
+        <Modal cross={false} title={`${t("vehicles.garage_button")}: ${vehicle.name}`} onClose={() => setAsking(false)}>
+          <Field label={t("vehicles.location")}>
+            <select value={target} onChange={(e) => choose(e.target.value)}>
+              <option value="">—</option>
+              {places.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {chosen ? (
+            <fieldset className="choice" data-testid="garage-use">
+              <legend>{t("vehicles.garage_use")}</legend>
+              {offered.map((type) => (
+                <label key={type} style={{ display: "block" }}>
+                  <input
+                    type="checkbox"
+                    checked={marked.includes(type)}
+                    onChange={() => setMarked(marked.includes(type) ? marked.filter((m) => m !== type) : [...marked, type])}
+                  />{" "}
+                  {t(`contexts.${type}`)}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
           <ErrorMessage error={move.error} />
           <div className="actions">
             <button
               type="button"
-              disabled={marked.length === 0 || move.pending}
+              disabled={!chosen || marked.length === 0 || move.pending}
               onClick={async () => {
-                if ((await move.run({ expected_version: vehicle.version, contexts: marked })) !== null) {
+                if ((await move.run({ expected_version: vehicle.version, contexts: marked, location_id: target })) !== null) {
                   setAsking(false);
                   await client.invalidateQueries({ queryKey: ["vehicle", company.public_id, vehicle.id] });
                   await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
@@ -940,6 +963,11 @@ function ReturnToGarage({ vehicle }: { vehicle: Vehicle }) {
               }}
             >
               {t("vehicles.garage_button")}
+            </button>
+            {/* Beside the action — «Cancel», plainer than the cross (customer's remark of
+                07.12.2026). */}
+            <button type="button" className="secondary" onClick={() => setAsking(false)}>
+              {t("common.cancel")}
             </button>
           </div>
         </Modal>
@@ -949,9 +977,9 @@ function ReturnToGarage({ vehicle }: { vehicle: Vehicle }) {
 }
 
 /** An own vehicle is moved to a warehouse as the same asset with all its history (decision of
- * 24.10.2026; § 8.1.5, § 8.1.7). The button is always there, so that it is found (customer's
- * remark of 07.12.2026); while the vehicle is used in a context or the company has no warehouse
- * it waits, and what stands in the way is said beside it. */
+ * 24.10.2026; § 8.1.5, § 8.1.7). The button is always there, so that it is found; the move
+ * switches off what the vehicle is used in by itself, and the window says so (customer's
+ * decisions of 07.12.2026). Without a warehouse in the company the button waits. */
 function TransferToWarehouse({ vehicle }: { vehicle: Vehicle }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -971,14 +999,14 @@ function TransferToWarehouse({ vehicle }: { vehicle: Vehicle }) {
           .filter((c) => c.type === "warehouse" && c.state === "enabled")
           .map((c) => ({ id: c.id, name: l.name })),
   );
-  const used = vehicle.contexts.length > 0;
+  const used = vehicle.contexts.map((type) => t(`contexts.${type}`)).join(", ");
   return (
     <Card>
       <div className="row-actions" style={{ justifyContent: "flex-start" }}>
         <button
           type="button"
           className="secondary small-button"
-          disabled={used || warehouses.length === 0}
+          disabled={warehouses.length === 0}
           onClick={() => {
             setTarget(warehouses.length === 1 ? (warehouses[0]?.id ?? "") : "");
             setAsking(true);
@@ -988,16 +1016,11 @@ function TransferToWarehouse({ vehicle }: { vehicle: Vehicle }) {
         </button>
         <Info text={t("vehicles.transfer_text")} />
       </div>
-      {used ? (
-        <p className="muted small" data-testid="transfer-used">
-          {t("vehicles.transfer_used", { contexts: vehicle.contexts.map((type) => t(`contexts.${type}`)).join(", ") })}{" "}
-          <Link to={companyPath(company, `/vehicles/${vehicle.id}?tab=settings`)}>{t("vehicles.transfer_open_settings")}</Link>
-        </p>
-      ) : warehouses.length === 0 && locations.data ? (
+      {warehouses.length === 0 && locations.data ? (
         <p className="muted small">{t("vehicles.transfer_no_warehouse")}</p>
       ) : null}
       {asking ? (
-        <Modal title={`${t("vehicles.transfer_button")}: ${vehicle.name}`} onClose={() => setAsking(false)}>
+        <Modal cross={false} title={`${t("vehicles.transfer_button")}: ${vehicle.name}`} onClose={() => setAsking(false)}>
           <Field label={t("vehicles.transfer_target")}>
             <select value={target} onChange={(e) => setTarget(e.target.value)}>
               <option value="">—</option>
@@ -1008,6 +1031,11 @@ function TransferToWarehouse({ vehicle }: { vehicle: Vehicle }) {
               ))}
             </select>
           </Field>
+          {used ? (
+            <p className="muted small" data-testid="transfer-used">
+              {t("vehicles.transfer_used", { contexts: used })}
+            </p>
+          ) : null}
           <ErrorMessage error={transfer.error} />
           <div className="actions">
             <button
@@ -1022,6 +1050,11 @@ function TransferToWarehouse({ vehicle }: { vehicle: Vehicle }) {
               }}
             >
               {t("vehicles.transfer_button")}
+            </button>
+            {/* Beside the action — «Cancel», plainer than the cross (customer's remark of
+                07.12.2026). */}
+            <button type="button" className="secondary" onClick={() => setAsking(false)}>
+              {t("common.cancel")}
             </button>
           </div>
         </Modal>

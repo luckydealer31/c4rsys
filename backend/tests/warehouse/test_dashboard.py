@@ -102,8 +102,11 @@ def test_vehicle_returns_to_the_garage(owner: Client, cmp: str) -> None:
 def test_vehicle_moves_to_the_garage_only_into_a_context_of_its_location(
     owner: Client, cmp: str
 ) -> None:
-    """The usage context is looked for in the location of the vehicle, not in the company."""
-    post(owner, f"/api/c/{cmp}/locations", {"name": "Krabi", "contexts": ["rental"]}, key())
+    """The usage context is looked for in the location the vehicle moves to, not in the company;
+    it moves to any location, as it goes to any warehouse (customer's decisions of 07.12.2026)."""
+    krabi = post(
+        owner, f"/api/c/{cmp}/locations", {"name": "Krabi", "contexts": ["rental"]}, key()
+    ).json()["location"]
     bare = post(
         owner, f"/api/c/{cmp}/locations", {"name": "Depot", "contexts": ["warehouse"]}, key()
     ).json()["location"]
@@ -112,8 +115,15 @@ def test_vehicle_moves_to_the_garage_only_into_a_context_of_its_location(
     url = f"/api/c/{cmp}/vehicles/{car}/to-garage"
     version = VehicleCard.objects.get(pk=car).version
     refused = post(owner, url, {"expected_version": version, "contexts": ["rental"]}, key())
-    assert refused.json()["error"]["code"] == "CONTEXT_NOT_IN_LOCATION"
+    assert refused.json()["error"]["code"] == "USAGE_CONTEXT_NOT_IN_LOCATION"
     assert VehicleCard.objects.get(pk=car).storage_context_id is not None
+
+    body = {"expected_version": version, "contexts": ["rental"], "location_id": krabi["id"]}
+    moved = post(owner, url, body, key())
+    assert moved.status_code == 200, moved.content
+    assert moved.json()["vehicle"]["location_id"] == krabi["id"]
+    assert moved.json()["vehicle"]["contexts"] == ["rental"]
+    assert moved.json()["vehicle"]["storage"] is None
 
 
 def test_dashboard(owner: Client, cmp: str) -> None:

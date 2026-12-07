@@ -185,3 +185,29 @@ def test_rental_cannot_be_switched_off_for_a_vehicle_with_an_active_rental(owner
 
     assert response.json()["error"]["code"] == "VEHICLE_CONTEXT_HAS_UNFINISHED"
     assert response.json()["error"]["params"]["blockers"] == ["rentals_not_finished"]
+
+
+def test_a_vehicle_with_an_active_rental_is_not_moved_to_a_warehouse(owner: Client) -> None:
+    # The move to a warehouse switches the rental off by itself (customer's decision of
+    # 07.12.2026) — but not over an unfinished rental: nothing is cancelled automatically.
+    s = build(owner)
+    assert issue(owner, s).status_code == 201
+    added = post(
+        owner, f"/api/c/{s.cmp}/locations/{s.location}/contexts", {"type": "warehouse"}, key()
+    )
+    assert added.status_code in (200, 201), added.content
+    contexts = owner.get(f"/api/c/{s.cmp}/locations/{s.location}").json()["location"]["contexts"]
+    shelf = next(c["id"] for c in contexts if c["type"] == "warehouse")
+    version = owner.get(f"/api/c/{s.cmp}/vehicles/{s.vehicle}").json()["vehicle"]["version"]
+
+    response = post(
+        owner,
+        f"/api/c/{s.cmp}/vehicles/{s.vehicle}/to-warehouse",
+        {"context_id": shelf, "expected_version": version},
+        key(),
+    )
+
+    assert response.json()["error"]["code"] == "VEHICLE_CONTEXT_HAS_UNFINISHED"
+    assert owner.get(f"/api/c/{s.cmp}/vehicles/{s.vehicle}").json()["vehicle"]["contexts"] == [
+        "rental"
+    ]

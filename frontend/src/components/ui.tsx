@@ -219,10 +219,14 @@ export function Modal({
   children,
   wide = false,
   roomy = false,
+  cross = true,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Without the cross — where the window has its own «Cancel» beside the action (customer's
+   * remark of 07.12.2026). */
+  cross?: boolean;
   /** For a picture or a page of a document: as wide as the screen allows. */
   wide?: boolean;
   /** For a form with three fields in a line. */
@@ -251,7 +255,7 @@ export function Modal({
       <div className="modal-body">
         <div className="page-head">
           <h2 style={{ margin: 0 }}>{title}</h2>
-          <IconButton icon="close" label={t("common.cancel")} onClick={onClose} />
+          {cross ? <IconButton icon="close" label={t("common.cancel")} onClick={onClose} /> : null}
         </div>
         {children}
       </div>

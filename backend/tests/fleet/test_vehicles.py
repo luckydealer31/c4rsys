@@ -309,23 +309,24 @@ def _to_warehouse(owner: Client, cmp: str, vehicle_id: str, context_id: str, ver
     )
 
 
-def test_own_vehicle_goes_to_warehouse_only_without_contexts(owner: Client, cmp: str) -> None:
+def test_own_vehicle_goes_to_warehouse_and_its_contexts_are_switched_off(
+    owner: Client, cmp: str
+) -> None:
+    """One action (customer's decision of 07.12.2026): the rental is switched off by the move."""
     location_id = _location(owner, cmp, "Phuket", "rental")
     storage = _warehouse(owner, cmp, location_id)
     vehicle = _create(owner, cmp, location_id).json()["vehicle"]
+    assert vehicle["contexts"] == ["rental"]
 
-    refused = _to_warehouse(owner, cmp, vehicle["id"], storage, vehicle["version"])
-    assert refused.json()["error"]["code"] == "VEHICLE_HAS_CONTEXTS"
-
-    off = _patch(owner, cmp, vehicle["id"], {"contexts": [], "expected_version": 1}).json()
-    moved = _to_warehouse(owner, cmp, vehicle["id"], storage, off["vehicle"]["version"])
+    moved = _to_warehouse(owner, cmp, vehicle["id"], storage, vehicle["version"])
 
     assert moved.status_code == 200, moved.content
     body = moved.json()["vehicle"]
+    assert body["contexts"] == []
     assert body["storage"]["context_id"] == storage
     assert body["vehicle_id"] == vehicle["vehicle_id"]  # the same asset, history kept
     assert "in_warehouse" in body["rental_readiness"]["missing"]
-    back_on = _patch(owner, cmp, vehicle["id"], {"contexts": ["rental"], "expected_version": 3})
+    back_on = _patch(owner, cmp, vehicle["id"], {"contexts": ["rental"], "expected_version": 2})
     assert back_on.json()["error"]["code"] == "VEHICLE_IN_WAREHOUSE"
     assert AuditEvent.objects.filter(action="vehicle.transferred_to_warehouse").count() == 1
 

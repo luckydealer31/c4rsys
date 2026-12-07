@@ -634,9 +634,11 @@ def record_reading(
 def transfer_to_warehouse(
     ctx: CommandContext, company_id: UUID, card_id: UUID, context_id: UUID, expected_version: int
 ) -> VehicleCard:
-    """An own vehicle without any operational context enabled becomes a stock item of a
-    warehouse context, keeping its ID, characteristics and history (§ 8.1.5, § 8.1.7; decision
-    of 24.10.2026). A managed or client vehicle is not transferred."""
+    """An own vehicle becomes a stock item of a warehouse context, keeping its ID,
+    characteristics and history (§ 8.1.5, § 8.1.7; decision of 24.10.2026). A managed or client
+    vehicle is not transferred. The usage contexts of the vehicle are switched off by the same
+    action (customer's decision of 07.12.2026) — unless something unfinished holds one of them:
+    nothing is cancelled automatically (§ 8.1.5)."""
     card = lock_card(company_id, card_id)
     if card.version != expected_version:
         raise errors.version_conflict()
@@ -644,12 +646,20 @@ def transfer_to_warehouse(
         raise errors.business_rule("VEHICLE_NOT_OWN")
     if card.storage_context_id is not None:
         raise errors.business_rule("VEHICLE_IN_WAREHOUSE")
-    if allowed_contexts(card):
-        raise errors.business_rule("VEHICLE_HAS_CONTEXTS", contexts=sorted(allowed_contexts(card)))
+    used = sorted(allowed_contexts(card))
+    found = sorted({code for one in used for code in context_blockers(company_id, card.id, one)})
+    if found:
+        raise errors.business_rule(
+            "VEHICLE_CONTEXT_HAS_UNFINISHED", field="contexts", blockers=found
+        )
     target = locations.storage_context(company_id, context_id)
     if target is None:
         raise errors.validation_error("context_id", code="WAREHOUSE_UNKNOWN")
-    before = {"location": str(card.accounting_location_id) if card.accounting_location_id else None}
+    before: dict[str, Any] = {
+        "location": str(card.accounting_location_id) if card.accounting_location_id else None,
+        "contexts": used,
+    }
+    VehicleCardContext.objects.filter(vehicle_card=card).delete()
     card.storage_context_id = target.id
     card.stored_at = timezone.now()
     card.accounting_location_id = target.location_id
@@ -668,7 +678,11 @@ def transfer_to_warehouse(
         object_type="vehicle_card",
         object_id=card.id,
         before=before,
-        after={"storage_context": str(target.id), "location": str(target.location_id)},
+        after={
+            "storage_context": str(target.id),
+            "location": str(target.location_id),
+            "contexts": [],
+        },
     )
     return card
 
@@ -687,15 +701,12 @@ def garage_blockers(company_id: UUID, card_id: UUID) -> list[str]:
     return [code for check in _garage_blockers for code in check(company_id, card_id)]
 
 
-def garage_contexts(company_id: UUID, card: VehicleCard) -> set[str]:
+def garage_contexts(company_id: UUID, location_id: UUID | None) -> set[str]:
     """Usage contexts a vehicle moved from the warehouse may be switched on for: those enabled in
-    its own location (customer's decision of 07.12.2026)."""
-    if card.accounting_location_id is None:
+    the location it moves to (customer's decisions of 07.12.2026)."""
+    if location_id is None:
         return set()
-    return (
-        locations.enabled_context_types(company_id, card.accounting_location_id)
-        & USAGE_CONTEXT_TYPES
-    )
+    return locations.enabled_context_types(company_id, location_id) & USAGE_CONTEXT_TYPES
 
 
 def return_to_garage(
@@ -704,12 +715,15 @@ def return_to_garage(
     card_id: UUID,
     expected_version: int,
     contexts: frozenset[str],
+    location_id: UUID | None = None,
 ) -> VehicleCard:
     """§ 8.4.1: the vehicle moves from the warehouse to the garage as the same vehicle — ID,
     VIN, characteristics, documents and history stay; after it the usual readiness rules apply.
-    Related operations must be finished first (§ 8.1.5). It stays bound to the location of the
-    warehouse. It moves only into a usage: at least one usage context enabled in that location
-    is named and switched on by the same action (customer's decision of 07.12.2026)."""
+    Related operations must be finished first (§ 8.1.5). It moves to the named location — any
+    location of the company, as a vehicle goes from the garage to any warehouse; unnamed, it
+    stays in the location of its warehouse. It moves only into a usage: at least one usage
+    context enabled in that location is named and switched on by the same action (customer's
+    decisions of 07.12.2026)."""
     card = lock_card(company_id, card_id)
     if card.version != expected_version:
         raise errors.version_conflict()
@@ -722,13 +736,28 @@ def return_to_garage(
         raise errors.business_rule("VEHICLE_HAS_OPERATIONS", blockers=found)
     if not contexts:
         raise errors.validation_error("contexts", code="CONTEXT_REQUIRED")
-    if not contexts <= garage_contexts(company_id, card):
-        raise errors.validation_error("contexts", code="CONTEXT_NOT_IN_LOCATION")
-    before = {"storage_context": str(card.storage_context_id)}
+    target = location_id or card.accounting_location_id
+    if location_id is not None:
+        locations.require_usable(company_id, location_id, "location_id")
+    if not contexts <= garage_contexts(company_id, target):
+        raise errors.validation_error("contexts", code="USAGE_CONTEXT_NOT_IN_LOCATION")
+    before = {
+        "storage_context": str(card.storage_context_id),
+        "location": str(card.accounting_location_id) if card.accounting_location_id else None,
+    }
     card.storage_context_id = None
     card.stored_at = None
+    card.accounting_location_id = target
     card.version += 1
-    card.save(update_fields=["storage_context", "stored_at", "version", "updated_at"])
+    card.save(
+        update_fields=[
+            "storage_context",
+            "stored_at",
+            "accounting_location",
+            "version",
+            "updated_at",
+        ]
+    )
     present = allowed_contexts(card)
     VehicleCardContext.objects.bulk_create(
         VehicleCardContext(company_id=company_id, vehicle_card=card, context_type=t)

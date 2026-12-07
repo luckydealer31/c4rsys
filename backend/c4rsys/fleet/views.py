@@ -617,9 +617,17 @@ def vehicle_to_garage(request: HttpRequest, cmp: str, card_id: UUID) -> JsonResp
     data = parse_json(request)
     expected_version = get_int(data, "expected_version")
     contexts = _contexts(data.get("contexts", []))
+    location_id: UUID | None = None
+    if data.get("location_id") is not None:
+        try:
+            location_id = UUID(get_str(data, "location_id", max_length=40))
+        except ValueError as exc:
+            raise errors.validation_error("location_id") from exc
 
     def handler(ctx: CommandContext) -> CommandResult:
-        services.return_to_garage(ctx, context.company.id, card_id, expected_version, contexts)
+        services.return_to_garage(
+            ctx, context.company.id, card_id, expected_version, contexts, location_id
+        )
         return CommandResult(
             200, {"vehicle": _payload(services.get_card(context.company.id, card_id))}
         )
@@ -628,6 +636,7 @@ def vehicle_to_garage(request: HttpRequest, cmp: str, card_id: UUID) -> JsonResp
         "card_id": str(card_id),
         "expected_version": expected_version,
         "contexts": sorted(contexts),
+        "location_id": str(location_id) if location_id else None,
     }
     return run_and_respond(request, "vehicle.return_to_garage", actor, payload, handler)
 
