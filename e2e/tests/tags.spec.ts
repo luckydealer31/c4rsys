@@ -105,6 +105,16 @@ test("tags of the company and personal tags are put on records and find them tog
   // The tags are seen in the lists of vehicles too: in the park and in the garage.
   await page.goto(`${s.base}/rentals?tab=park`);
   await expect(page.locator("table tbody tr .row-tags .tag-chip")).toHaveText(["VIP", "Проверить"]);
+  // In the park of the rental the tags are a column with the same choice as in the garage
+  // (customer's remark of 07.12.2026).
+  await expect(page.locator("table tbody td[data-label] .row-tags")).toHaveCount(1);
+  const parkRows = await page.locator("table tbody tr").count();
+  const parkTags = page.getByTestId("tag-filter");
+  await parkTags.getByRole("button", { name: new RegExp(t("tags.title")) }).click();
+  await parkTags.getByLabel("VIP").check();
+  await expect(page.locator("table tbody tr")).toHaveCount(1);
+  await parkTags.getByRole("button", { name: t("tags.filter_reset"), exact: true }).click();
+  await expect(page.locator("table tbody tr")).toHaveCount(parkRows);
   await page.goto(`${s.base}/vehicles`);
   await expect(page.locator("table tbody tr .row-tags .tag-chip")).toHaveText(["VIP", "Проверить"]);
   // In the garage the tags are a column of their own (customer's remark of 07.12.2026); its

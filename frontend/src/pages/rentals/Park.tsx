@@ -8,9 +8,10 @@ import { Card, Loading } from "../../components/ui";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
+import { HOLDING_STATES, useServiceOperations } from "../service/hooks";
 import { useLocations } from "../settings/LocationsPage";
-import { RowTags, useTagsOf } from "../tags/Tags";
-import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, rentalLimited, StateMenu, type FleetLook } from "../vehicles/fleetColumns";
+import { RowTags, TagsHead, useTagsOf } from "../tags/Tags";
+import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, rentalLimited, StateDot, type FleetLook, type StateTone } from "../vehicles/fleetColumns";
 import { RestrictionModal } from "../vehicles/VehicleLifecycle";
 import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 
@@ -34,12 +35,17 @@ export function Park() {
   const locations = useLocations().data?.locations ?? [];
   const rentals = useRentals(can("rental.view")).data?.rentals ?? [];
   const [status, setStatus] = useState<Status | "">("");
+  // The vehicles the service holds now: accepted or in work.
+  const operations = useServiceOperations("", can("service.view")).data?.operations ?? [];
+  const serviced = new Set(operations.filter((o) => HOLDING_STATES.includes(o.state)).map((o) => o.vehicle_card_id));
   // One list, as in the garage (customer's decision of 07.12.2026): the location is a column,
   // the headings open the order and the choice of their columns.
   const [look, setLook] = useState<FleetLook>(NO_LOOK);
   // The vehicle whose restriction is opened in a window over the list.
   const [restricting, setRestricting] = useState<string | null>(null);
   const tagsOf = useTagsOf("vehicle");
+  // The tags the list is narrowed by: a vehicle is shown when it carries every chosen one.
+  const [tagIds, setTagIds] = useState<string[]>([]);
   const [shown, setShown] = useState<Set<string>>(new Set(FLEET));
   // Both switches are on at first; the last one that is on stays on.
   const toggle = (key: (typeof FLEET)[number]) => {
@@ -75,7 +81,12 @@ export function Park() {
   );
   const placeOf = (v: Vehicle) => locations.find((l) => l.id === v.location_id)?.name ?? t("vehicles.no_location");
   const scoped = fleet.filter((v) => shown.has(v.relation) && (!status || statusOf(v) === status));
-  const list = fleetRows(scoped, look, tagsOf, placeOf, locations.map((l) => l.name));
+  // The column of the tags offers the tags the vehicles of the park carry, as in the garage
+  // (customer's remark of 07.12.2026).
+  const carried = new Set(scoped.flatMap((v) => tagsOf(v.id).map((tag) => tag.id)));
+  const list = fleetRows(scoped, look, tagsOf, placeOf, locations.map((l) => l.name)).filter((v) =>
+    tagIds.every((id) => tagsOf(v.id).some((tag) => tag.id === id)),
+  );
   // What the ticks of a column offer: what the park has.
   const distinct = (values: string[]) => [...new Set(values)].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
 
@@ -137,14 +148,14 @@ export function Park() {
       {vehicles.data && fleet.length ? (
         <Card>
           <div className="table-scroll">
-            <table className="fleet-table flat">
+            <table className="fleet-table flat dotted">
               <colgroup>
                 <col />
                 <col className="col-model" />
                 <col className="col-plate" />
                 <col className="col-odometer" />
+                <col className="col-tags" />
                 <col className="col-location" />
-                <col className="col-state" />
               </colgroup>
               <FleetHeads
                 look={look}
@@ -152,7 +163,8 @@ export function Park() {
                 models={distinct(scoped.map(modelOf))}
                 locations={distinct(scoped.map(placeOf))}
                 odometer={t("vehicles.odometer")}
-                rest={[t("vehicles.occupancy")]}
+                tags={<TagsHead kind="vehicle" chosen={tagIds} onChange={setTagIds} only={carried} />}
+                rest={[]}
               />
               <tbody>
                   {list.map((vehicle) => {
@@ -162,21 +174,73 @@ export function Park() {
                     const rental = active.get(vehicle.id);
                     const next = booked.get(vehicle.id)?.[0];
                     const restricted = limited(vehicle);
+                    // One dot: a rental going on, then the service, then a restriction, else free.
+                    const tone: StateTone =
+                      state === "rented" ? "rented" : serviced.has(vehicle.id) ? "service" : restricted ? "limited" : "free";
+                    const tip = [
+                      t(tone === "limited" ? "rentals.park_limited" : `rentals.park_${tone}`),
+                      ...(restricted ? [`${tone === "limited" ? "" : `${t("rentals.park_limited")}: `}${reasons(vehicle, zone).join("; ")}`] : []),
+                    ].join(tone === "limited" ? ": " : " · ");
                     return (
                       <tr key={vehicle.id} className={restricted ? "limited" : undefined}>
                         <td>
                           <div className="vehicle-cell">
+                            {/* The state is a dot at the start of the row, pressed: what is done
+                                with the vehicle opens under it — a rental, a booking, a service,
+                                the restriction (customer's decision of 07.12.2026). A vehicle in
+                                a rental is booked for later, not issued; a restricted one is
+                                neither booked nor issued, and the reason is under the pointer. */}
+                            <StateDot
+                              label={tip}
+                              tone={tone}
+                              items={[
+                                ...(!restricted && state !== "rented" && can("rental.issue")
+                                  ? [{ to: companyPath(company, `/rentals/new?vehicle=${vehicle.id}`), text: t("rentals.park_menu_rental") }]
+                                  : []),
+                                ...(!restricted && can("rental.book")
+                                  ? [{ to: companyPath(company, `/rentals/book?vehicle=${vehicle.id}`), text: t("rentals.park_menu_booking") }]
+                                  : []),
+                                ...(can("service.create")
+                                  ? [{ to: companyPath(company, `/service/operations/new?vehicle=${vehicle.id}`), text: t("nav.service") }]
+                                  : []),
+                                ...((
+                                  vehicle.restriction
+                                    ? can("vehicle.restriction.change") || can("vehicle.restriction.lift")
+                                    : can("vehicle.restriction.set")
+                                )
+                                  ? [{ onClick: () => setRestricting(vehicle.id), text: t("rentals.park_menu_restriction") }]
+                                  : []),
+                              ]}
+                            />
                             <VehicleTypeIcon
                               type={vehicle.characteristics.vehicle_type}
                               body={vehicle.characteristics.body_type}
                             />
                             <div>
-                              <Link to={companyPath(company, `/vehicles/${vehicle.id}`)}>{vehicle.name}</Link>{" "}
-                              {vehicle.relation === "managed" ? (
-                                <span className="badge">{t("vehicles.relation_managed")}</span>
-                              ) : null}{" "}
-                              <RowTags tags={tagsOf(vehicle.id)} />
+                              {/* The managed ones carry no mark, as in the garage (customer's
+                                  remark of 07.12.2026): the pair over the list tells them apart. */}
+                              <Link to={companyPath(company, `/vehicles/${vehicle.id}`)}>{vehicle.name}</Link>
                               <div className="muted small">{vehicle.vehicle_id}</div>
+                              {/* What holds the vehicle and what waits for it stand under its name. */}
+                              {rental ? (
+                                <div className="small">
+                                  <Link to={companyPath(company, `/rentals/${rental.id}`)}>
+                                    {rental.planned_end
+                                      ? t("rentals.park_until", { when: when(rental.planned_end) })
+                                      : t("rentals.park_rental")}
+                                  </Link>
+                                </div>
+                              ) : null}
+                              {next?.booking ? (
+                                <div className="small">
+                                  <Link to={companyPath(company, `/rentals/${next.id}`)}>
+                                    {t(next.booking.direct ? "rentals.park_rental_from" : "rentals.park_booking_from", {
+                                      number: next.booking.number,
+                                      when: when(next.booking.planned_start),
+                                    })}
+                                  </Link>
+                                </div>
+                              ) : null}
                             </div>
                           </div>
                         </td>
@@ -189,69 +253,11 @@ export function Park() {
                         <td data-label={t("vehicles.odometer")}>
                           {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : "—"}
                         </td>
+                        <td data-label={t("tags.title")}>
+                          <RowTags tags={tagsOf(vehicle.id)} />
+                        </td>
                         <td data-label={t("vehicles.location")}>
                           <span>{placeOf(vehicle)}</span>
-                        </td>
-                        <td data-label={t("vehicles.occupancy")}>
-                          {/* The occupancy is pressed: what is done with the vehicle — to book, to
-                              issue, to restrict — opens under it, instead of buttons at the end
-                              of the row (customer's decisions of 07.12.2026). A vehicle in a
-                              rental is booked for later, not issued; a restricted one has the
-                              mark with the reason under the pointer and is neither booked nor
-                              issued. */}
-                          <span className="state-line">
-                            <StateMenu
-                              label={t(`rentals.park_${state}`)}
-                              tone={state === "free" ? "ok" : "warn"}
-                              items={[
-                                ...(!restricted && can("rental.book")
-                                  ? [{ to: companyPath(company, `/rentals/book?vehicle=${vehicle.id}`), text: t("rentals.park_book") }]
-                                  : []),
-                                ...(!restricted && state !== "rented" && can("rental.issue")
-                                  ? [{ to: companyPath(company, `/rentals/new?vehicle=${vehicle.id}`), text: t("rentals.park_issue") }]
-                                  : []),
-                                // The restriction is set, changed and lifted here too, in a
-                                // window over the list (customer's decision of 07.12.2026).
-                                ...((
-                                  vehicle.restriction
-                                    ? can("vehicle.restriction.change") || can("vehicle.restriction.lift")
-                                    : can("vehicle.restriction.set")
-                                )
-                                  ? [{ onClick: () => setRestricting(vehicle.id), text: t("vehicles.restriction_title") }]
-                                  : []),
-                              ]}
-                            />
-                            {restricted ? (
-                              <span
-                                className="badge danger tip-left"
-                                tabIndex={0}
-                                role="note"
-                                aria-label={`${t("rentals.park_limited")}: ${reasons(vehicle, zone).join("; ")}`}
-                                data-tip={reasons(vehicle, zone).join("; ")}
-                              >
-                                {t("rentals.park_limited")}
-                              </span>
-                            ) : null}
-                          </span>
-                          {rental ? (
-                            <div className="small">
-                              <Link to={companyPath(company, `/rentals/${rental.id}`)}>
-                                {rental.planned_end
-                                  ? t("rentals.park_until", { when: when(rental.planned_end) })
-                                  : t("rentals.park_rental")}
-                              </Link>
-                            </div>
-                          ) : null}
-                          {next?.booking ? (
-                            <div className="small">
-                              <Link to={companyPath(company, `/rentals/${next.id}`)}>
-                                {t(next.booking.direct ? "rentals.park_rental_from" : "rentals.park_booking_from", {
-                                  number: next.booking.number,
-                                  when: when(next.booking.planned_start),
-                                })}
-                              </Link>
-                            </div>
-                          ) : null}
                         </td>
                       </tr>
                     );
@@ -259,7 +265,7 @@ export function Park() {
               </tbody>
             </table>
           </div>
-          {list.length === 0 && (isNarrowed(look) || status) ? <p className="muted">{t("rentals.none_found")}</p> : null}
+          {list.length === 0 && (isNarrowed(look) || status || tagIds.length) ? <p className="muted">{t("rentals.none_found")}</p> : null}
         </Card>
       ) : null}
       {fleet

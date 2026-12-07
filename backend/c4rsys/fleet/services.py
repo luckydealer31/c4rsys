@@ -701,6 +701,16 @@ def garage_blockers(company_id: UUID, card_id: UUID) -> list[str]:
     return [code for check in _garage_blockers for code in check(company_id, card_id)]
 
 
+# What the modules do when a vehicle leaves the warehouse for the garage, in the same transaction
+# and with the same journal: (ctx, company_id, card_id).
+GarageReturn = Callable[[CommandContext, UUID, UUID], None]
+_garage_returns: list[GarageReturn] = []
+
+
+def register_garage_return(hook: GarageReturn) -> None:
+    _garage_returns.append(hook)
+
+
 def garage_contexts(company_id: UUID, location_id: UUID | None) -> set[str]:
     """Usage contexts a vehicle moved from the warehouse may be switched on for: those enabled in
     the location it moves to (customer's decisions of 07.12.2026)."""
@@ -763,6 +773,11 @@ def return_to_garage(
         VehicleCardContext(company_id=company_id, vehicle_card=card, context_type=t)
         for t in sorted(contexts - present)
     )
+    # What belonged to the vehicle as a stock item goes with the move: its selling price is
+    # taken away and set anew when it comes to a warehouse again (customer's decision of
+    # 07.12.2026).
+    for hook in _garage_returns:
+        hook(ctx, company_id, card.id)
     ctx.audit(
         "vehicle.returned_to_garage",
         object_type="vehicle_card",

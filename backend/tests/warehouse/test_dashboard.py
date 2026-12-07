@@ -97,6 +97,18 @@ def test_vehicle_returns_to_the_garage(owner: Client, cmp: str) -> None:
     assert back.json()["vehicle"]["contexts"] == ["rental"]
     card = VehicleCard.objects.get(pk=car)
     assert card.storage_context_id is None and card.accounting_location_id is not None
+    # The selling price is of the warehouse: it is taken away with the move and is not there
+    # when the vehicle comes to a warehouse again (customer's decision of 07.12.2026).
+    prices_url = f"/api/c/{cmp}/warehouse/vehicle-prices"
+    assert owner.get(prices_url).json()["prices"].get(car) is None
+    again = post(
+        owner,
+        f"/api/c/{cmp}/vehicles/{car}/to-warehouse",
+        {"context_id": ctx, "expected_version": card.version},
+        key(),
+    )
+    assert again.status_code == 200, again.content
+    assert owner.get(prices_url).json()["prices"].get(car) is None
 
 
 def test_vehicle_moves_to_the_garage_only_into_a_context_of_its_location(

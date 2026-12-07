@@ -2022,6 +2022,10 @@
     "username_set": "Set username"
   },
   "rentals": {
+    "park_menu_rental": "เช่า",
+    "park_menu_booking": "จอง",
+    "park_menu_restriction": "ข้อจำกัด",
+    "park_service": "อยู่ในศูนย์บริการ",
     "accept_return": "Accept the return",
     "actual_end": "Actual end",
     "actual_start": "Actual start",

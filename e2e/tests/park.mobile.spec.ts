@@ -47,10 +47,9 @@ test("on a phone the park and the garage show a vehicle across the width of the 
       t("vehicles.model_column"),
       t("vehicles.plate_column"),
       t("vehicles.odometer"),
-      // The garage has the tags as a column, after the odometer (customer's remark of 07.12.2026).
-      ...(path === "/vehicles" ? [t("tags.title")] : []),
+      // The tags are a column in both parks, after the odometer (customer's remarks of 07.12.2026).
+      t("tags.title"),
       t("vehicles.location"),
-      t("vehicles.occupancy"),
     ]);
     // The columns are searched on a phone too: their headings stand over the rows.
     const plate = t("vehicles.plate_column");

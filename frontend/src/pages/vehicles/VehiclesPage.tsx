@@ -16,7 +16,7 @@ import { VehicleInspectionsSplit, VehicleRentalsSplit } from "./VehiclePeek";
 import { VehicleTariffTerms } from "./VehicleTariffTerms";
 import { useFirstTab } from "../../layout/tabOrder";
 import { useLocations } from "../settings/LocationsPage";
-import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, StateMenu, type FleetLook } from "./fleetColumns";
+import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, type FleetLook } from "./fleetColumns";
 import { VehicleFinance } from "./VehicleFinance";
 import { VehicleJournal } from "./VehicleJournal";
 import { VehicleService } from "../service/VehicleService";
@@ -48,7 +48,6 @@ import {
   OdometerCard,
   RelationCard,
   RestrictionCard,
-  RestrictionModal,
   MistakeCard,
   useWhen,
   ReversalCard,
@@ -109,8 +108,6 @@ export function VehiclesPage() {
   const [look, setLook] = useState<FleetLook>(NO_LOOK);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const when = useWhen();
-  // The vehicle whose restriction is opened in a window over the list.
-  const [restricting, setRestricting] = useState<string | null>(null);
   const all = useVehicles();
   // § 21.3.1: the list a block of the company overview is counted from.
   const only = ["unavailable", "identifier_conflict"].includes(params.get("only") ?? "") ? (params.get("only") ?? "") : "";
@@ -121,7 +118,6 @@ export function VehiclesPage() {
   );
   const vehicles = only ? filtered : all;
   const locations = useLocations();
-  const rentals = useRentals(can("rental.view"));
   const tagsOf = useTagsOf("vehicle");
   // Links of the earlier tabs (?tab=managed, ?tab=client) keep working.
   const tab = params.get("tab");
@@ -180,7 +176,6 @@ export function VehiclesPage() {
   const distinct = (values: string[]) => [...new Set(values)].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
   const models = distinct(scoped.map(modelOf));
   const placeNames = view === "list" ? distinct(scoped.map(placeOf)) : null;
-  const busy = new Set((rentals.data?.rentals ?? []).filter((r) => r.state === "active").map((r) => r.vehicle_card_id));
   // A new vehicle starts with the relation of the list it is created from.
   const newRelation = view === "client" ? "client" : shown.size === 1 && shown.has("managed") ? "managed" : "own";
   const actions: [boolean, string, string][] =
@@ -268,7 +263,7 @@ export function VehiclesPage() {
                 <col className="col-odometer" />
                 <col className="col-tags" />
                 {view === "client" ? null : <col className="col-location" />}
-                {view === "client" ? null : <col className={archive ? "col-archive" : "col-state"} />}
+                {archive ? <col className="col-archive" /> : null}
               </colgroup>
               <FleetHeads
                 look={look}
@@ -277,7 +272,7 @@ export function VehiclesPage() {
                 locations={placeNames}
                 odometer={t("vehicles.odometer")}
                 tags={<TagsHead kind="vehicle" chosen={tagIds} onChange={setTagIds} only={carried} />}
-                rest={archive ? [t("vehicles.relation"), t("vehicles.archive_column")] : view === "client" ? [] : [t("vehicles.occupancy")]}
+                rest={archive ? [t("vehicles.relation"), t("vehicles.archive_column")] : []}
               />
               <tbody>
                 {list.map((vehicle) => (
@@ -289,7 +284,12 @@ export function VehiclesPage() {
                           {/* The managed ones carry no mark (customer's remark of 07.12.2026):
                               the pair «own | managed» over the list tells them apart. */}
                           <Link to={companyPath(company, `/vehicles/${vehicle.id}`)}>{vehicle.name}</Link>
-                          <div className="muted small">{vehicle.vehicle_id}</div>
+                          {/* The garage is a list of the vehicles, with no occupancy (customer's
+                              decision of 07.12.2026); the one on a warehouse says so by its ID. */}
+                          <div className="muted small">
+                            {vehicle.vehicle_id}
+                            {!archive && vehicle.storage ? ` · ${t("vehicles.stored_badge")}` : ""}
+                          </div>
                         </div>
                       </div>
                     </td>
@@ -318,39 +318,6 @@ export function VehiclesPage() {
                         <span>{placeOf(vehicle)}</span>
                       </td>
                     )}
-                    {view !== "list" ? null : (
-                      <td data-label={t("vehicles.occupancy")}>
-                        {/* The occupancy is pressed in the garage too: what suits the garage
-                            opens under it — a service and the restriction — without opening
-                            the card. A booking and a rental are begun from the park of the
-                            rental (customer's decisions of 07.12.2026). */}
-                        {/* On a warehouse nothing is begun with the vehicle (§ 8.1.5): a mark
-                            instead of the occupancy, and no menu. */}
-                        {vehicle.storage ? <span className="badge">{t("vehicles.stored_badge")}</span> : null}
-                        {vehicle.storage ? null : (
-                        <StateMenu
-                          label={t(busy.has(vehicle.id) ? "vehicles.in_rental" : "vehicles.free")}
-                          tone={busy.has(vehicle.id) ? "warn" : "ok"}
-                          items={
-                            vehicle.state !== "active"
-                              ? []
-                              : [
-                                  ...(can("service.create")
-                                    ? [{ to: companyPath(company, `/service/operations/new?vehicle=${vehicle.id}`), text: t("nav.service") }]
-                                    : []),
-                                  ...((
-                                    vehicle.restriction
-                                      ? can("vehicle.restriction.change") || can("vehicle.restriction.lift")
-                                      : can("vehicle.restriction.set")
-                                  )
-                                    ? [{ onClick: () => setRestricting(vehicle.id), text: t("vehicles.restriction_title") }]
-                                    : []),
-                                ]
-                          }
-                        />
-                        )}
-                      </td>
-                    )}
                   </tr>
                 ))}
               </tbody>
@@ -359,11 +326,6 @@ export function VehiclesPage() {
           {list.length === 0 && (isNarrowed(look) || tagIds.length) ? <p className="muted">{t("rentals.none_found")}</p> : null}
         </Card>
       ) : null}
-      {scoped
-        .filter((vehicle) => vehicle.id === restricting)
-        .map((vehicle) => (
-          <RestrictionModal key={vehicle.id} vehicle={vehicle} onClose={() => setRestricting(null)} />
-        ))}
     </div>
   );
 }

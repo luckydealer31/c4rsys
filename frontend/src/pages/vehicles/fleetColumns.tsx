@@ -18,31 +18,32 @@ const has = (text: string | null | undefined, part: string) => (text ?? "").toLo
 export const rentalLimited = (vehicle: Vehicle) =>
   !vehicle.rental_readiness.ready || (vehicle.restriction?.state === "active" && vehicle.restriction.forbid_rental_issue);
 
-/** The occupancy of a vehicle as a button: pressed, it opens what may be done with the vehicle.
- * With nothing to do it is a plain mark. */
+/** The state of a vehicle in the park of the rental (customer's decision of 07.12.2026): a
+ * round dot at the start of the row instead of a column of words — green is free, red is in a
+ * rental, orange is in the service, grey is under a restriction. Its words are under the
+ * pointer; pressed, it opens what is done with the vehicle. With nothing to do it is a plain dot. */
 export type StateItem = { text: string } & ({ to: string } | { onClick: () => void });
+export type StateTone = "free" | "rented" | "service" | "limited";
 
-export function StateMenu({ label, tone, items }: { label: string; tone: "ok" | "warn"; items: StateItem[] }) {
+export function StateDot({ label, tone, items }: { label: string; tone: StateTone; items: StateItem[] }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, root);
-  if (!items.length) return <span className={`badge ${tone}`}>{label}</span>;
+  if (!items.length) return <span className={`state-dot ${tone}`} role="img" aria-label={label} title={label} />;
   return (
     <span className="row-menu state-menu" ref={root}>
       <button
         type="button"
-        className={`badge ${tone} badge-button`}
+        className={`state-dot ${tone}`}
         // Named apart from the filter of the same word over the list.
         aria-label={t("rentals.park_state_actions", { state: label })}
+        title={label}
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-      >
-        {label}
-        <span aria-hidden="true">▾</span>
-      </button>
+      />
       {open ? (
         <span className="popup state-pop" role="menu">
           {items.map((item) =>

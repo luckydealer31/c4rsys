@@ -827,7 +827,17 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .badge-button:hover, .badge-button[aria-expanded="true"] { box-shadow: 0 0 0 1px currentColor; }
 /* The occupancy is the last column: its menu opens to the left. The table of a list of vehicles
    is not a window with a scroll of its own, or the menu of its last row would be cut. */
-.state-pop { right: 0; top: calc(100% + 4px); width: 200px; }
+.state-pop { left: 0; top: calc(100% + 4px); width: 200px; }
+/* The state of a vehicle of the park: a round dot at the start of its row. */
+.state-dot { display: inline-block; flex: none; width: 18px; height: 18px; min-height: 0 !important; padding: 0;
+  border: 0; border-radius: 50%; background: var(--muted); }
+button.state-dot { cursor: pointer; }
+button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent); }
+.state-dot.free { background: #2e9e5b; color: #2e9e5b; }
+.state-dot.rented { background: #d64545; color: #d64545; }
+.state-dot.service { background: #e8912d; color: #e8912d; }
+.state-dot.limited { background: #9aa3ad; color: #9aa3ad; }
+.fleet-table.dotted th.name-head { padding-left: 114px; }
 .table-scroll:has(> .fleet-table) { overflow: visible; }
 .side-actions .switch { padding: 4px 2px; }
 .state-pop .menu-row { text-decoration: none; color: var(--text); }

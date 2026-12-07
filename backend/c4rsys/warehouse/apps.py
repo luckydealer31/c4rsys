@@ -43,6 +43,12 @@ class WarehouseConfig(AppConfig):
 
         # Reading the documents of suppliers (customer's decision of 21.11.2026).
         recognition_anthropic.register()
+        from c4rsys.warehouse import prices
+
+        # The selling price of a vehicle is of the warehouse: it goes when the vehicle leaves
+        # for the garage (customer's decision of 07.12.2026).
+        vehicle_cards.register_garage_return(prices.forget_vehicle_price)
+
         from c4rsys.companies import readiness
 
         # TODO(spec): § 4.3.1 does not define readiness of a warehouse context. PROPOSAL: an

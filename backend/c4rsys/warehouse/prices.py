@@ -256,6 +256,24 @@ def set_vehicle_price(
     )
 
 
+def forget_vehicle_price(ctx: CommandContext, company_id: UUID, card_id: UUID) -> None:
+    """A vehicle moved from the warehouse to the garage is not sold from there: its selling
+    price is taken away, so that an outdated one does not come back by itself with the next
+    move to a warehouse (customer's decision of 07.12.2026)."""
+    current = VehicleSalePrice.objects.filter(company_id=company_id, vehicle_id=card_id).first()
+    if current is None:
+        return
+    before = str(current.amount)
+    current.delete()
+    ctx.audit(
+        "warehouse.vehicle_price_set",
+        object_type="vehicle_card",
+        object_id=card_id,
+        before={"sale_price": before},
+        after={"sale_price": None},
+    )
+
+
 def vehicle_price(company_id: UUID, card_id: UUID) -> Decimal | None:
     found = VehicleSalePrice.objects.filter(company_id=company_id, vehicle_id=card_id).first()
     return found.amount if found else None
