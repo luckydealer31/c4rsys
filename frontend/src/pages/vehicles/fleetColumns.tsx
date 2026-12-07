@@ -210,6 +210,7 @@ export function FleetHeads({
   models,
   locations,
   odometer,
+  tags,
   rest,
 }: {
   look: FleetLook;
@@ -217,6 +218,8 @@ export function FleetHeads({
   models: string[];
   locations: string[] | null;
   odometer: string;
+  /** The heading of the column of the tags, after the odometer — where the list has one. */
+  tags?: ReactNode;
   rest: string[];
 }) {
   const { t } = useTranslation();
@@ -246,6 +249,7 @@ export function FleetHeads({
           {line("plate", plate)}
         </HeadMenu>
         <th>{odometer}</th>
+        {tags === undefined ? null : <th>{tags}</th>}
         {locations ? (
           <HeadMenu label={place} sorted={sorted("location")} narrowed={look.locations.length > 0} onSort={onSort("location")}>
             <Ticks values={locations} chosen={look.locations} onChange={(locations) => onChange({ ...look, locations })} />

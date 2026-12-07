@@ -25,7 +25,7 @@ import { OwnerRequestCard } from "./OwnerRequestCard";
 import { VehicleDocumentsList, VehicleDocumentsSettings } from "./VehicleDocuments";
 import { DraftsPanel } from "../inspections/OfflineDrafts";
 import { VehiclePhotos } from "./VehiclePhotos";
-import { RowTags, TagsLine, useTagsOf } from "../tags/Tags";
+import { RowTags, TagsHead, TagsLine, useTagsOf } from "../tags/Tags";
 import { useScope } from "../../offline/hooks";
 import { VehicleMoves } from "./VehicleMoves";
 import { VehicleDamagesCard } from "../inspections/Blocks";
@@ -107,6 +107,7 @@ export function VehiclesPage() {
   // The order and the choice of the columns, opened by their headings (customer's decisions of
   // 07.12.2026, instead of the search of the section).
   const [look, setLook] = useState<FleetLook>(NO_LOOK);
+  const [tagIds, setTagIds] = useState<string[]>([]);
   const when = useWhen();
   // The vehicle whose restriction is opened in a window over the list.
   const [restricting, setRestricting] = useState<string | null>(null);
@@ -168,7 +169,13 @@ export function VehiclesPage() {
         : (only ? v.storage === null : shown.has(v.relation as Relation) && (view === "list" || v.storage === null)) &&
           v.state !== "archived",
   );
-  const list = fleetRows(scoped, look, tagsOf, placeOf, places.map((l) => l.name));
+  // The tags are a column of the garage, after the odometer; its heading offers the tags the
+  // vehicles of the list carry, and the list shows the rows that carry every marked one
+  // (customer's remark of 07.12.2026).
+  const carried = new Set(scoped.flatMap((v) => tagsOf(v.id).map((tag) => tag.id)));
+  const list = fleetRows(scoped, look, tagsOf, placeOf, places.map((l) => l.name)).filter((v) =>
+    tagIds.every((id) => tagsOf(v.id).some((tag) => tag.id === id)),
+  );
   // What the ticks of a column offer: what the list has.
   const distinct = (values: string[]) => [...new Set(values)].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
   const models = distinct(scoped.map(modelOf));
@@ -259,6 +266,7 @@ export function VehiclesPage() {
                 <col className="col-model" />
                 <col className="col-plate" />
                 <col className="col-odometer" />
+                <col className="col-tags" />
                 {view === "client" ? null : <col className="col-location" />}
                 {view === "client" ? null : <col className={archive ? "col-archive" : "col-state"} />}
               </colgroup>
@@ -268,6 +276,7 @@ export function VehiclesPage() {
                 models={models}
                 locations={placeNames}
                 odometer={t("vehicles.odometer")}
+                tags={<TagsHead kind="vehicle" chosen={tagIds} onChange={setTagIds} only={carried} />}
                 rest={archive ? [t("vehicles.relation"), t("vehicles.archive_column")] : view === "client" ? [] : [t("vehicles.occupancy")]}
               />
               <tbody>
@@ -277,12 +286,9 @@ export function VehiclesPage() {
                       <div className="vehicle-cell">
                         <VehicleTypeIcon type={vehicle.characteristics.vehicle_type} body={vehicle.characteristics.body_type} />
                         <div>
-                          <Link to={companyPath(company, `/vehicles/${vehicle.id}`)}>{vehicle.name}</Link>{" "}
-                          {/* One list for own and managed: the managed ones are marked. */}
-                          {view === "list" && vehicle.relation === "managed" ? (
-                            <span className="badge">{t("vehicles.relation_managed")}</span>
-                          ) : null}{" "}
-                          <RowTags tags={tagsOf(vehicle.id)} />
+                          {/* The managed ones carry no mark (customer's remark of 07.12.2026):
+                              the pair «own | managed» over the list tells them apart. */}
+                          <Link to={companyPath(company, `/vehicles/${vehicle.id}`)}>{vehicle.name}</Link>
                           <div className="muted small">{vehicle.vehicle_id}</div>
                         </div>
                       </div>
@@ -295,6 +301,9 @@ export function VehiclesPage() {
                     </td>
                     <td data-label={t("vehicles.odometer")}>
                       {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : "—"}
+                    </td>
+                    <td data-label={t("tags.title")}>
+                      <RowTags tags={tagsOf(vehicle.id)} />
                     </td>
                     {/* The archive: what the card was, since when it is there and why. */}
                     {archive ? <td data-label={t("vehicles.relation")}>{t(`vehicles.relation_${vehicle.relation}`)}</td> : null}
@@ -347,7 +356,7 @@ export function VehiclesPage() {
               </tbody>
             </table>
           </div>
-          {list.length === 0 && isNarrowed(look) ? <p className="muted">{t("rentals.none_found")}</p> : null}
+          {list.length === 0 && (isNarrowed(look) || tagIds.length) ? <p className="muted">{t("rentals.none_found")}</p> : null}
         </Card>
       ) : null}
       {scoped
@@ -844,9 +853,7 @@ export function VehiclePage() {
       {part === "moves" ? (
         <>
           {isClient ? null : <VehicleMoves vehicle={data} />}
-          {data.relation === "own" && !stored && data.contexts.length === 0 ? (
-            <TransferToWarehouse vehicle={data} />
-          ) : null}
+          {data.relation === "own" && !stored && data.state === "active" ? <TransferToWarehouse vehicle={data} /> : null}
           {stored && data.state === "active" ? <ReturnToGarage vehicle={data} /> : null}
         </>
       ) : null}
@@ -941,14 +948,17 @@ function ReturnToGarage({ vehicle }: { vehicle: Vehicle }) {
   );
 }
 
-/** Offered when an own vehicle has no operational context: transfer to a warehouse as the same
- * asset with all its history (decision of 24.10.2026; § 8.1.5, § 8.1.7). */
+/** An own vehicle is moved to a warehouse as the same asset with all its history (decision of
+ * 24.10.2026; § 8.1.5, § 8.1.7). The button is always there, so that it is found (customer's
+ * remark of 07.12.2026); while the vehicle is used in a context or the company has no warehouse
+ * it waits, and what stands in the way is said beside it. */
 function TransferToWarehouse({ vehicle }: { vehicle: Vehicle }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const client = useQueryClient();
   const locations = useLocations();
+  const [asking, setAsking] = useState(false);
   const [target, setTarget] = useState("");
   const transfer = useCommand<{ context_id: string; expected_version: number }, unknown>(
     `/c/${company.public_id}/vehicles/${vehicle.id}/to-warehouse`,
@@ -961,13 +971,33 @@ function TransferToWarehouse({ vehicle }: { vehicle: Vehicle }) {
           .filter((c) => c.type === "warehouse" && c.state === "enabled")
           .map((c) => ({ id: c.id, name: l.name })),
   );
+  const used = vehicle.contexts.length > 0;
   return (
-    <Card title={t("vehicles.transfer_title")}>
-      <p>{t("vehicles.transfer_text")}</p>
-      {warehouses.length === 0 ? (
-        <p className="muted">{t("vehicles.transfer_no_warehouse")}</p>
-      ) : (
-        <div className="row">
+    <Card>
+      <div className="row-actions" style={{ justifyContent: "flex-start" }}>
+        <button
+          type="button"
+          className="secondary small-button"
+          disabled={used || warehouses.length === 0}
+          onClick={() => {
+            setTarget(warehouses.length === 1 ? (warehouses[0]?.id ?? "") : "");
+            setAsking(true);
+          }}
+        >
+          {t("vehicles.transfer_button")}
+        </button>
+        <Info text={t("vehicles.transfer_text")} />
+      </div>
+      {used ? (
+        <p className="muted small" data-testid="transfer-used">
+          {t("vehicles.transfer_used", { contexts: vehicle.contexts.map((type) => t(`contexts.${type}`)).join(", ") })}{" "}
+          <Link to={companyPath(company, `/vehicles/${vehicle.id}?tab=settings`)}>{t("vehicles.transfer_open_settings")}</Link>
+        </p>
+      ) : warehouses.length === 0 && locations.data ? (
+        <p className="muted small">{t("vehicles.transfer_no_warehouse")}</p>
+      ) : null}
+      {asking ? (
+        <Modal title={`${t("vehicles.transfer_button")}: ${vehicle.name}`} onClose={() => setAsking(false)}>
           <Field label={t("vehicles.transfer_target")}>
             <select value={target} onChange={(e) => setTarget(e.target.value)}>
               <option value="">—</option>
@@ -978,24 +1008,23 @@ function TransferToWarehouse({ vehicle }: { vehicle: Vehicle }) {
               ))}
             </select>
           </Field>
-        </div>
-      )}
-      <ErrorMessage error={transfer.error} />
-      {warehouses.length ? (
-        <div className="actions">
-          <button
-            type="button"
-            disabled={!target || transfer.pending}
-            onClick={async () => {
-              if ((await transfer.run({ context_id: target, expected_version: vehicle.version })) !== null) {
-                await client.invalidateQueries({ queryKey: ["vehicle", company.public_id, vehicle.id] });
-                await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
-              }
-            }}
-          >
-            {t("vehicles.transfer_button")}
-          </button>
-        </div>
+          <ErrorMessage error={transfer.error} />
+          <div className="actions">
+            <button
+              type="button"
+              disabled={!target || transfer.pending}
+              onClick={async () => {
+                if ((await transfer.run({ context_id: target, expected_version: vehicle.version })) !== null) {
+                  setAsking(false);
+                  await client.invalidateQueries({ queryKey: ["vehicle", company.public_id, vehicle.id] });
+                  await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
+                }
+              }}
+            >
+              {t("vehicles.transfer_button")}
+            </button>
+          </div>
+        </Modal>
       ) : null}
     </Card>
   );

@@ -778,6 +778,8 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .fleet-table.flat .col-state { width: 15%; }
 .fleet-table.flat .col-archive { width: 20%; }
 .fleet-table.flat .col-odometer { width: 9%; }
+.fleet-table.flat .col-tags { width: 12%; }
+.tags-head-part { display: flex; flex-direction: column; gap: 6px; }
 /* The heading of a column opens its order and its choice. */
 .head-search.active { color: var(--accent); }
 .head-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }

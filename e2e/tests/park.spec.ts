@@ -144,7 +144,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   expect(tableAt.width).toBeGreaterThan(pageAt.width * 0.85);
   // The location is a column: one table, not a card for every location.
   // The columns stand as the customer named them (07.12.2026): the location after the odometer.
-  const garageHeads = [...heads, t("vehicles.odometer"), t("vehicles.location")];
+  // The tags are a column, after the odometer and before the location (07.12.2026).
+  const garageHeads = [...heads, t("vehicles.odometer"), t("tags.title"), t("vehicles.location")];
   await expect(page.locator("table")).toHaveCount(1);
   await expect(page.locator("table thead th")).toHaveText([...garageHeads, t("vehicles.occupancy")]);
   // The arrows of the order stand before the name of the column.
@@ -378,7 +379,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // there and why; nothing is created in it and it has no kinds of the fleet.
   await page.getByRole("tab", { name: t("vehicles.archive_switch"), exact: true }).click();
   await expect(page).toHaveURL(/tab=archive/);
-  await expect(page.locator("table thead th")).toHaveText([...heads, t("vehicles.odometer"), t("vehicles.relation"), t("vehicles.archive_column")]);
+  await expect(page.locator("table thead th")).toHaveText([...heads, t("vehicles.odometer"), t("tags.title"), t("vehicles.relation"), t("vehicles.archive_column")]);
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText(t("vehicles.relation_own"));
   await expect(rows).toContainText("Заведено дважды");
@@ -419,9 +420,23 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await page.goto(`${s.base}/rentals?tab=park`);
   await expect(page.getByRole("link", { name: "Stored Vios" })).toBeVisible();
   // Back to the warehouse: what follows counts the park without it.
+  // The button of the move to a warehouse is always in the card, so that it is found; while
+  // the vehicle is used it waits and says what stands in the way (customer's remark of
+  // 07.12.2026).
+  await page.goto(`${s.base}/vehicles/${kept.id}?tab=moves`);
+  const toShelf = page.getByRole("button", { name: t("vehicles.transfer_button"), exact: true });
+  await expect(toShelf).toBeDisabled();
+  await expect(page.getByTestId("transfer-used")).toContainText(t("contexts.rental"));
   const moved = (await ok(page, "GET", `/c/${s.cmp}/vehicles/${kept.id}`)).vehicle as { version: number };
-  const off = (await ok(page, "PATCH", `/c/${s.cmp}/vehicles/${kept.id}`, { contexts: [], expected_version: moved.version })).vehicle as { version: number };
-  await ok(page, "POST", `/c/${s.cmp}/vehicles/${kept.id}/to-warehouse`, { context_id: shelf.id, expected_version: off.version });
+  await ok(page, "PATCH", `/c/${s.cmp}/vehicles/${kept.id}`, { contexts: [], expected_version: moved.version });
+  await page.reload();
+  await expect(page.getByTestId("transfer-used")).toHaveCount(0);
+  await toShelf.click();
+  // The only warehouse stands chosen.
+  await expect(moving.getByLabel(t("vehicles.transfer_target"))).toHaveValue(shelf.id);
+  await moving.getByRole("button", { name: t("vehicles.transfer_button"), exact: true }).click();
+  await expect(moving).toHaveCount(0);
+  await expect(page.getByRole("button", { name: t("vehicles.garage_button"), exact: true })).toBeVisible();
   // The park has no period (customer's decision of 20.11.2026): the occupancy is of now.
   await expect(page.getByRole("button", { name: t("period.choose"), exact: true })).toHaveCount(0);
 

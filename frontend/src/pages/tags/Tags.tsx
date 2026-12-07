@@ -115,15 +115,47 @@ export function useTagsOf(kind: TagKind) {
 /** The tags as a column of a list (customer's remark of 03.12.2026): the heading of the column
  * opens the tags the list may be filtered by — one or several are marked, and the list shows
  * the rows that carry all of them. The number of the marked ones stands in the heading. */
-export function TagsHead({ kind, chosen, onChange }: { kind: TagKind; chosen: string[]; onChange: (ids: string[]) => void }) {
+export function TagsHead({
+  kind,
+  chosen,
+  onChange,
+  only,
+}: {
+  kind: TagKind;
+  chosen: string[];
+  onChange: (ids: string[]) => void;
+  /** The tags the rows of the list carry: only these are offered, under the names of their
+   * groups — the tags of no group and the own ones apart (customer's remark of 07.12.2026). */
+  only?: Set<string>;
+}) {
   const { t } = useTranslation();
   const tags = useTags();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, root);
-  const offered = (tags.data?.tags ?? []).filter((tag) => !tag.archived && offeredFor(tag, tags.data?.groups ?? [], kind));
+  const groups = tags.data?.groups ?? [];
+  const offered = (tags.data?.tags ?? []).filter(
+    (tag) => !tag.archived && offeredFor(tag, groups, kind) && (!only || only.has(tag.id) || chosen.includes(tag.id)),
+  );
   if (!offered.length) return <>{t("tags.title")}</>;
+  const option = (tag: Tag) => (
+    <label key={tag.id} className="tags-head-option">
+      <input
+        type="checkbox"
+        checked={chosen.includes(tag.id)}
+        onChange={(e) => onChange(e.target.checked ? [...chosen, tag.id] : chosen.filter((id) => id !== tag.id))}
+      />
+      <TagChip tag={tag} />
+    </label>
+  );
+  const parts: [string, Tag[]][] = only
+    ? ([
+        ...groups.map((group): [string, Tag[]] => [group.name, offered.filter((tag) => !tag.personal && tag.group_id === group.id)]),
+        [t("tags.no_group"), offered.filter((tag) => !tag.personal && !groups.some((group) => group.id === tag.group_id))],
+        [t("tags.personal_title"), offered.filter((tag) => tag.personal)],
+      ] as [string, Tag[]][]).filter(([, list]) => list.length)
+    : [];
   return (
     <div className="tags-head" ref={root} data-testid="tag-filter">
       <button
@@ -140,16 +172,14 @@ export function TagsHead({ kind, chosen, onChange }: { kind: TagKind; chosen: st
       </button>
       {open ? (
         <div className="popup tags-head-pop" role="group" aria-label={t("tags.filter_hint")}>
-          {offered.map((tag) => (
-            <label key={tag.id} className="tags-head-option">
-              <input
-                type="checkbox"
-                checked={chosen.includes(tag.id)}
-                onChange={(e) => onChange(e.target.checked ? [...chosen, tag.id] : chosen.filter((id) => id !== tag.id))}
-              />
-              <TagChip tag={tag} />
-            </label>
-          ))}
+          {only
+            ? parts.map(([name, list]) => (
+                <div key={name} className="tags-head-part" role="group" aria-label={name}>
+                  <div className="muted small">{name}</div>
+                  {list.map(option)}
+                </div>
+              ))
+            : offered.map(option)}
           {chosen.length ? (
             <button type="button" className="link small" onClick={() => onChange([])}>
               {t("tags.filter_reset")}

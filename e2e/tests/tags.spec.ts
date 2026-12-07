@@ -107,6 +107,20 @@ test("tags of the company and personal tags are put on records and find them tog
   await expect(page.locator("table tbody tr .row-tags .tag-chip")).toHaveText(["VIP", "Проверить"]);
   await page.goto(`${s.base}/vehicles`);
   await expect(page.locator("table tbody tr .row-tags .tag-chip")).toHaveText(["VIP", "Проверить"]);
+  // In the garage the tags are a column of their own (customer's remark of 07.12.2026); its
+  // heading offers the tags the vehicles carry, under their groups — those of no group and the
+  // own ones apart — and the list shows the rows that carry the marked ones.
+  await expect(page.locator("table tbody td[data-label] .row-tags")).toHaveCount(1);
+  const all = await page.locator("table tbody tr").count();
+  const garageTags = page.getByTestId("tag-filter");
+  await garageTags.getByRole("button", { name: new RegExp(t("tags.title")) }).click();
+  await expect(garageTags.getByRole("group", { name: t("tags.no_group"), exact: true }).getByRole("checkbox")).toHaveCount(1);
+  await expect(garageTags.getByRole("group", { name: t("tags.personal_title"), exact: true }).getByRole("checkbox")).toHaveCount(1);
+  await garageTags.getByLabel("VIP").check();
+  await expect(page.locator("table tbody tr")).toHaveCount(1);
+  await expect(page.locator("table tbody tr")).toContainText("Toyota Yaris");
+  await garageTags.getByRole("button", { name: t("tags.filter_reset"), exact: true }).click();
+  await expect(page.locator("table tbody tr")).toHaveCount(all);
 
   // The search inside a section finds by the tag too: in the garage — the vehicle it is put on.
   await page.goto(`${s.base}/vehicles`);
