@@ -101,7 +101,7 @@ export function StockList() {
   const on = (place: string) =>
     all.flatMap((row) => {
       const here = row.places.find((p) => p.context_id === place);
-      return here && Number(here.quantity) > 0 ? [{ ...row, quantity: here.quantity, tags: here.tags, places: [here] }] : [];
+      return here && Number(here.quantity) > 0 ? [{ ...row, quantity: here.quantity, unit_id: here.unit_id ?? null, tags: here.tags, places: [here] }] : [];
     });
   const picked = view === "places" && chosen.size > 0;
   // The vehicles that lie on a warehouse stand in the same list as the items (customer's remark

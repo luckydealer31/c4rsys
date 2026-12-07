@@ -1421,7 +1421,14 @@ def details(
     and the highest purchase cost of what is left; the lowest and the highest own sale price of
     the units. Costs are in the currency of the company."""
     found: dict[UUID, dict[str, Any]] = {
-        item_id: {"units": 0, "ids": [], "costs": [], "prices": [], "unknown_cost": False}
+        item_id: {
+            "units": 0,
+            "ids": [],
+            "by_place": defaultdict(list),
+            "costs": [],
+            "prices": [],
+            "unknown_cost": False,
+        }
         for item_id in item_ids
     }
     for asset in Asset.objects.filter(
@@ -1429,10 +1436,11 @@ def details(
         item_id__in=item_ids,
         context_id__in=context_ids,
         state=Asset.State.IN_STOCK,
-    ).only("item_id", "public_id", "purchase_cost", "sale_price"):
+    ).only("item_id", "context_id", "public_id", "purchase_cost", "sale_price"):
         entry = found[asset.item_id]
         entry["units"] += 1
         entry["ids"].append(asset.public_id)
+        entry["by_place"][asset.context_id].append(asset.public_id)
         if asset.purchase_cost is None:
             entry["unknown_cost"] = True
         else:
@@ -1443,7 +1451,7 @@ def details(
         lot.id: lot
         for lot in Lot.objects.filter(
             company_id=company_id, item_id__in=item_ids, context_id__in=context_ids
-        ).only("id", "item_id", "public_id")
+        ).only("id", "item_id", "context_id", "public_id")
     }
     left: set[UUID] = set()
     for layer in LotLayer.objects.filter(lot_id__in=lots, remaining__gt=0).only(
@@ -1459,10 +1467,15 @@ def details(
         entry = found[lots[lot_id].item_id]
         entry["units"] += 1
         entry["ids"].append(lots[lot_id].public_id)
+        entry["by_place"][lots[lot_id].context_id].append(lots[lot_id].public_id)
     return {
         item_id: {
             "units": entry["units"],
             "unit_id": entry["ids"][0] if len(entry["ids"]) == 1 else None,
+            # The only unit or lot of each warehouse, for the list by warehouses.
+            "place_unit_ids": {
+                context_id: ids[0] for context_id, ids in entry["by_place"].items() if len(ids) == 1
+            },
             "cost_min": str(min(entry["costs"])) if entry["costs"] else None,
             "cost_max": str(max(entry["costs"])) if entry["costs"] else None,
             "cost_unknown": entry["unknown_cost"],

@@ -1767,7 +1767,8 @@ export type StockRow = {
   quantity: string;
   tags: string[];
   below_minimum: boolean;
-  places: { context_id: string; location_name: string; quantity: string; tags: string[]; minimum: string | null }[];
+  /** `unit_id` — the identifier of the only unit or lot of the warehouse. */
+  places: { context_id: string; location_name: string; quantity: string; unit_id?: string | null; tags: string[]; minimum: string | null }[];
 };
 
 /** The expanded stock of an item: assets or lots per warehouse (§ 11.1.10, § 11.2.13). */

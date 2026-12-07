@@ -84,3 +84,28 @@ def test_a_row_tells_the_card_and_what_lies_behind_the_quantity(
     assert rows["Oil"]["units"] == 1 and rows["Oil"]["unit_id"].startswith("LOT-")
     assert float(rows["Oil"]["cost_min"]) == 40
     assert rows["Oil"]["price"] is None and rows["Oil"]["cost_unknown"] is False
+
+
+def test_the_only_unit_of_a_warehouse_is_named_there(owner: Client, cmp: str) -> None:  # noqa: F811
+    """Customer's remark of 07.12.2026: whatever lies as one piece is shown with its identifier —
+    in the list by warehouses too, where an item has one unit on each of them."""
+    near = warehouse(owner, cmp)
+    far = warehouse(owner, cmp, "Chalong")
+    disc = _item(owner, cmp, name="Disc").json()["item"]
+    _posted(owner, cmp, near, [{"item_id": disc["id"], "quantity": 1, "unit_cost": "100"}])
+    _posted(
+        owner,
+        cmp,
+        far,
+        [
+            {"item_id": disc["id"], "quantity": 1, "unit_cost": "100"},
+            {"item_id": disc["id"], "quantity": 1, "unit_cost": "100"},
+        ],
+    )
+
+    row = _stock(owner, cmp)["Disc"]
+    assert (row["units"], row["unit_id"]) == (3, None)
+    assert "place_unit_ids" not in row
+    places = {place["context_id"]: place for place in row["places"]}
+    assert places[near]["unit_id"].startswith("AST-")
+    assert places[far]["unit_id"] is None

@@ -733,7 +733,7 @@ def stock_list(request: HttpRequest, cmp: str) -> JsonResponse:
                     "model_characteristic": item.model_characteristic,
                     "comment": item.comment,
                 },
-                **more[item.id],
+                **{key: value for key, value in more[item.id].items() if key != "place_unit_ids"},
                 "currency": context.company.main_currency_id or "",
                 "price": str(retail[item.id].amount) if item.id in retail else None,
                 "price_currency": retail[item.id].currency if item.id in retail else "",
@@ -745,6 +745,7 @@ def stock_list(request: HttpRequest, cmp: str) -> JsonResponse:
                         "context_id": str(cid),
                         "location_name": visible[cid].location.name,
                         "quantity": str(p["quantity"]),
+                        "unit_id": more[item.id]["place_unit_ids"].get(cid),
                         "reserved": str(held.get((item.id, cid), stock.ZERO)),
                         "tags": sorted(p["tags"]),
                         "minimum": str(thresholds[(item.id, cid)])
