@@ -219,13 +219,14 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await expect(page.locator(".tabs.ordering")).toHaveCount(2);
   await page.getByRole("button", { name: t("common.tabs_order_done"), exact: true }).click();
   await expect(page.locator(".tabs.ordering")).toHaveCount(0);
-  // The line of the client vehicles is that of the park without the kinds: the archive is a
-  // switch on it, beside a new vehicle (customer's decisions of 07.12.2026).
+  // The client vehicles have no kinds; in the column at the right of the list — a new vehicle
+  // and, under it, the archive, a switch (customer's decisions of 07.12.2026).
   const garageBar = page.getByTestId("garage-bar");
   await expect(garageBar.getByRole("group")).toHaveCount(0);
   await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
-  await expect(garageBar.getByRole("link", { name: t("vehicles.create_button") })).toBeVisible();
-  const archiveSwitch = garageBar.getByRole("switch", { name: t("vehicles.archive_switch") });
+  const garageSide = page.getByTestId("garage-side");
+  await expect(garageSide.getByRole("link", { name: t("vehicles.create_button") })).toBeVisible();
+  const archiveSwitch = garageSide.getByRole("switch", { name: t("vehicles.archive_switch") });
   // The switch follows the address of the page, which changes a moment after the press.
   await archiveSwitch.click();
   // The archive alone is shown.

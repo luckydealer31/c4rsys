@@ -3,19 +3,31 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { RentalSummary, Vehicle } from "../../api/types";
+import { Icon } from "../../components/icons";
 import { Card, Loading } from "../../components/ui";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { RowTags, useTagsOf } from "../tags/Tags";
-import { FleetCells, fleetMatches, isFiltering, NO_FILTER, SearchHead, type FleetFilter } from "../vehicles/fleetColumns";
+import { FleetCells, FleetHead, fleetMatches, NO_FILTER, rentalLimited, StateMenu, type FleetFilter } from "../vehicles/fleetColumns";
 import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 
 type Status = "free" | "rented";
 // What the list is filtered by: the occupancy, or the vehicles whose rental is restricted.
 const FILTERS: Status[] = ["free", "rented"];
 const FLEET = ["own", "managed"] as const;
+
+// The widths of the columns: the same in the headings and in the table of every location.
+const COLUMNS = (
+  <colgroup>
+    <col />
+    <col className="col-model" />
+    <col className="col-plate" />
+    <col className="col-odometer" />
+    <col className="col-state" />
+  </colgroup>
+);
 
 /** The park of the rental (customer's decisions of 17.11.2026): the own and the managed vehicles
  * — those a rental and a booking are made of; the client ones are in the garage only. A vehicle
@@ -33,9 +45,8 @@ export function Park() {
   const rentals = useRentals(can("rental.view")).data?.rentals ?? [];
   const [status, setStatus] = useState<Status | "">("");
   // Each column is searched by its own line, opened by its heading (customer's decisions of
-  // 07.12.2026); the table a line is typed in stays in place with nothing found.
+  // 07.12.2026).
   const [filter, setFilter] = useState<FleetFilter>(NO_FILTER);
-  const [held, setHeld] = useState<string | null>(null);
   const tagsOf = useTagsOf("vehicle");
   const [shown, setShown] = useState<Set<string>>(new Set(FLEET));
   // Both switches are on at first; the last one that is on stays on.
@@ -62,8 +73,7 @@ export function Park() {
   // One state for a vehicle: a rental going on comes before a booking waiting.
   const statusOf = (v: Vehicle): Status => (active.has(v.id) ? "rented" : "free");
   /** Restricted: not admitted to the rental, or under a manual restriction forbidding the issue. */
-  const limited = (v: Vehicle) =>
-    !v.rental_readiness.ready || (v.restriction?.state === "active" && v.restriction.forbid_rental_issue);
+  const limited = rentalLimited;
   // A restriction is not an occupancy: a restricted vehicle is free or in a rental like any other,
   // with the mark in its row, and is always in the list (customer's decision of 05.12.2026).
   const passes = (v: Vehicle) => (!status || statusOf(v) === status) && fleetMatches(v, filter, tagsOf(v.id));
@@ -81,7 +91,7 @@ export function Park() {
       zone: null,
       vehicles: list.filter((v) => !v.location_id || !locations.some((l) => l.id === v.location_id)),
     },
-  ].filter((group) => group.vehicles.length > 0 || group.id === held);
+  ].filter((group) => group.vehicles.length > 0);
 
   /** What restricts the rental of the vehicle: what its admission lacks and the manual
    * restriction that forbids the issue now. */
@@ -102,7 +112,8 @@ export function Park() {
   };
 
   return (
-    <>
+    <div className={can("vehicle.create") ? "split" : undefined}>
+      <div>
       {/* One bar in both parks — of the rental and of the garage (customer's decision of
           06.12.2026): the kinds of vehicles at the left, glued into one control; at the right end —
           the occupancy. The list is searched by its columns. */}
@@ -128,14 +139,12 @@ export function Park() {
         </div>
       </div>
       {vehicles.isLoading ? <Loading /> : null}
+      {vehicles.data && fleet.length ? (
+        <FleetHead filter={filter} onChange={setFilter} columns={COLUMNS} rest={[t("vehicles.odometer"), t("vehicles.occupancy")]} />
+      ) : null}
       {vehicles.data && groups.length === 0 ? (
         <Card>
           <p className="muted">{t(fleet.length ? "rentals.none_found" : "vehicles.none")}</p>
-          {isFiltering(filter) ? (
-            <button type="button" className="secondary" onClick={() => setFilter(NO_FILTER)}>
-              {t("vehicles.search_reset")}
-            </button>
-          ) : null}
         </Card>
       ) : null}
       {groups.map((group) => {
@@ -146,39 +155,8 @@ export function Park() {
             <div className="table-scroll">
               {/* The columns are of one width in every location, so they stand in one vertical. */}
               <table className="fleet-table">
-                <colgroup>
-                  <col />
-                  <col className="col-model" />
-                  <col className="col-plate" />
-                  <col className="col-state" />
-                  <col className="col-odometer" />
-                  <col className="col-actions" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    {(["name", "model", "plate"] as const).map((column) => (
-                      <SearchHead
-                        key={column}
-                        column={column}
-                        label={t(column === "name" ? "vehicles.name" : `vehicles.${column}_column`)}
-                        filter={filter}
-                        onChange={setFilter}
-                        onHold={(on) => setHeld(on ? group.id : null)}
-                      />
-                    ))}
-                    <th>{t("vehicles.occupancy")}</th>
-                    <th>{t("vehicles.odometer")}</th>
-                    <th />
-                  </tr>
-                </thead>
+                {COLUMNS}
                 <tbody>
-                  {group.vehicles.length ? null : (
-                    <tr>
-                      <td colSpan={6} className="muted">
-                        {t("rentals.none_found")}
-                      </td>
-                    </tr>
-                  )}
                   {group.vehicles.map((vehicle) => {
                     const state = statusOf(vehicle);
                     const rental = active.get(vehicle.id);
@@ -203,8 +181,44 @@ export function Park() {
                           </div>
                         </td>
                         <FleetCells vehicle={vehicle} />
+                        <td data-label={t("vehicles.odometer")}>
+                          {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : "—"}
+                        </td>
                         <td data-label={t("vehicles.occupancy")}>
-                          <span className={`badge ${state === "free" ? "ok" : "warn"}`}>{t(`rentals.park_${state}`)}</span>
+                          {/* The occupancy is pressed: what is done with the vehicle — to book, to
+                              issue — opens under it, instead of buttons at the end of the row
+                              (customer's decision of 07.12.2026). A vehicle in a rental is booked
+                              for later, not issued; a restricted one has the mark with the reason
+                              under the pointer and nothing to press. */}
+                          <span className="state-line">
+                            <StateMenu
+                              label={t(`rentals.park_${state}`)}
+                              tone={state === "free" ? "ok" : "warn"}
+                              items={
+                                restricted
+                                  ? []
+                                  : [
+                                      ...(can("rental.book")
+                                        ? [{ to: companyPath(company, `/rentals/book?vehicle=${vehicle.id}`), text: t("rentals.park_book") }]
+                                        : []),
+                                      ...(state !== "rented" && can("rental.issue")
+                                        ? [{ to: companyPath(company, `/rentals/new?vehicle=${vehicle.id}`), text: t("rentals.park_issue") }]
+                                        : []),
+                                    ]
+                              }
+                            />
+                            {restricted ? (
+                              <span
+                                className="badge danger tip-left"
+                                tabIndex={0}
+                                role="note"
+                                aria-label={`${t("rentals.park_limited")}: ${reasons(vehicle, zone).join("; ")}`}
+                                data-tip={reasons(vehicle, zone).join("; ")}
+                              >
+                                {t("rentals.park_limited")}
+                              </span>
+                            ) : null}
+                          </span>
                           {rental ? (
                             <div className="small">
                               <Link to={companyPath(company, `/rentals/${rental.id}`)}>
@@ -225,41 +239,6 @@ export function Park() {
                             </div>
                           ) : null}
                         </td>
-                        <td data-label={t("vehicles.odometer")}>
-                          {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : "—"}
-                        </td>
-                        <td className="actions-cell">
-                          <div className="row-actions">
-                            {/* In place of the buttons: the mark, the reason under the pointer. */}
-                            {restricted ? (
-                              <span
-                                className="badge danger tip-left"
-                                tabIndex={0}
-                                role="note"
-                                aria-label={`${t("rentals.park_limited")}: ${reasons(vehicle, zone).join("; ")}`}
-                                data-tip={reasons(vehicle, zone).join("; ")}
-                              >
-                                {t("rentals.park_limited")}
-                              </span>
-                            ) : null}
-                            {!restricted && can("rental.book") ? (
-                              <Link
-                                className="button secondary small-button"
-                                to={companyPath(company, `/rentals/book?vehicle=${vehicle.id}`)}
-                              >
-                                {t("rentals.park_book")}
-                              </Link>
-                            ) : null}
-                            {!restricted && state !== "rented" && can("rental.issue") ? (
-                              <Link
-                                className="button secondary small-button"
-                                to={companyPath(company, `/rentals/new?vehicle=${vehicle.id}`)}
-                              >
-                                {t("rentals.park_issue")}
-                              </Link>
-                            ) : null}
-                          </div>
-                        </td>
                       </tr>
                     );
                   })}
@@ -269,6 +248,16 @@ export function Park() {
           </Card>
         );
       })}
-    </>
+      </div>
+      {/* The list does not take the whole width: what is begun from it stands in a column at
+          its right, from the level of its bar (customer's decision of 07.12.2026). */}
+      {can("vehicle.create") ? (
+        <aside className="side-actions" aria-label={t("vehicles.actions_title")}>
+          <Link className="button secondary" to={companyPath(company, "/vehicles/new?relation=own")}>
+            <Icon name="plus" size={16} /> {t("vehicles.create_button")}
+          </Link>
+        </aside>
+      ) : null}
+    </div>
   );
 }

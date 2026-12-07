@@ -16,7 +16,7 @@ import { VehicleInspectionsSplit, VehicleRentalsSplit } from "./VehiclePeek";
 import { VehicleTariffTerms } from "./VehicleTariffTerms";
 import { useFirstTab } from "../../layout/tabOrder";
 import { useLocations } from "../settings/LocationsPage";
-import { FleetCells, fleetMatches, isFiltering, NO_FILTER, SearchHead, type FleetFilter } from "./fleetColumns";
+import { FleetCells, FleetHead, fleetMatches, isFiltering, NO_FILTER, rentalLimited, StateMenu, type FleetFilter } from "./fleetColumns";
 import { VehicleFinance } from "./VehicleFinance";
 import { VehicleJournal } from "./VehicleJournal";
 import { VehicleService } from "../service/VehicleService";
@@ -102,10 +102,8 @@ export function VehiclesPage() {
   const [params, setParams] = useSearchParams();
   const scope = useScope();
   // Each column is searched by its own line, opened by its heading (customer's decisions of
-  // 07.12.2026, instead of the search of the section); the table a line is typed in stays in
-  // place with nothing found.
+  // 07.12.2026, instead of the search of the section).
   const [filter, setFilter] = useState<FleetFilter>(NO_FILTER);
-  const [held, setHeld] = useState<string | null>(null);
   const all = useVehicles();
   // § 21.3.1: the list a block of the company overview is counted from.
   const only = ["unavailable", "identifier_conflict"].includes(params.get("only") ?? "") ? (params.get("only") ?? "") : "";
@@ -171,7 +169,17 @@ export function VehiclesPage() {
         (v) => !v.location_id || !locations.data?.locations.some((l) => l.id === v.location_id),
       ),
     },
-  ]).filter((group) => group.vehicles.length > 0 || group.id === held);
+  ]).filter((group) => group.vehicles.length > 0);
+  // The widths of the columns: the same in the headings and in the table of every location.
+  const columns = (
+    <colgroup>
+      <col />
+      <col className="col-model" />
+      <col className="col-plate" />
+      <col className="col-odometer" />
+      {view === "client" ? null : <col className="col-state" />}
+    </colgroup>
+  );
   const busy = new Set((rentals.data?.rentals ?? []).filter((r) => r.state === "active").map((r) => r.vehicle_card_id));
   // A new vehicle starts with the relation of the list it is created from.
   const newRelation = view === "client" ? "client" : shown.size === 1 && shown.has("managed") ? "managed" : "own";
@@ -207,11 +215,15 @@ export function VehiclesPage() {
           { key: "client" as View, text: t("vehicles.tab_client") },
         ]}
         onSelect={(key) => go(key === "client" ? { view: "client", rel: "" } : { view: "list" })}
-        end={
-          // On the line of the two lists (customer's decisions of 07.12.2026): the kinds of the
-          // fleet — gone with the client vehicles —, the archive of the list shown, a new vehicle.
-          <div className="garage-head" data-testid="garage-bar">
-            {view === "client" ? null : (
+      />
+      {/* The list does not take the whole width (customer's decision of 07.12.2026): at its
+          right, from the level of its bar, stand a new vehicle and, under it, the archive of the
+          list shown. */}
+      <div className="split">
+        <div>
+          {/* The kinds of the fleet, glued into one control; the client vehicles have none. */}
+          {view === "client" ? null : (
+            <div className="list-bar" data-testid="garage-bar">
               <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")}>
                 {FLEET.map((key) => (
                   <button key={key} type="button" aria-pressed={shown.has(key)} onClick={() => toggle(key)}>
@@ -219,20 +231,8 @@ export function VehiclesPage() {
                   </button>
                 ))}
               </div>
-            )}
-            <Switch name={t("vehicles.archive_switch")} checked={archive} onChange={(on) => go({ archive: on })}>
-              {t("vehicles.archive_switch")}
-            </Switch>
-            {allowed.map(([, path, label]) => (
-              <Link key={path} className="button secondary" to={companyPath(company, path)}>
-                <Icon name="plus" size={16} /> {label}
-              </Link>
-            ))}
-          </div>
-        }
-      />
-      <div>
-        <div>
+            </div>
+          )}
           {only ? (
             <p className="small muted">
               {t(`vehicles.only_${only}`)} ·{" "}
@@ -250,14 +250,17 @@ export function VehiclesPage() {
                 canCreate={can("inspection.create")}
               />
               {vehicles.isLoading ? <Loading /> : null}
+              {vehicles.data && (list.length || isFiltering(filter)) ? (
+                <FleetHead
+                  filter={filter}
+                  onChange={setFilter}
+                  columns={columns}
+                  rest={[t("vehicles.odometer"), ...(view === "client" ? [] : [t("vehicles.occupancy")])]}
+                />
+              ) : null}
               {vehicles.data && groups.length === 0 ? (
                 <Card>
                   <p className="muted">{t(isFiltering(filter) ? "rentals.none_found" : "vehicles.none")}</p>
-                  {isFiltering(filter) ? (
-                    <button type="button" className="secondary" onClick={() => setFilter(NO_FILTER)}>
-                      {t("vehicles.search_reset")}
-                    </button>
-                  ) : null}
                 </Card>
               ) : null}
               {groups.map((group) => (
@@ -266,37 +269,8 @@ export function VehiclesPage() {
                     {/* The columns are of one width in every location, so they stand in one
                         vertical. */}
                     <table className="fleet-table">
-                      <colgroup>
-                        <col />
-                        <col className="col-model" />
-                        <col className="col-plate" />
-                        {view === "client" ? null : <col className="col-state" />}
-                        <col className="col-odometer" />
-                      </colgroup>
-                      <thead>
-                        <tr>
-                          {(["name", "model", "plate"] as const).map((column) => (
-                            <SearchHead
-                              key={column}
-                              column={column}
-                              label={t(column === "name" ? "vehicles.name" : `vehicles.${column}_column`)}
-                              filter={filter}
-                              onChange={setFilter}
-                              onHold={(on) => setHeld(on ? group.id : null)}
-                            />
-                          ))}
-                          {view === "client" ? null : <th>{t("vehicles.occupancy")}</th>}
-                          <th>{t("vehicles.odometer")}</th>
-                        </tr>
-                      </thead>
+                      {columns}
                       <tbody>
-                        {group.vehicles.length ? null : (
-                          <tr>
-                            <td colSpan={5} className="muted">
-                              {t("rentals.none_found")}
-                            </td>
-                          </tr>
-                        )}
                         {group.vehicles.map((vehicle) => (
                           <tr key={vehicle.id}>
                             <td>
@@ -317,18 +291,35 @@ export function VehiclesPage() {
                               </div>
                             </td>
                             <FleetCells vehicle={vehicle} />
-                            {view === "client" ? null : (
-                              <td data-label={t("vehicles.occupancy")}>
-                                {busy.has(vehicle.id) ? (
-                                  <span className="badge warn">{t("vehicles.in_rental")}</span>
-                                ) : (
-                                  <span className="badge ok">{t("vehicles.free")}</span>
-                                )}
-                              </td>
-                            )}
                             <td data-label={t("vehicles.odometer")}>
                               {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : "—"}
                             </td>
+                            {view === "client" ? null : (
+                              <td data-label={t("vehicles.occupancy")}>
+                                {/* The occupancy is pressed in the garage too (customer's decision
+                                    of 07.12.2026): a service is begun from it without opening the
+                                    card, and a booking or a rental — as in the park of the rental. */}
+                                <StateMenu
+                                  label={t(busy.has(vehicle.id) ? "vehicles.in_rental" : "vehicles.free")}
+                                  tone={busy.has(vehicle.id) ? "warn" : "ok"}
+                                  items={
+                                    vehicle.state !== "active"
+                                      ? []
+                                      : [
+                                          ...(!rentalLimited(vehicle) && can("rental.book")
+                                            ? [{ to: companyPath(company, `/rentals/book?vehicle=${vehicle.id}`), text: t("rentals.park_book") }]
+                                            : []),
+                                          ...(!rentalLimited(vehicle) && !busy.has(vehicle.id) && can("rental.issue")
+                                            ? [{ to: companyPath(company, `/rentals/new?vehicle=${vehicle.id}`), text: t("rentals.park_issue") }]
+                                            : []),
+                                          ...(can("service.create")
+                                            ? [{ to: companyPath(company, `/service/operations/new?vehicle=${vehicle.id}`), text: t("nav.service") }]
+                                            : []),
+                                        ]
+                                  }
+                                />
+                              </td>
+                            )}
                           </tr>
                         ))}
                       </tbody>
@@ -339,6 +330,16 @@ export function VehiclesPage() {
             </>
           )}
         </div>
+        <aside className="side-actions" aria-label={t("vehicles.actions_title")} data-testid="garage-side">
+          {allowed.map(([, path, label]) => (
+            <Link key={path} className="button secondary" to={companyPath(company, path)}>
+              <Icon name="plus" size={16} /> {label}
+            </Link>
+          ))}
+          <Switch name={t("vehicles.archive_switch")} checked={archive} onChange={(on) => go({ archive: on })}>
+            {t("vehicles.archive_switch")}
+          </Switch>
+        </aside>
       </div>
     </div>
   );

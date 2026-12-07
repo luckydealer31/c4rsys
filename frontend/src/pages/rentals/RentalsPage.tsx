@@ -169,7 +169,8 @@ export function RentalsPage() {
             [can("delivery.catalog") || can("delivery.view"), "/trips/services", t("trips.catalog")],
           ]
       : tab === "park"
-        ? [[can("vehicle.create"), "/vehicles/new?relation=own", t("vehicles.create_button")]]
+        ? // A new vehicle is begun from the line of the park itself (customer's decision of 07.12.2026).
+          []
       : tab === "services"
         ? [
             [can("order.create"), "/rentals/services/order?mode=now", t("rentals.action_service_now")],

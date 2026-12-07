@@ -761,12 +761,29 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 /* The lists of vehicles — one table for a location (the park, the garage). The widths of the
    columns are set, not left to what a table holds: else the same column stood in a different
    vertical in every location (customer's remark of 18.11.2026). The name takes what is left. */
-.fleet-table { table-layout: fixed; min-width: 900px; }
-.fleet-table .col-model { width: 14%; }
-.fleet-table .col-plate { width: 11%; }
-.fleet-table .col-state { width: 19%; }
-.fleet-table .col-odometer { width: 9%; }
-.fleet-table .col-actions { width: 212px; }
+.fleet-table { table-layout: fixed; }
+.fleet-table .col-model { width: 18%; }
+.fleet-table .col-plate { width: 12%; }
+.fleet-table .col-state { width: 20%; }
+.fleet-table .col-odometer { width: 11%; }
+/* The headings of the columns, once over the locations: as wide as the tables inside the cards
+   under them (the padding and the border of a card). */
+.fleet-head { padding: 0 21px; margin-bottom: 6px; }
+.fleet-head th { border-bottom: 0; padding-top: 0; padding-bottom: 0; vertical-align: middle; }
+/* The occupancy that is pressed, and what opens under it; the mark of a restriction beside it. */
+.state-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.badge-button { display: inline-flex; align-items: center; gap: 4px; min-height: 0 !important; cursor: pointer;
+  font-family: inherit; font-weight: inherit; }
+/* A button would take the white text of the buttons: the yellow badge keeps the text of the page. */
+.badge-button.warn { color: var(--text); }
+.badge-button:hover, .badge-button[aria-expanded="true"] { box-shadow: 0 0 0 1px currentColor; }
+/* The occupancy is the last column: its menu opens to the left. The table of a list of vehicles
+   is not a window with a scroll of its own, or the menu of its last row would be cut. */
+.state-pop { right: 0; top: calc(100% + 4px); width: 200px; }
+.table-scroll:has(> .fleet-table) { overflow: visible; }
+.side-actions .switch { padding: 4px 2px; }
+.state-pop .menu-row { text-decoration: none; color: var(--text); }
+
 /* The heading of the name stands over the name, not over the picture of the vehicle (64 wide,
    12 apart). A searched column: its heading is pressed and becomes the line it is searched by
    (customer's decisions of 07.12.2026). */
@@ -776,9 +793,6 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .head-search svg { opacity: 0.55; }
 .head-search:hover { color: var(--accent); }
 .search-head input { width: 100%; max-width: 220px; padding: 3px 8px; font-size: 0.85rem; border-radius: 999px; }
-/* The line of the two lists of the garage: the kinds, the archive and a new vehicle at its end. */
-.garage-head { display: flex; align-items: center; gap: 14px; padding-bottom: 6px; }
-.garage-head .button { padding: 5px 12px; font-size: 0.9rem; }
 .fleet-table td { overflow-wrap: anywhere; }
 .fleet-table .badge { white-space: nowrap; }
 /* On a narrow screen a row of the park and of the garage is a block of its own: the vehicle on
@@ -793,9 +807,7 @@ th.num, td.num { text-align: right; white-space: nowrap; }
   .fleet-table thead tr { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 0 8px; }
   .fleet-table thead th { display: none; padding: 0; border: 0; }
   .fleet-table thead th.search-head { display: block; padding: 0; }
-  .tabs-bar:has(.garage-head) { flex-wrap: wrap; }
-  .tabs-bar:has(.garage-head) .tabs-end { margin-left: 0; width: 100%; }
-  .garage-head { flex-wrap: wrap; padding-top: 8px; }
+  .fleet-head { padding: 0 2px; }
   .fleet-table, .fleet-table tbody, .fleet-table tr, .fleet-table td { display: block; width: auto; }
   .fleet-table tr { border-bottom: 1px solid var(--border); padding: 10px 0; }
   .fleet-table tr:last-child { border-bottom: 0; }
@@ -1039,7 +1051,7 @@ a.tag-chip:hover { border-color: var(--tag); }
 .tag-checks.cols label input { margin-top: 4px; flex: none; }
 .tag-checks legend { padding: 0 4px; font-size: 0.9rem; color: var(--muted); }
 @media (pointer: coarse), (max-width: 760px) {
-  .tag-add, .tag-choice, .tag-swatch, .head-search { min-height: 44px !important; }
+  .tag-add, .tag-choice, .tag-swatch, .head-search, .badge-button { min-height: 44px !important; }
   .tag-swatch { width: 44px; }
   .tag-palette { grid-template-columns: repeat(6, 44px); gap: 8px; }
 }

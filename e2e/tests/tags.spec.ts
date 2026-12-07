@@ -120,7 +120,8 @@ test("tags of the company and personal tags are put on records and find them tog
   await expect(found).toHaveCount(1);
   await expect(found).toContainText("Toyota Yaris");
   await box.fill("нет такого тега");
-  await expect(found).toHaveText([t("rentals.none_found")]);
+  await expect(found).toHaveCount(0);
+  await expect(page.getByText(t("rentals.none_found"), { exact: true })).toBeVisible();
 
   // The list of rentals and bookings is searched too — by what a row shows and by a tag.
   const booking = (

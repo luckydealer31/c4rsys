@@ -97,13 +97,18 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
     await boxOf(parkBar.getByRole("group", { name: t("vehicles.occupancy") })),
   ];
   expect(kindsBox.x - barBox.x).toBeLessThan(4);
+  // The occupancy keeps the right end of the bar. The list does not take the whole width: a
+  // new vehicle is begun from a column at its right, which starts at the level of the bar
+  // (customer's decisions of 07.12.2026).
   expect(barBox.x + barBox.width - (occupancyBox.x + occupancyBox.width)).toBeLessThan(4);
-  await expect(page.locator("table thead tr").first().locator("th")).toHaveText([
-    ...heads,
-    t("vehicles.occupancy"),
-    t("vehicles.odometer"),
-    "",
-  ]);
+  const parkSide = page.locator(".side-actions");
+  const newBox = await boxOf(parkSide.getByRole("link", { name: t("vehicles.create_button") }));
+  expect(newBox.x).toBeGreaterThan(barBox.x + barBox.width);
+  expect(Math.abs(newBox.y - barBox.y)).toBeLessThan(12);
+  // The headings of the columns stand once, over all the locations, not in each of them.
+  await expect(page.locator("table thead")).toHaveCount(1);
+  // The occupancy is the last column: what is done with a vehicle opens from it.
+  await expect(page.locator("table thead th")).toHaveText([...heads, t("vehicles.odometer"), t("vehicles.occupancy")]);
   // The heading of the name stands over the name, not over the picture.
   const nameAt = await boxOf(rows.first().getByRole("link").first());
   expect(Math.abs((await boxOf(headOf(heads[0]))).x - nameAt.x)).toBeLessThan(4);
@@ -111,24 +116,43 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const cut = await page.locator(".table-scroll").first().evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(cut).toBeLessThanOrEqual(1);
   await page.goto(`${s.base}/vehicles`);
-  // In the garage all of it stands on the line of the two lists: the kinds, the archive — a
-  // switch —, a new vehicle; the list takes the whole width.
+  // The garage is the same: the kinds at the left of its bar; in the column at the right — a
+  // new vehicle and, under it, the archive, a switch.
   const garageBar = page.getByTestId("garage-bar");
   const fleetPair = garageBar.getByRole("group", { name: t("rentals.park_shown") });
   await expect(fleetPair.getByRole("button")).toHaveText([t("vehicles.tab_own"), t("vehicles.tab_managed")]);
-  await expect(garageBar.getByRole("switch", { name: t("vehicles.archive_switch") })).not.toBeChecked();
+  const garageSide = page.getByTestId("garage-side");
+  const archiveSwitch = garageSide.getByRole("switch", { name: t("vehicles.archive_switch") });
+  await expect(archiveSwitch).not.toBeChecked();
   await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
   await expect(page.locator(".row-menu-button")).toHaveCount(0);
-  const [tabAt, pairAt, newAt, tableAt] = [
-    await boxOf(page.getByRole("tab", { name: t("vehicles.tab_client"), exact: true })),
+  const [pairAt, newAt, archiveAt, tableAt] = [
     await boxOf(fleetPair),
-    await boxOf(garageBar.getByRole("link", { name: t("vehicles.create_button") })),
+    await boxOf(garageSide.getByRole("link", { name: t("vehicles.create_button") })),
+    await boxOf(archiveSwitch),
     await boxOf(page.locator("table").first()),
   ];
-  expect(Math.abs(pairAt.y + pairAt.height / 2 - (tabAt.y + tabAt.height / 2))).toBeLessThan(12);
-  expect(Math.abs(newAt.y + newAt.height / 2 - (tabAt.y + tabAt.height / 2))).toBeLessThan(12);
-  expect(newAt.x + newAt.width).toBeGreaterThan(tableAt.x + tableAt.width - 40);
-  await expect(page.locator("table thead tr").first().locator("th")).toHaveText([...heads, t("vehicles.occupancy"), t("vehicles.odometer")]);
+  expect(Math.abs(newAt.y - pairAt.y)).toBeLessThan(12);
+  expect(newAt.x).toBeGreaterThan(tableAt.x + tableAt.width);
+  expect(archiveAt.y).toBeGreaterThan(newAt.y + newAt.height - 1);
+  await expect(page.locator("table thead")).toHaveCount(1);
+  await expect(page.locator("table thead th")).toHaveText([...heads, t("vehicles.odometer"), t("vehicles.occupancy")]);
+  // The occupancy is pressed in the garage too (customer's decision of 07.12.2026): a service
+  // is begun from it without opening the card, and a booking or a rental as in the park of the
+  // rental. A vehicle not admitted to the rental has the service alone.
+  const garageRow = (name: string) => rows.filter({ hasText: name });
+  await garageRow("Mazda 3").getByRole("button").click();
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([t("nav.service")]);
+  await page.keyboard.press("Escape");
+  await garageRow("Toyota Yaris").getByRole("button").click();
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([t("rentals.park_book"), t("nav.service")]);
+  await page.keyboard.press("Escape");
+  await garageRow("Honda Civic").getByRole("button").click();
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([t("rentals.park_book"), t("rentals.park_issue"), t("nav.service")]);
+  await page.getByRole("menuitem", { name: t("nav.service"), exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/service/operations/new\\?vehicle=${honda.id}`));
+  await page.goBack();
+  await expect(rows).toHaveCount(3);
   // A column is searched by its own line.
   await headOf(heads[0]).click();
   await lineOf(heads[0]).fill("mazda");
@@ -143,19 +167,29 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // A booking of a later day does not occupy a vehicle: it is free, and the booking is a line.
   await expect(row("Honda Civic")).toContainText(t("rentals.park_free"));
   await expect(row("Honda Civic").getByRole("link", { name: /№/ })).toBeVisible();
-  // A restriction is not an occupancy: a restricted vehicle is greyed and free, and in place of
-  // the buttons of its row stands the mark with the reason under the pointer.
+  // A restriction is not an occupancy: a restricted vehicle is greyed and free; beside its
+  // occupancy stands the mark with the reason under the pointer, and nothing is pressed.
   await expect(row("Mazda 3")).toContainText(t("rentals.park_free"));
   const mark = row("Mazda 3").getByRole("note");
   await expect(mark).toHaveText(t("rentals.park_limited"));
   await expect(mark).toHaveAttribute("data-tip", new RegExp(t("rentals.park_not_admitted")));
   await expect(row("Mazda 3")).toHaveClass(/limited/);
-  await expect(row("Mazda 3").getByRole("link", { name: t("rentals.park_book"), exact: true })).toHaveCount(0);
+  await expect(row("Mazda 3").getByRole("button")).toHaveCount(0);
   await expect(row("Honda Civic").getByRole("note")).toHaveCount(0);
-  // A vehicle in a rental is booked for later, not issued.
-  await expect(row("Toyota Yaris").getByRole("link", { name: t("rentals.park_book"), exact: true })).toBeVisible();
-  await expect(row("Toyota Yaris").getByRole("link", { name: t("rentals.park_issue"), exact: true })).toHaveCount(0);
-  await expect(row("Honda Civic").getByRole("link", { name: t("rentals.park_issue"), exact: true })).toBeVisible();
+  // The occupancy is pressed, and what is done with the vehicle opens under it — no buttons at
+  // the end of the row (customer's decision of 07.12.2026). A vehicle in a rental is booked for
+  // later, not issued.
+  const menu = page.getByRole("menu");
+  await expect(row("Toyota Yaris").getByRole("link", { name: t("rentals.park_book"), exact: true })).toHaveCount(0);
+  await row("Toyota Yaris").getByRole("button", { name: t("rentals.park_rented") }).click();
+  await expect(menu.getByRole("menuitem")).toHaveText([t("rentals.park_book")]);
+  // The menu of the last row is seen whole, not cut by its table.
+  await expect(menu.getByRole("menuitem").first()).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await row("Honda Civic").getByRole("button", { name: t("rentals.park_free") }).click();
+  await expect(menu.getByRole("menuitem")).toHaveText([t("rentals.park_book"), t("rentals.park_issue")]);
+  await page.keyboard.press("Escape");
 
   const filter = (key: string) => page.getByRole("button", { name: t(`rentals.park_${key}`), exact: true });
   await filter("rented").click();
@@ -166,16 +200,16 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(rows).toHaveCount(2);
   await filter("all").click();
   await expect(rows).toHaveCount(3);
-  // The search of a column: by the name; with nothing found the table stays while its line is
-  // typed in, and the search is reset by a button once it is left.
+  // The search of a column: by the name; with nothing found the headings stay, and the line is
+  // cleared by «Escape».
   await headOf(heads[0]).click();
   await lineOf(heads[0]).fill("mazda");
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("Mazda 3");
   await lineOf(heads[0]).fill("нет такого");
-  await expect(rows).toHaveText([t("rentals.none_found")]);
-  await page.mouse.click(5, 400);
-  await page.getByRole("button", { name: t("vehicles.search_reset"), exact: true }).click();
+  await expect(rows).toHaveCount(0);
+  await expect(page.getByText(t("rentals.none_found"), { exact: true })).toBeVisible();
+  await lineOf(heads[0]).press("Escape");
   await expect(rows).toHaveCount(3);
 
   // A restricted vehicle is greyed, but its card is still opened from its name.
@@ -186,7 +220,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(rows).toHaveCount(3);
 
   // A booking begun from the row has its vehicle chosen.
-  await row("Honda Civic").getByRole("link", { name: t("rentals.park_book"), exact: true }).click();
+  await row("Honda Civic").getByRole("button", { name: t("rentals.park_free") }).click();
+  await page.getByRole("menuitem", { name: t("rentals.park_book"), exact: true }).click();
   await expect(page).toHaveURL(/\/rentals\/book\?vehicle=/);
   // The field is found by its own label: the label «Т/С» is a part of other names too.
   const vehicleField = page.locator("label.field", { has: page.locator("> span", { hasText: new RegExp(`^${t("rentals.vehicle")}$`) }) });
