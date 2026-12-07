@@ -65,6 +65,10 @@ class Batch:
             .order_by("vehicle_card_id", "-measured_at", "-entered_at")
             .distinct("vehicle_card_id")
         }
+        # The cards nothing was ever done with: read once for the list.
+        from c4rsys.fleet import services
+
+        self.untouched: set[UUID] = services.untouched(card_ids)
         self.replacements: dict[UUID, list[OdometerReplacement]] = defaultdict(list)
         for rep in OdometerReplacement.objects.filter(vehicle_card_id__in=card_ids).order_by(
             "replaced_at"

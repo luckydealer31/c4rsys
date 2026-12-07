@@ -9,6 +9,56 @@ class FleetConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
+        # What was done with a vehicle: a card with nothing of it may be taken away as created
+        # by mistake (customer's decision of 07.12.2026).
+        from c4rsys.fleet import services as vehicle_cards
+        from c4rsys.fleet.models import (
+            VehicleCardMerge,
+            VehicleDisposal,
+            VehicleMove,
+            VehicleTransferReversal,
+        )
+
+        vehicle_cards.register_card_records(
+            lambda ids: VehicleMove.objects.filter(vehicle_card_id__in=ids).values_list(
+                "vehicle_card_id", flat=True
+            )
+        )
+        vehicle_cards.register_card_records(
+            lambda ids: VehicleDisposal.objects.filter(vehicle_card_id__in=ids).values_list(
+                "vehicle_card_id", flat=True
+            )
+        )
+        vehicle_cards.register_card_records(
+            lambda ids: VehicleCardMerge.objects.filter(primary_id__in=ids).values_list(
+                "primary_id", flat=True
+            )
+        )
+        vehicle_cards.register_card_records(
+            lambda ids: VehicleTransferReversal.objects.filter(vehicle_card_id__in=ids).values_list(
+                "vehicle_card_id", flat=True
+            )
+        )
+        # A vehicle on a warehouse was moved there, and a card with more than one period has
+        # changed its relation or was restored.
+        from django.db.models import Count
+
+        from c4rsys.fleet.models import VehicleCard, VehicleCardPeriod
+
+        vehicle_cards.register_card_records(
+            lambda ids: VehicleCard.objects.filter(
+                pk__in=ids, storage_context__isnull=False
+            ).values_list("pk", flat=True)
+        )
+        vehicle_cards.register_card_records(
+            lambda ids: (
+                VehicleCardPeriod.objects.filter(vehicle_card_id__in=ids)
+                .values("vehicle_card_id")
+                .annotate(n=Count("pk"))
+                .filter(n__gt=1)
+                .values_list("vehicle_card_id", flat=True)
+            )
+        )
         # § 2.8.2: the records of the module in the single search line.
         from c4rsys.fleet import search as fleet_search
         from c4rsys.platform import search as platform_search

@@ -99,6 +99,9 @@ PERMISSIONS: dict[str, str] = {
     "vehicle.odometer_unit": "vehicle",
     "vehicle.dispose": "vehicle",
     "vehicle.archive": "vehicle",
+    # A card created by mistake, with no operation of any kind, goes to the archive (customer's
+    # decision of 07.12.2026; companies/0043).
+    "vehicle.mistake": "vehicle",
     "vehicle.relation": "vehicle",
     "vehicle.disclosure": "vehicle",
     "vehicle.ownership_reversal": "vehicle",

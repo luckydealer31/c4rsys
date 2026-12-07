@@ -225,6 +225,38 @@ def archive(
     return card
 
 
+def mark_mistaken(
+    ctx: CommandContext, company_id: UUID, card_id: UUID, reason: str, expected_version: int
+) -> VehicleCard:
+    """A card created by mistake goes to the archive in one action, whatever its relation —
+    only while nothing was ever done with the vehicle: no operation of any kind (customer's
+    decision of 07.12.2026, an exception to § 8.7.5). The card and its history stay."""
+    from c4rsys.fleet import owner_requests
+
+    card = _locked(company_id, card_id, expected_version)
+    reason = _require_reason(reason)
+    if card.state != VehicleCard.State.ACTIVE:
+        raise errors.business_rule("VEHICLE_ARCHIVED")
+    now = timezone.now()
+    _require_free(card, now)
+    if card.id not in fleet.untouched([card.id]):
+        raise errors.business_rule("VEHICLE_HAS_RECORDS")
+    before = {"state": card.state, "relation": card.relation}
+    ended = card.relation == Relation.OWN and _end_company_ownership(card, now)
+    if card.relation == Relation.MANAGED:
+        owner_requests.close_open(ctx, card, "mistake")
+    _archive(ctx, card, "mistake", reason, now)
+    ctx.audit(
+        "vehicle.marked_mistaken",
+        object_type="vehicle_card",
+        object_id=card.id,
+        before=before,
+        after={"state": card.state, "relation": card.relation, "ownership_ended": ended},
+        reason=reason,
+    )
+    return card
+
+
 def restore(
     ctx: CommandContext,
     company: Any,

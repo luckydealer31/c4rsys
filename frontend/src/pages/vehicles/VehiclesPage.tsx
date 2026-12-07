@@ -16,7 +16,7 @@ import { VehicleInspectionsSplit, VehicleRentalsSplit } from "./VehiclePeek";
 import { VehicleTariffTerms } from "./VehicleTariffTerms";
 import { useFirstTab } from "../../layout/tabOrder";
 import { useLocations } from "../settings/LocationsPage";
-import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, rentalLimited, StateMenu, type FleetLook } from "./fleetColumns";
+import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, StateMenu, type FleetLook } from "./fleetColumns";
 import { VehicleFinance } from "./VehicleFinance";
 import { VehicleJournal } from "./VehicleJournal";
 import { VehicleService } from "../service/VehicleService";
@@ -48,6 +48,8 @@ import {
   OdometerCard,
   RelationCard,
   RestrictionCard,
+  RestrictionModal,
+  MistakeCard,
   ReversalCard,
 } from "./VehicleLifecycle";
 
@@ -104,6 +106,8 @@ export function VehiclesPage() {
   // The order and the choice of the columns, opened by their headings (customer's decisions of
   // 07.12.2026, instead of the search of the section).
   const [look, setLook] = useState<FleetLook>(NO_LOOK);
+  // The vehicle whose restriction is opened in a window over the list.
+  const [restricting, setRestricting] = useState<string | null>(null);
   const all = useVehicles();
   // § 21.3.1: the list a block of the company overview is counted from.
   const only = ["unavailable", "identifier_conflict"].includes(params.get("only") ?? "") ? (params.get("only") ?? "") : "";
@@ -287,9 +291,10 @@ export function VehiclesPage() {
                     )}
                     {view === "client" ? null : (
                       <td data-label={t("vehicles.occupancy")}>
-                        {/* The occupancy is pressed in the garage too (customer's decision of
-                            07.12.2026): a service is begun from it without opening the card, and
-                            a booking or a rental — as in the park of the rental. */}
+                        {/* The occupancy is pressed in the garage too: what suits the garage
+                            opens under it — a service and the restriction — without opening
+                            the card. A booking and a rental are begun from the park of the
+                            rental (customer's decisions of 07.12.2026). */}
                         <StateMenu
                           label={t(busy.has(vehicle.id) ? "vehicles.in_rental" : "vehicles.free")}
                           tone={busy.has(vehicle.id) ? "warn" : "ok"}
@@ -297,14 +302,15 @@ export function VehiclesPage() {
                             vehicle.state !== "active"
                               ? []
                               : [
-                                  ...(!rentalLimited(vehicle) && can("rental.book")
-                                    ? [{ to: companyPath(company, `/rentals/book?vehicle=${vehicle.id}`), text: t("rentals.park_book") }]
-                                    : []),
-                                  ...(!rentalLimited(vehicle) && !busy.has(vehicle.id) && can("rental.issue")
-                                    ? [{ to: companyPath(company, `/rentals/new?vehicle=${vehicle.id}`), text: t("rentals.park_issue") }]
-                                    : []),
                                   ...(can("service.create")
                                     ? [{ to: companyPath(company, `/service/operations/new?vehicle=${vehicle.id}`), text: t("nav.service") }]
+                                    : []),
+                                  ...((
+                                    vehicle.restriction
+                                      ? can("vehicle.restriction.change") || can("vehicle.restriction.lift")
+                                      : can("vehicle.restriction.set")
+                                  )
+                                    ? [{ onClick: () => setRestricting(vehicle.id), text: t("vehicles.restriction_title") }]
                                     : []),
                                 ]
                           }
@@ -319,6 +325,11 @@ export function VehiclesPage() {
           {list.length === 0 && isNarrowed(look) ? <p className="muted">{t("rentals.none_found")}</p> : null}
         </Card>
       ) : null}
+      {scoped
+        .filter((vehicle) => vehicle.id === restricting)
+        .map((vehicle) => (
+          <RestrictionModal key={vehicle.id} vehicle={vehicle} onClose={() => setRestricting(null)} />
+        ))}
     </div>
   );
 }
@@ -776,6 +787,7 @@ export function VehiclePage() {
           {settingsPart === "card" ? (
             <>
               <RelationCard vehicle={data} />
+              <MistakeCard vehicle={data} />
               <DisposeCard vehicle={data} />
               <ReversalCard vehicle={data} />
               <MergeCard key={search.get("merge") ?? ""} vehicle={data} preselected={search.get("merge")} />

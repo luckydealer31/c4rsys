@@ -9,6 +9,16 @@ class DeliveryConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
+        # What was done with a vehicle: a card with nothing of it may be taken away as created
+        # by mistake (customer's decision of 07.12.2026).
+        from c4rsys.delivery.models import Delivery
+        from c4rsys.fleet import services as vehicle_cards
+
+        vehicle_cards.register_card_records(
+            lambda ids: Delivery.objects.filter(vehicle_card_id__in=ids).values_list(
+                "vehicle_card_id", flat=True
+            )
+        )
         # § 17.3.1 (block 16): a charged delivery belongs to its start location.
         from c4rsys.delivery import finance_links
         from c4rsys.finance import attribution

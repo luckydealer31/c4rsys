@@ -9,6 +9,16 @@ class ServiceConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
+        # What was done with a vehicle: a card with nothing of it may be taken away as created
+        # by mistake (customer's decision of 07.12.2026).
+        from c4rsys.fleet import services as vehicle_cards
+        from c4rsys.service.models import ServiceOperation
+
+        vehicle_cards.register_card_records(
+            lambda ids: ServiceOperation.objects.filter(vehicle_card_id__in=ids).values_list(
+                "vehicle_card_id", flat=True
+            )
+        )
         # § 16.6.5, § 17.3.1–17.3.2 (block 16): charges and expenses of service works.
         from c4rsys.finance import attribution
         from c4rsys.service import finance_links

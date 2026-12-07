@@ -12,6 +12,16 @@ class InspectionsConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
+        # What was done with a vehicle: a card with nothing of it may be taken away as created
+        # by mistake (customer's decision of 07.12.2026).
+        from c4rsys.fleet import services as vehicle_cards
+        from c4rsys.inspections.models import Inspection
+
+        vehicle_cards.register_card_records(
+            lambda ids: Inspection.objects.filter(vehicle_card_id__in=ids).values_list(
+                "vehicle_card_id", flat=True
+            )
+        )
         from c4rsys.companies import services as companies
         from c4rsys.files import services as files
         from c4rsys.inspections import templates

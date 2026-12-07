@@ -9,6 +9,21 @@ class FinanceConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
+        # What was done with a vehicle: a card with nothing of it may be taken away as created
+        # by mistake (customer's decision of 07.12.2026).
+        from c4rsys.finance.models import ExpenseShare, MoneyMovement
+        from c4rsys.fleet import services as vehicle_cards
+
+        vehicle_cards.register_card_records(
+            lambda ids: MoneyMovement.objects.filter(vehicle_id__in=ids).values_list(
+                "vehicle_id", flat=True
+            )
+        )
+        vehicle_cards.register_card_records(
+            lambda ids: ExpenseShare.objects.filter(vehicle_id__in=ids).values_list(
+                "vehicle_id", flat=True
+            )
+        )
         # § 2.8.2: the records of the module in the single search line.
         from c4rsys.finance import search as finance_search
         from c4rsys.platform import search as platform_search

@@ -512,6 +512,68 @@ export function EndManagementModal({
 
 /** § 8.1.6, § 8.3.17, § 8.7.5–8.7.6: the relation, the end of the management, the archive and
  * the restore of the earlier card. */
+/** The restriction of a vehicle in a window over the list of the garage: set, changed and lifted
+ * without opening the card (customer's decision of 07.12.2026). */
+export function RestrictionModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: () => void }) {
+  return (
+    <Modal title={vehicle.name} onClose={onClose} roomy>
+      <RestrictionCard vehicle={vehicle} bare />
+    </Modal>
+  );
+}
+
+/** A card created by mistake goes to the archive in one action — only while nothing was ever
+ * done with the vehicle, and only for those who have the right (customer's decision of
+ * 07.12.2026). The window asks the reason. */
+export function MistakeModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: () => void }) {
+  const { t } = useTranslation();
+  const refresh = useRefresh(vehicle.id);
+  const mistake = useVehicleCommand(vehicle, "mistake");
+  const [reason, setReason] = useState("");
+  return (
+    <Modal title={`${t("vehicles.mistake_button")}: ${vehicle.name}`} onClose={onClose}>
+      <Field label={t("vehicles.lifecycle_reason")}>
+        <input value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+      <p className="muted small">{t("vehicles.mistake_hint")}</p>
+      <ErrorMessage error={mistake.error} />
+      <div className="actions">
+        <button
+          type="button"
+          disabled={!reason.trim() || mistake.pending}
+          onClick={async () => {
+            if ((await mistake.run({ reason, expected_version: vehicle.version })) !== null) {
+              await refresh();
+              onClose();
+            }
+          }}
+        >
+          {t("vehicles.archive_confirm")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** The same in the settings of the card: a small button, shown only while it may be pressed. */
+export function MistakeCard({ vehicle }: { vehicle: Vehicle }) {
+  const { t } = useTranslation();
+  const can = useCan();
+  const [asking, setAsking] = useState(false);
+  if (vehicle.state !== "active" || !vehicle.untouched || !can("vehicle.mistake")) return null;
+  return (
+    <Card>
+      <div className="row-actions" style={{ justifyContent: "flex-start" }}>
+        <button type="button" className="secondary small-button" onClick={() => setAsking(true)}>
+          {t("vehicles.mistake_button")}
+        </button>
+        <Info text={t("vehicles.mistake_hint")} />
+      </div>
+      {asking ? <MistakeModal vehicle={vehicle} onClose={() => setAsking(false)} /> : null}
+    </Card>
+  );
+}
+
 export function RelationCard({ vehicle }: { vehicle: Vehicle }) {
   const { t } = useTranslation();
   const can = useCan();

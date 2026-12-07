@@ -259,6 +259,7 @@ export const vehicle: Vehicle = {
   "restriction": null,
   "state": "active",
   "storage": null,
+  "untouched": false,
   "vehicle_id": "ID-000000",
   "version": 1
 };

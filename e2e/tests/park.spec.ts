@@ -152,14 +152,26 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // is begun from it without opening the card, and a booking or a rental as in the park of the
   // rental. A vehicle not admitted to the rental has the service alone.
   const garageRow = (name: string) => rows.filter({ hasText: name });
-  await garageRow("Mazda 3").getByRole("button").click();
-  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([t("nav.service")]);
-  await page.keyboard.press("Escape");
-  await garageRow("Toyota Yaris").getByRole("button").click();
-  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([t("rentals.park_book"), t("nav.service")]);
-  await page.keyboard.press("Escape");
+  // The restriction is set from the same menu, in a window over the list (customer's decision
+  // of 07.12.2026).
+  const limit = t("vehicles.restriction_title");
+  // In the garage the menu holds what suits the garage — a service and the restriction; a
+  // booking and a rental are begun from the park of the rental, and a card created by mistake
+  // is taken away from its settings (customer's decisions of 07.12.2026).
+  for (const name of ["Mazda 3", "Toyota Yaris", "Honda Civic"]) {
+    await garageRow(name).getByRole("button").click();
+    await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([t("nav.service"), limit]);
+    await page.keyboard.press("Escape");
+  }
   await garageRow("Honda Civic").getByRole("button").click();
-  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([t("rentals.park_book"), t("rentals.park_issue"), t("nav.service")]);
+  await page.getByRole("menuitem", { name: limit, exact: true }).click();
+  const limiting = page.getByRole("dialog");
+  await expect(limiting.getByRole("heading", { name: "Honda Civic" })).toBeVisible();
+  await expect(limiting.getByRole("button", { name: t("vehicles.restriction_set"), exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(limiting).toHaveCount(0);
+  await expect(page).toHaveURL(/\/vehicles$/);
+  await garageRow("Honda Civic").getByRole("button").click();
   await page.getByRole("menuitem", { name: t("nav.service"), exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/service/operations/new\\?vehicle=${honda.id}`));
   await page.goBack();
@@ -215,7 +227,10 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(mark).toHaveText(t("rentals.park_limited"));
   await expect(mark).toHaveAttribute("data-tip", new RegExp(t("rentals.park_not_admitted")));
   await expect(row("Mazda 3")).toHaveClass(/limited/);
-  await expect(row("Mazda 3").getByRole("button")).toHaveCount(0);
+  // A restricted vehicle is neither booked nor issued: its menu holds the restriction alone.
+  await row("Mazda 3").getByRole("button").click();
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([t("vehicles.restriction_title")]);
+  await page.keyboard.press("Escape");
   await expect(row("Honda Civic").getByRole("note")).toHaveCount(0);
   // The occupancy is pressed, and what is done with the vehicle opens under it — no buttons at
   // the end of the row (customer's decision of 07.12.2026). A vehicle in a rental is booked for
@@ -223,13 +238,19 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const menu = page.getByRole("menu");
   await expect(row("Toyota Yaris").getByRole("link", { name: t("rentals.park_book"), exact: true })).toHaveCount(0);
   await row("Toyota Yaris").getByRole("button", { name: t("rentals.park_rented") }).click();
-  await expect(menu.getByRole("menuitem")).toHaveText([t("rentals.park_book")]);
+  await expect(menu.getByRole("menuitem")).toHaveText([t("rentals.park_book"), t("vehicles.restriction_title")]);
   // The menu of the last row is seen whole, not cut by its table.
   await expect(menu.getByRole("menuitem").first()).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await row("Honda Civic").getByRole("button", { name: t("rentals.park_free") }).click();
-  await expect(menu.getByRole("menuitem")).toHaveText([t("rentals.park_book"), t("rentals.park_issue")]);
+  await expect(menu.getByRole("menuitem")).toHaveText([t("rentals.park_book"), t("rentals.park_issue"), t("vehicles.restriction_title")]);
+  // The restriction opens in a window over the park.
+  await menu.getByRole("menuitem", { name: t("vehicles.restriction_title"), exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: t("vehicles.restriction_set"), exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await row("Honda Civic").getByRole("button", { name: t("rentals.park_free") }).click();
   await page.keyboard.press("Escape");
 
   const filter = (key: string) => page.getByRole("button", { name: t(`rentals.park_${key}`), exact: true });
@@ -337,6 +358,22 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await page.locator(".head-pop").getByRole("checkbox", { name: "Чалонг", exact: true }).check();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("Mitsubishi Pajero Sport Elite Edition 2024");
+  // A vehicle nothing was done with is taken away as created by mistake, with a reason, and
+  // goes to the archive — from the settings of its card; the menu of the list has no such line.
+  const jazz = ((await ok(page, "POST", `/c/${s.cmp}/vehicles`, { name: "Wrong Jazz", location_id: s.location, odometer_unit: "km" })).vehicle as { id: string }).id;
+  await page.goto(`${s.base}/vehicles/${jazz}?tab=settings&part=card`);
+  await page.getByRole("button", { name: t("vehicles.mistake_button"), exact: true }).click();
+  const wrong = page.getByRole("dialog");
+  const away = wrong.getByRole("button", { name: t("vehicles.archive_confirm"), exact: true });
+  await expect(away).toBeDisabled();
+  await wrong.getByLabel(t("vehicles.lifecycle_reason")).fill("Заведено дважды");
+  await away.click();
+  await expect(wrong).toHaveCount(0);
+  await page.goto(`${s.base}/vehicles`);
+  await expect(garageRow("Honda Civic")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Wrong Jazz" })).toHaveCount(0);
+  await page.getByTestId("garage-side").getByRole("switch", { name: t("vehicles.archive_switch") }).click();
+  await expect(page.getByRole("link", { name: "Wrong Jazz" })).toBeVisible();
   await page.goto(`${s.base}/rentals?tab=park`);
   await expect(rows).toHaveCount(4);
   // The park has no period (customer's decision of 20.11.2026): the occupancy is of now.

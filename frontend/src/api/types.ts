@@ -601,6 +601,8 @@ export type Vehicle = {
   /** `accumulated` — the mileage kept over odometer replacements (§ 8.2.13). */
   odometer: { value: string; unit: string; measured_at: string; accumulated?: string } | null;
   rental_readiness: { ready: boolean; missing: string[] };
+  /** Nothing was ever done with the vehicle: its card may be taken away as created by mistake. */
+  untouched?: boolean;
   /** The manual restriction acting now or the next one (§ 8.8). */
   restriction?: VehicleRestriction | null;
   characteristics: VehicleCharacteristics;

@@ -21,6 +21,7 @@ urlpatterns = [
     path(f"{V}restrictions/<uuid:restriction_id>/lift", lifecycle_views.restriction_lift),
     path("c/<str:cmp>/vehicle-restriction-reasons", lifecycle_views.restriction_reasons),
     path(f"{V}archive", lifecycle_views.archive),
+    path(f"{V}mistake", lifecycle_views.mark_mistaken),
     path(f"{V}restore", lifecycle_views.restore),
     path(f"{V}end-management", lifecycle_views.end_management),
     path(f"{V}take-into-management", lifecycle_views.take_into_management),

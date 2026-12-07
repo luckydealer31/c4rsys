@@ -11,6 +11,7 @@ import { formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { RowTags, useTagsOf } from "../tags/Tags";
 import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, rentalLimited, StateMenu, type FleetLook } from "../vehicles/fleetColumns";
+import { RestrictionModal } from "../vehicles/VehicleLifecycle";
 import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 
 type Status = "free" | "rented";
@@ -36,6 +37,8 @@ export function Park() {
   // One list, as in the garage (customer's decision of 07.12.2026): the location is a column,
   // the headings open the order and the choice of their columns.
   const [look, setLook] = useState<FleetLook>(NO_LOOK);
+  // The vehicle whose restriction is opened in a window over the list.
+  const [restricting, setRestricting] = useState<string | null>(null);
   const tagsOf = useTagsOf("vehicle");
   const [shown, setShown] = useState<Set<string>>(new Set(FLEET));
   // Both switches are on at first; the last one that is on stays on.
@@ -191,26 +194,32 @@ export function Park() {
                         </td>
                         <td data-label={t("vehicles.occupancy")}>
                           {/* The occupancy is pressed: what is done with the vehicle — to book, to
-                              issue — opens under it, instead of buttons at the end of the row
-                              (customer's decision of 07.12.2026). A vehicle in a rental is booked
-                              for later, not issued; a restricted one has the mark with the reason
-                              under the pointer and nothing to press. */}
+                              issue, to restrict — opens under it, instead of buttons at the end
+                              of the row (customer's decisions of 07.12.2026). A vehicle in a
+                              rental is booked for later, not issued; a restricted one has the
+                              mark with the reason under the pointer and is neither booked nor
+                              issued. */}
                           <span className="state-line">
                             <StateMenu
                               label={t(`rentals.park_${state}`)}
                               tone={state === "free" ? "ok" : "warn"}
-                              items={
-                                restricted
-                                  ? []
-                                  : [
-                                      ...(can("rental.book")
-                                        ? [{ to: companyPath(company, `/rentals/book?vehicle=${vehicle.id}`), text: t("rentals.park_book") }]
-                                        : []),
-                                      ...(state !== "rented" && can("rental.issue")
-                                        ? [{ to: companyPath(company, `/rentals/new?vehicle=${vehicle.id}`), text: t("rentals.park_issue") }]
-                                        : []),
-                                    ]
-                              }
+                              items={[
+                                ...(!restricted && can("rental.book")
+                                  ? [{ to: companyPath(company, `/rentals/book?vehicle=${vehicle.id}`), text: t("rentals.park_book") }]
+                                  : []),
+                                ...(!restricted && state !== "rented" && can("rental.issue")
+                                  ? [{ to: companyPath(company, `/rentals/new?vehicle=${vehicle.id}`), text: t("rentals.park_issue") }]
+                                  : []),
+                                // The restriction is set, changed and lifted here too, in a
+                                // window over the list (customer's decision of 07.12.2026).
+                                ...((
+                                  vehicle.restriction
+                                    ? can("vehicle.restriction.change") || can("vehicle.restriction.lift")
+                                    : can("vehicle.restriction.set")
+                                )
+                                  ? [{ onClick: () => setRestricting(vehicle.id), text: t("vehicles.restriction_title") }]
+                                  : []),
+                              ]}
                             />
                             {restricted ? (
                               <span
@@ -253,6 +262,11 @@ export function Park() {
           {list.length === 0 && (isNarrowed(look) || status) ? <p className="muted">{t("rentals.none_found")}</p> : null}
         </Card>
       ) : null}
+      {fleet
+        .filter((vehicle) => vehicle.id === restricting)
+        .map((vehicle) => (
+          <RestrictionModal key={vehicle.id} vehicle={vehicle} onClose={() => setRestricting(null)} />
+        ))}
     </div>
   );
 }

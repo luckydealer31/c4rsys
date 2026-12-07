@@ -138,7 +138,9 @@ def _summary(card: VehicleCard, batch: listing.Batch | None = None) -> dict[str,
         replacements = None
         restricted = None
         enabled = None
+        untouched = card.id in services.untouched([card.id])
     else:
+        untouched = card.id in batch.untouched
         reading = batch.readings.get(card.id)
         replacements = batch.replacements.get(card.id, [])
         restricted = batch.restrictions.get(card.id, [])
@@ -157,6 +159,9 @@ def _summary(card: VehicleCard, batch: listing.Batch | None = None) -> dict[str,
         "contexts": sorted(services.allowed_contexts(card)),
         "state": card.state,
         "version": card.version,
+        # Nothing was ever done with the vehicle: its card may be taken away as created by
+        # mistake (customer's decision of 07.12.2026).
+        "untouched": untouched,
         "odometer": None
         if reading is None
         else {

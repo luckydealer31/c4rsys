@@ -9,6 +9,16 @@ class RentalsConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self) -> None:
+        # What was done with a vehicle: a card with nothing of it may be taken away as created
+        # by mistake (customer's decision of 07.12.2026).
+        from c4rsys.fleet import services as vehicle_cards
+        from c4rsys.rentals.models import Rental
+
+        vehicle_cards.register_card_records(
+            lambda ids: Rental.objects.filter(vehicle_card_id__in=ids).values_list(
+                "vehicle_card_id", flat=True
+            )
+        )
         # § 17.3.1 (block 16): the location and the vehicle of each charge of a rental.
         from c4rsys.finance import attribution
         from c4rsys.rentals import finance_links

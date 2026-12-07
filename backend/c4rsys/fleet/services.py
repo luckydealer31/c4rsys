@@ -1,7 +1,7 @@
 """Vehicle cards, odometer history and readiness for rental (ТЗ § 8.1, § 8.2.12, § 8.5.1,
 § 8.7.7)."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -116,6 +116,27 @@ def register_pending(provider: PendingOperations) -> None:
 
 def pending_operations(company_id: UUID, card_id: UUID, now: datetime) -> list[dict[str, Any]]:
     return [item for p in _pending for item in p(company_id, card_id, now)]
+
+
+# card ids -> those of them that have a record of the module — a rental, an inspection, a service
+# operation, a move, a money record, ...: a card with none of them may be taken away as created
+# by mistake (customer's decision of 07.12.2026). Registered by the modules that own the records.
+CardRecords = Callable[[list[UUID]], Iterable[UUID]]
+_card_records: list[CardRecords] = []
+
+
+def register_card_records(check: CardRecords) -> None:
+    _card_records.append(check)
+
+
+def untouched(card_ids: list[UUID]) -> set[UUID]:
+    """The cards nothing was ever done with: no operation of any kind."""
+    left = set(card_ids)
+    for check in _card_records:
+        if not left:
+            break
+        left -= set(check(list(left)))
+    return left
 
 
 def cards_of(company_id: UUID, *, include_merged: bool = False) -> QuerySet[VehicleCard]:

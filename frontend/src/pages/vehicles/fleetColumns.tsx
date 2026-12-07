@@ -20,7 +20,9 @@ export const rentalLimited = (vehicle: Vehicle) =>
 
 /** The occupancy of a vehicle as a button: pressed, it opens what may be done with the vehicle.
  * With nothing to do it is a plain mark. */
-export function StateMenu({ label, tone, items }: { label: string; tone: "ok" | "warn"; items: { to: string; text: string }[] }) {
+export type StateItem = { text: string } & ({ to: string } | { onClick: () => void });
+
+export function StateMenu({ label, tone, items }: { label: string; tone: "ok" | "warn"; items: StateItem[] }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
@@ -43,11 +45,27 @@ export function StateMenu({ label, tone, items }: { label: string; tone: "ok" | 
       </button>
       {open ? (
         <span className="popup state-pop" role="menu">
-          {items.map((item) => (
-            <Link key={item.to} role="menuitem" className="menu-row" to={item.to}>
-              {item.text}
-            </Link>
-          ))}
+          {items.map((item) =>
+            "to" in item ? (
+              <Link key={item.text} role="menuitem" className="menu-row" to={item.to}>
+                {item.text}
+              </Link>
+            ) : (
+              // What is done in a window over the list, without leaving it.
+              <button
+                key={item.text}
+                type="button"
+                role="menuitem"
+                className="menu-row"
+                onClick={() => {
+                  close();
+                  item.onClick();
+                }}
+              >
+                {item.text}
+              </button>
+            ),
+          )}
         </span>
       ) : null}
     </span>

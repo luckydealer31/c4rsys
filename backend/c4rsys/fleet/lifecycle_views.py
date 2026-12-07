@@ -223,6 +223,23 @@ def archive(request: HttpRequest, cmp: str, card_id: UUID) -> JsonResponse:
 
 
 @require_POST
+def mark_mistaken(request: HttpRequest, cmp: str, card_id: UUID) -> JsonResponse:
+    """A card created by mistake — with no operation of any kind — goes to the archive."""
+    context, actor, card = _card(request, cmp, card_id)
+    _require(actor, "vehicle.mistake", card)
+    body = parse_json(request)
+    expected_version = get_int(body, "expected_version")
+    reason = get_str(body, "reason", max_length=REASON_MAX)
+
+    def handler(ctx: CommandContext) -> CommandResult:
+        lifecycle.mark_mistaken(ctx, context.company.id, card_id, reason, expected_version)
+        return CommandResult(200, _refreshed(context.company.id, card_id))
+
+    payload = {"card_id": str(card_id), "reason": reason, "expected_version": expected_version}
+    return services_run(request, "vehicle.mistake", actor, payload, handler)
+
+
+@require_POST
 def restore(request: HttpRequest, cmp: str, card_id: UUID) -> JsonResponse:
     """The right counts in the location the card comes back to (anywhere for a client card)."""
     context, actor, card = _card(request, cmp, card_id)

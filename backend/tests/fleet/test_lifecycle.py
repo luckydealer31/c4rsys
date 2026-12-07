@@ -225,6 +225,8 @@ def test_rights_of_archive_and_relation(owner: Client, s: Scenario) -> None:
     managed = _managed(owner, s)
     assert _do(editor, s, managed, "end-management", reason="x").status_code == 403
     assert _do(editor, s, managed, "archive", reason="x").status_code == 403
+    # Taking a card away as created by mistake is a right of its own.
+    assert _do(editor, s, managed, "mistake", reason="x").status_code == 403
 
 
 def _to_warehouse(owner: Client, cmp: str) -> tuple[str, dict[str, Any], str]:
@@ -418,3 +420,77 @@ def test_managed_vehicle_kept_as_a_client_one_is_not_doubled(owner: Client, s: S
     # Another vehicle is made as before; own vehicles are not touched by the rule.
     other = post(owner, url, {**body, "name": "Other", "frame_number": "ZZZ1"}, key())
     assert other.status_code == 201
+
+
+def test_a_card_created_by_mistake_goes_to_the_archive(owner: Client, s: Scenario) -> None:
+    """Customer's decision of 07.12.2026: a card nothing was ever done with — no operation of any
+    kind — is taken away in one action, whatever its relation; the card and its history stay."""
+    made = post(
+        owner,
+        f"/api/c/{s.cmp}/vehicles",
+        {"name": "Wrong Jazz", "location_id": s.location, "odometer_unit": "km"},
+        key(),
+    ).json()["vehicle"]
+    assert made["untouched"] is True
+    listed = {v["id"]: v for v in owner.get(f"/api/c/{s.cmp}/vehicles").json()["vehicles"]}
+    assert listed[made["id"]]["untouched"] is True
+    assert _do(owner, s, made, "mistake").json()["error"]["field"] == "reason"
+    done = _do(owner, s, made, "mistake", reason="Entered twice")
+    assert done.status_code == 200, done.content
+    body = done.json()["vehicle"]
+    assert body["state"] == "archived" and body["archive"]["reason"] == "Entered twice"
+    assert body["periods"][-1]["end_basis"] == "mistake"
+    # The company is not the owner of the vehicle any more.
+    card = VehicleCard.objects.get(pk=made["id"])
+    assert not VehicleOwnership.objects.filter(
+        vehicle_id=card.vehicle_id, ended_at__isnull=True
+    ).exists()
+    event = AuditEvent.objects.get(action="vehicle.marked_mistaken")
+    assert event.reason == "Entered twice" and str(event.object_id) == made["id"]
+    assert _do(owner, s, body, "mistake", reason="again").json()["error"]["code"] == (
+        "VEHICLE_ARCHIVED"
+    )
+    # A managed one too, without ending the management first.
+    managed = _managed(owner, s, "Wrong Civic")
+    gone = _do(owner, s, managed, "mistake", reason="Not ours")
+    assert gone.status_code == 200, gone.content
+    assert gone.json()["vehicle"]["state"] == "archived"
+
+
+def test_a_vehicle_with_an_operation_is_not_a_mistake(owner: Client, s: Scenario) -> None:
+    now = timezone.now()
+    made = post(
+        owner,
+        f"/api/c/{s.cmp}/vehicles",
+        {"name": "Used Jazz", "location_id": s.location, "odometer_unit": "km"},
+        key(),
+    ).json()["vehicle"]
+    booked = post(
+        owner,
+        f"/api/c/{s.cmp}/bookings",
+        {
+            "vehicle_card_id": made["id"],
+            "planned_start": (now + timedelta(days=1)).isoformat(),
+            "planned_end": (now + timedelta(days=2)).isoformat(),
+        },
+        key(),
+    )
+    assert booked.status_code == 201, booked.content
+    card = _card(owner, s, made["id"])
+    assert card["untouched"] is False
+    assert _do(owner, s, card, "mistake", reason="x").json()["error"]["code"] == (
+        "VEHICLE_HAS_OPERATIONS"
+    )
+    # A cancelled booking is an operation that was: the card is not taken away as a mistake.
+    rental = booked.json()["rental"]
+    post(
+        owner,
+        f"/api/c/{s.cmp}/bookings/{rental['id']}/cancel",
+        {"expected_version": rental["version"], "reason": "owner"},
+        key(),
+    )
+    card = _card(owner, s, made["id"])
+    assert _do(owner, s, card, "mistake", reason="x").json()["error"]["code"] == (
+        "VEHICLE_HAS_RECORDS"
+    )
+    assert _card(owner, s, made["id"])["state"] == "active"
