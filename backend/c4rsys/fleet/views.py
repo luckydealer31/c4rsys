@@ -64,6 +64,16 @@ def _payload(
 ) -> dict[str, Any]:
     body = _summary(card, batch)
     body["identifier_conflict_kinds"] = identity.open_kinds(card, batch)
+    # In the list too: the archive of the garage shows since when a card is there and why
+    # (customer's decision of 07.12.2026).
+    body["archive"] = (
+        {
+            "at": card.archived_at.isoformat() if card.archived_at else None,
+            "reason": card.archive_reason,
+        }
+        if card.state == VehicleCard.State.ARCHIVED
+        else None
+    )
     if not detail:
         return body
     # § 8.6.1: the conflicts of the card — the fact of a match and the number only.
@@ -95,14 +105,6 @@ def _payload(
     body["periods"] = lifecycle.periods_payload(card)
     body["owners_history"] = lifecycle.owners_history(card)
     body["plates_history"] = lifecycle.plates_history(card)
-    body["archive"] = (
-        {
-            "at": card.archived_at.isoformat() if card.archived_at else None,
-            "reason": card.archive_reason,
-        }
-        if card.state == VehicleCard.State.ARCHIVED
-        else None
-    )
     body["disposal"] = _disposal(card)
     body["odometer_replacements"] = odometer.replacements_payload(card.id)
     body["odometer_unit_history"] = odometer.unit_history(card.id)

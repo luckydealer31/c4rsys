@@ -102,6 +102,9 @@ PERMISSIONS: dict[str, str] = {
     # A card created by mistake, with no operation of any kind, goes to the archive (customer's
     # decision of 07.12.2026; companies/0043).
     "vehicle.mistake": "vehicle",
+    # The archive of the garage is a tab open to those with this right (customer's decision of
+    # 07.12.2026; companies/0044).
+    "vehicle.archive.view": "vehicle",
     "vehicle.relation": "vehicle",
     "vehicle.disclosure": "vehicle",
     "vehicle.ownership_reversal": "vehicle",

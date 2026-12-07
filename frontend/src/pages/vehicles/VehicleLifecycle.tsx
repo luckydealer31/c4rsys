@@ -17,7 +17,7 @@ import { NO_OWNER, OwnerCardPicker, ownerBody, type OwnerValue } from "./OwnerCa
 /** Block 12, part Б: the lifecycle of the vehicle card (ТЗ § 8.1.6, § 8.2.3–8.2.13, § 8.3, § 8.4.2,
  * § 8.7.5–8.7.6, § 8.8). */
 
-function useWhen() {
+export function useWhen() {
   const { i18n } = useTranslation();
   const company = useCompany();
   return (value: string | null | undefined) => formatMoment(value ?? null, company.timezone ?? "UTC", i18n.language);

@@ -776,6 +776,7 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 /* One list with the location as a column: the columns are narrower. */
 .fleet-table.flat .col-model { width: 17%; }
 .fleet-table.flat .col-state { width: 15%; }
+.fleet-table.flat .col-archive { width: 20%; }
 .fleet-table.flat .col-odometer { width: 9%; }
 /* The heading of a column opens its order and its choice. */
 .head-search.active { color: var(--accent); }

@@ -220,17 +220,14 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await page.getByRole("button", { name: t("common.tabs_order_done"), exact: true }).click();
   await expect(page.locator(".tabs.ordering")).toHaveCount(0);
   // The client vehicles have no kinds; in the column at the right of the list — a new vehicle
-  // and, under it, the archive, a switch (customer's decisions of 07.12.2026).
+  // (customer's decisions of 07.12.2026); the archive is a tab beside them.
   await expect(page.getByTestId("garage-bar")).toHaveCount(0);
   await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
   const garageSide = page.getByTestId("garage-side");
   await expect(garageSide.getByRole("link", { name: t("vehicles.create_button") })).toBeVisible();
-  const archiveSwitch = garageSide.getByRole("switch", { name: t("vehicles.archive_switch") });
-  // The switch follows the address of the page, which changes a moment after the press.
-  await archiveSwitch.click();
+  await page.getByRole("tab", { name: t("vehicles.archive_switch"), exact: true }).click();
   // The archive alone is shown.
-  await expect(page).toHaveURL(/archive=1/);
-  await expect(archiveSwitch).toBeChecked();
+  await expect(page).toHaveURL(/tab=archive/);
   await expect(page.getByRole("link", { name: "Client Forza" })).toBeVisible();
   // A card is restored as what it was archived from, with no choice: a client one asks the
   // reason only.

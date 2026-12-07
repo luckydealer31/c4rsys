@@ -175,6 +175,7 @@ export const tariff: Tariff = {
 
 export const vehicle: Vehicle = {
   "acquisition": null,
+  "archive": null,
   "characteristics": {
     "barcode": "",
     "battery_kwh": null,

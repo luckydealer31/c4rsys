@@ -7,7 +7,7 @@ import { useApi } from "../../api/queries";
 import type { RentalSummary, Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Icon } from "../../components/icons";
-import { Card, CopyId, ErrorMessage, Field, IconButton, Info, Loading, Switch } from "../../components/ui";
+import { Card, CopyId, ErrorMessage, Field, IconButton, Info, Loading } from "../../components/ui";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs, workHome } from "../../layout/CompanyTabs";
@@ -50,6 +50,7 @@ import {
   RestrictionCard,
   RestrictionModal,
   MistakeCard,
+  useWhen,
   ReversalCard,
 } from "./VehicleLifecycle";
 
@@ -93,7 +94,7 @@ const SETTINGS_PARTS: SettingsPart[] = ["general", "tariffs", "documents", "acce
  * switches of the fleet; the schedule has no client vehicles.
  * The actions of the section stand in a column on the right. */
 type Relation = "own" | "managed" | "client";
-type View = "list" | "client";
+type View = "list" | "client" | "archive";
 // Any right of the kind opens the view, as the items of the menu did before.
 const FLEET: ("own" | "managed")[] = ["own", "managed"];
 
@@ -106,6 +107,7 @@ export function VehiclesPage() {
   // The order and the choice of the columns, opened by their headings (customer's decisions of
   // 07.12.2026, instead of the search of the section).
   const [look, setLook] = useState<FleetLook>(NO_LOOK);
+  const when = useWhen();
   // The vehicle whose restriction is opened in a window over the list.
   const [restricting, setRestricting] = useState<string | null>(null);
   const all = useVehicles();
@@ -125,20 +127,22 @@ export function VehiclesPage() {
   const wanted = params.get("view");
   // Trips are a view of the garage, with their rights (decision of 11.11.2026). Inspections
   // have no list of their own: they are found in the vehicle, the rental or the service.
-  const view: View = tab === "client" ? "client" : "list";
+  // The archive is a list of its own beside the fleet and the client vehicles, open to those
+  // with the right to it (customer's decision of 07.12.2026); the earlier address of the
+  // switch (?archive=1) leads to it.
+  const mayArchive = can("vehicle.archive.view");
+  const view: View =
+    mayArchive && (tab === "archive" || params.get("archive") === "1") ? "archive" : tab === "client" ? "client" : "list";
   const rel = params.get("rel") ?? (tab === "managed" || tab === "own" ? tab : "");
   const shown = new Set<Relation>(view === "client" ? ["client"] : rel === "own" || rel === "managed" ? [rel] : FLEET);
-  // The cards in the archive are not shown until asked for, and then only they are (customer's
-  // decision of 24.11.2026).
-  const archive = params.get("archive") === "1";
-  const go = (changes: { view?: View; rel?: string; archive?: boolean }) => {
-    const next = { view, rel, archive, ...changes };
+  const archive = view === "archive";
+  const go = (changes: { view?: View; rel?: string }) => {
+    const next = { view, rel, ...changes };
     setParams(
       Object.fromEntries(
         Object.entries({
-          tab: next.view === "client" ? "client" : "",
-          rel: next.view === "client" ? "" : next.rel,
-          archive: next.archive ? "1" : "",
+          tab: next.view === "list" ? "" : next.view,
+          rel: next.view === "list" ? next.rel : "",
         }).filter(([, value]) => value),
       ),
     );
@@ -152,20 +156,30 @@ export function VehiclesPage() {
   // locations, the location is a column. Client vehicles have no location (§ 8.1.2).
   // Vehicles on a warehouse are stock items, shown in «Warehouse» (§ 8.1.5).
   const places = locations.data?.locations ?? [];
-  const placeOf = (v: Vehicle) => places.find((l) => l.id === v.location_id)?.name ?? t("vehicles.no_location");
+  // A vehicle put on a warehouse stays in the list of the garage, marked, at the location of
+  // its warehouse (customer's words of 07.12.2026); the park of the rental does not show it.
+  const placeOf = (v: Vehicle) =>
+    places.find((l) => l.id === (v.storage?.location_id ?? v.location_id))?.name ?? t("vehicles.no_location");
   const scoped = (vehicles.data?.vehicles ?? []).filter(
-    (v) => (only ? true : shown.has(v.relation as Relation)) && v.storage === null && (v.state === "archived") === archive,
+    // The archive holds every archived card, whatever it was and wherever it was left.
+    (v) =>
+      archive
+        ? v.state === "archived"
+        : (only ? v.storage === null : shown.has(v.relation as Relation) && (view === "list" || v.storage === null)) &&
+          v.state !== "archived",
   );
   const list = fleetRows(scoped, look, tagsOf, placeOf, places.map((l) => l.name));
   // What the ticks of a column offer: what the list has.
   const distinct = (values: string[]) => [...new Set(values)].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
   const models = distinct(scoped.map(modelOf));
-  const placeNames = view === "client" ? null : distinct(scoped.map(placeOf));
+  const placeNames = view === "list" ? distinct(scoped.map(placeOf)) : null;
   const busy = new Set((rentals.data?.rentals ?? []).filter((r) => r.state === "active").map((r) => r.vehicle_card_id));
   // A new vehicle starts with the relation of the list it is created from.
   const newRelation = view === "client" ? "client" : shown.size === 1 && shown.has("managed") ? "managed" : "own";
   const actions: [boolean, string, string][] =
-    view === "client"
+    view === "archive"
+      ? []
+      : view === "client"
       ? [
           [can("vehicle.create"), `/vehicles/new?relation=client`, t("vehicles.create_button")],
         ]
@@ -194,13 +208,14 @@ export function VehiclesPage() {
         tabs={[
           { key: "list" as View, text: t("vehicles.scope_fleet") },
           { key: "client" as View, text: t("vehicles.tab_client") },
+          ...(mayArchive ? [{ key: "archive" as View, text: t("vehicles.archive_switch") }] : []),
         ]}
-        onSelect={(key) => go(key === "client" ? { view: "client", rel: "" } : { view: "list" })}
+        onSelect={(key) => go({ view: key })}
         // In the line of these tabs (customer's decisions of 07.12.2026): after them — the kinds
         // of the fleet, glued into one control (the client vehicles have none); at the right
         // end — the archive of the list shown and, at its right, a new vehicle.
         after={
-          view === "client" ? null : (
+          view !== "list" ? null : (
             <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")} data-testid="garage-bar">
               {FLEET.map((key) => (
                 <button key={key} type="button" aria-pressed={shown.has(key)} onClick={() => toggle(key)}>
@@ -212,9 +227,6 @@ export function VehiclesPage() {
         }
         end={
           <div className="garage-end" role="group" aria-label={t("vehicles.actions_title")} data-testid="garage-side">
-            <Switch name={t("vehicles.archive_switch")} checked={archive} onChange={(on) => go({ archive: on })}>
-              {t("vehicles.archive_switch")}
-            </Switch>
             {allowed.map(([, path, label]) => (
               <Link key={path} className="button secondary" to={companyPath(company, path)}>
                 <Icon name="plus" size={16} /> {label}
@@ -235,7 +247,7 @@ export function VehiclesPage() {
       {vehicles.isLoading ? <Loading /> : null}
       {vehicles.data && scoped.length === 0 ? (
         <Card>
-          <p className="muted">{t("vehicles.none")}</p>
+          <p className="muted">{t(archive ? "vehicles.archive_none" : "vehicles.none")}</p>
         </Card>
       ) : null}
       {vehicles.data && scoped.length ? (
@@ -248,7 +260,7 @@ export function VehiclesPage() {
                 <col className="col-plate" />
                 <col className="col-odometer" />
                 {view === "client" ? null : <col className="col-location" />}
-                {view === "client" ? null : <col className="col-state" />}
+                {view === "client" ? null : <col className={archive ? "col-archive" : "col-state"} />}
               </colgroup>
               <FleetHeads
                 look={look}
@@ -256,18 +268,18 @@ export function VehiclesPage() {
                 models={models}
                 locations={placeNames}
                 odometer={t("vehicles.odometer")}
-                rest={view === "client" ? [] : [t("vehicles.occupancy")]}
+                rest={archive ? [t("vehicles.relation"), t("vehicles.archive_column")] : view === "client" ? [] : [t("vehicles.occupancy")]}
               />
               <tbody>
                 {list.map((vehicle) => (
-                  <tr key={vehicle.id}>
+                  <tr key={vehicle.id} className={!archive && vehicle.storage ? "limited" : undefined}>
                     <td>
                       <div className="vehicle-cell">
                         <VehicleTypeIcon type={vehicle.characteristics.vehicle_type} body={vehicle.characteristics.body_type} />
                         <div>
                           <Link to={companyPath(company, `/vehicles/${vehicle.id}`)}>{vehicle.name}</Link>{" "}
                           {/* One list for own and managed: the managed ones are marked. */}
-                          {view !== "client" && vehicle.relation === "managed" ? (
+                          {view === "list" && vehicle.relation === "managed" ? (
                             <span className="badge">{t("vehicles.relation_managed")}</span>
                           ) : null}{" "}
                           <RowTags tags={tagsOf(vehicle.id)} />
@@ -284,17 +296,29 @@ export function VehiclesPage() {
                     <td data-label={t("vehicles.odometer")}>
                       {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : "—"}
                     </td>
-                    {view === "client" ? null : (
+                    {/* The archive: what the card was, since when it is there and why. */}
+                    {archive ? <td data-label={t("vehicles.relation")}>{t(`vehicles.relation_${vehicle.relation}`)}</td> : null}
+                    {archive ? (
+                      <td data-label={t("vehicles.archive_column")}>
+                        {vehicle.archive?.at ? when(vehicle.archive.at) : "—"}
+                        <div className="muted small">{vehicle.archive?.reason}</div>
+                      </td>
+                    ) : null}
+                    {view !== "list" ? null : (
                       <td data-label={t("vehicles.location")}>
                         <span>{placeOf(vehicle)}</span>
                       </td>
                     )}
-                    {view === "client" ? null : (
+                    {view !== "list" ? null : (
                       <td data-label={t("vehicles.occupancy")}>
                         {/* The occupancy is pressed in the garage too: what suits the garage
                             opens under it — a service and the restriction — without opening
                             the card. A booking and a rental are begun from the park of the
                             rental (customer's decisions of 07.12.2026). */}
+                        {/* On a warehouse nothing is begun with the vehicle (§ 8.1.5): a mark
+                            instead of the occupancy, and no menu. */}
+                        {vehicle.storage ? <span className="badge">{t("vehicles.stored_badge")}</span> : null}
+                        {vehicle.storage ? null : (
                         <StateMenu
                           label={t(busy.has(vehicle.id) ? "vehicles.in_rental" : "vehicles.free")}
                           tone={busy.has(vehicle.id) ? "warn" : "ok"}
@@ -315,6 +339,7 @@ export function VehiclesPage() {
                                 ]
                           }
                         />
+                        )}
                       </td>
                     )}
                   </tr>
