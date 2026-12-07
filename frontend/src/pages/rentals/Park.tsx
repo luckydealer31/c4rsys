@@ -107,7 +107,7 @@ export function Park() {
     <>
       {/* One bar in both parks — of the rental and of the garage (customer's decision of
           06.12.2026): the kinds of vehicles at the left, glued into one control; at the right end —
-          the occupancy and the search. */}
+          the search and the occupancy. */}
       <div className="list-bar" data-testid="park-bar">
         <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")}>
           {FLEET.map((key) => (
@@ -117,6 +117,17 @@ export function Park() {
           ))}
         </div>
         <div className="bar-end">
+          {/* The search looks and stands as in the garage; the occupancy keeps the right end
+              (customer's decision of 07.12.2026). */}
+          <div className="section-search compact">
+            <input
+              type="search"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={t("search.section_placeholder")}
+              aria-label={t("search.section_placeholder")}
+            />
+          </div>
           <div className="segmented" role="group" aria-label={t("vehicles.occupancy")}>
             <button type="button" aria-pressed={status === ""} onClick={() => setStatus("")}>
               {t("rentals.park_all")}
@@ -126,16 +137,6 @@ export function Park() {
                 {t(`rentals.park_${key}`)}
               </button>
             ))}
-          </div>
-          {/* The search looks as in the garage. */}
-          <div className="section-search compact">
-            <input
-              type="search"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={t("search.section_placeholder")}
-              aria-label={t("search.section_placeholder")}
-            />
           </div>
         </div>
       </div>

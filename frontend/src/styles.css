@@ -584,6 +584,8 @@ tr.opens { cursor: pointer; }
    the end, the control before it grows to the left. */
 .bar-end { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .bar-end .period-control, .bar-end .section-search.compact { margin-left: 0; }
+/* The last control of the line reaches its right edge. */
+.bar-end > .segmented:last-child { margin-right: 0; }
 @media (max-width: 900px) { .bar-end { flex-wrap: wrap; width: 100%; margin-left: 0; } }
 .period-control { position: relative; margin-left: auto; display: inline-flex; align-items: stretch;
   border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); font-size: 0.9rem; }

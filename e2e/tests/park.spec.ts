@@ -81,7 +81,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(rows).toHaveCount(3);
   // The park of the rental and the park of the garage have one bar (customer's decision of
   // 06.12.2026): the kinds of vehicles — «own», «managed» — at the left, glued into one control;
-  // at the right end the occupancy and the search (the rental), the search and the upright dots
+  // at the right end the search and the occupancy (the rental), the search and the upright dots
   // with the archive (the garage).
   const boxOf = async (locator: ReturnType<typeof page.locator>) => (await locator.boundingBox())!;
   const parkBar = page.getByTestId("park-bar");
@@ -94,9 +94,11 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
     await boxOf(parkBar.getByRole("searchbox")),
   ];
   expect(kindsBox.x - barBox.x).toBeLessThan(4);
-  expect(occupancyBox.x).toBeGreaterThan(kindsBox.x + kindsBox.width + 100);
-  expect(searchBox.x).toBeGreaterThan(occupancyBox.x + occupancyBox.width);
-  expect(barBox.x + barBox.width - (searchBox.x + searchBox.width)).toBeLessThan(4);
+  // The search stands before the occupancy, which keeps the right end (customer's decision of
+  // 07.12.2026).
+  expect(searchBox.x).toBeGreaterThan(kindsBox.x + kindsBox.width + 100);
+  expect(occupancyBox.x).toBeGreaterThan(searchBox.x + searchBox.width);
+  expect(barBox.x + barBox.width - (occupancyBox.x + occupancyBox.width)).toBeLessThan(4);
   await page.goto(`${s.base}/vehicles`);
   const garageBar = page.getByTestId("garage-bar");
   const fleetPair = garageBar.getByRole("group", { name: t("rentals.park_shown") });
