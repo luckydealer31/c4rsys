@@ -16,7 +16,7 @@ import { VehicleInspectionsSplit, VehicleRentalsSplit } from "./VehiclePeek";
 import { VehicleTariffTerms } from "./VehicleTariffTerms";
 import { useFirstTab } from "../../layout/tabOrder";
 import { useLocations } from "../settings/LocationsPage";
-import { FleetCells, FleetHead, fleetMatches, isFiltering, NO_FILTER, rentalLimited, StateMenu, type FleetFilter } from "./fleetColumns";
+import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, rentalLimited, StateMenu, type FleetLook } from "./fleetColumns";
 import { VehicleFinance } from "./VehicleFinance";
 import { VehicleJournal } from "./VehicleJournal";
 import { VehicleService } from "../service/VehicleService";
@@ -101,9 +101,9 @@ export function VehiclesPage() {
   const can = useCan();
   const [params, setParams] = useSearchParams();
   const scope = useScope();
-  // Each column is searched by its own line, opened by its heading (customer's decisions of
+  // The order and the choice of the columns, opened by their headings (customer's decisions of
   // 07.12.2026, instead of the search of the section).
-  const [filter, setFilter] = useState<FleetFilter>(NO_FILTER);
+  const [look, setLook] = useState<FleetLook>(NO_LOOK);
   const all = useVehicles();
   // § 21.3.1: the list a block of the company overview is counted from.
   const only = ["unavailable", "identifier_conflict"].includes(params.get("only") ?? "") ? (params.get("only") ?? "") : "";
@@ -144,42 +144,19 @@ export function VehiclesPage() {
     if (shown.has(key) && shown.size === 1) return;
     go({ rel: shown.has(key) ? (key === "own" ? "managed" : "own") : "" });
   };
-  // Own and managed vehicles are grouped by their location, in the order of the locations;
-  // those without a location come last. Client vehicles have no location (§ 8.1.2).
+  // One list (customer's decision of 07.12.2026): the vehicles are not divided by their
+  // locations, the location is a column. Client vehicles have no location (§ 8.1.2).
   // Vehicles on a warehouse are stock items, shown in «Warehouse» (§ 8.1.5).
-  const list = (vehicles.data?.vehicles ?? []).filter(
-    (v) =>
-      (only ? true : shown.has(v.relation as Relation)) &&
-      v.storage === null &&
-      (v.state === "archived") === archive &&
-      fleetMatches(v, filter, tagsOf(v.id)),
+  const places = locations.data?.locations ?? [];
+  const placeOf = (v: Vehicle) => places.find((l) => l.id === v.location_id)?.name ?? t("vehicles.no_location");
+  const scoped = (vehicles.data?.vehicles ?? []).filter(
+    (v) => (only ? true : shown.has(v.relation as Relation)) && v.storage === null && (v.state === "archived") === archive,
   );
-  const groups = (view === "client"
-    ? [{ id: "client", name: "", vehicles: list }]
-    : [
-    ...(locations.data?.locations ?? []).map((l) => ({
-      id: l.id,
-      name: l.name,
-      vehicles: list.filter((v) => v.location_id === l.id),
-    })),
-    {
-      id: "none",
-      name: t("vehicles.no_location"),
-      vehicles: list.filter(
-        (v) => !v.location_id || !locations.data?.locations.some((l) => l.id === v.location_id),
-      ),
-    },
-  ]).filter((group) => group.vehicles.length > 0);
-  // The widths of the columns: the same in the headings and in the table of every location.
-  const columns = (
-    <colgroup>
-      <col />
-      <col className="col-model" />
-      <col className="col-plate" />
-      <col className="col-odometer" />
-      {view === "client" ? null : <col className="col-state" />}
-    </colgroup>
-  );
+  const list = fleetRows(scoped, look, tagsOf, placeOf, places.map((l) => l.name));
+  // What the ticks of a column offer: what the list has.
+  const distinct = (values: string[]) => [...new Set(values)].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
+  const models = distinct(scoped.map(modelOf));
+  const placeNames = view === "client" ? null : distinct(scoped.map(placeOf));
   const busy = new Set((rentals.data?.rentals ?? []).filter((r) => r.state === "active").map((r) => r.vehicle_card_id));
   // A new vehicle starts with the relation of the list it is created from.
   const newRelation = view === "client" ? "client" : shown.size === 1 && shown.has("managed") ? "managed" : "own";
@@ -215,132 +192,132 @@ export function VehiclesPage() {
           { key: "client" as View, text: t("vehicles.tab_client") },
         ]}
         onSelect={(key) => go(key === "client" ? { view: "client", rel: "" } : { view: "list" })}
-      />
-      {/* The list does not take the whole width (customer's decision of 07.12.2026): at its
-          right, from the level of its bar, stand a new vehicle and, under it, the archive of the
-          list shown. */}
-      <div className="split">
-        <div>
-          {/* The kinds of the fleet, glued into one control; the client vehicles have none. */}
-          {view === "client" ? null : (
-            <div className="list-bar" data-testid="garage-bar">
-              <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")}>
-                {FLEET.map((key) => (
-                  <button key={key} type="button" aria-pressed={shown.has(key)} onClick={() => toggle(key)}>
-                    {t(`vehicles.tab_${key}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {only ? (
-            <p className="small muted">
-              {t(`vehicles.only_${only}`)} ·{" "}
-              <Link to={companyPath(company, "/vehicles")}>{t("vehicles.only_reset")}</Link>
-            </p>
-          ) : null}
-          {(
-            <>
-              {/* Inspections started on this device and not sent yet (§ 10.4.2–10.4.4): shown
-                  only while there are any, so that none is lost. */}
-              <DraftsPanel
-                scope={scope}
-                base={companyPath(company)}
-                zone={company.timezone ?? "UTC"}
-                canCreate={can("inspection.create")}
-              />
-              {vehicles.isLoading ? <Loading /> : null}
-              {vehicles.data && (list.length || isFiltering(filter)) ? (
-                <FleetHead
-                  filter={filter}
-                  onChange={setFilter}
-                  columns={columns}
-                  rest={[t("vehicles.odometer"), ...(view === "client" ? [] : [t("vehicles.occupancy")])]}
-                />
-              ) : null}
-              {vehicles.data && groups.length === 0 ? (
-                <Card>
-                  <p className="muted">{t(isFiltering(filter) ? "rentals.none_found" : "vehicles.none")}</p>
-                </Card>
-              ) : null}
-              {groups.map((group) => (
-                <Card key={group.id} title={group.name}>
-                  <div className="table-scroll">
-                    {/* The columns are of one width in every location, so they stand in one
-                        vertical. */}
-                    <table className="fleet-table">
-                      {columns}
-                      <tbody>
-                        {group.vehicles.map((vehicle) => (
-                          <tr key={vehicle.id}>
-                            <td>
-                              <div className="vehicle-cell">
-                                <VehicleTypeIcon
-                                  type={vehicle.characteristics.vehicle_type}
-                                  body={vehicle.characteristics.body_type}
-                                />
-                                <div>
-                                  <Link to={companyPath(company, `/vehicles/${vehicle.id}`)}>{vehicle.name}</Link>{" "}
-                                  {/* One list for own and managed: the managed ones are marked. */}
-                                  {view !== "client" && vehicle.relation === "managed" ? (
-                                    <span className="badge">{t("vehicles.relation_managed")}</span>
-                                  ) : null}{" "}
-                                  <RowTags tags={tagsOf(vehicle.id)} />
-                                  <div className="muted small">{vehicle.vehicle_id}</div>
-                                </div>
-                              </div>
-                            </td>
-                            <FleetCells vehicle={vehicle} />
-                            <td data-label={t("vehicles.odometer")}>
-                              {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : "—"}
-                            </td>
-                            {view === "client" ? null : (
-                              <td data-label={t("vehicles.occupancy")}>
-                                {/* The occupancy is pressed in the garage too (customer's decision
-                                    of 07.12.2026): a service is begun from it without opening the
-                                    card, and a booking or a rental — as in the park of the rental. */}
-                                <StateMenu
-                                  label={t(busy.has(vehicle.id) ? "vehicles.in_rental" : "vehicles.free")}
-                                  tone={busy.has(vehicle.id) ? "warn" : "ok"}
-                                  items={
-                                    vehicle.state !== "active"
-                                      ? []
-                                      : [
-                                          ...(!rentalLimited(vehicle) && can("rental.book")
-                                            ? [{ to: companyPath(company, `/rentals/book?vehicle=${vehicle.id}`), text: t("rentals.park_book") }]
-                                            : []),
-                                          ...(!rentalLimited(vehicle) && !busy.has(vehicle.id) && can("rental.issue")
-                                            ? [{ to: companyPath(company, `/rentals/new?vehicle=${vehicle.id}`), text: t("rentals.park_issue") }]
-                                            : []),
-                                          ...(can("service.create")
-                                            ? [{ to: companyPath(company, `/service/operations/new?vehicle=${vehicle.id}`), text: t("nav.service") }]
-                                            : []),
-                                        ]
-                                  }
-                                />
-                              </td>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </Card>
+        // In the line of these tabs (customer's decisions of 07.12.2026): after them — the kinds
+        // of the fleet, glued into one control (the client vehicles have none); at the right
+        // end — the archive of the list shown and, at its right, a new vehicle.
+        after={
+          view === "client" ? null : (
+            <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")} data-testid="garage-bar">
+              {FLEET.map((key) => (
+                <button key={key} type="button" aria-pressed={shown.has(key)} onClick={() => toggle(key)}>
+                  {t(`vehicles.tab_${key}`)}
+                </button>
               ))}
-            </>
-          )}
-        </div>
-        <aside className="side-actions" aria-label={t("vehicles.actions_title")} data-testid="garage-side">
-          {allowed.map(([, path, label]) => (
-            <Link key={path} className="button secondary" to={companyPath(company, path)}>
-              <Icon name="plus" size={16} /> {label}
-            </Link>
-          ))}
-          <Switch name={t("vehicles.archive_switch")} checked={archive} onChange={(on) => go({ archive: on })}>
-            {t("vehicles.archive_switch")}
-          </Switch>
-        </aside>
-      </div>
+            </div>
+          )
+        }
+        end={
+          <div className="garage-end" role="group" aria-label={t("vehicles.actions_title")} data-testid="garage-side">
+            <Switch name={t("vehicles.archive_switch")} checked={archive} onChange={(on) => go({ archive: on })}>
+              {t("vehicles.archive_switch")}
+            </Switch>
+            {allowed.map(([, path, label]) => (
+              <Link key={path} className="button secondary" to={companyPath(company, path)}>
+                <Icon name="plus" size={16} /> {label}
+              </Link>
+            ))}
+          </div>
+        }
+      />
+      {only ? (
+        <p className="small muted">
+          {t(`vehicles.only_${only}`)} ·{" "}
+          <Link to={companyPath(company, "/vehicles")}>{t("vehicles.only_reset")}</Link>
+        </p>
+      ) : null}
+      {/* Inspections started on this device and not sent yet (§ 10.4.2–10.4.4): shown only
+          while there are any, so that none is lost. */}
+      <DraftsPanel scope={scope} base={companyPath(company)} zone={company.timezone ?? "UTC"} canCreate={can("inspection.create")} />
+      {vehicles.isLoading ? <Loading /> : null}
+      {vehicles.data && scoped.length === 0 ? (
+        <Card>
+          <p className="muted">{t("vehicles.none")}</p>
+        </Card>
+      ) : null}
+      {vehicles.data && scoped.length ? (
+        <Card>
+          <div className="table-scroll">
+            <table className="fleet-table flat">
+              <colgroup>
+                <col />
+                <col className="col-model" />
+                {view === "client" ? null : <col className="col-location" />}
+                <col className="col-plate" />
+                <col className="col-odometer" />
+                {view === "client" ? null : <col className="col-state" />}
+              </colgroup>
+              <FleetHeads
+                look={look}
+                onChange={setLook}
+                models={models}
+                locations={placeNames}
+                rest={[t("vehicles.odometer"), ...(view === "client" ? [] : [t("vehicles.occupancy")])]}
+              />
+              <tbody>
+                {list.map((vehicle) => (
+                  <tr key={vehicle.id}>
+                    <td>
+                      <div className="vehicle-cell">
+                        <VehicleTypeIcon type={vehicle.characteristics.vehicle_type} body={vehicle.characteristics.body_type} />
+                        <div>
+                          <Link to={companyPath(company, `/vehicles/${vehicle.id}`)}>{vehicle.name}</Link>{" "}
+                          {/* One list for own and managed: the managed ones are marked. */}
+                          {view !== "client" && vehicle.relation === "managed" ? (
+                            <span className="badge">{t("vehicles.relation_managed")}</span>
+                          ) : null}{" "}
+                          <RowTags tags={tagsOf(vehicle.id)} />
+                          <div className="muted small">{vehicle.vehicle_id}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td data-label={t("vehicles.model_column")}>
+                      <span>{modelOf(vehicle) || "—"}</span>
+                    </td>
+                    {view === "client" ? null : (
+                      <td data-label={t("vehicles.location")}>
+                        <span>{placeOf(vehicle)}</span>
+                      </td>
+                    )}
+                    <td data-label={t("vehicles.plate_column")}>
+                      <span>{vehicle.characteristics.plate || "—"}</span>
+                    </td>
+                    <td data-label={t("vehicles.odometer")}>
+                      {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : "—"}
+                    </td>
+                    {view === "client" ? null : (
+                      <td data-label={t("vehicles.occupancy")}>
+                        {/* The occupancy is pressed in the garage too (customer's decision of
+                            07.12.2026): a service is begun from it without opening the card, and
+                            a booking or a rental — as in the park of the rental. */}
+                        <StateMenu
+                          label={t(busy.has(vehicle.id) ? "vehicles.in_rental" : "vehicles.free")}
+                          tone={busy.has(vehicle.id) ? "warn" : "ok"}
+                          items={
+                            vehicle.state !== "active"
+                              ? []
+                              : [
+                                  ...(!rentalLimited(vehicle) && can("rental.book")
+                                    ? [{ to: companyPath(company, `/rentals/book?vehicle=${vehicle.id}`), text: t("rentals.park_book") }]
+                                    : []),
+                                  ...(!rentalLimited(vehicle) && !busy.has(vehicle.id) && can("rental.issue")
+                                    ? [{ to: companyPath(company, `/rentals/new?vehicle=${vehicle.id}`), text: t("rentals.park_issue") }]
+                                    : []),
+                                  ...(can("service.create")
+                                    ? [{ to: companyPath(company, `/service/operations/new?vehicle=${vehicle.id}`), text: t("nav.service") }]
+                                    : []),
+                                ]
+                          }
+                        />
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {list.length === 0 && isNarrowed(look) ? <p className="muted">{t("rentals.none_found")}</p> : null}
+        </Card>
+      ) : null}
     </div>
   );
 }

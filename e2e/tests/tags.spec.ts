@@ -113,7 +113,7 @@ test("tags of the company and personal tags are put on records and find them tog
   // The garage is searched by its columns (customer's decisions of 07.12.2026): the column of
   // the name — by what its cell shows, the tags too.
   const column = t("vehicles.search_by", { column: t("vehicles.name") });
-  await page.getByRole("button", { name: column, exact: true }).click();
+  await page.locator("thead").getByRole("button", { name: t("vehicles.name"), exact: true }).click();
   const box = page.getByRole("searchbox", { name: column, exact: true });
   await box.fill("VIP");
   const found = page.locator("table tbody tr");

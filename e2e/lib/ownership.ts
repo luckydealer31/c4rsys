@@ -221,8 +221,7 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await expect(page.locator(".tabs.ordering")).toHaveCount(0);
   // The client vehicles have no kinds; in the column at the right of the list — a new vehicle
   // and, under it, the archive, a switch (customer's decisions of 07.12.2026).
-  const garageBar = page.getByTestId("garage-bar");
-  await expect(garageBar.getByRole("group")).toHaveCount(0);
+  await expect(page.getByTestId("garage-bar")).toHaveCount(0);
   await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
   const garageSide = page.getByTestId("garage-side");
   await expect(garageSide.getByRole("link", { name: t("vehicles.create_button") })).toBeVisible();

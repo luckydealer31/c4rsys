@@ -459,6 +459,11 @@ label.check { display: inline-flex; gap: 6px; align-items: center; margin-right:
 .tabs-bar.centered { justify-content: center; }
 .tabs-order { flex: none; margin: 0 0 4px 4px; }
 .tabs-end { flex: none; margin-left: auto; display: flex; align-items: flex-end; }
+/* In the line of the tabs, right after them; on a narrow screen the line wraps. */
+.tabs-after { flex: none; display: flex; align-items: center; align-self: center; margin-left: 12px; }
+.tabs-bar:has(> .tabs-after) { flex-wrap: wrap; row-gap: 6px; }
+.garage-end { display: flex; align-items: center; gap: 14px; padding-bottom: 6px; }
+.garage-end .button { padding: 6px 10px; font-size: 0.9rem; }
 /* The order is being changed: the tabs sway and are dragged; a finger moves a tab, not the page. */
 .tabs.ordering { touch-action: none; user-select: none; -webkit-user-select: none; }
 .tabs.ordering button { cursor: grab; touch-action: none; border-radius: 8px;
@@ -766,6 +771,26 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .fleet-table .col-plate { width: 12%; }
 .fleet-table .col-state { width: 20%; }
 .fleet-table .col-odometer { width: 11%; }
+.fleet-table .col-location { width: 13%; }
+/* One list with the location as a column: the columns are narrower. */
+.fleet-table.flat .col-model { width: 17%; }
+.fleet-table.flat .col-state { width: 15%; }
+.fleet-table.flat .col-odometer { width: 9%; }
+/* The heading of a column opens its order and its choice. */
+.head-search.active { color: var(--accent); }
+.head-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.head-pop { left: 0; top: calc(100% + 4px); width: 250px; font-weight: 400; font-size: 0.9rem; color: var(--text); }
+.head-pop { max-height: 320px; overflow-y: auto; }
+/* The two arrows that order the list by the column, turned upright. */
+.head-sort { display: inline-flex; align-items: center; justify-content: center; padding: 2px 4px; margin-left: 2px; min-height: 0 !important;
+  background: transparent; border: 0; color: var(--muted); cursor: pointer; vertical-align: middle; }
+.head-sort svg { transform: rotate(90deg); }
+.head-sort:hover, .head-sort.active { color: var(--accent); }
+.menu-head .row-menu { display: inline-flex; align-items: center; }
+.menu-check { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 6px; cursor: pointer; }
+.menu-check:hover { background: var(--bg); }
+.search-head .menu-check input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; }
+.search-head .head-pop input[type="search"] { max-width: none; border-radius: 6px; padding: 6px 8px; }
 /* The headings of the columns, once over the locations: as wide as the tables inside the cards
    under them (the padding and the border of a card). */
 .fleet-head { padding: 0 21px; margin-bottom: 6px; }
@@ -808,6 +833,10 @@ th.num, td.num { text-align: right; white-space: nowrap; }
   .fleet-table thead th { display: none; padding: 0; border: 0; }
   .fleet-table thead th.search-head { display: block; padding: 0; }
   .fleet-head { padding: 0 2px; }
+  .fleet-table thead tr { position: relative; }
+  .menu-head .row-menu { position: static; }
+  .head-pop { max-width: 100%; }
+  .menu-check { min-height: 44px; }
   .fleet-table, .fleet-table tbody, .fleet-table tr, .fleet-table td { display: block; width: auto; }
   .fleet-table tr { border-bottom: 1px solid var(--border); padding: 10px 0; }
   .fleet-table tr:last-child { border-bottom: 0; }
@@ -1052,6 +1081,7 @@ a.tag-chip:hover { border-color: var(--tag); }
 .tag-checks legend { padding: 0 4px; font-size: 0.9rem; color: var(--muted); }
 @media (pointer: coarse), (max-width: 760px) {
   .tag-add, .tag-choice, .tag-swatch, .head-search, .badge-button { min-height: 44px !important; }
+  .head-sort { min-height: 44px !important; min-width: 44px; }
   .tag-swatch { width: 44px; }
   .tag-palette { grid-template-columns: repeat(6, 44px); gap: 8px; }
 }

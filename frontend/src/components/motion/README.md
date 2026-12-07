@@ -52,3 +52,9 @@ Gentleface, downloaded unchanged from https://gentleface.com/motion/<file> (page
 https://gentleface.com/icons/calendar and /icons/images). The customer chose them for the
 calendar and for the buttons that fill a form by a photo (decision of 04.12.2026). The parts
 worth playing once are 0.25–2.2 s and 0.3–2.2 s, as the pages of the icons say.
+
+`sliders-move.svg` is the animated «sliders» icon of Gentleface, downloaded unchanged from
+https://gentleface.com/motion/sliders-move.svg (page: https://gentleface.com/icons/sliders). The
+customer chose it for the button of the order of the tabs, instead of the two arrows (decision
+of 07.12.2026); the two arrows, turned upright, now order the columns of the list of the garage.
+The part worth playing once is 0.3–2.4 s, as the page of the icon says.

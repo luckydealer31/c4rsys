@@ -9,6 +9,7 @@ import images from "./images-deal.svg?raw";
 import logout from "./log-out-exit.svg?raw";
 import more from "./more-horizontal-wave.svg?raw";
 import box from "./package-open.svg?raw";
+import sliders from "./sliders-move.svg?raw";
 import settings from "./settings-ratchet.svg?raw";
 import trash from "./trash-drop.svg?raw";
 import unlink from "./unlink-snap.svg?raw";
@@ -21,7 +22,7 @@ import wrench from "./wrench-turn.svg?raw";
  * decision of 11.11.2026). People who ask for reduced motion get the still drawing.
  * `autoplay` — it also plays once by itself when it appears: a drawing that replaces another one
  * under the pointer, or on a screen that has no pointer to come. */
-const DRAWINGS = { wallet, settings, bell, box, wrench, swap, check, more, unlink, trash, logout, alert, calendar, images } as const;
+const DRAWINGS = { wallet, settings, bell, box, wrench, swap, check, more, unlink, trash, logout, alert, calendar, images, sliders } as const;
 // The part of the loop worth showing once, in seconds — as the source of the icon advises.
 const PLAY = {
   wallet: [0.18, 2.5],
@@ -38,6 +39,7 @@ const PLAY = {
   alert: [0.2, 2.1],
   calendar: [0.25, 2.2],
   images: [0.3, 2.2],
+  sliders: [0.3, 2.4],
 } as const;
 
 export type MotionName = keyof typeof DRAWINGS;

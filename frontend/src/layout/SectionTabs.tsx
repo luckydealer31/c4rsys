@@ -43,6 +43,7 @@ export function SectionTabs<T extends string>({
   centered = false,
   style,
   sub = false,
+  after,
   end,
 }: {
   section: string;
@@ -55,6 +56,8 @@ export function SectionTabs<T extends string>({
   /** The tabs under other tabs: they are put in order by the button of those, and have none
    * of their own. */
   sub?: boolean;
+  /** Stands in the line of the tabs, right after them. */
+  after?: ReactNode;
   /** Stands at the right end of the tabs, before the button of their order. */
   end?: ReactNode;
 }) {
@@ -191,11 +194,13 @@ export function SectionTabs<T extends string>({
           setOrderingNow(!ordering);
         }}
       >
-        {/* The animated drawings the customer chose (decision of 17.11.2026): the two arrows,
-            and the check mark while the order is being changed. */}
-        <MotionIcon key={ordering ? "check" : "swap"} name={ordering ? "check" : "swap"} size={18} autoplay={pressed} />
+        {/* The animated drawings the customer chose: the sliders (decision of 07.12.2026, instead
+            of the two arrows, which now order the columns of the lists), and the check mark
+            while the order is being changed. */}
+        <MotionIcon key={ordering ? "check" : "sliders"} name={ordering ? "check" : "sliders"} size={18} autoplay={pressed} />
       </button>
       )}
+      {after ? <div className="tabs-after">{after}</div> : null}
       {end ? <div className="tabs-end">{end}</div> : null}
     </div>
   );

@@ -3030,7 +3030,9 @@
     "ended_owner_client": "The owner “{{name}}” is in the list of clients now.",
     "end_clients_title": "Clients alike",
     "end_clients_hint": "The owner of the vehicle becomes a client. Some clients are alike: choose the same person or company, or create a new client with the data of the investor. The chosen card is not changed.",
-    "end_clients_new": "Create a new client"
+    "end_clients_new": "Create a new client",
+    "filter_reset": "Show all",
+    "sort_by": "Sort: {{column}}"
   },
   "warehouse": {
     "action_create": "Create",
