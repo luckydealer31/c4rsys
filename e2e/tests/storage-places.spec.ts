@@ -402,6 +402,20 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await expect(block("Пхукет").locator("tbody tr")).toHaveCount(1);
   await expect(where).toContainText("Пхукет");
   await page.keyboard.press("Escape");
+  // The columns stand at the same places in the tables of every warehouse, whatever lies in
+  // them (customer's remark of 07.12.2026): a vehicle on the second warehouse, a part on the first.
+  const car = (await ok(page, "POST", `/c/${s.cmp}/vehicles`, { name: "Volkswagen Polo of the far shelf", location_id: s.location, odometer_unit: "km" })).vehicle as { id: string; version: number };
+  const far = ((await ok(page, "GET", `/c/${s.cmp}/locations`)).locations as { id: string; contexts: { id: string; type: string }[] }[])
+    .find((one) => one.id === second)!.contexts.find((one) => one.type === "warehouse")!;
+  await ok(page, "POST", `/c/${s.cmp}/vehicles/${car.id}/to-warehouse`, { context_id: far.id, expected_version: car.version });
+  await page.goto(`${s.base}/warehouse?tab=stock`);
+  await expect(block("Чалонг").getByTestId("stock-vehicle")).toHaveCount(1);
+  const starts = (name: string) =>
+    block(name).locator("thead th").evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().left)));
+  expect(await starts("Чалонг")).toEqual(await starts("Пхукет"));
+  await page.getByRole("button", { name: t("stock.more_columns"), exact: true }).first().click();
+  expect(await starts("Чалонг")).toEqual(await starts("Пхукет"));
+  await page.getByRole("button", { name: t("stock.less_columns"), exact: true }).first().click();
   await page.getByRole("tab", { name: t("warehouse.tab_storages"), exact: true }).click();
   await expect(page.getByRole("heading", { name: t("operations.settings_title") })).toBeVisible();
   await expect(page.locator("section.card")).toHaveCount(1);

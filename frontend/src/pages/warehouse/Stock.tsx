@@ -120,13 +120,13 @@ export function StockList() {
       <table className={`stock-table${more ? " wide" : ""}`}>
         <thead>
           <tr>
-            <th>{t("warehouse.name")}</th>
-            <th>{t("warehouse.article")}</th>
-            <th>{t("warehouse.model_characteristic")}</th>
-            <th>{t("stock.category")}</th>
-            <th>{t("stock.tags")}</th>
-            <th>{t("stock.rest")}</th>
-            {withPlaces ? <th>{t("stock.warehouses")}</th> : null}
+            <th className="c-name">{t("warehouse.name")}</th>
+            <th className="c-article">{t("warehouse.article")}</th>
+            <th className="c-desc">{t("warehouse.model_characteristic")}</th>
+            <th className="c-cat">{t("stock.category")}</th>
+            <th className="c-place">{t("stock.tags")}</th>
+            <th className="c-rest">{t("stock.rest")}</th>
+            {withPlaces ? <th className="c-wh">{t("stock.warehouses")}</th> : null}
             {more ? (
               <>
                 <th>{t("warehouse.manufacturer")}</th>

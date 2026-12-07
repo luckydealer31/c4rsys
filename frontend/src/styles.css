@@ -509,7 +509,24 @@ label.check { display: inline-flex; gap: 6px; align-items: center; margin-right:
 .list-search.at-end { margin-left: auto; flex: 0 1 320px; }
 td.nowrap { white-space: nowrap; }
 /* The stock with every attribute shown is wider than the page and is scrolled sideways. */
-.stock-table.wide { min-width: 1500px; }
+/* The columns are of one width in every table of the stock, whatever lies in it: the tables of
+   the warehouses stand one under another and are read as one. */
+.stock-table { table-layout: fixed; width: 100%; min-width: 760px; }
+.stock-table th, .stock-table td { overflow-wrap: anywhere; }
+.stock-table .c-name { width: 24%; }
+.stock-table .c-article { width: 12%; }
+.stock-table .c-desc { width: 14%; }
+.stock-table .c-place { width: 14%; }
+.stock-table .c-rest { width: 11%; }
+.stock-table .c-wh { width: 12%; }
+.stock-table.wide { min-width: 2100px; }
+.stock-table.wide .c-name { width: 250px; }
+.stock-table.wide .c-article { width: 120px; }
+.stock-table.wide .c-desc { width: 150px; }
+.stock-table.wide .c-cat { width: 220px; }
+.stock-table.wide .c-place { width: 140px; }
+.stock-table.wide .c-rest { width: 110px; }
+.stock-table.wide .c-wh { width: 130px; }
 .stock-table td:first-child .small { white-space: nowrap; }
 /* The arrow at the end of the heading opens the rest of the columns. */
 .stock-table .more-col { width: 44px; text-align: right; padding-left: 0; }
