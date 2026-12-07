@@ -85,14 +85,35 @@ def test_vehicle_returns_to_the_garage(owner: Client, cmp: str) -> None:
     lines_url = f"/api/c/{cmp}/warehouse/orders/{order}/sale-lines"
     line = post(owner, lines_url, {"context_id": ctx, "vehicle_id": car}, key()).json()["lines"][0]
     version = VehicleCard.objects.get(pk=car).version
-    blocked = post(owner, url, {"expected_version": version}, key())
+    blocked = post(owner, url, {"expected_version": version, "contexts": ["rental"]}, key())
     assert blocked.json()["error"]["code"] == "VEHICLE_HAS_OPERATIONS"
 
     owner.delete(f"{lines_url}/{line['id']}", headers=key())
-    back = post(owner, url, {"expected_version": version}, key())
+    # It moves only into a usage: a context is named (customer's decision of 07.12.2026).
+    bare = post(owner, url, {"expected_version": version}, key())
+    assert bare.json()["error"]["code"] == "CONTEXT_REQUIRED"
+    back = post(owner, url, {"expected_version": version, "contexts": ["rental"]}, key())
     assert back.status_code == 200, back.content
+    assert back.json()["vehicle"]["contexts"] == ["rental"]
     card = VehicleCard.objects.get(pk=car)
     assert card.storage_context_id is None and card.accounting_location_id is not None
+
+
+def test_vehicle_moves_to_the_garage_only_into_a_context_of_its_location(
+    owner: Client, cmp: str
+) -> None:
+    """The usage context is looked for in the location of the vehicle, not in the company."""
+    post(owner, f"/api/c/{cmp}/locations", {"name": "Krabi", "contexts": ["rental"]}, key())
+    bare = post(
+        owner, f"/api/c/{cmp}/locations", {"name": "Depot", "contexts": ["warehouse"]}, key()
+    ).json()["location"]
+    car = vehicle(owner, cmp, bare["id"])
+    to_warehouse(owner, cmp, car, warehouse_of(bare))
+    url = f"/api/c/{cmp}/vehicles/{car}/to-garage"
+    version = VehicleCard.objects.get(pk=car).version
+    refused = post(owner, url, {"expected_version": version, "contexts": ["rental"]}, key())
+    assert refused.json()["error"]["code"] == "CONTEXT_NOT_IN_LOCATION"
+    assert VehicleCard.objects.get(pk=car).storage_context_id is not None
 
 
 def test_dashboard(owner: Client, cmp: str) -> None:

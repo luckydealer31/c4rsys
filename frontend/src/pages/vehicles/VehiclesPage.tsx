@@ -7,7 +7,7 @@ import { useApi } from "../../api/queries";
 import type { RentalSummary, Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Icon } from "../../components/icons";
-import { Card, CopyId, ErrorMessage, Field, IconButton, Info, Loading } from "../../components/ui";
+import { Card, CopyId, ErrorMessage, Field, IconButton, Info, Loading, Modal } from "../../components/ui";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs, workHome } from "../../layout/CompanyTabs";
@@ -863,33 +863,80 @@ export function VehiclePage() {
   );
 }
 
-/** A vehicle in a warehouse goes back to the garage as the same vehicle with its history
- * (§ 8.4.1); operational contexts are allowed afterwards. */
+/** A vehicle in a warehouse is moved to the garage as the same vehicle with its history
+ * (§ 8.4.1). It moves only into a usage: the contexts connected in its location are offered and
+ * at least one is marked; with none in the location the button waits (customer's decision of
+ * 07.12.2026). */
 function ReturnToGarage({ vehicle }: { vehicle: Vehicle }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const client = useQueryClient();
-  const back = useCommand<{ expected_version: number }, unknown>(`/c/${company.public_id}/vehicles/${vehicle.id}/to-garage`);
+  const locations = useLocations();
+  const [asking, setAsking] = useState(false);
+  const [marked, setMarked] = useState<string[]>([]);
+  const move = useCommand<{ expected_version: number; contexts: string[] }, unknown>(
+    `/c/${company.public_id}/vehicles/${vehicle.id}/to-garage`,
+  );
   if (!can("vehicle.transfer_to_warehouse")) return null;
+  const place = (locations.data?.locations ?? []).find((l) => l.id === vehicle.location_id);
+  const offered = USAGE_CONTEXTS.filter((type) => place?.contexts.some((c) => c.type === type && c.state === "enabled"));
   return (
-    <Card title={t("vehicles.garage_title")}>
-      <p>{t("vehicles.garage_text")}</p>
-      <ErrorMessage error={back.error} />
-      <div className="actions">
+    <Card>
+      <div className="row-actions" style={{ justifyContent: "flex-start" }}>
         <button
           type="button"
-          disabled={back.pending}
-          onClick={async () => {
-            if ((await back.run({ expected_version: vehicle.version })) !== null) {
-              await client.invalidateQueries({ queryKey: ["vehicle", company.public_id, vehicle.id] });
-              await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
-            }
+          className="secondary small-button"
+          disabled={offered.length === 0}
+          onClick={() => {
+            // The only context there is stands marked.
+            setMarked(offered.length === 1 ? [...offered] : []);
+            setAsking(true);
           }}
         >
           {t("vehicles.garage_button")}
         </button>
+        <Info text={t("vehicles.garage_text")} />
       </div>
+      {place && offered.length === 0 ? (
+        <p className="muted small" data-testid="garage-no-context">
+          {t("vehicles.garage_no_context", { location: place.name })}{" "}
+          <Link to={companyPath(company, `/company/locations/${place.id}`)}>{t("vehicles.garage_open_location")}</Link>
+        </p>
+      ) : null}
+      {asking ? (
+        <Modal title={`${t("vehicles.garage_button")}: ${vehicle.name}`} onClose={() => setAsking(false)}>
+          <fieldset className="choice" data-testid="garage-use">
+            <legend>{t("vehicles.garage_use")}</legend>
+            {offered.map((type) => (
+              <label key={type} style={{ display: "block" }}>
+                <input
+                  type="checkbox"
+                  checked={marked.includes(type)}
+                  onChange={() => setMarked(marked.includes(type) ? marked.filter((m) => m !== type) : [...marked, type])}
+                />{" "}
+                {t(`contexts.${type}`)}
+              </label>
+            ))}
+          </fieldset>
+          <ErrorMessage error={move.error} />
+          <div className="actions">
+            <button
+              type="button"
+              disabled={marked.length === 0 || move.pending}
+              onClick={async () => {
+                if ((await move.run({ expected_version: vehicle.version, contexts: marked })) !== null) {
+                  setAsking(false);
+                  await client.invalidateQueries({ queryKey: ["vehicle", company.public_id, vehicle.id] });
+                  await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
+                }
+              }}
+            >
+              {t("vehicles.garage_button")}
+            </button>
+          </div>
+        </Modal>
+      ) : null}
     </Card>
   );
 }

@@ -601,7 +601,8 @@ def vehicle_to_warehouse(request: HttpRequest, cmp: str, card_id: UUID) -> JsonR
 
 @require_POST
 def vehicle_to_garage(request: HttpRequest, cmp: str, card_id: UUID) -> JsonResponse:
-    """Return of a vehicle from a warehouse to the garage (§ 8.4.1). PROPOSAL: the same special
+    """Move of a vehicle from a warehouse to the garage, into the named usage contexts (§ 8.4.1;
+    customer's decision of 07.12.2026). PROPOSAL: the same special
     right as the transfer to a warehouse, in the location of the warehouse."""
     context, actor = _actor(request, cmp)
     card = services.get_card(context.company.id, card_id)
@@ -613,15 +614,21 @@ def vehicle_to_garage(request: HttpRequest, cmp: str, card_id: UUID) -> JsonResp
         actor, "vehicle.transfer_to_warehouse", location_id=card.accounting_location_id
     ):
         raise errors.permission_denied("vehicle.transfer_to_warehouse")
-    expected_version = get_int(parse_json(request), "expected_version")
+    data = parse_json(request)
+    expected_version = get_int(data, "expected_version")
+    contexts = _contexts(data.get("contexts", []))
 
     def handler(ctx: CommandContext) -> CommandResult:
-        services.return_to_garage(ctx, context.company.id, card_id, expected_version)
+        services.return_to_garage(ctx, context.company.id, card_id, expected_version, contexts)
         return CommandResult(
             200, {"vehicle": _payload(services.get_card(context.company.id, card_id))}
         )
 
-    payload = {"card_id": str(card_id), "expected_version": expected_version}
+    payload = {
+        "card_id": str(card_id),
+        "expected_version": expected_version,
+        "contexts": sorted(contexts),
+    }
     return run_and_respond(request, "vehicle.return_to_garage", actor, payload, handler)
 
 

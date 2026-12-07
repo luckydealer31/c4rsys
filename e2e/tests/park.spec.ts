@@ -401,6 +401,27 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await page.goto(`${s.base}/rentals?tab=park`);
   await expect(rows).toHaveCount(4);
   await expect(page.getByRole("link", { name: "Stored Vios" })).toHaveCount(0);
+  // From the warehouse it is moved to the garage in its card, straight into a usage: the
+  // contexts connected in its location are offered, the only one stands marked (customer's
+  // decision of 07.12.2026).
+  await page.goto(`${s.base}/vehicles/${kept.id}?tab=moves`);
+  await page.getByRole("button", { name: t("vehicles.garage_button"), exact: true }).click();
+  const moving = page.getByRole("dialog");
+  await expect(moving.getByTestId("garage-use")).toContainText(t("vehicles.garage_use"));
+  const use = moving.getByRole("checkbox", { name: t("contexts.rental"), exact: true });
+  await expect(use).toBeChecked();
+  await use.uncheck();
+  await expect(moving.getByRole("button", { name: t("vehicles.garage_button"), exact: true })).toBeDisabled();
+  await use.check();
+  await moving.getByRole("button", { name: t("vehicles.garage_button"), exact: true }).click();
+  await expect(moving).toHaveCount(0);
+  await expect(page.getByRole("button", { name: t("vehicles.garage_button"), exact: true })).toHaveCount(0);
+  await page.goto(`${s.base}/rentals?tab=park`);
+  await expect(page.getByRole("link", { name: "Stored Vios" })).toBeVisible();
+  // Back to the warehouse: what follows counts the park without it.
+  const moved = (await ok(page, "GET", `/c/${s.cmp}/vehicles/${kept.id}`)).vehicle as { version: number };
+  const off = (await ok(page, "PATCH", `/c/${s.cmp}/vehicles/${kept.id}`, { contexts: [], expected_version: moved.version })).vehicle as { version: number };
+  await ok(page, "POST", `/c/${s.cmp}/vehicles/${kept.id}/to-warehouse`, { context_id: shelf.id, expected_version: off.version });
   // The park has no period (customer's decision of 20.11.2026): the occupancy is of now.
   await expect(page.getByRole("button", { name: t("period.choose"), exact: true })).toHaveCount(0);
 
