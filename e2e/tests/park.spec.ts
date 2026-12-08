@@ -501,8 +501,34 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(page.getByRole("heading", { name: t("vehicles.stored_title"), exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: t("stock.more_columns"), exact: true }).click();
   await expect(lying.getByRole("textbox")).toHaveCount(1);
+  // Its line opens its page of the stock, as the line of an item does — not the card of the
+  // vehicle, which is a link there (customer's decision of 08.12.2026, instead of the card):
+  // the unit with its purchase price and the sale price, which is set here.
   await lying.getByRole("link", { name: "Stored Vios", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/warehouse/stock/vehicle/${kept.id}`));
+  await expect(page.getByRole("heading", { name: "Stored Vios", exact: true })).toBeVisible();
+  const unit = page.getByTestId("stock-vehicle-unit");
+  await expect(unit).toHaveCount(1);
+  await expect(page.locator("table.units-table thead th")).toContainText([t("stock.asset_id"), t("receipts.unit_cost"), t("stock.sale_price")]);
+  // Both prices are set here: what it was bought for and what it is sold for.
+  const [cost, price] = [unit.getByRole("textbox").first(), unit.getByRole("textbox").last()];
+  const save = unit.getByRole("button", { name: t("common.save"), exact: true });
+  await cost.fill("400000");
+  await save.click();
+  await expect(save).toHaveCount(0);
+  await price.fill("450000");
+  await save.click();
+  await expect(save).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("stock-vehicle-unit").getByRole("textbox").first()).toHaveValue(/^400000/);
+  await expect(page.getByTestId("stock-vehicle-unit").getByRole("textbox").last()).toHaveValue(/^450000/);
+  await page.getByRole("link", { name: t("stock.to_card"), exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/vehicles/${kept.id}`));
+  // And back: the card of a vehicle that lies on a warehouse leads to its page of the stock
+  // (customer's remark of 08.12.2026).
+  await page.getByRole("link", { name: t("vehicles.in_warehouse_open"), exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/warehouse/stock/vehicle/${kept.id}`));
+  await expect(page.getByTestId("stock-vehicle-unit")).toHaveCount(1);
   await page.goto(`${s.base}/rentals?tab=park`);
   // The park has no period (customer's decision of 20.11.2026): the occupancy is of now.
   await expect(page.getByRole("button", { name: t("period.choose"), exact: true })).toHaveCount(0);

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/queries";
-import type { ItemPrices, PriceEntry, WarehouseItem } from "../../api/types";
+import type { ItemPrices, PriceEntry, Vehicle, WarehouseItem } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { ErrorMessage, Field, Info } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
@@ -213,6 +213,36 @@ export function AssetPrice({ item, assetId }: { item: WarehouseItem; assetId: st
           if ((await save.run({ amount })) === null) return false;
           await client.invalidateQueries({ queryKey: ["warehouse-prices", company.public_id, item.id] });
           await client.invalidateQueries({ queryKey: ["warehouse-stock", company.public_id] });
+          return true;
+        }}
+      />
+      <ErrorMessage error={save.error} />
+    </>
+  );
+}
+
+/** What a vehicle that lies on a warehouse was bought for (customer's decision of 08.12.2026):
+ * set on its page of the stock, since its card does not show its money there. It is the cost
+ * of the acquisition of the vehicle (§ 21.4.2), put by the command of the garage, by who may
+ * edit the vehicle. Only an own vehicle lies on a warehouse (§ 8.1.5; customer's words of
+ * 08.12.2026). */
+export function VehicleCost({ vehicle }: { vehicle: Vehicle }) {
+  const company = useCompany();
+  const can = useCan();
+  const client = useQueryClient();
+  const save = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}/vehicles/${vehicle.id}/acquisition`, "PUT");
+  const currency = vehicle.acquisition?.currency ?? company.main_currency ?? "";
+  return (
+    <>
+      <PriceInput
+        value={vehicle.acquisition ? String(Number(vehicle.acquisition.cost)) : ""}
+        currency={currency}
+        disabled={!can("vehicle.edit") || vehicle.relation !== "own" || !currency}
+        onSave={async (amount) => {
+          const result = await save.run({ cost: amount, currency: amount ? currency : null, expected_version: vehicle.version });
+          if (result === null) return false;
+          await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
+          await client.invalidateQueries({ queryKey: ["vehicle", company.public_id, vehicle.id] });
           return true;
         }}
       />

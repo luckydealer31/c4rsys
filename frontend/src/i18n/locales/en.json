@@ -2512,6 +2512,7 @@
     },
     "in_rental": "In rental",
     "in_warehouse": "The vehicle is on the warehouse of «{{location}}» as a stock item; rental and moves are not available.",
+    "in_warehouse_open": "Open in the warehouse",
     "later": "later",
     "location": "Location",
     "make": "Make",
@@ -3348,6 +3349,7 @@
     "items_count": "Items: {{count}}",
     "item_search": "Find an item",
     "to_card": "Open the card",
+    "vehicle_not_stored": "This vehicle is not on a warehouse.",
     "mark_all": "Mark all",
     "marked": "Marked: {{count}}"
   },

@@ -677,6 +677,14 @@ export function VehiclePage() {
           {t("vehicles.in_warehouse", {
             location: locations.data?.locations.find((l) => l.id === data.storage?.location_id)?.name ?? "—",
           })}
+          {/* While it lies on a warehouse its page of the stock is the main one: the way back
+              to it is here (customer's remark of 08.12.2026). */}
+          {can("warehouse.view") ? (
+            <>
+              {" "}
+              <Link to={companyPath(company, `/warehouse/stock/vehicle/${data.id}`)}>{t("vehicles.in_warehouse_open")}</Link>
+            </>
+          ) : null}
         </div>
       ) : null}
       <PendingMergeBanner vehicle={data} />

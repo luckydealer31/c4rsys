@@ -19,7 +19,7 @@ import { ToOrderModal, ToServiceModal } from "./SendTo";
 import { serviceLocations } from "../service/hooks";
 import { useLocations } from "../settings/LocationsPage";
 
-import { AssetPrice, PricesCard, VehiclePrice } from "./Prices";
+import { AssetPrice, PricesCard, VehicleCost, VehiclePrice } from "./Prices";
 
 /** A quantity with the short unit; trailing zeros of hundredths are dropped. */
 export function useQuantity() {
@@ -205,7 +205,9 @@ export function StockList() {
             </tr>
           ))}
           {cars.map((v) => {
-            const card = companyPath(company, `/vehicles/${v.id}`);
+            // A vehicle on a warehouse is a unit of the stock: its line opens its page of the
+            // stock, as the line of an item does (customer's decision of 08.12.2026).
+            const card = companyPath(company, `/warehouse/stock/vehicle/${v.id}`);
             const made = v.characteristics.manufacture_country ?? "";
             return (
               <tr key={v.id} className="opens" data-testid="stock-vehicle" onDoubleClick={() => void navigate(card)}>
@@ -446,6 +448,112 @@ export function StockItemPage() {
         </section>
       ))}
       <IssuedCard item={item} />
+    </div>
+  );
+}
+
+/** A vehicle that lies on a warehouse, as a unit of the stock (customer's decision of
+ * 08.12.2026): the same page as of an item — what it is, to read; the warehouse with its one
+ * unit, the purchase price and the sale price, which is set here. While it lies on a warehouse
+ * this page is its main one; the card of the vehicle is a link. */
+export function StockVehiclePage() {
+  const { t, i18n } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
+  const quantity = useQuantity();
+  const { id = "" } = useParams();
+  const vehicles = useVehicles();
+  const storages = useApi<{ storages: Storage[] }>(
+    ["warehouse-storages", company.public_id],
+    `/c/${company.public_id}/warehouse/storages`,
+    can("warehouse.view"),
+  );
+  const tagsOf = useTagsOf("vehicle");
+  if (!can("warehouse.view")) return <p className="muted">{t("warehouse.no_access")}</p>;
+  const back = <Link to={companyPath(company, "/warehouse?tab=stock")}>← {t("warehouse.tab_stock")}</Link>;
+  if (!vehicles.data || !storages.data) {
+    return (
+      <div className="page full">
+        <Loading />
+      </div>
+    );
+  }
+  const v = vehicles.data.vehicles.find((one) => one.id === id);
+  const card = companyPath(company, `/vehicles/${id}`);
+  // Taken back to the garage, or not a vehicle of the company: it is not in the stock.
+  if (!v || !v.storage) {
+    return (
+      <div className="page full">
+        {back}
+        <Card>
+          <p className="muted">{t("stock.vehicle_not_stored")}</p>
+          {v ? <Link to={card}>{t("stock.to_card")}</Link> : null}
+        </Card>
+      </div>
+    );
+  }
+  const made = v.characteristics.manufacture_country ?? "";
+  const warehouse = storages.data.storages.find((p) => p.context_id === v.storage?.context_id)?.location_name ?? "";
+  const tags = tagsOf(v.id);
+  const facts = [
+    [t("warehouse.model_characteristic"), v.characteristics.model_name],
+    [t("warehouse.manufacturer"), v.characteristics.make_name],
+    [
+      t("warehouse.country"),
+      /^[A-Z]{2}$/.test(made) ? (new Intl.DisplayNames([i18n.language], { type: "region" }).of(made) ?? made) : made,
+    ],
+    [t("stock.category"), t("stock.category_vehicle")],
+    [t("vehicles.plate"), v.characteristics.plate],
+    [t("vehicles.vin"), v.characteristics.vin],
+  ].filter(([, value]) => value);
+  return (
+    <div className="page full">
+      {back}
+      <div className="card-head">
+        <h1>{v.name}</h1>
+        <Link className="at-end" to={card}>
+          {t("stock.to_card")}
+        </Link>
+      </div>
+      <dl className="goods-facts">
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <section className="card" aria-label={warehouse}>
+        <h2>
+          {warehouse} — {quantity(1, "piece")}
+        </h2>
+        <div className="scroll-window">
+          <table className="units-table">
+            <thead>
+              <tr>
+                <th className="num-col">№</th>
+                <th className="id-col">{t("stock.asset_id")}</th>
+                <th>{t("tags.title")}</th>
+                <th className="cost-col">{t("receipts.unit_cost")}</th>
+                <th className="price-col">{t("stock.sale_price")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-testid="stock-vehicle-unit">
+                <td>1</td>
+                <td>{v.vehicle_id}</td>
+                <td>{tags.length ? <RowTags tags={tags} /> : null}</td>
+                <td className="cost-col">
+                  <VehicleCost vehicle={v} />
+                </td>
+                <td className="price-col">
+                  <StoredPrice vehicleId={v.id} />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

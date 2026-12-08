@@ -2512,6 +2512,7 @@
     },
     "in_rental": "In rental",
     "in_warehouse": "The vehicle is on the warehouse of «{{location}}» as a stock item; rental and moves are not available.",
+    "in_warehouse_open": "เปิดในคลังสินค้า",
     "later": "later",
     "location": "Location",
     "make": "Make",
@@ -3348,6 +3349,7 @@
     "items_count": "รายการ: {{count}}",
     "item_search": "ค้นหารายการ",
     "to_card": "เปิดการ์ด",
+    "vehicle_not_stored": "ยานพาหนะนี้ไม่ได้อยู่ในคลังสินค้า",
     "mark_all": "เลือกทั้งหมด",
     "marked": "เลือกแล้ว: {{count}}"
   },
