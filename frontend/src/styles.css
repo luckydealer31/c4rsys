@@ -580,6 +580,19 @@ tr.opens { cursor: pointer; }
 .scroll-window .price-input > input { width: 140px; }
 .units-bar + table > thead th { top: 54px; }
 /* What the goods are, in a line: a small name over a value. */
+/* A vehicle on a warehouse: one block of one unit. The way back and the card stand at the two
+   ends of one line; in the block — what it is at the left, its two prices at the right. */
+.unit-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: var(--gap); }
+.unit-nav .button { padding: 6px 12px; font-size: 0.9rem; }
+.unit-card { display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: flex-start; }
+.unit-card .unit-what { flex: 1 1 360px; min-width: 0; }
+.unit-card h1 { margin: 0 0 2px; }
+.unit-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 24px; margin: 18px 0 0; }
+.unit-facts > div { display: contents; }
+.unit-facts dt { color: var(--muted); }
+.unit-facts dd { margin: 0; }
+.unit-prices { flex: 0 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.unit-prices .price-input { flex-wrap: nowrap; margin-top: 4px; }
 .goods-facts { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0 0 var(--gap); }
 .goods-facts > div { display: flex; flex-direction: column; gap: 2px; }
 .goods-facts dt { font-size: 0.8rem; color: var(--muted); }

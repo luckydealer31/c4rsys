@@ -460,7 +460,6 @@ export function StockVehiclePage() {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const can = useCan();
-  const quantity = useQuantity();
   const { id = "" } = useParams();
   const vehicles = useVehicles();
   const storages = useApi<{ storages: Storage[] }>(
@@ -495,63 +494,61 @@ export function StockVehiclePage() {
   const made = v.characteristics.manufacture_country ?? "";
   const warehouse = storages.data.storages.find((p) => p.context_id === v.storage?.context_id)?.location_name ?? "";
   const tags = tagsOf(v.id);
+  // One line for each thing known, the maker first (customer's remark of 08.12.2026).
   const facts = [
-    [t("warehouse.model_characteristic"), v.characteristics.model_name],
     [t("warehouse.manufacturer"), v.characteristics.make_name],
+    [t("warehouse.model_characteristic"), v.characteristics.model_name],
+    [t("stock.category"), t("stock.category_vehicle")],
+    [t("vehicles.plate"), v.characteristics.plate],
+    [t("vehicles.vin"), v.characteristics.vin],
     [
       t("warehouse.country"),
       /^[A-Z]{2}$/.test(made) ? (new Intl.DisplayNames([i18n.language], { type: "region" }).of(made) ?? made) : made,
     ],
-    [t("stock.category"), t("stock.category_vehicle")],
-    [t("vehicles.plate"), v.characteristics.plate],
-    [t("vehicles.vin"), v.characteristics.vin],
+    [t("warehouse.storage_warehouse"), warehouse],
   ].filter(([, value]) => value);
   return (
     <div className="page full">
-      {back}
-      <div className="card-head">
-        <h1>{v.name}</h1>
-        <Link className="at-end" to={card}>
+      {/* The way back and the card of the vehicle stand in one line, at the two ends. */}
+      <div className="unit-nav">
+        {back}
+        <Link className="button secondary" to={card}>
           {t("stock.to_card")}
         </Link>
       </div>
-      <dl className="goods-facts">
-        {facts.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
+      {/* The vehicle is one unit, and everything here is of it alone: one block, with no table
+          of units and no number of a line (customer's remark of 08.12.2026) — the name with the
+          identifier under it, what is known line by line, and the two prices at the right. */}
+      <section className="card unit-card" data-testid="stock-vehicle-unit">
+        <div className="unit-what">
+          <h1>{v.name}</h1>
+          <div className="muted small">{v.vehicle_id}</div>
+          <dl className="unit-facts">
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+            {tags.length ? (
+              <div>
+                <dt>{t("tags.title")}</dt>
+                <dd>
+                  <RowTags tags={tags} />
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        </div>
+        <div className="unit-prices">
+          <div>
+            <div className="muted small">{t("receipts.unit_cost")}</div>
+            <VehicleCost vehicle={v} />
           </div>
-        ))}
-      </dl>
-      <section className="card" aria-label={warehouse}>
-        <h2>
-          {warehouse} — {quantity(1, "piece")}
-        </h2>
-        <div className="scroll-window">
-          <table className="units-table">
-            <thead>
-              <tr>
-                <th className="num-col">№</th>
-                <th className="id-col">{t("stock.asset_id")}</th>
-                <th>{t("tags.title")}</th>
-                <th className="cost-col">{t("receipts.unit_cost")}</th>
-                <th className="price-col">{t("stock.sale_price")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr data-testid="stock-vehicle-unit">
-                <td>1</td>
-                <td>{v.vehicle_id}</td>
-                <td>{tags.length ? <RowTags tags={tags} /> : null}</td>
-                <td className="cost-col">
-                  <VehicleCost vehicle={v} />
-                </td>
-                <td className="price-col">
-                  <StoredPrice vehicleId={v.id} />
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div>
+            <div className="muted small">{t("stock.sale_price")}</div>
+            <StoredPrice vehicleId={v.id} />
+          </div>
         </div>
       </section>
     </div>
