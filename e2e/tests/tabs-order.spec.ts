@@ -55,7 +55,7 @@ test("the tabs of a section are put in the user's order in the mode of the order
   // tabs are opened as before.
   await page.getByRole("link", { name: t("nav.rentals"), exact: true }).click();
   await expect(tabOf(page, t("rentals.tab_park"))).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("link", { name: t("vehicles.create_button") })).toBeVisible();
+  await expect(page.getByTestId("park-bar")).toBeVisible();
   await tabOf(page, t("rentals.tab_rentals")).click();
   await expect(tabOf(page, t("rentals.tab_rentals"))).toHaveAttribute("aria-selected", "true");
   await page.goto(`${s.base}/rentals`);

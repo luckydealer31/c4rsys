@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { RentalSummary, Vehicle } from "../../api/types";
-import { Icon } from "../../components/icons";
 import { Card, Loading } from "../../components/ui";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -110,33 +109,32 @@ export function Park() {
 
   return (
     <div>
-      {/* One bar in both parks — of the rental and of the garage (customer's decisions of
-          06–07.12.2026): the kinds of vehicles at the left, glued into one control; at the right
-          end — the occupancy and, at its right, a new vehicle. The list takes the whole width. */}
-      <div className="list-bar" data-testid="park-bar">
-        <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")}>
-          {FLEET.map((key) => (
-            <button key={key} type="button" aria-pressed={shown.has(key)} onClick={() => toggle(key)}>
-              {t(`vehicles.tab_${key}`)}
+      {/* The line under the tabs looks as the one of the garage (customer's decision of
+          08.12.2026): the occupancy — as the tabs under the tabs, though it filters one list;
+          right after it — the kinds of vehicles, glued into one control. A vehicle is not
+          created from here: that is done in the garage. */}
+      <div className="tabs-bar" data-testid="park-bar">
+        <div className="tabs left" role="group" aria-label={t("vehicles.occupancy")}>
+          {(["", ...FILTERS] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={status === key}
+              className={status === key ? "active" : undefined}
+              onClick={() => setStatus(key)}
+            >
+              {t(key ? `rentals.park_${key}` : "rentals.park_all")}
             </button>
           ))}
         </div>
-        <div className="bar-end garage-end">
-          <div className="segmented" role="group" aria-label={t("vehicles.occupancy")}>
-            <button type="button" aria-pressed={status === ""} onClick={() => setStatus("")}>
-              {t("rentals.park_all")}
-            </button>
-            {FILTERS.map((key) => (
-              <button key={key} type="button" aria-pressed={status === key} onClick={() => setStatus(key)}>
-                {t(`rentals.park_${key}`)}
+        <div className="tabs-after">
+          <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")}>
+            {FLEET.map((key) => (
+              <button key={key} type="button" aria-pressed={shown.has(key)} onClick={() => toggle(key)}>
+                {t(`vehicles.tab_${key}`)}
               </button>
             ))}
           </div>
-          {can("vehicle.create") ? (
-            <Link className="button secondary" to={companyPath(company, "/vehicles/new?relation=own")}>
-              <Icon name="plus" size={16} /> {t("vehicles.create_button")}
-            </Link>
-          ) : null}
         </div>
       </div>
       {vehicles.isLoading ? <Loading /> : null}

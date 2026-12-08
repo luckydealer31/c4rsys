@@ -91,18 +91,18 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const fleetKinds = parkBar.getByRole("group", { name: t("rentals.park_shown") });
   await expect(fleetKinds.getByRole("button")).toHaveText([t("vehicles.tab_own"), t("vehicles.tab_managed")]);
   await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
-  const [barBox, kindsBox, occupancyBox] = [
-    await boxOf(parkBar),
-    await boxOf(fleetKinds),
-    await boxOf(parkBar.getByRole("group", { name: t("vehicles.occupancy") })),
-  ];
-  expect(kindsBox.x - barBox.x).toBeLessThan(4);
-  // At the right end of the bar — the occupancy and, at its right, a new vehicle; the list
-  // takes the whole width (customer's decision of 07.12.2026).
+  // The line under the tabs is the one of the garage (customer's decision of 08.12.2026): the
+  // occupancy looks as the tabs under the tabs and stands first, the kinds of vehicles — right
+  // after it; a vehicle is not created from the park of the rental.
+  const occupancy = parkBar.getByRole("group", { name: t("vehicles.occupancy") });
+  await expect(occupancy.getByRole("button")).toHaveText([t("rentals.park_all"), t("rentals.park_free"), t("rentals.park_rented")]);
+  await expect(occupancy).toHaveClass(/tabs/);
+  const [barBox, kindsBox, occupancyBox] = [await boxOf(parkBar), await boxOf(fleetKinds), await boxOf(occupancy)];
+  expect(occupancyBox.x - barBox.x).toBeLessThan(4);
+  expect(kindsBox.x).toBeGreaterThan(occupancyBox.x + occupancyBox.width);
+  expect(kindsBox.x - (occupancyBox.x + occupancyBox.width)).toBeLessThan(24);
   await expect(page.locator(".side-actions")).toHaveCount(0);
-  const newBox = await boxOf(parkBar.getByRole("link", { name: t("vehicles.create_button") }));
-  expect(barBox.x + barBox.width - (newBox.x + newBox.width)).toBeLessThan(4);
-  expect(occupancyBox.x + occupancyBox.width).toBeLessThan(newBox.x + 1);
+  await expect(page.getByRole("link", { name: t("vehicles.create_button") })).toHaveCount(0);
   expect((await boxOf(page.locator("table").first())).width).toBeGreaterThan(barBox.width * 0.9);
   // One table with no column of the occupancy (customer's decision of 07.12.2026): the state is
   // a dot at the start of the row, and what is done with a vehicle opens from it.
@@ -204,7 +204,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // the pointer.
   const dot = (name: string) => row(name).locator(".state-dot");
   await expect(dot("Toyota Yaris")).toHaveClass(/rented/);
-  await expect(dot("Toyota Yaris")).toHaveAttribute("title", t("rentals.park_rented"));
+  await expect(dot("Toyota Yaris")).toHaveAttribute("data-tip", t("rentals.park_rented"));
   // The dot stands before the picture and the name, and is round.
   const dotAt = await boxOf(dot("Toyota Yaris"));
   expect(dotAt.x).toBeLessThan((await boxOf(row("Toyota Yaris").getByRole("link", { name: "Toyota Yaris", exact: true }))).x);
@@ -215,7 +215,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(row("Honda Civic").locator("td").first().getByRole("link", { name: /№/ })).toBeVisible();
   // A restricted vehicle is greyed, its dot is grey and the reason is under the pointer.
   await expect(dot("Mazda 3")).toHaveClass(/limited/);
-  await expect(dot("Mazda 3")).toHaveAttribute("title", new RegExp(`^${t("rentals.park_limited")}: ${t("rentals.park_not_admitted")}`));
+  await expect(dot("Mazda 3")).toHaveAttribute("data-tip", new RegExp(`^${t("rentals.park_limited")}: ${t("rentals.park_not_admitted")}`));
   await expect(row("Mazda 3")).toHaveClass(/limited/);
   const [rent, book, limit] = [t("rentals.park_menu_rental"), t("rentals.park_menu_booking"), t("rentals.park_menu_restriction")];
   // A restricted vehicle is neither booked nor issued: its menu holds the service and the

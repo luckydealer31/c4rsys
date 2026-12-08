@@ -31,7 +31,7 @@ export function StateDot({ label, tone, items }: { label: string; tone: StateTon
   const root = useRef<HTMLSpanElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, root);
-  if (!items.length) return <span className={`state-dot ${tone}`} role="img" aria-label={label} title={label} />;
+  if (!items.length) return <span className={`state-dot ${tone}`} role="img" aria-label={label} data-tip={label} />;
   return (
     <span className="row-menu state-menu" ref={root}>
       <button
@@ -39,7 +39,8 @@ export function StateDot({ label, tone, items }: { label: string; tone: StateTon
         className={`state-dot ${tone}`}
         // Named apart from the filter of the same word over the list.
         aria-label={t("rentals.park_state_actions", { state: label })}
-        title={label}
+        // Shown at once, not after the wait of a title (customer's remark of 08.12.2026).
+        data-tip={open ? undefined : label}
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
