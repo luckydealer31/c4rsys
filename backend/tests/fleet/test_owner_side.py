@@ -257,12 +257,25 @@ def test_sale_puts_the_vehicle_into_the_buyers_garage_and_the_reversal(
     buyer, _usr = person("buyer@example.com")
     buyer_id = _user_id("buyer@example.com")
     card_id, line_id, order = _sell(owner, s, buyer_id)
+    # The ownership is not written at once (customer's decision of 09.12.2026): the buyer
+    # confirms it himself.
+    assert buyer.get("/api/cabinet/garage").json()["vehicles"] == []
+    seen = owner.get(f"/api/c/{s.cmp}/vehicles/{card_id}").json()["vehicle"]["sale_offer"]
+    assert (seen["state"], seen["linked"]) == ("open", True)
+    _confirm(buyer)
     garage = buyer.get("/api/cabinet/garage").json()["vehicles"]
     assert [v["vehicle_id"] for v in garage] == [
         VehicleCard.objects.get(pk=card_id).vehicle.public_id
     ]
+    assert buyer.get("/api/cabinet/sale-offers").json()["offers"] == []
     ownership = VehicleOwnership.objects.get(owner_user_id=buyer_id)
     assert (ownership.basis, str(ownership.order_id)) == ("sale", order)
+    # The ownership counts from the sale, not from the later confirmation.
+    from c4rsys.fleet.models import VehicleSaleOffer
+
+    offer = VehicleSaleOffer.objects.get(ownership=ownership)
+    assert offer.answered_at is not None
+    assert ownership.started_at == offer.created_at < offer.answered_at
     # The seller cannot undo it alone (§ 8.3.9, § 11.9.5).
     version = owner.get(f"/api/c/{s.cmp}/orders/{order}").json()["order"]["version"]
     post(
@@ -296,10 +309,89 @@ def test_sale_puts_the_vehicle_into_the_buyers_garage_and_the_reversal(
     assert card.state == "active" and card.storage_context_id is not None
 
 
+def link_client(s: Scenario, user_id: str) -> None:
+    """A confirmed link of the buyer's client card with the personal profile."""
+    from c4rsys.parties.models import ProfileLink
+
+    card = ClientCard.objects.get(pk=s.client)
+    ProfileLink.objects.create(
+        company_id=card.company_id,
+        client_id=card.id,
+        profile="person",
+        target_label="buyer@example.com",
+        target_user_id=user_id,
+        state="accepted",
+        created_by_user_id=uuid4(),
+        expires_at=timezone.now() + timedelta(days=1),
+        decided_at=timezone.now(),
+    )
+    ClientCard.objects.filter(pk=card.id).update(linked_user_id=user_id)
+
+
+def _confirm(buyer: Client, decision: str = "accept") -> None:
+    offers = buyer.get("/api/cabinet/sale-offers").json()["offers"]
+    assert len(offers) == 1, offers
+    answered = post(
+        buyer, f"/api/cabinet/sale-offers/{offers[0]['id']}/answer", {"decision": decision}, key()
+    )
+    assert answered.status_code == 200, answered.content
+
+
+def _cancel(owner: Client, s: Scenario, order: str, line_id: str) -> Any:
+    version = owner.get(f"/api/c/{s.cmp}/orders/{order}").json()["order"]["version"]
+    post(
+        owner,
+        f"/api/c/{s.cmp}/orders/{order}/reopen",
+        {"expected_version": version, "reason": "Wrong buyer"},
+        key(),
+    )
+    return post(
+        owner, f"{lines_url(s.cmp, order)}/{line_id}/cancel", {"reason": "Wrong buyer"}, key()
+    )
+
+
+def test_until_the_buyer_confirms_the_seller_cancels_the_sale(owner: Client, s: Scenario) -> None:
+    buyer, _usr = person("buyer@example.com")
+    buyer_id = _user_id("buyer@example.com")
+    card_id, line_id, order = _sell(owner, s, buyer_id)
+    assert len(buyer.get("/api/cabinet/sale-offers").json()["offers"]) == 1
+    cancelled = _cancel(owner, s, order, line_id)
+    assert cancelled.status_code == 200, cancelled.content
+    card = VehicleCard.objects.get(pk=card_id)
+    assert card.state == "active" and card.storage_context_id is not None
+    # The request is taken back: the buyer has nothing to confirm.
+    assert buyer.get("/api/cabinet/sale-offers").json()["offers"] == []
+    assert not VehicleOwnership.objects.filter(owner_user_id=buyer_id).exists()
+
+
+def test_the_buyer_answers_that_the_vehicle_is_not_his(owner: Client, s: Scenario) -> None:
+    buyer, _usr = person("buyer@example.com")
+    buyer_id = _user_id("buyer@example.com")
+    card_id, line_id, order = _sell(owner, s, buyer_id)
+    _confirm(buyer, "reject")
+    assert buyer.get("/api/cabinet/garage").json()["vehicles"] == []
+    seen = owner.get(f"/api/c/{s.cmp}/vehicles/{card_id}").json()["vehicle"]["sale_offer"]
+    assert seen["state"] == "declined"
+    assert _cancel(owner, s, order, line_id).status_code == 200
+
+
+def test_a_buyer_linked_after_the_sale_gets_the_request(owner: Client, s: Scenario) -> None:
+    buyer, _usr = person("buyer@example.com")
+    buyer_id = _user_id("buyer@example.com")
+    card_id, _line, _order = _sell(owner, s, None)
+    seen = owner.get(f"/api/c/{s.cmp}/vehicles/{card_id}").json()["vehicle"]["sale_offer"]
+    assert (seen["state"], seen["linked"]) == ("open", False)
+    assert buyer.get("/api/cabinet/sale-offers").json()["offers"] == []
+    link_client(s, buyer_id)
+    _confirm(buyer)
+    assert len(buyer.get("/api/cabinet/garage").json()["vehicles"]) == 1
+
+
 def test_works_before_the_sale_are_passed_to_the_buyer(owner: Client, s: Scenario) -> None:
     buyer, _usr = person("buyer@example.com")
     buyer_id = _user_id("buyer@example.com")
     card_id, _line, _order = _sell(owner, s, buyer_id)
+    _confirm(buyer)
     vhl = VehicleCard.objects.get(pk=card_id).vehicle.public_id
     detail = buyer.get(f"/api/cabinet/garage/{vhl}").json()["vehicle"]
     history = detail["seller_history"]
@@ -317,6 +409,8 @@ def test_change_of_owner_ends_the_confirmed_management(owner: Client, s: Scenari
     created = create_company(owner, key="c-b", display_name="Manager B").json()["company"]
     other = Company.objects.get(public_id=created["public_id"])
     _sold_with_manager(owner, s, buyer_id, other)
+    # The management confirmed by the seller ends when the buyer confirms the ownership.
+    _confirm(buyer)
     managed = VehicleCard.objects.get(company=other)
     confirmation = VehicleManagementConfirmation.objects.get(vehicle_card=managed)
     assert confirmation.end_reason == "ownership_changed"

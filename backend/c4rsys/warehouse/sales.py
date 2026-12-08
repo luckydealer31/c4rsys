@@ -371,8 +371,9 @@ def on_order_close(ctx: CommandContext, company_id: UUID, order_id: UUID) -> Non
         if line.vehicle_id is not None:
             from c4rsys.fleet import lifecycle
 
+            buyer_client, buyer_user = _buyer(company_id, order_id)
             lifecycle.record_sale(
-                ctx, company_id, line.vehicle_id, order_id, _buyer_profile(company_id, order_id)
+                ctx, company_id, line.vehicle_id, order_id, buyer_user, buyer_client
             )
         else:
             # Goods of an internal order are used on their vehicle: a consumption, which counts
@@ -413,16 +414,18 @@ def on_order_close(ctx: CommandContext, company_id: UUID, order_id: UUID) -> Non
     )
 
 
-def _buyer_profile(company_id: UUID, order_id: UUID) -> UUID | None:
-    """A buyer — a person — linked with a confirmed personal profile gets the vehicle in the
-    personal garage (§ 7.1.2, § 8.3.9)."""
+def _buyer(company_id: UUID, order_id: UUID) -> tuple[UUID | None, UUID | None]:
+    """The buyer — a person — who is asked to confirm the ownership (§ 8.3.9, customer's decision
+    of 09.12.2026): the client card and the linked personal profile, when there is one."""
     from c4rsys.parties import services as clients
 
     order = Order.objects.get(pk=order_id)
     if order.client_id is None:
-        return None
+        return None, None
     client = clients.get_client(company_id, order.client_id)
-    return client.linked_user_id if client.kind == "person" else None
+    if client.kind != "person":
+        return None, None
+    return client.id, client.linked_user_id
 
 
 def _sell(ctx: CommandContext, operation: StockOperation, line: SaleLine) -> OperationLine:

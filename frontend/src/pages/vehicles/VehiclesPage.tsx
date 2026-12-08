@@ -52,6 +52,7 @@ import {
   MistakeCard,
   useWhen,
   ReversalCard,
+  SaleOfferCard,
 } from "./VehicleLifecycle";
 
 // Only operational contexts are switched for a vehicle — rental now (decision of 24.10.2026):
@@ -809,6 +810,7 @@ export function VehiclePage() {
               <RelationCard vehicle={data} />
               <MistakeCard vehicle={data} />
               <DisposeCard vehicle={data} />
+              <SaleOfferCard vehicle={data} />
               <ReversalCard vehicle={data} />
               <MergeCard key={search.get("merge") ?? ""} vehicle={data} preselected={search.get("merge")} />
               <MergesCard vehicle={data} split />

@@ -24,11 +24,11 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from c4rsys.companies import locations
-from c4rsys.fleet import disclosure, identity, owner_requests, owners
+from c4rsys.fleet import characteristics, disclosure, identity, owner_requests, owners
 from c4rsys.fleet import services as fleet
 from c4rsys.fleet.models import (
     Vehicle,
@@ -38,8 +38,11 @@ from c4rsys.fleet.models import (
     VehicleDisposal,
     VehicleOwnerClaim,
     VehicleOwnership,
+    VehicleSaleOffer,
     VehicleTransferReversal,
 )
+from c4rsys.parties import links
+from c4rsys.parties.models import ClientCard
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
 
@@ -527,12 +530,14 @@ def record_sale(
     card_id: UUID,
     order_id: UUID,
     buyer_user_id: UUID | None,
+    buyer_client_id: UUID | None = None,
 ) -> dict[str, Any]:
     """A vehicle sold from a warehouse through a closed order: the sale and the end of the
     seller's ownership are recorded (§ 8.3.9). The card leaves the active garage and the
-    warehouse; its ID and history stay. A buyer linked with a confirmed personal profile gets
-    the vehicle in the personal garage (§ 7.1.2). Another confirmed owner is not replaced:
-    nothing changes automatically (§ 8.3.12)."""
+    warehouse; its ID and history stay. The ownership is not written to the buyer at once
+    (customer's decision of 09.12.2026): a buyer — a person — gets a request and confirms it;
+    until then the seller may cancel the sale. Another confirmed owner is not replaced: nothing
+    changes automatically (§ 8.3.12)."""
     card = fleet.lock_card(company_id, card_id)
     if card.storage_context_id is None:
         raise errors.business_rule("VEHICLE_NOT_IN_WAREHOUSE")
@@ -543,7 +548,7 @@ def record_sale(
         .filter(vehicle_id=card.vehicle_id, ended_at__isnull=True)
         .first()
     )
-    result: dict[str, Any] = {"seller_ownership_ended": False, "buyer_ownership": None}
+    result: dict[str, Any] = {"seller_ownership_ended": False, "buyer_offer": None}
     if current is not None and current.owner_company_id == company_id:
         current.ended_at = max(now, current.started_at)
         current.save(update_fields=["ended_at"])
@@ -551,17 +556,17 @@ def record_sale(
         current = None
     if current is not None:
         result["other_owner"] = True
-    elif buyer_user_id is not None:
-        new = VehicleOwnership.objects.create(
+    elif buyer_client_id is not None:
+        offer = VehicleSaleOffer.objects.create(
+            company_id=company_id,
+            vehicle_card=card,
             vehicle_id=card.vehicle_id,
-            owner_user_id=buyer_user_id,
-            started_at=now,
-            basis="sale",
             order_id=order_id,
-            seller_company_id=company_id,
+            buyer_client_id=buyer_client_id,
+            buyer_user_id=buyer_user_id,
+            created_at=now,
         )
-        result["buyer_ownership"] = str(new.id)
-        on_ownership_changed(ctx, card.vehicle_id, user_id=buyer_user_id, company_id=None)
+        result["buyer_offer"] = str(offer.id)
     _archive(ctx, card, "sold", f"order:{order_id}", now)
     ctx.audit(
         "vehicle.sold",
@@ -600,6 +605,9 @@ def cancel_sale(
     if transferred is not None:
         raise errors.business_rule("VEHICLE_OWNERSHIP_TRANSFERRED")
     now = timezone.now()
+    VehicleSaleOffer.objects.filter(
+        vehicle_card=card, order_id=order_id, state=VehicleSaleOffer.State.OPEN
+    ).update(state=VehicleSaleOffer.State.WITHDRAWN, answered_at=now)
     seller_was_owner = VehicleOwnership.objects.filter(
         vehicle_id=card.vehicle_id, owner_company_id=company_id, ended_at=period.ended_at
     ).exists()
@@ -629,6 +637,119 @@ def cancel_sale(
         reason=reason,
     )
     return card
+
+
+# --- The buyer confirms the ownership after a sale (customer's decision of 09.12.2026) ----------
+
+
+def _offers_of_user(user_id: UUID) -> QuerySet[VehicleSaleOffer]:
+    """The requests addressed to the profile: the buyer was linked at the sale, or his client
+    card was linked with this profile later."""
+    mine = Q(buyer_user_id=user_id)
+    for company_id, client_id, broken_at in links.client_cards_of_user(user_id):
+        if broken_at is None:
+            mine |= Q(buyer_user_id__isnull=True, company_id=company_id, buyer_client_id=client_id)
+    return VehicleSaleOffer.objects.select_related("company", "vehicle").filter(mine)
+
+
+def open_offers_for_user(user_id: UUID) -> list[VehicleSaleOffer]:
+    return list(
+        _offers_of_user(user_id).filter(state=VehicleSaleOffer.State.OPEN).order_by("-created_at")
+    )
+
+
+def answer_offer(
+    ctx: CommandContext, user_id: UUID, offer_id: UUID, accept: bool, comment: str
+) -> VehicleSaleOffer:
+    """The buyer confirms that the vehicle is his — the ownership is written from the moment of
+    the sale, however late he confirms (customer's decision of 09.12.2026), and the vehicle
+    appears in his personal garage — or answers that it is not: nothing is written and the
+    seller sees the answer."""
+    peek = _offers_of_user(user_id).filter(pk=offer_id).first()
+    if peek is None:
+        raise errors.not_found()
+    Vehicle.objects.select_for_update().filter(pk=peek.vehicle_id).first()
+    offer = VehicleSaleOffer.objects.select_for_update().get(pk=offer_id)
+    if offer.state != VehicleSaleOffer.State.OPEN:
+        raise errors.business_rule("SALE_OFFER_NOT_OPEN")
+    now = timezone.now()
+    if accept:
+        # Another owner now, or one confirmed after the sale: no automatic change (§ 8.3.12).
+        if VehicleOwnership.objects.filter(
+            Q(ended_at__isnull=True) | Q(ended_at__gt=offer.created_at),
+            vehicle_id=offer.vehicle_id,
+        ).exists():
+            raise errors.business_rule("VEHICLE_HAS_OWNER")
+        offer.ownership = VehicleOwnership.objects.create(
+            vehicle_id=offer.vehicle_id,
+            owner_user_id=user_id,
+            started_at=offer.created_at,
+            basis="sale",
+            order_id=offer.order_id,
+            seller_company_id=offer.company_id,
+        )
+        on_ownership_changed(ctx, offer.vehicle_id, user_id=user_id, company_id=None)
+    offer.state = VehicleSaleOffer.State.ACCEPTED if accept else VehicleSaleOffer.State.DECLINED
+    offer.buyer_user_id = user_id
+    offer.answered_by_user_id = user_id
+    offer.answered_at = now
+    offer.answer_comment = comment
+    offer.save()
+    ctx.audit(
+        "vehicle.sale_offer_answered",
+        object_type="vehicle_card",
+        object_id=offer.vehicle_card_id,
+        after={"offer": str(offer.id), "accepted": accept, "comment": comment},
+        company_id=offer.company_id,
+    )
+    return offer
+
+
+def offer_payload(offer: VehicleSaleOffer) -> dict[str, Any]:
+    facts = characteristics.describe(offer.vehicle)
+    make, model = facts["make_name"] or "", facts["model_name"] or ""
+    return {
+        "id": str(offer.id),
+        "state": offer.state,
+        "created_at": offer.created_at.isoformat(),
+        "answered_at": offer.answered_at.isoformat() if offer.answered_at else None,
+        "answer_comment": offer.answer_comment,
+        "company": {
+            "public_id": offer.company.public_id,
+            "display_name": offer.company.display_name,
+        },
+        "vehicle_id": offer.vehicle.public_id,
+        "name": " ".join(p for p in (make, model) if p) or offer.vehicle.public_id,
+        "plate": facts["plate"],
+        "vin": facts["vin"],
+    }
+
+
+def sale_offer_of_card(card: VehicleCard) -> dict[str, Any] | None:
+    """What the seller sees in the sold card: the state of the request to the buyer and whether
+    the buyer's card is linked with a profile (without a link the request waits for it)."""
+    period = _sale_period(card)
+    if period is None or not period.end_reason.startswith("order:"):
+        return None
+    offer = (
+        VehicleSaleOffer.objects.filter(
+            vehicle_card=card, order_id=period.end_reason.removeprefix("order:")
+        )
+        .order_by("-created_at")
+        .first()
+    )
+    if offer is None:
+        return None
+    client = ClientCard.objects.filter(pk=offer.buyer_client_id).first()
+    return {
+        "state": offer.state,
+        "created_at": offer.created_at.isoformat(),
+        "answered_at": offer.answered_at.isoformat() if offer.answered_at else None,
+        "answer_comment": offer.answer_comment,
+        "client_id": str(offer.buyer_client_id),
+        "linked": offer.buyer_user_id is not None
+        or (client is not None and client.linked_user_id is not None),
+    }
 
 
 def sold_ownership(card: VehicleCard) -> VehicleOwnership | None:

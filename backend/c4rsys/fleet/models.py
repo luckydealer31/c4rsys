@@ -1148,6 +1148,49 @@ class VehicleTransferReversal(models.Model):
         return f"reversal {self.ownership_id}"
 
 
+class VehicleSaleOffer(models.Model):
+    """After a sale through an order the ownership is not written to the buyer at once
+    (customer's decision of 09.12.2026): the buyer gets a request and confirms that the vehicle
+    is his. Until he confirms, the seller may cancel the sale as a wrong one. A buyer whose card
+    is not linked with a profile yet gets the request once the link is confirmed."""
+
+    class State(models.TextChoices):
+        OPEN = "open"
+        ACCEPTED = "accepted"
+        DECLINED = "declined"
+        WITHDRAWN = "withdrawn"
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    vehicle_card = models.ForeignKey(VehicleCard, on_delete=models.PROTECT, related_name="+")
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.PROTECT, related_name="+")
+    order_id = models.UUIDField()
+    # The buyer of the order: the client card and, when it was linked at the sale, the profile.
+    buyer_client_id = models.UUIDField()
+    buyer_user_id = models.UUIDField(null=True, blank=True)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.OPEN)
+    ownership = models.ForeignKey(
+        VehicleOwnership, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(default=now)
+    answered_by_user_id = models.UUIDField(null=True, blank=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+    answer_comment = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "vehicle_sale_offer"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["vehicle_card"],
+                condition=Q(state="open"),
+                name="vehicle_sale_offer_one_open",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"sale offer {self.vehicle_card_id}"
+
+
 # --- Manual restriction of a vehicle (ТЗ § 8.8, § 23.5.5–23.5.6) ------------------------------
 
 

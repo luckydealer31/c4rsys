@@ -5,7 +5,7 @@ import { Link, Navigate, Route, Routes, useParams } from "react-router";
 
 import { api } from "../api/client";
 import { useApi } from "../api/queries";
-import type { IncomingLink, IncomingOwnerRequest, User } from "../api/types";
+import type { IncomingLink, IncomingOwnerRequest, SaleOffer, User } from "../api/types";
 import { useCommand } from "../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../components/ui";
 import { RailLink } from "../layout/AppShell";
@@ -98,6 +98,10 @@ function useWhen() {
   return (value: string | null | undefined) => formatMoment(value, deviceTimeZone(), i18n.language);
 }
 
+function useSaleOffers() {
+  return useApi<{ offers: SaleOffer[] }>(["cabinet-sale-offers"], "/cabinet/sale-offers");
+}
+
 /** How many requests wait for the person's answer — shown on «Requests» (customer's remark of
  * 25.11.2026). The same queries as the lists, so an answer there updates the number. */
 function useWaitingRequests(): number {
@@ -109,7 +113,9 @@ function useWaitingRequests(): number {
     queryKey: ["incoming-links", "/profile-links"],
     queryFn: async () => (await api<{ links: IncomingLink[] }>("/profile-links")).links,
   });
+  const offers = useSaleOffers();
   return (
+    (offers.data?.offers ?? []).length +
     (owners.data ?? []).filter((r) => r.state === "open").length +
     (links.data ?? []).filter((l) => l.state === "pending").length
   );
@@ -577,10 +583,55 @@ function Garage() {
   );
 }
 
+/** A vehicle sold to the person by a company: the ownership begins only after the person
+ * confirms it (customer's decision of 09.12.2026). */
+function SaleOffers() {
+  const offers = useSaleOffers();
+  return (
+    <>
+      {(offers.data?.offers ?? []).map((o) => (
+        <SaleOfferCard key={o.id} offer={o} />
+      ))}
+    </>
+  );
+}
+
+function SaleOfferCard({ offer }: { offer: SaleOffer }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const answer = useCommand<{ decision: string; comment: string }, unknown>(`/cabinet/sale-offers/${offer.id}/answer`);
+  async function decide(decision: string) {
+    if ((await answer.run({ decision, comment: "" })) !== null) {
+      await client.invalidateQueries({ queryKey: ["cabinet-sale-offers"] });
+      await client.invalidateQueries({ queryKey: ["cabinet-garage"] });
+    }
+  }
+  return (
+    <Card title={t("cabinet.sale_offer_title", { company: offer.company.display_name })}>
+      <p data-testid="sale-offer">
+        <strong>{offer.name}</strong>
+        {offer.plate ? ` · ${offer.plate}` : ""}
+        {offer.vin ? ` · ${offer.vin}` : ""}
+      </p>
+      <p className="muted small">{t("cabinet.sale_offer_hint")}</p>
+      <ErrorMessage error={answer.error} />
+      <div className="actions">
+        <button type="button" disabled={answer.pending} onClick={() => void decide("accept")}>
+          {t("cabinet.sale_offer_accept")}
+        </button>
+        <button type="button" className="secondary" disabled={answer.pending} onClick={() => void decide("reject")}>
+          {t("cabinet.sale_offer_reject")}
+        </button>
+      </div>
+    </Card>
+  );
+}
+
 function Requests() {
   const { t } = useTranslation();
   return (
     <div className="page">
+      <SaleOffers />
       <LinkRequests base="/profile-links" title={t("links.my_title")} hideEmpty pendingOnly />
       <OwnerRequests base="/owner-requests" title={t("owner_requests.my_title")} />
     </div>

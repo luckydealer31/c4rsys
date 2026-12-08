@@ -791,6 +791,28 @@ export function DisposeCard({ vehicle }: { vehicle: Vehicle }) {
   );
 }
 
+/** After a sale the buyer confirms the ownership himself (customer's decision of 09.12.2026): the
+ * seller sees the state of the request; until the confirmation the sale can be cancelled. */
+export function SaleOfferCard({ vehicle }: { vehicle: Vehicle }) {
+  const { t } = useTranslation();
+  const when = useWhen();
+  const offer = vehicle.sale_offer;
+  if (!offer) return null;
+  return (
+    <Card title={t("vehicles.sale_offer_title")}>
+      <p data-testid="sale-offer-state">
+        <span className="badge">{t(`vehicles.sale_offer_state_${offer.state}`)}</span>
+        {offer.answered_at ? ` · ${when(offer.answered_at)}` : ""}
+        {offer.answer_comment ? ` · ${offer.answer_comment}` : ""}
+      </p>
+      {offer.state === "open" && !offer.linked ? <p className="muted small">{t("vehicles.sale_offer_unlinked")}</p> : null}
+      {offer.state === "open" || offer.state === "declined" ? (
+        <p className="muted small">{t("vehicles.sale_offer_cancel_hint")}</p>
+      ) : null}
+    </Card>
+  );
+}
+
 /** § 8.3.9: after a sale to a person the seller asks the new owner to confirm a wrong transfer. */
 export function ReversalCard({ vehicle }: { vehicle: Vehicle }) {
   const { t } = useTranslation();

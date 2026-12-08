@@ -178,6 +178,10 @@ def managed_card_id(user_id: UUID, vehicle: Vehicle, card_id: UUID) -> UUID:
     return card.id
 
 
+def open_sale_offers(user_id: UUID) -> list[dict[str, Any]]:
+    return [lifecycle.offer_payload(o) for o in lifecycle.open_offers_for_user(user_id)]
+
+
 def open_reversals(user_id: UUID) -> list[dict[str, Any]]:
     return [
         lifecycle.reversal_payload(r)

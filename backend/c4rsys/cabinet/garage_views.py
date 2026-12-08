@@ -239,3 +239,30 @@ def reversal_answer(request: HttpRequest, reversal_id: UUID) -> JsonResponse:
     payload = {"reversal_id": str(reversal_id), "decision": decision, "comment": comment}
     actor = Actor(user_id=user.id, session_id=session.id)
     return run_and_respond(request, "cabinet.transfer_reversal_answer", actor, payload, handler)
+
+
+@require_GET
+def sale_offers(request: HttpRequest) -> JsonResponse:
+    """The vehicles sold to the user by companies that wait for his confirmation."""
+    user, _session = require_user(request)
+    return JsonResponse({"offers": owner_view.open_sale_offers(user.id)})
+
+
+@require_POST
+def sale_offer_answer(request: HttpRequest, offer_id: UUID) -> JsonResponse:
+    """The buyer confirms that the sold vehicle is his, or answers that it is not (customer's
+    decision of 09.12.2026)."""
+    user, session = require_user(request)
+    data = parse_json(request)
+    decision = get_str(data, "decision", max_length=10)
+    if decision not in ("accept", "reject"):
+        raise errors.validation_error("decision", code="CHOICE_REQUIRED")
+    comment = get_str(data, "comment", max_length=2000, required=False)
+
+    def handler(ctx: CommandContext) -> CommandResult:
+        found = lifecycle.answer_offer(ctx, user.id, offer_id, decision == "accept", comment)
+        return CommandResult(200, {"offer": lifecycle.offer_payload(found)})
+
+    payload = {"offer_id": str(offer_id), "decision": decision, "comment": comment}
+    actor = Actor(user_id=user.id, session_id=session.id)
+    return run_and_respond(request, "cabinet.sale_offer_answer", actor, payload, handler)

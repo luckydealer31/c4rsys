@@ -23,6 +23,8 @@ urlpatterns = [
     path(f"{G}/documents/versions/<uuid:version_id>/file", garage_views.document_file),
     path(f"{G}/copies/<uuid:card_id>/<uuid:version_id>/file", garage_views.copy_file),
     path(f"{G}/copies/<uuid:card_id>/<uuid:version_id>/decide", garage_views.copy_decide),
+    path("cabinet/sale-offers", garage_views.sale_offers),
+    path("cabinet/sale-offers/<uuid:offer_id>/answer", garage_views.sale_offer_answer),
     path("cabinet/reversals", garage_views.reversals),
     path("cabinet/reversals/<uuid:reversal_id>/answer", garage_views.reversal_answer),
     path("cabinet/approvals/<uuid:approval_id>/answer", views.approval_answer),

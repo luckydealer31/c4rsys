@@ -716,6 +716,15 @@ export type Vehicle = {
   };
   transfer_reversals?: TransferReversal[];
   sold_to_profile?: boolean;
+  /** The request to the buyer to confirm the ownership after a sale (decision of 09.12.2026). */
+  sale_offer?: {
+    state: "open" | "accepted" | "declined" | "withdrawn";
+    created_at: string;
+    answered_at: string | null;
+    answer_comment: string;
+    client_id: string;
+    linked: boolean;
+  } | null;
 };
 
 export type VehicleRestriction = {
@@ -766,6 +775,17 @@ export type GlobalDocument = {
   archived: boolean;
   current: GlobalDocumentVersion | null;
   versions: GlobalDocumentVersion[];
+};
+
+export type SaleOffer = {
+  id: string;
+  state: "open" | "accepted" | "declined" | "withdrawn";
+  created_at: string;
+  company: { public_id: string; display_name: string };
+  vehicle_id: string;
+  name: string;
+  plate: string;
+  vin: string;
 };
 
 export type TransferReversal = {
