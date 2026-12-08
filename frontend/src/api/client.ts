@@ -82,6 +82,8 @@ export type RequestOptions = {
   idempotencyKey?: string;
   /** Requests the interface makes by itself do not extend the session (§ 24.4.2). */
   background?: boolean;
+  /** The request is finished even if the page is left meanwhile. */
+  keepalive?: boolean;
 };
 
 /** Upload of one file as multipart (the browser sets the content type and its boundary). */
@@ -258,6 +260,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       method,
       headers,
       credentials: "same-origin",
+      keepalive: options.keepalive,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
   } catch {

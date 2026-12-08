@@ -10,7 +10,7 @@ import { ownershipScenario } from "../lib/ownership";
 // from the row. The card of a vehicle shows the main angles of its last inspection — one large,
 // the rest small under it — and the picture of the body type while there are no photos.
 
-async function vehicle(page: Page, s: Company, name: string, body: string): Promise<{ id: string; version: number }> {
+async function vehicle(page: Page, s: Company, name: string, body: string, plate = ""): Promise<{ id: string; version: number }> {
   const made = (
     await ok(page, "POST", `/c/${s.cmp}/vehicles`, {
       name,
@@ -18,6 +18,7 @@ async function vehicle(page: Page, s: Company, name: string, body: string): Prom
       odometer_unit: "km",
       vehicle_type: "passenger_car",
       body_type: body,
+      ...(plate ? { plate, plate_country: "TH" } : {}),
     })
   ).vehicle as { id: string; version: number };
   await ok(page, "PUT", `/c/${s.cmp}/tariffs/${s.tariff}/vehicles/${made.id}`, {
@@ -54,8 +55,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const email = uniqueEmail("park");
   await registerUser(page, email, "Анна", "Петрова");
   const s = await createCompany(page);
-  const honda = await vehicle(page, s, "Honda Civic", "hatchback");
-  const closed = await vehicle(page, s, "Mazda 3", "sedan");
+  const honda = await vehicle(page, s, "Honda Civic", "hatchback", "AA 1111");
+  const closed = await vehicle(page, s, "Mazda 3", "sedan", "BB 2222");
   // The third vehicle is not admitted to the rental.
   await ok(page, "PATCH", `/c/${s.cmp}/vehicles/${closed.id}`, { contexts: [], expected_version: closed.version });
   // The first one is in a rental, the second one is booked.
@@ -155,9 +156,11 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(page.locator("table thead th")).toHaveText(garageHeads);
   await expect(page.locator("table tbody").getByRole("button")).toHaveCount(0);
   await expect(page.locator(".state-dot")).toHaveCount(0);
-  // The arrows of the order stand before the name of the column.
-  const plateHead = page.locator("thead th").nth(2);
-  expect((await boxOf(plateHead.locator(".head-sort"))).x).toBeLessThan((await boxOf(plateHead.locator(".head-search"))).x);
+  // The arrows of the order stand before the name of the column — of the name only: the list
+  // is not ordered by the other columns (customer's decision of 08.12.2026).
+  const nameHead = page.locator("thead th").first();
+  expect((await boxOf(nameHead.locator(".head-sort"))).x).toBeLessThan((await boxOf(nameHead.locator(".head-search"))).x);
+  await expect(page.locator("thead .head-sort")).toHaveCount(1);
   const garageRow = (name: string) => rows.filter({ hasText: name });
   // A heading, pressed, opens what its column is narrowed by.
   const head = (label: string) => page.locator("thead").getByRole("button", { name: label, exact: true });
@@ -192,7 +195,57 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   expect(ticks).toBeGreaterThan(0);
   await pop.getByRole("checkbox").first().check();
   await expect(rows).not.toHaveCount(0);
-  await pop.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
+  const showAll = pop.getByRole("button", { name: t("vehicles.filter_reset"), exact: true });
+  await showAll.click();
+  await page.keyboard.press("Escape");
+  await expect(rows).toHaveCount(3);
+  // «Show all» stands in every choice, marked while the column is not narrowed; what the list
+  // is narrowed by stays when the page is left and opened again, until it is reset
+  // (customer's decisions of 08.12.2026).
+  await head(heads[2]).click();
+  await expect(showAll).toHaveAttribute("aria-pressed", "true");
+  // The look is sent to the profile a moment after it is put.
+  const lookKept = () => page.waitForResponse((answer) => answer.url().endsWith("/api/me") && answer.request().method() === "PATCH");
+  let sent = lookKept();
+  await pop.getByRole("searchbox").fill("нет такого");
+  await expect(showAll).toHaveAttribute("aria-pressed", "false");
+  await expect(rows).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await sent;
+  await page.goto(`${s.base}/contacts`);
+  await page.goto(`${s.base}/vehicles`);
+  await expect(page.locator("table thead th")).toHaveText(garageHeads);
+  await expect(rows).toHaveCount(0);
+  await head(heads[2]).click();
+  await expect(pop.getByRole("searchbox")).toHaveValue("нет такого");
+  await showAll.click();
+  await expect(pop.getByRole("searchbox")).toHaveValue("");
+  await expect(rows).toHaveCount(3);
+  // The plates of the list are offered to tick, one or several; the line narrows what is
+  // offered (customer's decision of 08.12.2026).
+  await expect(pop.getByRole("checkbox")).toHaveCount(2);
+  await pop.getByRole("searchbox").fill("bb");
+  await expect(pop.getByRole("checkbox")).toHaveCount(1);
+  await expect(rows).toHaveCount(1);
+  await pop.getByRole("checkbox", { name: "BB 2222", exact: true }).check();
+  await pop.getByRole("searchbox").fill("");
+  await pop.getByRole("checkbox", { name: "AA 1111", exact: true }).check();
+  await expect(rows).toHaveCount(2);
+  await expect(rows).not.toContainText(["Toyota Yaris"]);
+  await page.keyboard.press("Escape");
+  // The choices of the columns are kept for the user and do not replace one another: the
+  // ticked plates stay after the list is opened again, and the kinds of vehicles too.
+  sent = lookKept();
+  await page.getByTestId("garage-bar").getByRole("button", { name: t("vehicles.tab_managed"), exact: true }).click();
+  await sent;
+  await page.goto(`${s.base}/contacts`);
+  await page.goto(`${s.base}/vehicles`);
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId("garage-bar").getByRole("button", { name: t("vehicles.tab_managed"), exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.getByTestId("garage-bar").getByRole("button", { name: t("vehicles.tab_managed"), exact: true }).click();
+  await head(heads[2]).click();
+  await expect(pop.getByRole("checkbox", { name: "AA 1111", exact: true })).toBeChecked();
+  await showAll.click();
   await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(3);
   await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
@@ -341,6 +394,9 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await page.locator("thead").getByRole("button", { name: t("vehicles.location"), exact: true }).click();
   await page.locator(".head-pop").getByRole("checkbox", { name: "Чалонг", exact: true }).check();
   await expect(rows).toHaveCount(1);
+  // The choice would stay for the next visit: it is taken off.
+  await page.locator(".head-pop").getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
+  await page.keyboard.press("Escape");
   // The garage is one list: the locations are named in their column and chosen by its ticks
   // (customer's decision of 07.12.2026).
   await page.goto(`${s.base}/vehicles`);
@@ -351,6 +407,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await page.locator(".head-pop").getByRole("checkbox", { name: "Чалонг", exact: true }).check();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("Mitsubishi Pajero Sport Elite Edition 2024");
+  await page.locator(".head-pop").getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
+  await page.keyboard.press("Escape");
   // A vehicle nothing was done with is taken away as created by mistake, with a reason, and
   // goes to the archive — from the settings of its card; the menu of the list has no such line.
   const jazz = ((await ok(page, "POST", `/c/${s.cmp}/vehicles`, { name: "Wrong Jazz", location_id: s.location, odometer_unit: "km" })).vehicle as { id: string }).id;

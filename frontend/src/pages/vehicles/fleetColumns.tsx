@@ -81,15 +81,19 @@ export function StateDot({ label, tone, items }: { label: string; tone: StateTon
 export type FleetColumn = "name" | "model" | "location" | "plate";
 export type FleetLook = {
   name: string;
+  /** What is typed over the plates: it narrows the plates offered and, while none is ticked,
+   * the list itself. */
   plate: string;
+  /** The plates ticked: one or several (customer's decision of 08.12.2026). */
+  plates: string[];
   models: string[];
   locations: string[];
   sort: { by: FleetColumn; down: boolean } | null;
 };
-export const NO_LOOK: FleetLook = { name: "", plate: "", models: [], locations: [], sort: null };
+export const NO_LOOK: FleetLook = { name: "", plate: "", plates: [], models: [], locations: [], sort: null };
 
 export const isNarrowed = (look: FleetLook) =>
-  Boolean(look.name.trim() || look.plate.trim() || look.models.length || look.locations.length);
+  Boolean(look.name.trim() || look.plate.trim() || look.plates.length || look.models.length || look.locations.length);
 
 /** The vehicles the list shows, in its order. Not ordered by a column, they stand by their
  * locations, in the order of the locations. */
@@ -106,13 +110,18 @@ export function fleetRows(
     const at = places.indexOf(placeOf(vehicle));
     return at < 0 ? places.length : at;
   };
-  const sort = look.sort;
+  // Only the name orders the list; an order kept from before by another column is not followed.
+  const sort = look.sort?.by === "name" ? look.sort : null;
   return vehicles
     .filter(
       (vehicle) =>
         (!look.name.trim() ||
           [vehicle.name, vehicle.vehicle_id, ...tagsOf(vehicle.id).map((tag) => tag.name)].some((text) => has(text, look.name))) &&
-        (!look.plate.trim() || has(vehicle.characteristics.plate, look.plate)) &&
+        // The choices of the columns do not replace one another: a vehicle is shown when it
+        // fits every one of them — a ticked plate that is not at the chosen location is not.
+        (look.plates.length
+          ? look.plates.includes(vehicle.characteristics.plate ?? "")
+          : !look.plate.trim() || has(vehicle.characteristics.plate, look.plate)) &&
         (!look.models.length || look.models.includes(modelOf(vehicle))) &&
         (!look.locations.length || look.locations.includes(placeOf(vehicle))),
     )
@@ -124,8 +133,9 @@ export function fleetRows(
 }
 
 /** The heading of a column: pressed, it opens what the column is narrowed by — a dot marks a
- * choice made. Before it stand the two arrows that order the list by the column: pressed once
- * — one way, pressed again — the other way (customer's decision of 07.12.2026). */
+ * choice made. Before the name stand the two arrows that order the list by it: pressed once —
+ * one way, pressed again — the other way; the other columns are not ordered by (customer's
+ * decisions of 07–08.12.2026). */
 function HeadMenu({
   label,
   sorted,
@@ -137,7 +147,7 @@ function HeadMenu({
   label: string;
   sorted: "up" | "down" | null;
   narrowed: boolean;
-  onSort: (down: boolean) => void;
+  onSort?: (down: boolean) => void;
   className?: string;
   children: ReactNode;
 }) {
@@ -150,15 +160,17 @@ function HeadMenu({
   return (
     <th className={`search-head menu-head ${className}`} aria-sort={sorted === "up" ? "ascending" : sorted === "down" ? "descending" : undefined}>
       <span className="row-menu" ref={root}>
-        <button
-          type="button"
-          className={`head-sort${sorted ? ` active ${sorted}` : ""}`}
-          aria-label={order}
-          title={order}
-          onClick={() => onSort(sorted === "up")}
-        >
-          <MotionIcon name="swap" size={14} />
-        </button>
+        {onSort ? (
+          <button
+            type="button"
+            className={`head-sort${sorted ? ` active ${sorted}` : ""}`}
+            aria-label={order}
+            title={order}
+            onClick={() => onSort(sorted === "up")}
+          >
+            <MotionIcon name="swap" size={14} />
+          </button>
+        ) : null}
         <button
           type="button"
           className={`head-search${narrowed ? " active" : ""}`}
@@ -179,10 +191,25 @@ function HeadMenu({
   );
 }
 
-function Ticks({ values, chosen, onChange }: { values: string[]; chosen: string[]; onChange: (chosen: string[]) => void }) {
+/** «Show all» stands first in every choice of a column (customer's decision of 08.12.2026):
+ * marked while the column is not narrowed, pressed — it takes the choice off. */
+function ShowAll({ all, onClick }: { all: boolean; onClick: () => void }) {
   const { t } = useTranslation();
   return (
+    <button type="button" className="menu-row show-all" aria-pressed={all} onClick={onClick}>
+      {/* The mark is a drawing: the name of the button is its words alone. */}
+      <span className="mark" aria-hidden="true">
+        ✓
+      </span>
+      {t("vehicles.filter_reset")}
+    </button>
+  );
+}
+
+function Ticks({ values, chosen, onChange }: { values: string[]; chosen: string[]; onChange: (chosen: string[]) => void }) {
+  return (
     <>
+      <ShowAll all={!chosen.length} onClick={() => onChange([])} />
       {values.map((value) => (
         <label key={value} className="menu-check">
           <input
@@ -193,11 +220,6 @@ function Ticks({ values, chosen, onChange }: { values: string[]; chosen: string[
           <span>{value || "—"}</span>
         </label>
       ))}
-      {chosen.length ? (
-        <button type="button" className="menu-row" onClick={() => onChange([])}>
-          {t("vehicles.filter_reset")}
-        </button>
-      ) : null}
     </>
   );
 }
@@ -210,6 +232,7 @@ export function FleetHeads({
   look,
   onChange,
   models,
+  plates,
   locations,
   odometer,
   tags,
@@ -218,6 +241,8 @@ export function FleetHeads({
   look: FleetLook;
   onChange: (look: FleetLook) => void;
   models: string[];
+  /** The plates of the list, to tick from. */
+  plates: string[];
   locations: string[] | null;
   odometer: string;
   /** The heading of the column of the tags, after the odometer — where the list has one. */
@@ -227,15 +252,18 @@ export function FleetHeads({
   const { t } = useTranslation();
   const sorted = (by: FleetColumn) => (look.sort?.by === by ? (look.sort.down ? "down" : "up") : null);
   const onSort = (by: FleetColumn) => (down: boolean) => onChange({ ...look, sort: { by, down } });
-  const line = (column: "name" | "plate", label: string) => (
-    <input
-      type="search"
-      autoFocus
-      value={look[column]}
-      placeholder={label}
-      aria-label={t("vehicles.search_by", { column: label })}
-      onChange={(event) => onChange({ ...look, [column]: event.target.value })}
-    />
+  const line = (column: "name", label: string) => (
+    <>
+      <input
+        type="search"
+        autoFocus
+        value={look[column]}
+        placeholder={label}
+        aria-label={t("vehicles.search_by", { column: label })}
+        onChange={(event) => onChange({ ...look, [column]: event.target.value })}
+      />
+      <ShowAll all={!look[column].trim()} onClick={() => onChange({ ...look, [column]: "" })} />
+    </>
   );
   const [name, model, place, plate] = [t("vehicles.name"), t("vehicles.model_column"), t("vehicles.location"), t("vehicles.plate_column")];
   return (
@@ -244,16 +272,40 @@ export function FleetHeads({
         <HeadMenu label={name} className="name-head" sorted={sorted("name")} narrowed={Boolean(look.name.trim())} onSort={onSort("name")}>
           {line("name", name)}
         </HeadMenu>
-        <HeadMenu label={model} sorted={sorted("model")} narrowed={look.models.length > 0} onSort={onSort("model")}>
+        <HeadMenu label={model} sorted={null} narrowed={look.models.length > 0}>
           <Ticks values={models} chosen={look.models} onChange={(models) => onChange({ ...look, models })} />
         </HeadMenu>
-        <HeadMenu label={plate} sorted={sorted("plate")} narrowed={Boolean(look.plate.trim())} onSort={onSort("plate")}>
-          {line("plate", plate)}
+        <HeadMenu label={plate} sorted={null} narrowed={Boolean(look.plate.trim() || look.plates.length)}>
+          {/* The plates of the list, to tick one or several; the line narrows what is offered
+              (customer's decision of 08.12.2026). The ticked ones stay offered. */}
+          <input
+            type="search"
+            autoFocus
+            value={look.plate}
+            placeholder={plate}
+            aria-label={t("vehicles.search_by", { column: plate })}
+            onChange={(event) => onChange({ ...look, plate: event.target.value })}
+          />
+          <ShowAll all={!look.plate.trim() && !look.plates.length} onClick={() => onChange({ ...look, plate: "", plates: [] })} />
+          {plates
+            .filter((one) => one && (look.plates.includes(one) || !look.plate.trim() || has(one, look.plate)))
+            .map((one) => (
+              <label key={one} className="menu-check">
+                <input
+                  type="checkbox"
+                  checked={look.plates.includes(one)}
+                  onChange={(event) =>
+                    onChange({ ...look, plates: event.target.checked ? [...look.plates, one] : look.plates.filter((other) => other !== one) })
+                  }
+                />
+                <span>{one}</span>
+              </label>
+            ))}
         </HeadMenu>
         <th>{odometer}</th>
         {tags === undefined ? null : <th>{tags}</th>}
         {locations ? (
-          <HeadMenu label={place} sorted={sorted("location")} narrowed={look.locations.length > 0} onSort={onSort("location")}>
+          <HeadMenu label={place} sorted={null} narrowed={look.locations.length > 0}>
             <Ticks values={locations} chosen={look.locations} onChange={(locations) => onChange({ ...look, locations })} />
           </HeadMenu>
         ) : null}

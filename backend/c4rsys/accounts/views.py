@@ -1,5 +1,6 @@
 """HTTP API of the personal account (docs/stage1/STAGE1_COMMANDS_API.md, «Аккаунт»)."""
 
+import json
 import re
 import zoneinfo
 from datetime import date, timedelta
@@ -81,6 +82,7 @@ def _user_payload(user: UserAccount) -> dict[str, Any]:
         "theme": user.theme,
         "timezone": user.time_zone,
         "tab_orders": user.tab_orders,
+        "list_looks": user.list_looks,
     }
 
 
@@ -210,6 +212,8 @@ def me(request: HttpRequest) -> JsonResponse:
     changes: dict[str, Any] = {}
     if "tab_orders" in data:
         changes["tab_orders"] = _tab_orders(data["tab_orders"])
+    if "list_looks" in data:
+        changes["list_looks"] = _list_looks(data["list_looks"])
     if "language" in data:
         language = get_str(data, "language", max_length=10, required=False)
         if language not in LANGUAGES:
@@ -230,8 +234,12 @@ def me(request: HttpRequest) -> JsonResponse:
         locked = UserAccount.objects.select_for_update().get(pk=user.pk)
         before = {key: getattr(locked, key) for key in changes}
         for key, value in changes.items():
-            # The order of one section is put; the orders of the others stay.
-            setattr(locked, key, {**locked.tab_orders, **value} if key == "tab_orders" else value)
+            # The order of one section, the look of one list is put; those of the others stay.
+            if key in ("tab_orders", "list_looks"):
+                value = {**getattr(locked, key), **value}
+                if len(value) > _LOOKS_KEPT:
+                    raise errors.validation_error(key)
+            setattr(locked, key, value)
         locked.save(update_fields=[*changes, "updated_at"])
         ctx.audit(
             "account.settings_changed",
@@ -264,6 +272,27 @@ def _tab_orders(raw: Any) -> dict[str, list[str]]:
         ):
             raise errors.validation_error("tab_orders")
     return {str(section): [str(key) for key in keys] for section, keys in raw.items()}
+
+
+_LOOK_KEY = re.compile(r"^[A-Za-z0-9_:\-]{1,60}$")
+_LOOK_SIZE = 4000
+_LOOKS_KEPT = 200
+
+
+def _list_looks(raw: Any) -> dict[str, dict[str, Any]]:
+    """What lists are narrowed by: the name of a list — an object the interface reads back as
+    it has put it. Its meaning is the interface's matter; here it is only kept from growing."""
+    if not isinstance(raw, dict) or not raw or len(raw) > 10:
+        raise errors.validation_error("list_looks")
+    for name, look in raw.items():
+        if (
+            not isinstance(name, str)
+            or not _LOOK_KEY.match(name)
+            or not isinstance(look, dict)
+            or len(json.dumps(look, ensure_ascii=False)) > _LOOK_SIZE
+        ):
+            raise errors.validation_error("list_looks")
+    return {str(name): look for name, look in raw.items()}
 
 
 @require_POST

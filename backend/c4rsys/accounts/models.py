@@ -58,6 +58,10 @@ class UserAccount(models.Model):
     # The order of the tabs of a section the user has put for themself (customer's decision of
     # 17.11.2026): the section — the keys of its tabs in order. Empty — the usual order.
     tab_orders = models.JSONField(default=dict, blank=True)
+    # What the user has narrowed a list by (customer's decision of 08.12.2026): the list — what
+    # it is narrowed by, as the interface keeps it. Kept for the user, where the customer has
+    # named the list; empty — nothing is narrowed.
+    list_looks = models.JSONField(default=dict, blank=True)
     session_idle_limit_min = models.PositiveIntegerField(default=DEFAULT_IDLE_MINUTES)
     session_total_limit_min = models.PositiveIntegerField(default=DEFAULT_TOTAL_MINUTES)
     state = models.CharField(max_length=20, choices=State.choices, default=State.ACTIVE)

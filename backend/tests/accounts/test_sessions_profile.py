@@ -175,6 +175,37 @@ def test_order_of_tabs_is_kept_for_the_user_by_sections(client: Client) -> None:
     assert UserAccount.objects.get().tab_orders["rentals"] == ["park", "rentals"]
 
 
+def test_what_a_list_is_narrowed_by_is_kept_for_the_user(client: Client) -> None:
+    """Customer's decision of 08.12.2026: what a user has narrowed a list by stays for the user;
+    the look of one list does not touch the others."""
+    register(client)
+
+    def put(looks: Any, key: str) -> Any:
+        return client.patch(
+            "/api/me",
+            data={"list_looks": looks},
+            content_type="application/json",
+            headers={"Idempotency-Key": key},
+        )
+
+    assert client.get("/api/me").json()["user"]["list_looks"] == {}
+    garage = {"look": {"plates": ["1กข 1234"], "locations": ["Пхукет"]}, "kinds": ["own"]}
+    assert put({"garage:CMP-ABCD1234": garage}, "looks-1").status_code == 200
+    response = put({"rental:CMP-ABCD1234": {"status": "free"}}, "looks-2")
+    assert response.json()["user"]["list_looks"] == {
+        "garage:CMP-ABCD1234": garage,
+        "rental:CMP-ABCD1234": {"status": "free"},
+    }
+    assert client.get("/api/me").json()["user"]["list_looks"]["garage:CMP-ABCD1234"] == garage
+    assert AuditEvent.objects.filter(action="account.settings_changed").count() == 2
+    # A name that is not one, a look that is not an object and one that has grown are refused.
+    for number, wrong in enumerate(
+        ({"<b>": {}}, {"garage": ["own"]}, ["garage"], {"garage": {"name": "x" * 5000}})
+    ):
+        assert put(wrong, f"looks-wrong-{number}").status_code == 400
+    assert UserAccount.objects.get().list_looks["rental:CMP-ABCD1234"] == {"status": "free"}
+
+
 def _set_name(client: Client, key: str, **extra: str) -> Any:
     data = {"first_name": "Иван", "last_name": "Петров", **extra}
     return post(client, "/api/me/personal-data", data, headers={"Idempotency-Key": key})

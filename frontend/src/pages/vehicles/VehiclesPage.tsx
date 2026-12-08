@@ -16,6 +16,7 @@ import { VehicleInspectionsSplit, VehicleRentalsSplit } from "./VehiclePeek";
 import { VehicleTariffTerms } from "./VehicleTariffTerms";
 import { useFirstTab } from "../../layout/tabOrder";
 import { useLocations } from "../settings/LocationsPage";
+import { useKept } from "../../components/kept";
 import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, type FleetLook } from "./fleetColumns";
 import { VehicleFinance } from "./VehicleFinance";
 import { VehicleJournal } from "./VehicleJournal";
@@ -105,8 +106,17 @@ export function VehiclesPage() {
   const scope = useScope();
   // The order and the choice of the columns, opened by their headings (customer's decisions of
   // 07.12.2026, instead of the search of the section).
-  const [look, setLook] = useState<FleetLook>(NO_LOOK);
-  const [tagIds, setTagIds] = useState<string[]>([]);
+  // What the list is narrowed by — the columns, the tags and the kinds of vehicles — is kept
+  // for the user (customer's decisions of 08.12.2026).
+  const [kept, keep] = useKept<{ look: FleetLook; tags: string[]; kinds: string[] }>(`garage:${company.public_id}`, {
+    look: NO_LOOK,
+    tags: [],
+    kinds: [...FLEET],
+  });
+  const look = { ...NO_LOOK, ...kept.look };
+  const setLook = (next: FleetLook) => keep({ look: next });
+  const tagIds = kept.tags;
+  const setTagIds = (next: string[]) => keep({ tags: next });
   const when = useWhen();
   const all = useVehicles();
   // § 21.3.1: the list a block of the company overview is counted from.
@@ -130,7 +140,10 @@ export function VehiclesPage() {
   const mayArchive = can("vehicle.archive.view");
   const view: View =
     mayArchive && (tab === "archive" || params.get("archive") === "1") ? "archive" : tab === "client" ? "client" : "list";
-  const rel = params.get("rel") ?? (tab === "managed" || tab === "own" ? tab : "");
+  // The kinds shown: as the address names them, and by an address that names none — as the
+  // user has left them.
+  const keptKind = kept.kinds.length === 1 && (kept.kinds[0] === "own" || kept.kinds[0] === "managed") ? kept.kinds[0] : "";
+  const rel = params.get("rel") ?? (tab === "managed" || tab === "own" ? tab : keptKind);
   const shown = new Set<Relation>(view === "client" ? ["client"] : rel === "own" || rel === "managed" ? [rel] : FLEET);
   const archive = view === "archive";
   const go = (changes: { view?: View; rel?: string }) => {
@@ -147,7 +160,9 @@ export function VehiclesPage() {
   // Both switches are on at first; the last one that is on stays on.
   const toggle = (key: "own" | "managed") => {
     if (shown.has(key) && shown.size === 1) return;
-    go({ rel: shown.has(key) ? (key === "own" ? "managed" : "own") : "" });
+    const one = shown.has(key) ? (key === "own" ? "managed" : "own") : "";
+    keep({ kinds: one ? [one] : [...FLEET] });
+    go({ rel: one });
   };
   // One list (customer's decision of 07.12.2026): the vehicles are not divided by their
   // locations, the location is a column. Client vehicles have no location (§ 8.1.2).
@@ -269,6 +284,7 @@ export function VehiclesPage() {
                 look={look}
                 onChange={setLook}
                 models={models}
+                plates={distinct(scoped.map((v) => v.characteristics.plate ?? ""))}
                 locations={placeNames}
                 odometer={t("vehicles.odometer")}
                 tags={<TagsHead kind="vehicle" chosen={tagIds} onChange={setTagIds} only={carried} />}

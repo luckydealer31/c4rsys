@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import type { RentalSummary, Vehicle } from "../../api/types";
 import { Card, Loading } from "../../components/ui";
+import { useKept } from "../../components/kept";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
@@ -33,26 +34,36 @@ export function Park() {
   const vehicles = useVehicles();
   const locations = useLocations().data?.locations ?? [];
   const rentals = useRentals(can("rental.view")).data?.rentals ?? [];
-  const [status, setStatus] = useState<Status | "">("");
   // The vehicles the service holds now: accepted or in work.
   const operations = useServiceOperations("", can("service.view")).data?.operations ?? [];
   const serviced = new Set(operations.filter((o) => HOLDING_STATES.includes(o.state)).map((o) => o.vehicle_card_id));
   // One list, as in the garage (customer's decision of 07.12.2026): the location is a column,
   // the headings open the order and the choice of their columns.
-  const [look, setLook] = useState<FleetLook>(NO_LOOK);
+  // What the list is narrowed by — the columns, the tags, the occupancy and the kinds of
+  // vehicles — is kept for the user (customer's decisions of 08.12.2026).
+  const [kept, keep] = useKept<{ look: FleetLook; tags: string[]; status: Status | ""; kinds: string[] }>(
+    `rental:${company.public_id}`,
+    { look: NO_LOOK, tags: [], status: "", kinds: [...FLEET] },
+  );
+  const look = { ...NO_LOOK, ...kept.look };
+  const setLook = (next: FleetLook) => keep({ look: next });
+  const status = FILTERS.includes(kept.status as Status) ? kept.status : "";
+  const setStatus = (next: Status | "") => keep({ status: next });
   // The vehicle whose restriction is opened in a window over the list.
   const [restricting, setRestricting] = useState<string | null>(null);
   const tagsOf = useTagsOf("vehicle");
   // The tags the list is narrowed by: a vehicle is shown when it carries every chosen one.
-  const [tagIds, setTagIds] = useState<string[]>([]);
-  const [shown, setShown] = useState<Set<string>>(new Set(FLEET));
+  const tagIds = kept.tags;
+  const setTagIds = (next: string[]) => keep({ tags: next });
+  const kinds = FLEET.filter((key) => kept.kinds.includes(key));
+  const shown = new Set<string>(kinds.length ? kinds : FLEET);
   // Both switches are on at first; the last one that is on stays on.
   const toggle = (key: (typeof FLEET)[number]) => {
     if (shown.has(key) && shown.size === 1) return;
     const next = new Set(shown);
     if (next.has(key)) next.delete(key);
     else next.add(key);
-    setShown(next);
+    keep({ kinds: [...next] });
   };
 
   // What holds each vehicle: the rental it is in, and its bookings from the nearest one.
@@ -159,6 +170,7 @@ export function Park() {
                 look={look}
                 onChange={setLook}
                 models={distinct(scoped.map(modelOf))}
+                plates={distinct(scoped.map((v) => v.characteristics.plate ?? ""))}
                 locations={distinct(scoped.map(placeOf))}
                 odometer={t("vehicles.odometer")}
                 tags={<TagsHead kind="vehicle" chosen={tagIds} onChange={setTagIds} only={carried} />}

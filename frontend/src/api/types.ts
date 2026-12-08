@@ -20,6 +20,8 @@ export type User = {
   timezone: string;
   /** The order of the tabs of sections the user has put: the section — the keys of its tabs. */
   tab_orders?: Record<string, string[]>;
+  /** What the user has narrowed lists by: the name of a list — its look. */
+  list_looks?: Record<string, object>;
 };
 
 export type ProfileDocument = {
