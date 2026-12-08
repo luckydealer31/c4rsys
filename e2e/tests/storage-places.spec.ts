@@ -186,6 +186,17 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await expect(page.locator(".goods-facts")).toContainText("4601234567890");
   await expect(page.locator(".scroll-window tbody td").nth(1)).toHaveText("1");
   await expect(page.getByRole("link", { name: t("stock.to_card"), exact: true })).toBeVisible();
+  // The page of an item (customer's decision of 08.12.2026): the way back and the card in one
+  // line, level; the name and what the item is — one block; the warehouses under it are plain
+  // lists, not blocks.
+  const ends = [
+    (await page.getByRole("link", { name: `← ${t("warehouse.tab_stock")}`, exact: true }).boundingBox())!,
+    (await page.getByRole("link", { name: t("stock.to_card"), exact: true }).boundingBox())!,
+  ];
+  expect(Math.abs(ends[0].y + ends[0].height / 2 - (ends[1].y + ends[1].height / 2))).toBeLessThan(3);
+  await expect(page.locator("section.card.unit-card .goods-facts")).toHaveCount(1);
+  await expect(page.locator("section.card .scroll-window")).toHaveCount(0);
+  await expect(page.locator(".stock-place .scroll-window")).not.toHaveCount(0);
   await expect(page.getByRole("link", { name: `← ${t("warehouse.tab_stock")}` })).toBeVisible();
   // No unit has a serial number, so there is no such column; the sale price is in the line of
   // the unit, and the storage place is named so (customer's remarks of 21.11.2026).

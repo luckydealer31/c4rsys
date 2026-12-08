@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 
@@ -346,6 +346,36 @@ function StoredPrice({ vehicleId }: { vehicleId: string }) {
   return <VehiclePrice vehicleId={vehicleId} value={prices.data?.prices[vehicleId] ?? ""} />;
 }
 
+/** The top of the page of what lies in the stock — of an item and of a vehicle alike
+ * (customer's decision of 08.12.2026): the way back and the card in one line, at its two ends;
+ * under it one block — the name and what the thing is. What lies where goes under the block as
+ * plain lists, warehouse by warehouse, not blocks. */
+function UnitHead({ name, facts, card }: { name: string; facts: string[][]; card: ReactNode }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  return (
+    <>
+      <div className="unit-nav">
+        <Link to={companyPath(company, "/warehouse?tab=stock")}>← {t("warehouse.tab_stock")}</Link>
+        {card}
+      </div>
+      <section className="card unit-card">
+        <h1>{name}</h1>
+        {facts.length ? (
+          <dl className="goods-facts">
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+      </section>
+    </>
+  );
+}
+
 /** The card of an item in the stock (customer's decision of 21.11.2026): a double press on its
  * row opens it. What lies where, the sale prices, and the units or the lots warehouse by
  * warehouse — each list in a window of its own that is scrolled, so a thousand units do not
@@ -385,9 +415,9 @@ export function StockItemPage() {
   const pair = (value: string, first: string, second: string) =>
     (value === "both" ? [first, second] : value ? [value] : []).map((v) => t(`warehouse.value_${v}`)).join(", ");
   const facts = [
+    [t("warehouse.manufacturer"), item.manufacturer_name],
     [t("warehouse.model_characteristic"), item.model_characteristic],
     [t("warehouse.article"), item.article],
-    [t("warehouse.manufacturer"), item.manufacturer_name],
     [
       t("warehouse.country"),
       item.country
@@ -410,25 +440,17 @@ export function StockItemPage() {
   ].filter(([, value]) => value);
   return (
     <div className="page full">
-      <Link to={companyPath(company, "/warehouse?tab=stock")}>← {t("warehouse.tab_stock")}</Link>
-      <div className="card-head">
-        <h1>{item.name}</h1>
-        {can("warehouse.catalog.manage") ? (
-          <Link className="at-end" to={companyPath(company, `/warehouse/items/${item.id}`)} state={{ from: "stock" }}>
-            {t("stock.to_card")}
-          </Link>
-        ) : null}
-      </div>
-      {facts.length ? (
-        <dl className="goods-facts">
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
+      <UnitHead
+        name={item.name}
+        facts={facts}
+        card={
+          can("warehouse.catalog.manage") ? (
+            <Link className="button secondary" to={companyPath(company, `/warehouse/items/${item.id}`)} state={{ from: "stock" }}>
+              {t("stock.to_card")}
+            </Link>
+          ) : null
+        }
+      />
       {/* A material is priced by the item or by its lots; the units of a piece item carry their
           price in their own lines (customer's remark of 21.11.2026). */}
       {item.accounting === "batch" ? <PricesCard item={item} /> : null}
@@ -438,7 +460,7 @@ export function StockItemPage() {
         </Card>
       ) : null}
       {places.map((p) => (
-        <section key={p.context_id} className="card" aria-label={p.location_name}>
+        <section key={p.context_id} className="stock-place" aria-label={p.location_name}>
           <h2>
             {p.location_name} — {quantity(p.quantity, item.unit)}
           </h2>
@@ -460,6 +482,7 @@ export function StockVehiclePage() {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const can = useCan();
+  const quantity = useQuantity();
   const { id = "" } = useParams();
   const vehicles = useVehicles();
   const storages = useApi<{ storages: Storage[] }>(
@@ -494,61 +517,58 @@ export function StockVehiclePage() {
   const made = v.characteristics.manufacture_country ?? "";
   const warehouse = storages.data.storages.find((p) => p.context_id === v.storage?.context_id)?.location_name ?? "";
   const tags = tagsOf(v.id);
-  // One line for each thing known, the maker first (customer's remark of 08.12.2026).
+  // What the vehicle is, as of an item: the maker first. Its plate is not here — on a warehouse
+  // it is a unit of the stock, and the plate is in its card (customer's decision of 08.12.2026).
   const facts = [
     [t("warehouse.manufacturer"), v.characteristics.make_name],
     [t("warehouse.model_characteristic"), v.characteristics.model_name],
-    [t("stock.category"), t("stock.category_vehicle")],
-    [t("vehicles.plate"), v.characteristics.plate],
-    [t("vehicles.vin"), v.characteristics.vin],
     [
       t("warehouse.country"),
       /^[A-Z]{2}$/.test(made) ? (new Intl.DisplayNames([i18n.language], { type: "region" }).of(made) ?? made) : made,
     ],
-    [t("warehouse.storage_warehouse"), warehouse],
+    [t("stock.category"), t("stock.category_vehicle")],
   ].filter(([, value]) => value);
   return (
     <div className="page full">
-      {/* The way back and the card of the vehicle stand in one line, at the two ends. */}
-      <div className="unit-nav">
-        {back}
-        <Link className="button secondary" to={card}>
-          {t("stock.to_card")}
-        </Link>
-      </div>
-      {/* The vehicle is one unit, and everything here is of it alone: one block, with no table
-          of units and no number of a line (customer's remark of 08.12.2026) — the name with the
-          identifier under it, what is known line by line, and the two prices at the right. */}
-      <section className="card unit-card" data-testid="stock-vehicle-unit">
-        <div className="unit-what">
-          <h1>{v.name}</h1>
-          <div className="muted small">{v.vehicle_id}</div>
-          <dl className="unit-facts">
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-            {tags.length ? (
-              <div>
-                <dt>{t("tags.title")}</dt>
-                <dd>
-                  <RowTags tags={tags} />
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-        </div>
-        <div className="unit-prices">
-          <div>
-            <div className="muted small">{t("receipts.unit_cost")}</div>
-            <VehicleCost vehicle={v} />
-          </div>
-          <div>
-            <div className="muted small">{t("stock.sale_price")}</div>
-            <StoredPrice vehicleId={v.id} />
-          </div>
+      <UnitHead
+        name={v.name}
+        facts={facts}
+        card={
+          <Link className="button secondary" to={card}>
+            {t("stock.to_card")}
+          </Link>
+        }
+      />
+      {/* The warehouse with its one unit, as the units of an item are listed. */}
+      <section className="stock-place" aria-label={warehouse}>
+        <h2>
+          {warehouse} — {quantity(1, "piece")}
+        </h2>
+        <div className="scroll-window">
+          <table className="units-table">
+            <thead>
+              <tr>
+                <th className="num-col">№</th>
+                <th className="id-col">{t("stock.asset_id")}</th>
+                <th>{t("tags.title")}</th>
+                <th className="cost-col">{t("receipts.unit_cost")}</th>
+                <th className="price-col">{t("stock.sale_price")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-testid="stock-vehicle-unit">
+                <td>1</td>
+                <td>{v.vehicle_id}</td>
+                <td>{tags.length ? <RowTags tags={tags} /> : <span className="muted">—</span>}</td>
+                <td className="cost-col">
+                  <VehicleCost vehicle={v} />
+                </td>
+                <td className="price-col">
+                  <StoredPrice vehicleId={v.id} />
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
     </div>

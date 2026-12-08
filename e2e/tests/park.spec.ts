@@ -509,18 +509,24 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(page.getByRole("heading", { name: "Stored Vios", exact: true })).toBeVisible();
   const unit = page.getByTestId("stock-vehicle-unit");
   await expect(unit).toHaveCount(1);
-  // One block of the one unit (customer's remark of 08.12.2026): no table of units; the way
-  // back and the card of the vehicle stand in one line; the warehouse is named; the currency
-  // stands beside each price, not under it.
-  await expect(page.locator("table")).toHaveCount(0);
+  // As the page of an item (customer's decision of 08.12.2026): the way back and the card in
+  // one line; one block with the name and what the vehicle is — without its plate; under it
+  // the warehouse with its one unit as a plain list, not a block; the currency stands beside
+  // each price, not under it.
+  await expect(page.locator(".unit-card")).toContainText(t("stock.category_vehicle"));
+  await expect(page.locator(".unit-card")).not.toContainText(t("vehicles.plate"));
+  await expect(page.locator(".unit-card table")).toHaveCount(0);
+  await expect(page.locator(".stock-place:not(.card) table.units-table thead th")).toContainText([
+    t("stock.asset_id"),
+    t("receipts.unit_cost"),
+    t("stock.sale_price"),
+  ]);
   await expect(unit).toContainText("VHL-");
-  await expect(unit).toContainText(t("warehouse.storage_warehouse"));
-  await expect(unit).toContainText(t("receipts.unit_cost"));
   const [backAt, cardAt] = [
     (await page.getByRole("link", { name: `← ${t("warehouse.tab_stock")}`, exact: true }).boundingBox())!,
     (await page.getByRole("link", { name: t("stock.to_card"), exact: true }).boundingBox())!,
   ];
-  expect(Math.abs(backAt.y + backAt.height / 2 - (cardAt.y + cardAt.height / 2))).toBeLessThan(6);
+  expect(Math.abs(backAt.y + backAt.height / 2 - (cardAt.y + cardAt.height / 2))).toBeLessThan(3);
   for (const line of await unit.locator(".price-input").all()) {
     const [field, money] = [(await line.locator("input").boundingBox())!, (await line.locator("span").first().boundingBox())!];
     expect(money.x).toBeGreaterThan(field.x + field.width - 1);
