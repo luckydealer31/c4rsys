@@ -833,7 +833,9 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .badge-button:hover, .badge-button[aria-expanded="true"] { box-shadow: 0 0 0 1px currentColor; }
 /* The occupancy is the last column: its menu opens to the left. The table of a list of vehicles
    is not a window with a scroll of its own, or the menu of its last row would be cut. */
-.state-pop { left: 0; top: calc(100% + 4px); width: 200px; }
+/* As wide as its longest line, in any language (customer's remark of 08.12.2026). */
+.state-pop { left: 0; top: calc(100% + 4px); width: max-content; min-width: 0; max-width: 260px; }
+.state-pop .menu-row { white-space: nowrap; padding-right: 18px; }
 /* The state of a vehicle of the park: a round dot at the start of its row. */
 .state-dot { display: inline-block; flex: none; width: 18px; height: 18px; min-height: 0 !important; padding: 0;
   border: 0; border-radius: 50%; background: var(--muted); }
@@ -856,6 +858,9 @@ button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0
 @media (prefers-reduced-motion: reduce) { .state-dot { animation: none !important; } }
 /* What the dot says is shown the moment the pointer is over it. */
 .state-dot[data-tip] { position: relative; }
+/* The dot that breathes is a layer of its own, and what stands after it — the picture of the
+   vehicle — would be drawn over its hint: under the pointer the dot is lifted over the row. */
+.state-dot[data-tip]:hover, .state-dot[data-tip]:focus-visible { z-index: 40; }
 .state-dot[data-tip]:hover::after, .state-dot[data-tip]:focus-visible::after { content: attr(data-tip);
   position: absolute; z-index: 40; left: calc(100% + 8px); top: 50%; transform: translateY(-50%);
   width: max-content; max-width: 320px; padding: 4px 8px; border-radius: 6px; background: #1f2430; color: #fff;

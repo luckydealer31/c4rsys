@@ -258,6 +258,12 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const dot = (name: string) => row(name).locator(".state-dot");
   await expect(dot("Toyota Yaris")).toHaveClass(/rented/);
   await expect(dot("Toyota Yaris")).toHaveAttribute("data-tip", t("rentals.park_rented"));
+  // The hint is drawn over the picture of the vehicle, not under it (customer's remark of
+  // 08.12.2026): under the pointer the dot is lifted over what stands after it.
+  await dot("Honda Civic").hover();
+  const over = await dot("Honda Civic").evaluate((el) => getComputedStyle(el).zIndex);
+  expect(over).toBe("40");
+  await page.mouse.move(0, 0);
   // The dot stands before the picture and the name, and is round.
   const dotAt = await boxOf(dot("Toyota Yaris"));
   expect(dotAt.x).toBeLessThan((await boxOf(row("Toyota Yaris").getByRole("link", { name: "Toyota Yaris", exact: true }))).x);
@@ -287,6 +293,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(menu).toHaveCount(0);
   await dot("Honda Civic").click();
   await expect(menu.getByRole("menuitem")).toHaveText([rent, book, t("nav.service"), limit]);
+  // The menu is as wide as its lines, not of a set width (customer's remark of 08.12.2026).
+  expect((await menu.boundingBox())!.width).toBeLessThan(180);
   // The restriction opens in a window over the park.
   await menu.getByRole("menuitem", { name: limit, exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("button", { name: t("vehicles.restriction_set"), exact: true })).toBeVisible();
