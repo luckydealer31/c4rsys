@@ -839,10 +839,21 @@ th.num, td.num { text-align: right; white-space: nowrap; }
   border: 0; border-radius: 50%; background: var(--muted); }
 button.state-dot { cursor: pointer; }
 button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent); }
-.state-dot.free { background: #2e9e5b; color: #2e9e5b; }
+.state-dot.free { background: #5fd16a; color: #5fd16a; }
 .state-dot.rented { background: #d64545; color: #d64545; }
 .state-dot.service { background: #e8912d; color: #e8912d; }
 .state-dot.limited { background: #9aa3ad; color: #9aa3ad; }
+/* The dot is alive (customer's remark of 08.12.2026): a free, a rented and a serviced one glow
+   and breathe — a soft ring goes out of it and fades; a restricted one stands still. */
+.state-dot.free, .state-dot.rented, .state-dot.service {
+  background-image: radial-gradient(circle at 35% 30%, color-mix(in srgb, #fff 55%, currentColor), currentColor 70%);
+  animation: state-dot-pulse 1.8s ease-out infinite; }
+@keyframes state-dot-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 60%, transparent); filter: brightness(1); }
+  50% { filter: brightness(1.15); }
+  100% { box-shadow: 0 0 0 9px transparent; filter: brightness(1); }
+}
+@media (prefers-reduced-motion: reduce) { .state-dot { animation: none !important; } }
 /* What the dot says is shown the moment the pointer is over it. */
 .state-dot[data-tip] { position: relative; }
 .state-dot[data-tip]:hover::after, .state-dot[data-tip]:focus-visible::after { content: attr(data-tip);
