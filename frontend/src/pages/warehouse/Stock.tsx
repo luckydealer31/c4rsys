@@ -8,18 +8,18 @@ import type { Counterparty, ItemPrices, ItemStock, StockRow, Storage, SupplierAr
 import { useCommand } from "../../api/useCommand";
 import { Icon } from "../../components/icons";
 import { MultiPick } from "../../components/MultiPick";
-import { Card, ErrorMessage, Field, Info, Loading } from "../../components/ui";
+import { Card, ErrorMessage, Field, Info, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { RowTags, useTagsOf } from "../tags/Tags";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { useCategoryLabel } from "./Categories";
-import { NEW_KINDS, OFFERED_KINDS, RIGHT, useWarehouses } from "./Operations";
+import { NEW_KINDS, OFFERED_KINDS, RIGHT, useReasonName, useReasons, useWarehouses } from "./Operations";
 import { PlaceSelect } from "./Places";
 import { ToOrderModal, ToServiceModal } from "./SendTo";
 import { serviceLocations } from "../service/hooks";
 import { useLocations } from "../settings/LocationsPage";
 
-import { AssetPrice, PricesCard, VehicleCost, VehiclePrice } from "./Prices";
+import { AssetPrice, PricesCard } from "./Prices";
 
 /** A quantity with the short unit; trailing zeros of hundredths are dropped. */
 export function useQuantity() {
@@ -336,14 +336,27 @@ export function StockList() {
   );
 }
 
-/** The sale price of a vehicle that lies on a warehouse as stock (§ 8.1.5). */
-function StoredPrice({ vehicleId }: { vehicleId: string }) {
+/** What the warehouse keeps about the vehicles that lie on it: the sale price (§ 8.1.5) and the
+ * storage place (customer's decision of 08.12.2026). */
+function useStoredVehicles() {
   const company = useCompany();
-  const prices = useApi<{ prices: Record<string, string | null> }>(
+  return useApi<{ prices: Record<string, string | null>; places: Record<string, string> }>(
     ["warehouse-vehicle-prices", company.public_id],
     `/c/${company.public_id}/warehouse/vehicle-prices`,
   );
-  return <VehiclePrice vehicleId={vehicleId} value={prices.data?.prices[vehicleId] ?? ""} />;
+}
+
+/** The sale price of a vehicle that lies on a warehouse, to read: it is changed by the button
+ * over the marked line of its page of the stock (customer's decision of 08.12.2026). */
+function StoredPrice({ vehicleId }: { vehicleId: string }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const value = useStoredVehicles().data?.prices[vehicleId];
+  return (
+    <span className="price-shown">
+      {value ? `${value} ${company.main_currency ?? ""}` : <span className="muted">{t("prices.not_set")}</span>}
+    </span>
+  );
 }
 
 /** The top of the page of what lies in the stock — of an item and of a vehicle alike
@@ -417,13 +430,13 @@ export function StockItemPage() {
   const facts = [
     [t("warehouse.manufacturer"), item.manufacturer_name],
     [t("warehouse.model_characteristic"), item.model_characteristic],
-    [t("warehouse.article"), item.article],
     [
       t("warehouse.country"),
       item.country
         ? (new Intl.DisplayNames([i18n.language], { type: "region" }).of(item.country) ?? item.country)
         : item.country_other,
     ],
+    [t("warehouse.article"), item.article],
     [t("stock.category"), categoryLabel(item.part_category, item.part_subcategory)],
     [t("warehouse.barcodes"), item.barcodes.map((b) => b.code).join(", ")],
     [
@@ -461,12 +474,7 @@ export function StockItemPage() {
       ) : null}
       {places.map((p) => (
         <section key={p.context_id} className="stock-place" aria-label={p.location_name}>
-          <h2>
-            {p.location_name} — {quantity(p.quantity, item.unit)}
-          </h2>
-          <div className="scroll-window">
-            <PlaceDetails item={item} place={p} />
-          </div>
+          <PlaceDetails item={item} place={p} title={`${p.location_name} — ${quantity(p.quantity, item.unit)}`} />
         </section>
       ))}
       <IssuedCard item={item} />
@@ -490,7 +498,8 @@ export function StockVehiclePage() {
     `/c/${company.public_id}/warehouse/storages`,
     can("warehouse.view"),
   );
-  const tagsOf = useTagsOf("vehicle");
+  const kept = useStoredVehicles();
+  const [marked, setMarked] = useState(false);
   if (!can("warehouse.view")) return <p className="muted">{t("warehouse.no_access")}</p>;
   const back = <Link to={companyPath(company, "/warehouse?tab=stock")}>← {t("warehouse.tab_stock")}</Link>;
   if (!vehicles.data || !storages.data) {
@@ -516,7 +525,16 @@ export function StockVehiclePage() {
   }
   const made = v.characteristics.manufacture_country ?? "";
   const warehouse = storages.data.storages.find((p) => p.context_id === v.storage?.context_id)?.location_name ?? "";
-  const tags = tagsOf(v.id);
+  // What is done with the vehicle is done as with a unit of an item: it is marked, and the
+  // buttons stand at the right of the name of the warehouse (customer's decision of 08.12.2026).
+  const marking =
+    can("warehouse.price.set") ||
+    can("warehouse.tags.edit") ||
+    can("warehouse.sell") ||
+    can("warehouse.move") ||
+    can("vehicle.dispose") ||
+    (can("vehicle.edit") && !v.acquisition);
+  const place = kept.data?.places[v.id] ?? "";
   // What the vehicle is, as of an item: the maker first. Its plate is not here — on a warehouse
   // it is a unit of the stock, and the plate is in its card (customer's decision of 08.12.2026).
   const facts = [
@@ -541,27 +559,42 @@ export function StockVehiclePage() {
       />
       {/* The warehouse with its one unit, as the units of an item are listed. */}
       <section className="stock-place" aria-label={warehouse}>
-        <h2>
-          {warehouse} — {quantity(1, "piece")}
-        </h2>
+        <div className="place-head">
+          <h2>
+            {warehouse} — {quantity(1, "piece")}
+          </h2>
+          {marked && marking ? (
+            <VehicleBar vehicle={v} contextId={v.storage.context_id} place={place} onDone={() => setMarked(false)} />
+          ) : null}
+        </div>
         <div className="scroll-window">
           <table className="units-table">
             <thead>
               <tr>
+                {marking ? <th className="mark-col" /> : null}
                 <th className="num-col">№</th>
                 <th className="id-col">{t("stock.asset_id")}</th>
-                <th>{t("tags.title")}</th>
+                <th>{t("stock.tags")}</th>
                 <th className="cost-col">{t("receipts.unit_cost")}</th>
                 <th className="price-col">{t("stock.sale_price")}</th>
               </tr>
             </thead>
             <tbody>
               <tr data-testid="stock-vehicle-unit">
+                {marking ? (
+                  <td className="mark-col">
+                    <input type="checkbox" aria-label={v.vehicle_id} checked={marked} onChange={(e) => setMarked(e.target.checked)} />
+                  </td>
+                ) : null}
                 <td>1</td>
                 <td>{v.vehicle_id}</td>
-                <td>{tags.length ? <RowTags tags={tags} /> : <span className="muted">—</span>}</td>
+                <td data-testid="stock-vehicle-place">{place || <span className="muted">—</span>}</td>
                 <td className="cost-col">
-                  <VehicleCost vehicle={v} />
+                  {v.acquisition ? (
+                    `${Number(v.acquisition.cost)} ${v.acquisition.currency}`
+                  ) : (
+                    <span className="muted">{t("prices.not_set")}</span>
+                  )}
                 </td>
                 <td className="price-col">
                   <StoredPrice vehicleId={v.id} />
@@ -572,6 +605,200 @@ export function StockVehiclePage() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** What is done with a vehicle that lies on a warehouse, marked in its line (customer's decision
+ * of 08.12.2026): its sale price, its purchase price while it has none, its storage place, into
+ * an order — which sells it — to another warehouse, written off. It does not go to a service
+ * from here: that is done from its card. */
+function VehicleBar({
+  vehicle,
+  contextId,
+  place,
+  onDone,
+}: {
+  vehicle: Vehicle;
+  contextId: string;
+  place: string;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
+  const client = useQueryClient();
+  const base = `/c/${company.public_id}/warehouse/vehicles/${vehicle.id}`;
+  const price = useCommand<Record<string, unknown>, unknown>(`${base}/price`, "PUT");
+  const cost = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}/vehicles/${vehicle.id}/acquisition`, "PUT");
+  const placing = useCommand<Record<string, unknown>, unknown>(`${base}/place`);
+  const moving = useCommand<Record<string, unknown>, unknown>(`${base}/move`);
+  const [what, setWhat] = useState<"price" | "cost" | "place" | "move" | null>(null);
+  const [opened, setOpened] = useState<"order" | "write_off" | null>(null);
+  const [amount, setAmount] = useState("");
+  const [tags, setTags] = useState<string[]>(place ? [place] : []);
+  const [target, setTarget] = useState("");
+  const others = useWarehouses().filter((w) => w.context_id !== contextId);
+  const currency = company.main_currency ?? "";
+  const pending = price.pending || cost.pending || placing.pending || moving.pending;
+  const done = async (result: unknown) => {
+    if (result === null) return;
+    await client.invalidateQueries({ queryKey: ["warehouse-vehicle-prices", company.public_id] });
+    await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
+    await client.invalidateQueries({ queryKey: ["vehicle", company.public_id, vehicle.id] });
+    onDone();
+  };
+  const save = () => {
+    const value = amount.trim() === "" ? null : amount;
+    if (what === "price") return price.run({ amount: value });
+    if (what === "cost") return cost.run({ cost: value, currency: value ? currency : null, expected_version: vehicle.version });
+    if (what === "place") return placing.run({ tags });
+    return moving.run({ context_id: target, expected_version: vehicle.version });
+  };
+  const label = what === "cost" ? t("receipts.unit_cost") : t("stock.sale_price");
+  return (
+    <div className="units-bar" role="group" aria-label={t("stock.marked", { count: 1 })}>
+      {what === null ? (
+        <>
+          {can("warehouse.price.set") ? (
+            <button type="button" className="secondary" onClick={() => setWhat("price")}>
+              {t("stock.sale_price")}
+            </button>
+          ) : null}
+          {can("vehicle.edit") && !vehicle.acquisition && currency ? (
+            <button type="button" className="secondary" onClick={() => setWhat("cost")}>
+              {t("receipts.unit_cost")}
+            </button>
+          ) : null}
+          {can("warehouse.tags.edit") ? (
+            <button type="button" className="secondary" onClick={() => setWhat("place")}>
+              {t("stock.tags")}
+            </button>
+          ) : null}
+          {can("warehouse.sell") ? (
+            <button type="button" className="secondary" onClick={() => setOpened("order")}>
+              {t("send.to_order")}
+            </button>
+          ) : null}
+          {can("warehouse.move") && others.length ? (
+            <button type="button" className="secondary" onClick={() => setWhat("move")}>
+              {t("operations.new_move")}
+            </button>
+          ) : null}
+          {can("vehicle.dispose") ? (
+            <button type="button" className="secondary" onClick={() => setOpened("write_off")}>
+              {t("operations.new_write_off")}
+            </button>
+          ) : null}
+        </>
+      ) : null}
+      {what === "price" || what === "cost" ? (
+        <span className="price-input">
+          <input
+            inputMode="decimal"
+            autoFocus
+            aria-label={label}
+            placeholder={label}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+          <span className="small muted">{currency}</span>
+        </span>
+      ) : null}
+      {what === "place" ? <PlaceSelect contextId={contextId} value={tags} onChange={setTags} /> : null}
+      {what === "move" ? (
+        <select aria-label={t("operations.to")} value={target} onChange={(e) => setTarget(e.target.value)}>
+          <option value="">{t("operations.to")}</option>
+          {others.map((w) => (
+            <option key={w.context_id} value={w.context_id}>
+              {w.location_name}
+            </option>
+          ))}
+        </select>
+      ) : null}
+      {what !== null ? (
+        <>
+          <button
+            type="button"
+            disabled={pending || (what === "move" && !target) || (what === "cost" && amount.trim() === "")}
+            onClick={async () => done(await save())}
+          >
+            {t("common.save")}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setWhat(null);
+              setAmount("");
+            }}
+          >
+            {t("common.cancel")}
+          </button>
+        </>
+      ) : null}
+      <ErrorMessage error={price.error ?? cost.error ?? placing.error ?? moving.error} />
+      {opened === "order" ? (
+        <ToOrderModal marked={{ vehicle: { id: vehicle.id, name: vehicle.name }, contextId }} onClose={() => setOpened(null)} />
+      ) : null}
+      {opened === "write_off" ? <VehicleWriteOff vehicle={vehicle} onClose={() => setOpened(null)} /> : null}
+    </div>
+  );
+}
+
+/** A vehicle is written off from the warehouse with a reason, as goods are (customer's decision
+ * of 08.12.2026): the reasons are the list of the company; «Other» needs a comment. The command
+ * is of the garage (§ 8.4.2): the ownership of the company ends, the card goes to the archive
+ * with its history. */
+function VehicleWriteOff({ vehicle, onClose }: { vehicle: Vehicle; onClose: () => void }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const reasons = useReasons();
+  const reasonName = useReasonName();
+  const [reasonId, setReasonId] = useState("");
+  const [comment, setComment] = useState("");
+  const dispose = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}/vehicles/${vehicle.id}/dispose`);
+  const reason = (reasons.data?.reasons ?? []).find((r) => r.id === reasonId);
+  const ready = reason !== undefined && (reason.code !== "other" || comment.trim() !== "");
+  return (
+    <Modal title={`${t("operations.new_write_off")}: ${vehicle.name}`} onClose={onClose} cross={false}>
+      <p className="small muted">{t("vehicles.dispose_hint")}</p>
+      <Field label={t("operations.reason")}>
+        <select value={reasonId} onChange={(e) => setReasonId(e.target.value)}>
+          <option value="">—</option>
+          {(reasons.data?.reasons ?? []).filter((r) => r.state === "active").map((r) => (
+            <option key={r.id} value={r.id}>
+              {reasonName(r)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label={t("warehouse.comment")} hint={t("operations.comment_other")}>
+        <input value={comment} onChange={(e) => setComment(e.target.value)} />
+      </Field>
+      <ErrorMessage error={dispose.error} />
+      <div className="actions">
+        <button
+          type="button"
+          disabled={!ready || dispose.pending}
+          onClick={async () => {
+            if (!reason) return;
+            const text = [reasonName(reason), comment.trim()].filter(Boolean).join(": ");
+            const result = await dispose.run({ kind: "write_off", reason: text, expected_version: vehicle.version });
+            if (result === null) return;
+            await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
+            await client.invalidateQueries({ queryKey: ["vehicle", company.public_id, vehicle.id] });
+            navigate(companyPath(company, "/warehouse?tab=stock"));
+          }}
+        >
+          {t("operations.new_write_off")}
+        </button>
+        <button type="button" className="secondary" onClick={onClose}>
+          {t("common.cancel")}
+        </button>
+      </div>
+    </Modal>
   );
 }
 
@@ -677,7 +904,7 @@ function MinimumField({ item, contextId, value }: { item: WarehouseItem; context
 }
 
 /** The units and the lots of an item on one warehouse. */
-function PlaceDetails({ item, place }: { item: WarehouseItem; place: ItemStock["places"][number] }) {
+function PlaceDetails({ item, place, title }: { item: WarehouseItem; place: ItemStock["places"][number]; title: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -701,7 +928,14 @@ function PlaceDetails({ item, place }: { item: WarehouseItem; place: ItemStock["
   };
   return (
     <>
-          {here.length ? <UnitsBar item={item} contextId={place.context_id} ids={here} onDone={() => setMarked(new Set())} /> : null}
+      {/* What is done with the marked units stands at the right of the name of the warehouse,
+          in its line, not under it (customer's remark of 08.12.2026): each warehouse has its
+          own marks, and nothing moves down when a unit is marked. */}
+      <div className="place-head">
+        <h2>{title}</h2>
+        {here.length ? <UnitsBar item={item} contextId={place.context_id} ids={here} onDone={() => setMarked(new Set())} /> : null}
+      </div>
+      <div className="scroll-window">
           {place.assets.length ? (
             // The columns have their own widths, so nothing moves when a place is being chosen
             // (customer's remark of 22.11.2026).
@@ -809,6 +1043,7 @@ function PlaceDetails({ item, place }: { item: WarehouseItem; place: ItemStock["
               <Tags kind="lots" id={lot.id} tags={lot.tags} item={item} contextId={place.context_id} />
             </div>
           ))}
+      </div>
     </>
   );
 }

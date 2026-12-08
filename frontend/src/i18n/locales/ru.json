@@ -2925,6 +2925,7 @@
       "vehicle-restriction_changed": "Ограничение изменено",
       "vehicle-restriction_lifted": "Ограничение снято",
       "vehicle-restriction_set": "Ограничение установлено",
+      "vehicle-moved_between_warehouses": "Т/С перенесено на другой склад",
       "vehicle-returned_to_garage": "Т/С перенесено в гараж",
       "vehicle-sale_cancelled": "Продажа отменена",
       "vehicle-sold": "Т/С продано",
@@ -2938,6 +2939,7 @@
       "vehicle_document-changed": "Изменён документ",
       "vehicle_document-passed_to_owner": "Копии документов переданы собственнику",
       "vehicle_document-received": "Получена копия документа",
+      "warehouse-vehicle_place_set": "Изменено место хранения Т/С",
       "warehouse-vehicle_price_set": "Установлена цена Т/С"
     },
     "history_finance": "Финансы",
@@ -6964,6 +6966,7 @@
     "to_order": "В заказ",
     "to_service": "В сервис",
     "order_hint": "В заказе товар резервируется; продажа совершается при закрытии заказа. До закрытия его можно просто убрать из заказа.",
+    "order_vehicle_hint": "В заказе Т/С резервируется; продажа совершается при закрытии заказа: владение компании заканчивается, новым владельцем становится клиент заказа, карточка уходит в архив со всей историей. До закрытия Т/С можно просто убрать из заказа.",
     "order_search": "Номер заказа, ФИО или телефон",
     "open_orders": "Открытые заказы",
     "new_order": "Новый заказ",

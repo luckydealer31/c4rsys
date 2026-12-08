@@ -14,6 +14,9 @@ import { useServiceOperations } from "../service/hooks";
 
 /** The units marked in a stock card: of this item, in this warehouse. */
 export type Marked = { item: WarehouseItem; contextId: string; ids: string[] };
+/** What goes into an order: marked units of an item, or a vehicle that lies on the warehouse
+ * (customer's decision of 08.12.2026) — sold to the client of the order when it is closed. */
+export type ForOrder = Marked | { vehicle: { id: string; name: string }; contextId: string };
 
 type OpenOrder = {
   id: string;
@@ -28,7 +31,7 @@ type OpenOrder = {
 /** Goods leave the warehouse into an order (customer's decision of 22.11.2026): the marked units
  * go into a new order of a client or into an open one. In the order they are reserved; they are
  * sold when the order is closed and are simply taken out of it before that. */
-export function ToOrderModal({ marked, onClose }: { marked: Marked; onClose: () => void }) {
+export function ToOrderModal({ marked, onClose }: { marked: ForOrder; onClose: () => void }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -45,7 +48,9 @@ export function ToOrderModal({ marked, onClose }: { marked: Marked; onClose: () 
   const [mode, setMode] = useState<"orders" | "new" | "client" | "vehicle">("orders");
   // Goods used on a vehicle of the company go into an internal order (customer's decision of
   // 22.11.2026): a new one, or an open one picked from the list.
-  const own = can("warehouse.issue");
+  // A vehicle is sold to a client only: it does not go into an internal order.
+  const car = "vehicle" in marked ? marked.vehicle : null;
+  const own = can("warehouse.issue") && !car;
   const [internal, setInternal] = useState<OpenOrder | null>(null);
   const [vehicleId, setVehicleId] = useState("");
   const vehicles = useApi<{ vehicles: { id: string; name: string; relation: string }[] }>(
@@ -62,15 +67,20 @@ export function ToOrderModal({ marked, onClose }: { marked: Marked; onClose: () 
   const busy = start.pending || add.pending;
 
   async function into(orderId: string, forVehicle?: string) {
-    const done = await add.run({
-      order_id: orderId,
-      context_id: marked.contextId,
-      item_id: marked.item.id,
-      asset_ids: marked.ids,
-      ...(forVehicle ? { for_vehicle_id: forVehicle } : {}),
-    });
+    const done = await add.run(
+      "vehicle" in marked
+        ? { order_id: orderId, context_id: marked.contextId, vehicle_id: marked.vehicle.id }
+        : {
+            order_id: orderId,
+            context_id: marked.contextId,
+            item_id: marked.item.id,
+            asset_ids: marked.ids,
+            ...(forVehicle ? { for_vehicle_id: forVehicle } : {}),
+          },
+    );
     if (done === null) return;
-    await client.invalidateQueries({ queryKey: ["warehouse-item-stock", company.public_id, marked.item.id] });
+    if ("vehicle" in marked) await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
+    else await client.invalidateQueries({ queryKey: ["warehouse-item-stock", company.public_id, marked.item.id] });
     await client.invalidateQueries({ queryKey: ["warehouse-stock", company.public_id] });
     navigate(companyPath(company, `/orders/${orderId}`));
   }
@@ -89,7 +99,8 @@ export function ToOrderModal({ marked, onClose }: { marked: Marked; onClose: () 
   return (
     <Modal title={mode === "orders" ? t("send.to_order") : t("send.new_order")} onClose={onClose} roomy>
       <p className="small muted">
-        {t("stock.marked", { count: marked.ids.length })} · {marked.item.name} <Info text={t("send.order_hint")} />
+        {"vehicle" in marked ? marked.vehicle.name : `${t("stock.marked", { count: marked.ids.length })} · ${marked.item.name}`}{" "}
+        <Info text={t(car ? "send.order_vehicle_hint" : "send.order_hint")} />
       </p>
       {mode === "orders" ? (
         <>
@@ -112,7 +123,7 @@ export function ToOrderModal({ marked, onClose }: { marked: Marked; onClose: () 
             <p className="muted">{text === "" ? t("sales.no_open_orders") : t("send.nothing_found")}</p>
           ) : null}
           <ul className="pick-list">
-            {(orders.data?.orders ?? []).map((o) => (
+            {(orders.data?.orders ?? []).filter((o) => !car || !o.internal).map((o) => (
               <li key={o.id}>
                 <button
                   type="button"

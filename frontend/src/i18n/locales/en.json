@@ -2925,6 +2925,7 @@
       "vehicle-restriction_changed": "Restriction changed",
       "vehicle-restriction_lifted": "Restriction lifted",
       "vehicle-restriction_set": "Restriction set",
+      "vehicle-moved_between_warehouses": "Vehicle moved to another warehouse",
       "vehicle-returned_to_garage": "Vehicle moved to the garage",
       "vehicle-sale_cancelled": "Sale cancelled",
       "vehicle-sold": "Vehicle sold",
@@ -2938,6 +2939,7 @@
       "vehicle_document-changed": "Document changed",
       "vehicle_document-passed_to_owner": "Copies of documents passed to the owner",
       "vehicle_document-received": "Copy of a document received",
+      "warehouse-vehicle_place_set": "Storage place of the vehicle changed",
       "warehouse-vehicle_price_set": "Vehicle price set"
     },
     "history_finance": "Finance",
@@ -6964,6 +6966,7 @@
     "to_order": "To an order",
     "to_service": "To a service",
     "order_hint": "In the order the goods are reserved; the sale happens when the order is closed. Before that they can simply be taken out of the order.",
+    "order_vehicle_hint": "In the order the vehicle is reserved; the sale happens when the order is closed: the ownership of the company ends, the client of the order becomes the new owner, and the card goes to the archive with all its history. Before that the vehicle can simply be taken out of the order.",
     "order_search": "Order number, name or phone",
     "open_orders": "Open orders",
     "new_order": "New order",

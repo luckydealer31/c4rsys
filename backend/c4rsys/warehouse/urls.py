@@ -112,6 +112,8 @@ urlpatterns = [
     path("c/<str:cmp>/warehouse/items/<uuid:item_id>/units/price", pr.units_price),
     path("c/<str:cmp>/warehouse/vehicles/<uuid:vehicle_id>/price", pr.vehicle_price),
     path("c/<str:cmp>/warehouse/vehicle-prices", pr.vehicle_prices),
+    path("c/<str:cmp>/warehouse/vehicles/<uuid:vehicle_id>/place", pr.vehicle_place),
+    path("c/<str:cmp>/warehouse/vehicles/<uuid:vehicle_id>/move", pr.vehicle_move),
     path("c/<str:cmp>/warehouse/low-stock", pr.low_stock),
     path("c/<str:cmp>/warehouse/dashboard", pr.dashboard),
     path("c/<str:cmp>/warehouse/sales/start", sl.start),

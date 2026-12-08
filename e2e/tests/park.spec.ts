@@ -500,7 +500,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(lying.locator("xpath=ancestor::table")).toHaveClass(/stock-table/);
   await expect(page.getByRole("heading", { name: t("vehicles.stored_title"), exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: t("stock.more_columns"), exact: true }).click();
-  await expect(lying.getByRole("textbox")).toHaveCount(1);
+  // The prices are read there, not typed (customer's decision of 08.12.2026).
+  await expect(lying.getByRole("textbox")).toHaveCount(0);
   // Its line opens its page of the stock, as the line of an item does — not the card of the
   // vehicle, which is a link there (customer's decision of 08.12.2026, instead of the card):
   // the unit with its purchase price and the sale price, which is set here.
@@ -527,23 +528,61 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
     (await page.getByRole("link", { name: t("stock.to_card"), exact: true }).boundingBox())!,
   ];
   expect(Math.abs(backAt.y + backAt.height / 2 - (cardAt.y + cardAt.height / 2))).toBeLessThan(3);
-  for (const line of await unit.locator(".price-input").all()) {
-    const [field, money] = [(await line.locator("input").boundingBox())!, (await line.locator("span").first().boundingBox())!];
-    expect(money.x).toBeGreaterThan(field.x + field.width - 1);
-    expect(Math.abs(money.y + money.height / 2 - (field.y + field.height / 2))).toBeLessThan(8);
-  }
-  // Both prices are set here: what it was bought for and what it is sold for.
-  const [cost, price] = [unit.getByRole("textbox").first(), unit.getByRole("textbox").last()];
-  const save = unit.getByRole("button", { name: t("common.save"), exact: true });
-  await cost.fill("400000");
-  await save.click();
-  await expect(save).toHaveCount(0);
-  await price.fill("450000");
-  await save.click();
-  await expect(save).toHaveCount(0);
+  // Nothing is typed in the line (customer's decision of 08.12.2026): the vehicle is marked,
+  // as a unit of an item is, and what is done with it stands at the right of the name of the
+  // warehouse — the sale price, the purchase price while there is none, the storage place,
+  // into an order, written off. It does not go to a service from the warehouse.
+  await expect(unit.getByRole("textbox")).toHaveCount(0);
+  await expect(page.locator(".stock-place table.units-table thead th")).toContainText([t("stock.tags")]);
+  await ok(page, "POST", `/c/${s.cmp}/warehouse/places`, { context_id: shelf.id, name: "Yard 1" });
+  const bar = page.locator(".place-head .units-bar");
+  const act = (name: string) => bar.getByRole("button", { name, exact: true });
+  await expect(bar).toHaveCount(0);
+  await unit.getByRole("checkbox").check();
+  const [placeAt, barAt] = [(await page.locator(".place-head h2").boundingBox())!, (await bar.boundingBox())!];
+  expect(barAt.x).toBeGreaterThan(placeAt.x + placeAt.width - 1);
+  expect(Math.abs(barAt.y + barAt.height / 2 - (placeAt.y + placeAt.height / 2))).toBeLessThan(12);
+  await expect(act(t("send.to_service"))).toHaveCount(0);
+  // The purchase price is put by its button while the vehicle has none.
+  await act(t("receipts.unit_cost")).click();
+  await bar.getByRole("textbox").fill("400000");
+  await act(t("common.save")).click();
+  await expect(bar).toHaveCount(0);
+  await expect(unit.locator("td.cost-col")).toContainText("400000 THB");
+  await unit.getByRole("checkbox").check();
+  await expect(act(t("receipts.unit_cost"))).toHaveCount(0);
+  await act(t("stock.sale_price")).click();
+  await bar.getByRole("textbox").fill("450000");
+  await act(t("common.save")).click();
+  await expect(unit.locator("td.price-col .price-shown")).toHaveText("450000.00 THB");
+  // The storage place is one of the places of the warehouse it lies on.
+  await unit.getByRole("checkbox").check();
+  await act(t("stock.tags")).click();
+  await bar.getByLabel(t("stock.tags")).selectOption("Yard 1");
+  await act(t("common.save")).click();
+  await expect(page.getByTestId("stock-vehicle-place")).toHaveText("Yard 1");
+  // Into an order — which sells it to the client of the order: there is no internal order.
+  await unit.getByRole("checkbox").check();
+  await act(t("send.to_order")).click();
+  const toOrder = page.getByRole("dialog", { name: t("send.to_order") });
+  await expect(toOrder).toContainText("Stored Vios");
+  await toOrder.getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  await expect(toOrder).toHaveCount(0);
+  // Written off with a reason of the list of the company, as goods are.
+  await act(t("operations.new_write_off")).click();
+  const off = page.getByRole("dialog", { name: `${t("operations.new_write_off")}: Stored Vios` });
+  const confirm = off.getByRole("button", { name: t("operations.new_write_off"), exact: true });
+  await expect(confirm).toBeDisabled();
+  await off.getByLabel(t("operations.reason")).selectOption({ label: t("reasons.other") });
+  await expect(confirm).toBeDisabled();
+  await off.getByLabel(t("warehouse.comment")).fill("x");
+  await expect(confirm).toBeEnabled();
+  await off.getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  await expect(off).toHaveCount(0);
   await page.reload();
-  await expect(page.getByTestId("stock-vehicle-unit").getByRole("textbox").first()).toHaveValue(/^400000/);
-  await expect(page.getByTestId("stock-vehicle-unit").getByRole("textbox").last()).toHaveValue(/^450000/);
+  await expect(page.getByTestId("stock-vehicle-unit").locator("td.cost-col")).toContainText("400000 THB");
+  await expect(page.getByTestId("stock-vehicle-unit").locator(".price-shown")).toHaveText("450000.00 THB");
+  await expect(page.getByTestId("stock-vehicle-place")).toHaveText("Yard 1");
   await page.getByRole("link", { name: t("stock.to_card"), exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/vehicles/${kept.id}`));
   // And back: the card of a vehicle that lies on a warehouse leads to its page of the stock

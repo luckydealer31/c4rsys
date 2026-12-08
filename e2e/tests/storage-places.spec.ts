@@ -207,13 +207,22 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   // Several units are marked and get one price at once (customer's decision of 21.11.2026).
   await page.getByRole("checkbox", { name: t("stock.mark_all"), exact: true }).check();
   const bar = page.locator(".units-bar");
+  // What is done with the marked units stands at the right of the name of the warehouse, in
+  // its line; the list under it does not move down (customer's remark of 08.12.2026).
+  const placeName = (await page.locator(".stock-place h2").first().boundingBox())!;
+  const barAt = (await bar.boundingBox())!;
+  expect(barAt.x).toBeGreaterThan(placeName.x + placeName.width);
+  expect(barAt.y).toBeLessThan(placeName.y + placeName.height);
   await expect(bar).toContainText(t("stock.marked", { count: 1 }));
   await expect(bar.getByRole("button", { name: t("stock.tags"), exact: true })).toBeVisible();
   await bar.getByRole("button", { name: t("stock.sale_price"), exact: true }).click();
   await bar.getByRole("textbox", { name: t("stock.sale_price"), exact: true }).fill("250");
   await bar.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(bar).toHaveCount(0);
-  await expect(page.locator(".scroll-window tbody .price-input input")).toHaveValue("250.00");
+  // The price in the line is read, not typed: it is changed for the marked units by the button
+  // (customer's decision of 08.12.2026).
+  await expect(page.locator(".scroll-window tbody .price-shown")).toHaveText("250.00 THB");
+  await expect(page.locator(".scroll-window tbody input:not([type=checkbox])")).toHaveCount(0);
   await page.getByRole("button", { name: t("stock.edit_tags"), exact: true }).first().click();
   // The place is chosen from the list of the warehouse, not typed; a unit has one place.
   const cell = page.locator("td", { has: page.locator(".place-select") }).last();
@@ -224,11 +233,11 @@ test("storage places are a list of the warehouse", async ({ page }) => {
     return box.x + box.width / 2;
   };
   const priceHead = page.locator(".units-table th.price-col");
-  expect(Math.abs((await middle(priceHead)) - (await middle(page.locator(".units-table td.price-col .price-input"))))).toBeLessThan(12);
+  expect(Math.abs((await middle(priceHead)) - (await middle(page.locator(".units-table td.price-col .price-shown"))))).toBeLessThan(12);
   // The button beside the list is small: the line does not grow and nothing moves aside.
   // The columns keep their places while a place is being chosen (customer's remark of
   // 22.11.2026): the price stands where it stood.
-  const priceAt = async () => (await page.locator(".scroll-window tbody .price-input input").boundingBox())!.x;
+  const priceAt = async () => (await page.locator(".scroll-window tbody .price-shown").boundingBox())!.x;
   const editing = await priceAt();
   const saveIt = cell.getByRole("button", { name: t("common.save"), exact: true });
   expect((await saveIt.boundingBox())!.width).toBeLessThan(40);

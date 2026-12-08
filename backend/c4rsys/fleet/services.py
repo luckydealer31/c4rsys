@@ -687,6 +687,43 @@ def transfer_to_warehouse(
     return card
 
 
+def move_between_warehouses(
+    ctx: CommandContext, company_id: UUID, card_id: UUID, context_id: UUID, expected_version: int
+) -> VehicleCard:
+    """A vehicle that lies on a warehouse is moved to another warehouse of the company
+    (customer's decision of 08.12.2026): it stays a stock item, its location follows the
+    warehouse. What keeps it where it is — a reserve in an open order — is not cancelled."""
+    card = lock_card(company_id, card_id)
+    if card.version != expected_version:
+        raise errors.version_conflict()
+    if card.state != VehicleCard.State.ACTIVE or card.storage_context_id is None:
+        raise errors.business_rule("VEHICLE_NOT_IN_WAREHOUSE")
+    target = locations.storage_context(company_id, context_id)
+    if target is None:
+        raise errors.validation_error("context_id", code="WAREHOUSE_UNKNOWN")
+    if target.id == card.storage_context_id:
+        raise errors.validation_error("context_id", code="MOVE_SAME_WAREHOUSE")
+    found = garage_blockers(company_id, card.id)
+    if found:
+        raise errors.business_rule("VEHICLE_HAS_OPERATIONS", blockers=found)
+    before = {
+        "storage_context": str(card.storage_context_id),
+        "location": str(card.accounting_location_id) if card.accounting_location_id else None,
+    }
+    card.storage_context_id = target.id
+    card.accounting_location_id = target.location_id
+    card.version += 1
+    card.save(update_fields=["storage_context", "accounting_location", "version", "updated_at"])
+    ctx.audit(
+        "vehicle.moved_between_warehouses",
+        object_type="vehicle_card",
+        object_id=card.id,
+        before=before,
+        after={"storage_context": str(target.id), "location": str(target.location_id)},
+    )
+    return card
+
+
 # card_id -> codes of what keeps a vehicle in the warehouse (a reserve in an open order, ...);
 # registered by the modules that own them.
 GarageBlockers = Callable[[UUID, UUID], list[str]]

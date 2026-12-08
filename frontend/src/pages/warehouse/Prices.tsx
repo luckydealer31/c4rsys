@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/queries";
-import type { ItemPrices, PriceEntry, Vehicle, WarehouseItem } from "../../api/types";
+import type { ItemPrices, PriceEntry, WarehouseItem } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { ErrorMessage, Field, Info } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
@@ -190,87 +190,20 @@ export function PricesCard({ item }: { item: WarehouseItem }) {
   );
 }
 
-/** The own sale price of a unit (§ 11.7.4) in the line of the unit; empty — the price of the
- * item is used. */
+/** The sale price of a unit (§ 11.7.4) in the line of the unit, to read: its own, or the price
+ * of the item given at the receipt. It is changed for the marked units — one or several — by
+ * the button over the list, not in the line (customer's decision of 08.12.2026). */
 export function AssetPrice({ item, assetId }: { item: WarehouseItem; assetId: string }) {
+  const { t } = useTranslation();
   const company = useCompany();
-  const can = useCan();
-  const client = useQueryClient();
-  const base = `/c/${company.public_id}/warehouse`;
-  const data = useApi<{ prices: ItemPrices }>(["warehouse-prices", company.public_id, item.id], `${base}/items/${item.id}/prices`);
-  const save = useCommand<{ amount: string | null }, unknown>(`${base}/assets/${assetId}/price`, "PUT");
+  const data = useApi<{ prices: ItemPrices }>(
+    ["warehouse-prices", company.public_id, item.id],
+    `/c/${company.public_id}/warehouse/items/${item.id}/prices`,
+  );
   const prices = data.data?.prices;
   if (!prices) return null;
+  const value = prices.assets.find((a) => a.id === assetId)?.sale_price ?? amountOf(prices.item_prices, null);
   return (
-    <>
-      <PriceInput
-        // The price the unit is sold for: its own, or the price of the item given at the receipt.
-        // A price typed here becomes the own price of this unit.
-        value={prices.assets.find((a) => a.id === assetId)?.sale_price ?? amountOf(prices.item_prices, null)}
-        currency={prices.currency}
-        disabled={!can("warehouse.price.set")}
-        onSave={async (amount) => {
-          if ((await save.run({ amount })) === null) return false;
-          await client.invalidateQueries({ queryKey: ["warehouse-prices", company.public_id, item.id] });
-          await client.invalidateQueries({ queryKey: ["warehouse-stock", company.public_id] });
-          return true;
-        }}
-      />
-      <ErrorMessage error={save.error} />
-    </>
-  );
-}
-
-/** What a vehicle that lies on a warehouse was bought for (customer's decision of 08.12.2026):
- * set on its page of the stock, since its card does not show its money there. It is the cost
- * of the acquisition of the vehicle (§ 21.4.2), put by the command of the garage, by who may
- * edit the vehicle. Only an own vehicle lies on a warehouse (§ 8.1.5; customer's words of
- * 08.12.2026). */
-export function VehicleCost({ vehicle }: { vehicle: Vehicle }) {
-  const company = useCompany();
-  const can = useCan();
-  const client = useQueryClient();
-  const save = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}/vehicles/${vehicle.id}/acquisition`, "PUT");
-  const currency = vehicle.acquisition?.currency ?? company.main_currency ?? "";
-  return (
-    <>
-      <PriceInput
-        value={vehicle.acquisition ? String(Number(vehicle.acquisition.cost)) : ""}
-        currency={currency}
-        disabled={!can("vehicle.edit") || vehicle.relation !== "own" || !currency}
-        onSave={async (amount) => {
-          const result = await save.run({ cost: amount, currency: amount ? currency : null, expected_version: vehicle.version });
-          if (result === null) return false;
-          await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
-          await client.invalidateQueries({ queryKey: ["vehicle", company.public_id, vehicle.id] });
-          return true;
-        }}
-      />
-      <ErrorMessage error={save.error} />
-    </>
-  );
-}
-
-/** The price of a vehicle transferred to a warehouse (§ 11.7.4). */
-export function VehiclePrice({ vehicleId, value }: { vehicleId: string; value: string }) {
-  const company = useCompany();
-  const can = useCan();
-  const client = useQueryClient();
-  const save = useCommand<{ amount: string | null }, unknown>(`/c/${company.public_id}/warehouse/vehicles/${vehicleId}/price`, "PUT");
-  return (
-    <>
-      <PriceInput
-        value={value}
-        currency={company.main_currency ?? ""}
-        disabled={!can("warehouse.price.set")}
-        onSave={async (amount) => {
-          const result = await save.run({ amount });
-          if (result === null) return false;
-          await client.invalidateQueries({ queryKey: ["warehouse-vehicle-prices", company.public_id] });
-          return true;
-        }}
-      />
-      <ErrorMessage error={save.error} />
-    </>
+    <span className="price-shown">{value ? `${value} ${prices.currency}` : <span className="muted">{t("prices.not_set")}</span>}</span>
   );
 }

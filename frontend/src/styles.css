@@ -588,15 +588,25 @@ tr.opens { cursor: pointer; }
 .unit-nav > * { line-height: 1.2; }
 .unit-nav .button { padding: 6px 12px; font-size: 0.9rem; }
 .unit-card h1 { margin: 0; }
-.unit-card .goods-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 8px 40px;
-  margin: 16px 0 0; }
+/* Three in a line (customer's remark of 08.12.2026); fewer on a narrow screen. */
+.unit-card .goods-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 40px; margin: 16px 0 0; }
+@media (max-width: 1100px) { .unit-card .goods-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .unit-card .goods-facts { grid-template-columns: minmax(0, 1fr); } }
 .unit-card .goods-facts > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; align-items: baseline; }
 .unit-card .goods-facts dt { font-size: 0.9rem; }
 .stock-place { margin-bottom: 24px; }
-.stock-place > h2 { margin: 0 0 8px; }
+/* The name of the warehouse and, at its right, what is done with the marked units: the line has
+   its height whether anything is marked or not, so the list under it does not move. */
+.place-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-height: 44px; margin-bottom: 6px; }
+.place-head > h2 { margin: 0; }
+.place-head .units-bar { position: static; flex: 1 1 auto; justify-content: flex-end; padding: 0; background: transparent;
+  border: 0; border-radius: 0; }
+.place-head .units-bar > button { padding: 6px 10px; font-size: 0.9rem; }
 /* The currency stands beside the price, not under it. */
 .units-table .price-input { flex-wrap: nowrap; }
-.units-table .cost-col { width: 200px; }
+/* The field, its currency and «Save» fit their column: the button is not cut. */
+.units-table .price-col { width: 330px; }
+.units-table .price-input > button { padding: 6px 10px; font-size: 0.9rem; }
 .goods-facts { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0 0 var(--gap); }
 .goods-facts > div { display: flex; flex-direction: column; gap: 2px; }
 .goods-facts dt { font-size: 0.8rem; color: var(--muted); }

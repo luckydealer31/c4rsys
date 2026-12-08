@@ -1279,6 +1279,24 @@ class VehicleSalePrice(models.Model):
         return f"{self.vehicle_id}:{self.amount}"
 
 
+class VehicleStoragePlace(models.Model):
+    """The storage place of a vehicle that lies on a warehouse (customer's decision of
+    08.12.2026): one of the places of that warehouse, as of a unit of an item. The record is of
+    the warehouse, not of the garage; it goes when the vehicle leaves the warehouse."""
+
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    vehicle = models.OneToOneField(
+        "fleet.VehicleCard", on_delete=models.PROTECT, primary_key=True, related_name="+"
+    )
+    place = models.ForeignKey(StoragePlace, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "warehouse_vehicle_place"
+
+    def __str__(self) -> str:
+        return f"{self.vehicle_id}:{self.place_id}"
+
+
 class MinimumStock(models.Model):
     """A minimum stock of an item in one warehouse (§ 11.7.8): below it a warning is shown.
     Without a threshold there is no warning; no purchase is created automatically."""

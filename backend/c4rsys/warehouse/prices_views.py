@@ -13,14 +13,25 @@ from uuid import UUID
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from c4rsys.companies import locations
+from c4rsys.companies import access, locations
 from c4rsys.companies.views import run_and_respond
 from c4rsys.platform import errors
-from c4rsys.platform.commands import CommandContext, CommandResult
-from c4rsys.platform.http import get_str, parse_json
-from c4rsys.warehouse import catalog, prices, stock
+from c4rsys.platform.commands import Actor, CommandContext, CommandResult
+from c4rsys.platform.http import get_int, get_str, parse_json
+from c4rsys.warehouse import catalog, prices, stock, vehicles
 from c4rsys.warehouse import dashboard as dashboard_service
 from c4rsys.warehouse.stock_views import _actor, _minor_units, _require, _uuid, _visible
+
+
+def _require_at(actor: Actor, permission: str, card: Any) -> None:
+    """The right in the warehouse the vehicle lies on."""
+    if not access.RightsResolver().has_permission(
+        actor,
+        permission,
+        location_id=card.storage_context.location_id,
+        context_id=card.storage_context_id,
+    ):
+        raise errors.permission_denied(permission)
 
 
 def _amount(data: dict[str, Any], context: Any, field: str = "amount") -> Decimal | None:
@@ -155,7 +166,61 @@ def vehicle_prices(request: HttpRequest, cmp: str) -> JsonResponse:
     context, actor = _actor(request, cmp)
     _require(actor, "warehouse.view")
     found = prices.vehicle_prices(context.company.id)
-    return JsonResponse({"prices": {str(k): v[0] for k, v in found.items()}})
+    places = vehicles.place_names(context.company.id)
+    return JsonResponse(
+        {
+            "prices": {str(k): v[0] for k, v in found.items()},
+            "places": {str(k): name for k, name in places.items()},
+        }
+    )
+
+
+@require_POST
+def vehicle_place(request: HttpRequest, cmp: str, vehicle_id: UUID) -> JsonResponse:
+    """The storage place of a vehicle that lies on a warehouse (customer's decision of
+    08.12.2026): chosen from the places of that warehouse, as of a unit of an item."""
+    context, actor = _actor(request, cmp)
+    card = vehicles.stored(context.company.id, vehicle_id)
+    _require_at(actor, "warehouse.tags.edit", card)
+    values = stock.tags(parse_json(request).get("tags"))
+
+    def handler(ctx: CommandContext) -> CommandResult:
+        name = vehicles.set_place(ctx, context.company, vehicle_id, values)
+        return CommandResult(200, {"vehicle_id": str(vehicle_id), "place": name})
+
+    payload = {"vehicle_id": str(vehicle_id), "tags": values}
+    return run_and_respond(request, "warehouse.set_vehicle_place", actor, payload, handler)
+
+
+@require_POST
+def vehicle_move(request: HttpRequest, cmp: str, vehicle_id: UUID) -> JsonResponse:
+    """A vehicle goes to another warehouse of the company (customer's decision of 08.12.2026).
+    PROPOSAL (not confirmed): at once, and with the right to move on both warehouses — as a move
+    of goods sent and received by one person (§ 11.5.2)."""
+    context, actor = _actor(request, cmp)
+    card = vehicles.stored(context.company.id, vehicle_id)
+    data = parse_json(request)
+    expected_version = get_int(data, "expected_version")
+    target_id = _uuid(data.get("context_id"), "context_id")
+    target = locations.storage_context(context.company.id, target_id) if target_id else None
+    if target is None:
+        raise errors.validation_error("context_id", code="WAREHOUSE_UNKNOWN")
+    _require_at(actor, "warehouse.move", card)
+    if not access.RightsResolver().has_permission(
+        actor, "warehouse.move", location_id=target.location_id, context_id=target.id
+    ):
+        raise errors.permission_denied("warehouse.move")
+
+    def handler(ctx: CommandContext) -> CommandResult:
+        vehicles.move(ctx, context.company, vehicle_id, target.id, expected_version)
+        return CommandResult(200, {"vehicle_id": str(vehicle_id), "context_id": str(target.id)})
+
+    payload = {
+        "vehicle_id": str(vehicle_id),
+        "context_id": str(target.id),
+        "expected_version": expected_version,
+    }
+    return run_and_respond(request, "warehouse.move_vehicle", actor, payload, handler)
 
 
 @require_http_methods(["PUT"])

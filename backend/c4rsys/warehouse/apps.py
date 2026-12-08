@@ -48,6 +48,10 @@ class WarehouseConfig(AppConfig):
         # The selling price of a vehicle is of the warehouse: it goes when the vehicle leaves
         # for the garage (customer's decision of 07.12.2026).
         vehicle_cards.register_garage_return(prices.forget_vehicle_price)
+        from c4rsys.warehouse import vehicles as stored_vehicles
+
+        # So is its storage place (customer's decision of 08.12.2026).
+        vehicle_cards.register_garage_return(stored_vehicles.forget_place)
 
         from c4rsys.companies import readiness
 

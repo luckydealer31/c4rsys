@@ -2925,6 +2925,7 @@
       "vehicle-restriction_changed": "แก้ไขข้อจำกัด",
       "vehicle-restriction_lifted": "ยกเลิกข้อจำกัด",
       "vehicle-restriction_set": "ตั้งข้อจำกัด",
+      "vehicle-moved_between_warehouses": "ย้ายรถไปคลังสินค้าอื่น",
       "vehicle-returned_to_garage": "ย้ายรถเข้าโรงรถแล้ว",
       "vehicle-sale_cancelled": "ยกเลิกการขาย",
       "vehicle-sold": "ขายรถแล้ว",
@@ -2938,6 +2939,7 @@
       "vehicle_document-changed": "แก้ไขเอกสาร",
       "vehicle_document-passed_to_owner": "ส่งสำเนาเอกสารให้เจ้าของ",
       "vehicle_document-received": "ได้รับสำเนาเอกสาร",
+      "warehouse-vehicle_place_set": "เปลี่ยนที่เก็บของรถ",
       "warehouse-vehicle_price_set": "ตั้งราคารถ"
     },
     "history_finance": "การเงิน",
@@ -6964,6 +6966,7 @@
     "to_order": "เข้าออเดอร์",
     "to_service": "เข้างานบริการ",
     "order_hint": "สินค้าในออเดอร์จะถูกจองไว้ การขายเกิดขึ้นเมื่อปิดออเดอร์ ก่อนปิดสามารถนำออกจากออเดอร์ได้",
+    "order_vehicle_hint": "รถในออเดอร์จะถูกจองไว้ การขายเกิดขึ้นเมื่อปิดออเดอร์: กรรมสิทธิ์ของบริษัทสิ้นสุด ลูกค้าของออเดอร์เป็นเจ้าของใหม่ และการ์ดรถถูกเก็บเข้าคลังเอกสารพร้อมประวัติทั้งหมด ก่อนปิดสามารถนำรถออกจากออเดอร์ได้",
     "order_search": "เลขออเดอร์ ชื่อ หรือเบอร์โทร",
     "open_orders": "ออเดอร์ที่เปิดอยู่",
     "new_order": "ออเดอร์ใหม่",

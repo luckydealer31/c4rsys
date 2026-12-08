@@ -267,3 +267,66 @@ def test_open_orders_are_found_and_told_apart(owner: Client, cmp: str) -> None:
     number = str(listed[1]["number"])
     assert older in [o["id"] for o in owner.get(url, {"q": number}).json()["orders"]]
     assert owner.get(url, {"q": "nobody"}).json()["orders"] == []
+
+
+def test_stored_vehicle_has_a_place_and_moves_to_another_warehouse(owner: Client, cmp: str) -> None:
+    """Customer's decisions of 08.12.2026: a vehicle on a warehouse lies in a storage place of
+    that warehouse and is moved to another warehouse; the place stays behind, the price goes
+    with the vehicle."""
+    phuket = location(owner, cmp, "Phuket")
+    samui = location(owner, cmp, "Samui")
+    ctx, other = warehouse_of(phuket), warehouse_of(samui)
+    car = vehicle(owner, cmp, phuket["id"])
+    place_url = f"/api/c/{cmp}/warehouse/vehicles/{car}/place"
+    move_url = f"/api/c/{cmp}/warehouse/vehicles/{car}/move"
+    shown_url = f"/api/c/{cmp}/warehouse/vehicle-prices"
+    assert (
+        post(owner, place_url, {"tags": ["Yard"]}, key()).json()["error"]["code"]
+        == "VEHICLE_NOT_IN_WAREHOUSE"
+    )
+    to_warehouse(owner, cmp, car, ctx)
+    put(owner, f"/api/c/{cmp}/warehouse/vehicles/{car}/price", {"amount": "300000"})
+
+    # A place is chosen from the list of the warehouse the vehicle lies on.
+    unknown = post(owner, place_url, {"tags": ["Yard"]}, key())
+    assert unknown.json()["error"]["code"] == "PLACE_TAG_UNKNOWN"
+    post(owner, f"/api/c/{cmp}/warehouse/places", {"context_id": other, "name": "Yard"}, key())
+    assert post(owner, place_url, {"tags": ["Yard"]}, key()).status_code == 400
+    post(owner, f"/api/c/{cmp}/warehouse/places", {"context_id": ctx, "name": "Yard"}, key())
+    placed = post(owner, place_url, {"tags": ["Yard"]}, key())
+    assert placed.status_code == 200, placed.content
+    assert owner.get(shown_url).json()["places"] == {car: "Yard"}
+    assert post(owner, place_url, {"tags": []}, key()).status_code == 200
+    assert owner.get(shown_url).json()["places"] == {}
+    post(owner, place_url, {"tags": ["Yard"]}, key())
+
+    version = VehicleCard.objects.get(pk=car).version
+    same = post(owner, move_url, {"context_id": ctx, "expected_version": version}, key())
+    assert same.json()["error"]["code"] == "MOVE_SAME_WAREHOUSE"
+    stale = post(owner, move_url, {"context_id": other, "expected_version": version - 1}, key())
+    assert stale.status_code == 409
+    # Who may move goods in one warehouse only does not move the vehicle to another.
+    mover, _ = hire(
+        owner,
+        cmp,
+        "mover@example.com",
+        [
+            {
+                "type": "grant",
+                "permission": "warehouse.move",
+                "locations": [phuket["id"]],
+                "contexts": "all",
+                "cash_accounts": "all",
+            }
+        ],
+    )
+    denied = post(mover, move_url, {"context_id": other, "expected_version": version}, key())
+    assert denied.status_code == 403, denied.content
+
+    moved = post(owner, move_url, {"context_id": other, "expected_version": version}, key())
+    assert moved.status_code == 200, moved.content
+    card = VehicleCard.objects.get(pk=car)
+    assert str(card.storage_context_id) == other
+    assert str(card.accounting_location_id) == samui["id"]
+    shown = owner.get(shown_url).json()
+    assert shown["places"] == {} and shown["prices"][car] is not None
