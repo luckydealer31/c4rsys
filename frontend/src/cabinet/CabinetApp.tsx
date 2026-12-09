@@ -201,23 +201,44 @@ function CabinetHome() {
       <Card title={t("cabinet.client_title")}>
         {companies.isLoading ? <Loading /> : null}
         {companies.data?.companies.length === 0 ? <p className="muted">{t("cabinet.no_companies")}</p> : null}
-        {(companies.data?.companies ?? []).map((c) => (
-          <Link key={c.link_id} className="list-link" to={`/companies/${c.link_id}`}>
-            <span>
-              <strong>{c.company.display_name}</strong>{" "}
-              <span className="muted small">{c.company.public_id}</span>
-              <br />
-              <span className="muted small">
-                {c.state === "broken"
-                  ? t("cabinet.link_broken", { at: when(c.broken_at) })
-                  : t("cabinet.linked_since", { at: when(c.linked_at) })}
-              </span>
-            </span>
-          </Link>
-        ))}
+        {/* One tile for a company, whatever the number of its links with the person and their
+            breaks; the links and the history are inside (customer's remark of 09.12.2026). */}
+        <div className="company-tiles" data-testid="linked-companies">
+          {groupLinks(companies.data?.companies ?? []).map((g) => (
+            <Link key={g.primary.company.public_id} className="company-tile" to={`/companies/${g.primary.link_id}`}>
+              <strong>{g.primary.company.display_name}</strong>
+              <span className="muted small">{g.primary.company.public_id}</span>
+              <span className="muted small">{g.roles.map((r) => t(`cabinet.role_${r}`)).join(", ")}</span>
+              {g.primary.state === "broken" ? (
+                <span className="muted small">{t("cabinet.link_broken", { at: when(g.primary.broken_at) })}</span>
+              ) : null}
+            </Link>
+          ))}
+        </div>
       </Card>
     </div>
   );
+}
+
+/** The links of a person with one company as one group: the link that is opened first — a
+ * confirmed one before a broken one, the client's before the others, the latest among equal —
+ * and what the person is for the company by the links that last (by all, if none lasts). */
+function groupLinks(links: LinkedCompany[]): { primary: LinkedCompany; roles: LinkedCompany["card_type"][]; links: LinkedCompany[] }[] {
+  const rank = (l: LinkedCompany) => (l.state === "accepted" ? 0 : 2) + (l.card_type === "client" ? 0 : 1);
+  const groups = new Map<string, LinkedCompany[]>();
+  for (const link of links) {
+    groups.set(link.company.public_id, [...(groups.get(link.company.public_id) ?? []), link]);
+  }
+  return [...groups.values()].flatMap((found) => {
+    const sorted = [...found].sort(
+      (a, b) => rank(a) - rank(b) || (b.linked_at ?? "").localeCompare(a.linked_at ?? ""),
+    );
+    const primary = sorted[0];
+    if (!primary) return [];
+    const lasting = sorted.filter((l) => l.state === "accepted");
+    const roles = [...new Set((lasting.length ? lasting : sorted).map((l) => l.card_type))];
+    return [{ primary, roles, links: sorted }];
+  });
 }
 
 function OperationView({ op }: { op: Operation }) {
@@ -284,6 +305,24 @@ function CompanyHistory() {
   return (
     <div className="page">
       <h1>{company?.company.display_name ?? ""}</h1>
+      {/* Every link with this company — also a broken one and one of another kind — is found
+          here, not as a company of its own in the list (customer's remark of 09.12.2026). */}
+      {company ? (
+        <Card title={t("cabinet.links_title")}>
+          <div data-testid="company-links">
+            {(groupLinks(companies.data?.companies ?? []).find((g) => g.primary.company.public_id === company.company.public_id)?.links ?? []).map((l) => {
+              const text = `${t(`cabinet.role_${l.card_type}`)} · ${
+                l.state === "broken" ? t("cabinet.link_broken", { at: when(l.broken_at) }) : t("cabinet.linked_since", { at: when(l.linked_at) })
+              }`;
+              return (
+                <div key={l.link_id} className="small">
+                  {l.link_id === linkId ? <strong>{text}</strong> : <Link to={`/companies/${l.link_id}`}>{text}</Link>}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      ) : null}
       {company?.state === "broken" ? <p className="alert warn">{t("cabinet.broken_hint")}</p> : null}
       {link ? <GiveFreshData base="/profile-links" link={link} /> : null}
       {company?.state === "accepted" && !breaking ? (
@@ -320,7 +359,9 @@ function CompanyHistory() {
       ) : null}
       {history.isLoading ? <Loading /> : null}
       <ErrorMessage error={history.error as never} />
-      {history.data?.orders.length === 0 ? <p className="muted">{t("cabinet.no_history")}</p> : null}
+      {history.data?.orders.length === 0 ? (
+        <p className="muted">{t(company && company.card_type !== "client" ? "cabinet.not_client_hint" : "cabinet.no_history")}</p>
+      ) : null}
       {(history.data?.orders ?? []).map((o) => (
         <Card key={o.id} title={t("cabinet.order", { number: o.number })}>
           <p className="muted small">

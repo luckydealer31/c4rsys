@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from c4rsys.companies.models import Employment
 from c4rsys.notifications import services as notifications
+from c4rsys.notifications.models import Notification
 from tests.accounts.helpers import post
 from tests.companies.helpers import hire, key
 from tests.documents.test_registry import _create as _document
@@ -131,14 +132,21 @@ def test_read_all_and_filters(owner: Client, s: Scenario) -> None:
 
 
 def test_an_unread_done_notification_stays_in_the_default_list(owner: Client, s: Scenario) -> None:
-    # Customer's decision of 20.11.2026: whatever the mark in the header counts is in the list —
-    # the active ones and every unread one, also a done one.
+    # Customer's decisions of 20.11.2026 and 09.12.2026: whatever the mark in the header counts
+    # is in the list — the active ones and the unread instant events. A notification whose
+    # cause is gone leaves both at once, read or not; the page finds it among the done ones.
     mechanic, mechanic_id = hire(
         owner, s.cmp, "m@example.com", [{"type": "set", "set": "mechanic"}]
     )
     t = _ok(_create(owner, s, assign=mechanic_id), 201)
     _ok(_do(mechanic, s, t, "start"))
-    assert _unread(mechanic) == 1 and _mine(mechanic, "state=active") == []
+    assert _unread(mechanic) == 0 and _mine(mechanic, "state=active") == []
+    assert _mine(mechanic, "state=pending") == []
+    done = _mine(mechanic, "state=done")
+    assert [(x["state"], x["read"]) for x in done] == [("done", False)]
+    # An instant event is done at once and stays until it is read.
+    Notification.objects.filter(state="done").update(done_reason="instant")
+    assert _unread(mechanic) == 1
     pending = _mine(mechanic, "state=pending")
     assert [(x["state"], x["read"]) for x in pending] == [("done", False)]
     post(mechanic, "/api/notifications/read", {"ids": [pending[0]["id"]]}, key())

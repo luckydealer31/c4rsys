@@ -88,11 +88,24 @@ def test_overdue_warning_ends_at_the_payment_and_at_a_new_term(owner: Client, s:
     notifications.run_checks(timezone.now())
     n = Notification.objects.get(event="finance.payment_overdue")
     assert n.state == Notification.State.ACTIVE
+
+    def pending() -> tuple[list[str], int]:
+        listed = owner.get("/api/notifications", {"state": "pending"}).json()["notifications"]
+        count = owner.get("/api/notifications/count").json()["unread"]
+        return [x["event"] for x in listed if x["event"] == "finance.payment_overdue"], count
+
+    shown, before = pending()
+    assert shown == ["finance.payment_overdue"]
     # A new term: the warning ends in the same command.
     later = (timezone.localdate() + timedelta(days=10)).isoformat()
     order = _due(owner, s, order, later).json()["order"]
     n.refresh_from_db()
     assert n.state == Notification.State.DONE and n.done_reason == "overdue_settled"
+    # Unread, it still leaves the window of the header and its count (decision of 09.12.2026);
+    # the page finds it among the done ones.
+    assert pending() == ([], before - 1)
+    done = owner.get("/api/notifications", {"state": "done"}).json()["notifications"]
+    assert "finance.payment_overdue" in [x["event"] for x in done]
 
     order = _due(owner, s, order, past).json()["order"]
     notifications.run_checks(timezone.now())

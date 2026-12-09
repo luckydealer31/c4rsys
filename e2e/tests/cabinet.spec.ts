@@ -77,8 +77,14 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   await expect(shared).toHaveCount(0);
 
   // The linked company and its history: the order with the rental of Toyota Yaris.
+  // A company is one tile, whatever the number of its links; the links are inside (customer's
+  // remark of 09.12.2026).
+  const tiles = client.getByTestId("linked-companies").locator("a.company-tile");
+  await expect(tiles).toHaveCount(1);
+  await expect(tiles).toContainText(t("cabinet.role_client"));
   await client.getByRole("link", { name: /Тест Аренда/ }).click();
   await expect(client).toHaveURL(/\/companies\/[0-9a-f-]+$/);
+  await expect(client.getByTestId("company-links")).toContainText(t("cabinet.role_client"));
   // The fresh data of the profile are given by the person himself, from the page of the linked
   // company; the company does not ask for them (customer's decision of 26.11.2026).
   await client.getByTestId("give-data").click();

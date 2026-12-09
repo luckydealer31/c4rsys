@@ -22,18 +22,32 @@ export function OwnerRequests({ base, title, hideEmpty }: { base: string; title:
   });
   if (requests.isLoading) return <Loading />;
   const open = (requests.data ?? []).filter((r) => r.state === "open");
-  const answered = (requests.data ?? []).filter((r) => r.state === "complete");
+  // An answered request that a later one about the same vehicle of the same company replaced
+  // is history: only the latest stands here (customer's remark of 09.12.2026).
+  const later = (r: IncomingOwnerRequest) =>
+    (requests.data ?? []).some(
+      (other) =>
+        other.id !== r.id &&
+        (other.state === "open" || other.state === "complete") &&
+        other.company.public_id === r.company.public_id &&
+        other.vehicle.vehicle_id === r.vehicle.vehicle_id &&
+        other.created_at > r.created_at,
+    );
+  const answered = (requests.data ?? []).filter((r) => r.state === "complete" && !later(r));
   if (!open.length && !answered.length && hideEmpty) return null;
   return (
     <>
       <h2>{title}</h2>
       {!open.length && !answered.length ? <p className="muted">{t("links.none_incoming")}</p> : null}
-      {open.map((r) => (
-        <OwnerRequestOpen key={r.id} base={base} request={r} />
-      ))}
-      {answered.map((r) => (
-        <OwnerRequestResult key={r.id} base={base} request={r} />
-      ))}
+      {/* Blocks side by side, not lines across the page (customer's remark of 09.12.2026). */}
+      <div className="request-tiles" data-testid="owner-requests">
+        {open.map((r) => (
+          <OwnerRequestOpen key={r.id} base={base} request={r} />
+        ))}
+        {answered.map((r) => (
+          <OwnerRequestResult key={r.id} base={base} request={r} />
+        ))}
+      </div>
     </>
   );
 }
@@ -52,7 +66,12 @@ function VehicleLine({ request }: { request: IncomingOwnerRequest }) {
     <p>
       <strong>{vehicleName(request)}</strong>
       {v.plate ? ` · ${v.plate}` : ""}
-      {v.vin ? <span className="muted small"> · VIN {v.vin}</span> : null}
+      {v.vin ? (
+        <>
+          <br />
+          <span className="muted small">VIN {v.vin}</span>
+        </>
+      ) : null}
     </p>
   );
 }

@@ -80,11 +80,22 @@ def _day(value: str, key: str, end: bool) -> datetime:
     return datetime.combine(on, time.max if end else time.min, tzinfo=ZoneInfo("UTC"))
 
 
+# Among the unread ones that are done, only the instant events stay in the window of the header
+# and in its count (decision of 20.11.2026). A notification whose cause is gone leaves them at
+# once, read or not (customer's decision of 09.12.2026); the page still finds it among the done.
+_UNREAD_KEPT = Q(
+    read_at__isnull=True,
+    notification__state=Notification.State.DONE,
+    notification__done_reason="instant",
+)
+
+
 @require_GET
 def notification_list(request: HttpRequest) -> JsonResponse:
-    """Filters: `kind`, `state` (active | done | pending — the active ones and every unread
-    one, so that whatever the mark in the header counts is in the list: an instant event is done
-    at once and stays unread; customer's decision of 20.11.2026), `company` (public id),
+    """Filters: `kind`, `state` (active | done | pending — the active ones and the unread
+    instant events, so that whatever the mark in the header counts is in the list: an instant
+    event is done at once and stays unread; customer's decisions of 20.11.2026 and
+    09.12.2026), `company` (public id),
     `location`, `context`
     (id) or `context_type` (rental | service | warehouse), `from`, `to` (dates of the last
     occurrence), `unread=1` (§ 20.1.5)."""
@@ -94,9 +105,7 @@ def notification_list(request: HttpRequest) -> JsonResponse:
     if params.get("kind") in Notification.Kind.values:
         query = query.filter(notification__kind=params["kind"])
     if params.get("state") == "pending":
-        query = query.filter(
-            Q(notification__state=Notification.State.ACTIVE) | Q(read_at__isnull=True)
-        )
+        query = query.filter(Q(notification__state=Notification.State.ACTIVE) | _UNREAD_KEPT)
     elif params.get("state") in Notification.State.values:
         query = query.filter(notification__state=params["state"])
     if params.get("company"):
@@ -125,10 +134,16 @@ def notification_list(request: HttpRequest) -> JsonResponse:
 
 @require_GET
 def notification_count(request: HttpRequest) -> JsonResponse:
-    """Unread notifications, for the mark in the header: also the instant events, which are done
-    at once (§ 20.3.5)."""
+    """Unread notifications, for the mark in the header: the active ones and the instant events,
+    which are done at once (§ 20.3.5); not those whose cause is gone."""
     user, _session = require_user(request)
-    count = _mine(user.id).filter(read_at__isnull=True).count()
+    count = (
+        _mine(user.id)
+        .filter(
+            Q(read_at__isnull=True, notification__state=Notification.State.ACTIVE) | _UNREAD_KEPT
+        )
+        .count()
+    )
     return JsonResponse({"unread": count})
 
 

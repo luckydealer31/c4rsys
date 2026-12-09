@@ -128,6 +128,9 @@ export function NotificationBell() {
                 <span style={{ fontWeight: n.read ? 400 : 600 }}>{notificationText(t, n)}</span>
                 <span className="muted small">
                   {t(`notifications.kind_${n.kind}`)} · {formatMoment(n.last_at, zone, i18n.language)}
+                  {/* An unread one stays in the list after its cause is gone (decision of
+                      20.11.2026): it is told so, as on the page (remark of 09.12.2026). */}
+                  {n.state === "done" ? ` · ${t("notifications.cause_gone")}` : ""}
                 </span>
               </>
             );
