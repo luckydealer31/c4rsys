@@ -25,6 +25,7 @@ urlpatterns = [
     path(f"{V}restore", lifecycle_views.restore),
     path(f"{V}end-management", lifecycle_views.end_management),
     path(f"{V}take-into-management", lifecycle_views.take_into_management),
+    path(f"{V}take-sold-into-management", lifecycle_views.take_sold_into_management),
     path(f"{V}dispose", lifecycle_views.dispose),
     path(f"{V}transfer-reversal", lifecycle_views.transfer_reversal),
     path(f"{V}odometer-unit", lifecycle_views.unit_change),

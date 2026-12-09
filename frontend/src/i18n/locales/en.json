@@ -2759,6 +2759,7 @@
     "archive_hint": "The archived card stays for its history only. Running and future operations must be finished first.",
     "end_management_button": "End the management",
     "take_into_management_button": "Take into management",
+    "take_sold_hint": "The card comes back as a managed vehicle, with its earlier history. The owner is the buyer; a request to confirm the management is sent to them.",
     "archive_button": "Archive",
     "dispose_title": "Write-off and disposal",
     "dispose_hint": "Only for an own vehicle in the warehouse. The card is archived and the company's ownership ends.",

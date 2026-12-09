@@ -24,6 +24,9 @@ class OrdersConfig(AppConfig):
         for action in ("offset.cancelled", "offset.corrected", "payment.relinked"):
             rules.on_journal(action, notices.on_payment_corrected)
         notifications.register_check(notices.run)
+        from c4rsys.orders import services as order_services
+
+        order_services.register_on_payment(notices.settle)
         # § 12.3.1: a position waiting for the client keeps the order open until answered.
         from c4rsys.orders import approvals
         from c4rsys.orders import services as orders

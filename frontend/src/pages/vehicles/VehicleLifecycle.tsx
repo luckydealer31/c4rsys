@@ -587,9 +587,13 @@ export function RelationCard({ vehicle }: { vehicle: Vehicle }) {
   // (customer's decisions of 26.11.2026).
   const [taken, setTaken] = useState<OwnerValue>({ ...NO_OWNER, party: "person" });
   const restore = useVehicleCommand(vehicle, "restore");
+  // A sold vehicle whose buyer confirmed the ownership is taken into the management from him
+  // (customer's decision of 09.12.2026).
+  const takeSold = useVehicleCommand(vehicle, "take-sold-into-management");
+  const sold = vehicle.relation === "own" && vehicle.sale_offer?.state === "accepted";
   const active = (locations.data?.locations ?? []).filter((l) => l.state !== "deactivated");
   const archived = vehicle.state === "archived";
-  const [action, setAction] = useState<"" | "end" | "take" | "delete" | "archive" | "restore">("");
+  const [action, setAction] = useState<"" | "end" | "take" | "take-sold" | "delete" | "archive" | "restore">("");
   const open = (next: typeof action) => {
     setReason("");
     setAction(next);
@@ -643,7 +647,29 @@ export function RelationCard({ vehicle }: { vehicle: Vehicle }) {
             <button type="button" className="secondary small-button" disabled={!mayArchive} onClick={() => open("restore")}>
               {t("vehicles.restore_button")}
             </button>
+            {sold && mayRelation ? (
+              <button type="button" className="secondary small-button" onClick={() => open("take-sold")}>
+                {t("vehicles.take_into_management_button")}
+              </button>
+            ) : null}
           </div>
+          {action === "take-sold" ? (
+            <Modal centered title={t("vehicles.take_into_management_button")} onClose={close}>
+              <p className="muted small">{t("vehicles.take_sold_hint")}</p>
+              {locationField}
+              {reasonField}
+              <ErrorMessage error={takeSold.error} />
+              <div className="actions">
+                <button
+                  type="button"
+                  disabled={!reason.trim() || !location || takeSold.pending}
+                  onClick={() => void run(takeSold, { location_id: location })}
+                >
+                  {t("vehicles.take_into_management_button")}
+                </button>
+              </div>
+            </Modal>
+          ) : null}
           {action === "restore" ? (
             <Modal title={t("vehicles.restore_title")} onClose={close}>
               <p className="muted small">

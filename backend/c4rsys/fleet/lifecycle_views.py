@@ -320,6 +320,40 @@ def end_management(request: HttpRequest, cmp: str, card_id: UUID) -> JsonRespons
 
 
 @require_POST
+def take_sold_into_management(request: HttpRequest, cmp: str, card_id: UUID) -> JsonResponse:
+    """A sold vehicle comes back as a managed one; its owner is the buyer (decision of
+    09.12.2026). The right counts in the location the card comes to."""
+    context, actor, _card_found = _card(request, cmp, card_id)
+    body = parse_json(request)
+    location_id = _uuid(body.get("location_id"), "location_id")
+    if location_id is None or not access.RightsResolver().has_permission(
+        actor, "vehicle.relation", location_id=location_id
+    ):
+        raise errors.permission_denied("vehicle.relation")
+    expected_version = get_int(body, "expected_version")
+    reason = get_str(body, "reason", max_length=REASON_MAX)
+
+    def handler(ctx: CommandContext) -> CommandResult:
+        lifecycle.take_sold_into_management(
+            ctx,
+            context.company,
+            card_id,
+            location_id=location_id,
+            reason=reason,
+            expected_version=expected_version,
+        )
+        return CommandResult(200, _refreshed(context.company.id, card_id))
+
+    payload = {
+        "card_id": str(card_id),
+        "location_id": str(location_id),
+        "reason": reason,
+        "expected_version": expected_version,
+    }
+    return services_run(request, "vehicle.take_sold_into_management", actor, payload, handler)
+
+
+@require_POST
 def take_into_management(request: HttpRequest, cmp: str, card_id: UUID) -> JsonResponse:
     context, actor, card = _card(request, cmp, card_id)
     body = parse_json(request)

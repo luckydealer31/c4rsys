@@ -458,6 +458,91 @@ def take_into_management(
     return card
 
 
+def take_sold_into_management(
+    ctx: CommandContext,
+    company: Any,
+    card_id: UUID,
+    *,
+    location_id: UUID,
+    reason: str,
+    expected_version: int,
+) -> VehicleCard:
+    """A vehicle the company sold is taken into its management from the buyer (customer's
+    decision of 09.12.2026; § 8.7.6): the earlier card comes back with a new period, now as a
+    managed one. The buyer who confirmed his ownership is declared the owner by his profile and
+    gets the request to confirm the management, as a new owner does (§ 8.3.10). Until the buyer
+    confirmed the ownership the card is not taken (agent's choice, not confirmed)."""
+    card = _locked(company.id, card_id, expected_version)
+    reason = _require_reason(reason)
+    if card.state != VehicleCard.State.ARCHIVED or card.relation != Relation.OWN:
+        raise errors.business_rule("VEHICLE_NOT_SOLD")
+    ownership = sold_ownership(card)
+    if ownership is None or ownership.owner_user_id is None:
+        raise errors.business_rule("VEHICLE_OWNERSHIP_NOT_TRANSFERRED")
+    if VehicleTransferReversal.objects.filter(
+        ownership=ownership, state=VehicleTransferReversal.State.OPEN
+    ).exists():
+        raise errors.business_rule("REVERSAL_PENDING")
+    locations.require_usable(company.id, location_id, "location_id")
+    if identity.operational_elsewhere(card.vehicle_id, company.id):
+        raise errors.business_rule("VEHICLE_OPERATIONAL_ELSEWHERE")
+    now = timezone.now()
+    before = {
+        "state": card.state,
+        "relation": card.relation,
+        "acquisition_cost": str(card.acquisition_cost)
+        if card.acquisition_cost is not None
+        else None,
+        "acquisition_currency": card.acquisition_currency_id,
+    }
+    card.state = VehicleCard.State.ACTIVE
+    card.relation = Relation.MANAGED
+    card.accounting_location_id = location_id
+    card.storage_context_id = None
+    card.stored_at = None
+    card.archived_at = None
+    card.archived_by_user_id = None
+    card.archive_reason = ""
+    # The cost of acquisition belongs to an own vehicle only; it stays in the journal.
+    card.acquisition_cost = None
+    card.acquisition_currency_id = None
+    card.version += 1
+    card.save()
+    _reset_contexts(card)
+    open_period(card, "management_started", reason, ctx.actor.user_id, now)
+    ctx.audit(
+        "vehicle.restored",
+        object_type="vehicle_card",
+        object_id=card.id,
+        before=before,
+        after={
+            "state": card.state,
+            "relation": Relation.MANAGED,
+            "accounting_location": str(location_id),
+            "from": "sold",
+        },
+        reason=reason,
+    )
+    claim = VehicleOwnerClaim.objects.create(
+        company_id=card.company_id,
+        vehicle_card=card,
+        kind=VehicleOwnerClaim.Kind.PROFILE,
+        owner_user_id=ownership.owner_user_id,
+        source="sale",
+        created_by_user_id=ctx.actor.user_id,
+    )
+    ctx.audit(
+        "vehicle.owner_declared",
+        object_type="vehicle_card",
+        object_id=card.id,
+        after={"kind": "profile", "source": "sale", "claim": str(claim.id)},
+    )
+    owner_requests.send_to_new_owner(
+        ctx, card, claim, user_id=ownership.owner_user_id, company_id=None
+    )
+    return card
+
+
 # --- Write-off and disposal (§ 8.4.2) ------------------------------------------------------------
 
 

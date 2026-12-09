@@ -2,6 +2,7 @@
 (§ 14.8.1)."""
 
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from unittest import mock
 
@@ -12,7 +13,8 @@ from django.utils import timezone
 from c4rsys.finance.models import ChargeEntry
 from c4rsys.notifications import services as notifications
 from c4rsys.notifications.models import Notification
-from c4rsys.orders.models import OrderApproval
+from c4rsys.orders import services as orders
+from c4rsys.orders.models import Order, OrderApproval
 from c4rsys.platform.commands import SYSTEM_USER_ID
 from c4rsys.platform.models import AuditEvent
 from c4rsys.rentals import bookings
@@ -76,6 +78,51 @@ def test_payment_term_marks_and_filters_overdue_debt(owner: Client, s: Scenario)
     # Repeating the same term changes nothing.
     assert _due(owner, s, order, later).status_code == 422
     assert owner.get(f"/api/c/{s.cmp}/orders", {"debt": "bad"}).status_code == 400
+
+
+def test_overdue_warning_ends_at_the_payment_and_at_a_new_term(owner: Client, s: Scenario) -> None:
+    """Customer's remark of 09.12.2026: the warning does not wait for the next check."""
+    order = _order_with_debt(owner, s)
+    past = (timezone.localdate() - timedelta(days=2)).isoformat()
+    order = _due(owner, s, order, past).json()["order"]
+    notifications.run_checks(timezone.now())
+    n = Notification.objects.get(event="finance.payment_overdue")
+    assert n.state == Notification.State.ACTIVE
+    # A new term: the warning ends in the same command.
+    later = (timezone.localdate() + timedelta(days=10)).isoformat()
+    order = _due(owner, s, order, later).json()["order"]
+    n.refresh_from_db()
+    assert n.state == Notification.State.DONE and n.done_reason == "overdue_settled"
+
+    order = _due(owner, s, order, past).json()["order"]
+    notifications.run_checks(timezone.now())
+    n = Notification.objects.get(event="finance.payment_overdue", state=Notification.State.ACTIVE)
+    found = Order.objects.get(pk=order["id"])
+    debt = orders.debt_of(found)["THB"].quantize(Decimal("0.01"))
+    desk = post(
+        owner,
+        f"/api/c/{s.cmp}/cash-accounts",
+        {"name": "Desk", "type": "cash", "currency": "THB"},
+        key(),
+    ).json()["cash_account"]["id"]
+    # A part of the debt keeps the warning; the rest ends it at once.
+    for amount in (Decimal(1), debt - Decimal(1)):
+        paid = post(
+            owner,
+            f"/api/c/{s.cmp}/payments/cash",
+            {
+                "cash_account_id": desk,
+                "client_id": s.client,
+                "amount": str(amount),
+                "currency": "THB",
+                "allocations": [{"order_id": order["id"], "amount": str(amount)}],
+            },
+            key(),
+        )
+        assert paid.status_code == 201, paid.content
+        n.refresh_from_db()
+        assert (n.state == Notification.State.ACTIVE) is (amount == Decimal(1))
+    assert n.done_reason == "overdue_settled"
 
 
 def test_payment_term_needs_the_right_to_change_orders(owner: Client, s: Scenario) -> None:

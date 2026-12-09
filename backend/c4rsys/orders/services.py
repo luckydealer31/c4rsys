@@ -400,6 +400,19 @@ def record_control_versions(ctx: CommandContext, order: Order, reason: str) -> N
     payment and at closing (§ 13.6.8). Each module writes its own."""
     for writer in _control_writers:
         writer(ctx, order.company_id, order.id, reason)
+    if reason == "payment":
+        for handler in _on_payment:
+            handler(order)
+
+
+# (order) -> None: what follows a payment of the order in the transaction of the payment — the
+# warnings about its debt end at once when no debt is left.
+PaymentHandler = Callable[[Order], None]
+_on_payment: list[PaymentHandler] = []
+
+
+def register_on_payment(handler: PaymentHandler) -> None:
+    _on_payment.append(handler)
 
 
 # --- Closing (§ 12.1.9, § 12.2.3, § 23.6.5; decision Р21 of 28.10.2026) ----------------------
@@ -941,6 +954,8 @@ def set_payment_due(
         after={"payment_due_on": due_on.isoformat() if due_on else None},
         reason=reason,
     )
+    for handler in _on_payment:
+        handler(order)
     return order
 
 

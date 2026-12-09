@@ -387,6 +387,41 @@ def test_a_buyer_linked_after_the_sale_gets_the_request(owner: Client, s: Scenar
     assert len(buyer.get("/api/cabinet/garage").json()["vehicles"]) == 1
 
 
+def test_a_sold_vehicle_is_taken_into_management_from_the_buyer(owner: Client, s: Scenario) -> None:
+    """Customer's decision of 09.12.2026: the earlier card comes back as a managed one, the
+    buyer is its owner and is asked to confirm the management."""
+    buyer, _usr = person("buyer@example.com")
+    buyer_id = _user_id("buyer@example.com")
+    card_id, _line, _order = _sell(owner, s, buyer_id)
+    url = f"/api/c/{s.cmp}/vehicles/{card_id}/take-sold-into-management"
+
+    def take() -> Any:
+        version = VehicleCard.objects.get(pk=card_id).version
+        body = {"location_id": s.location, "reason": "agreed", "expected_version": version}
+        return post(owner, url, body, key())
+
+    # Not before the buyer confirmed that the vehicle is his.
+    early = take()
+    assert early.status_code == 422, early.content
+    assert early.json()["error"]["code"] == "VEHICLE_OWNERSHIP_NOT_TRANSFERRED"
+    _confirm(buyer)
+    taken = take()
+    assert taken.status_code == 200, taken.content
+    card = VehicleCard.objects.get(pk=card_id)
+    assert (card.state, card.relation) == ("active", "managed")
+    assert str(card.accounting_location_id) == s.location
+    assert card.storage_context_id is None and card.acquisition_cost is None
+    # The buyer stays the owner; he is asked about the management.
+    assert [v["vehicle_id"] for v in buyer.get("/api/cabinet/garage").json()["vehicles"]] == [
+        card.vehicle.public_id
+    ]
+    asked = buyer.get("/api/owner-requests").json()["requests"]
+    assert len(asked) == 1 and asked[0]["state"] == "open"
+    # An active card is not taken again.
+    again = take()
+    assert again.json()["error"]["code"] == "VEHICLE_NOT_SOLD"
+
+
 def test_works_before_the_sale_are_passed_to_the_buyer(owner: Client, s: Scenario) -> None:
     buyer, _usr = person("buyer@example.com")
     buyer_id = _user_id("buyer@example.com")

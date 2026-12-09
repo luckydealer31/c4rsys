@@ -202,6 +202,36 @@ def _overdue(now: datetime) -> int:
     return changed
 
 
+def settle(order: Order) -> None:
+    """A payment or a new term at once ends the warnings that no longer hold, with their tasks,
+    without waiting for the next check (customer's remark of 09.12.2026): the debt of a closed
+    order when it is paid, the overdue payment when the debt is paid or the term is not past."""
+    from c4rsys.tasks import services as tasks
+
+    found = Notification.objects.filter(
+        company_id=order.company_id,
+        event__in=(EVENT, OVERDUE),
+        object_type="order",
+        object_id=order.id,
+        state=Notification.State.ACTIVE,
+    )
+    if not found:
+        return
+    paid = not _debt(order)
+    in_term = order.payment_due_on is None or order.payment_due_on >= orders.today_of(
+        order.company_id
+    )
+    for n in found:
+        if n.event == OVERDUE and (paid or in_term):
+            reason = "overdue_settled"
+        elif n.event == EVENT and paid:
+            reason = "debt_paid"
+        else:
+            continue
+        notifications.resolve(n.company_id, n.condition, reason)
+        tasks.close_system(n.company_id, n.condition, done=True, result=reason)
+
+
 def run(now: datetime) -> int:
     """The debt is paid: the warning and the task end."""
     from c4rsys.tasks import services as tasks
