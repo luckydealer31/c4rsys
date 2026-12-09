@@ -185,8 +185,10 @@ def _summary(card: VehicleCard, batch: listing.Batch | None = None) -> dict[str,
         "acquisition": None
         if card.acquisition_cost is None
         else {"cost": str(card.acquisition_cost), "currency": card.acquisition_currency_id},
+        # A sold or written-off card keeps its warehouse for the cancellation of the sale, but
+        # it lies there no more: it is not shown as stock (customer's remark of 09.12.2026).
         "storage": None
-        if card.storage_context_id is None
+        if card.storage_context_id is None or card.state != VehicleCard.State.ACTIVE
         else {
             "context_id": str(card.storage_context_id),
             "location_id": str(card.accounting_location_id),

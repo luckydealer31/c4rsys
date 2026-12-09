@@ -260,8 +260,13 @@ def test_sale_puts_the_vehicle_into_the_buyers_garage_and_the_reversal(
     # The ownership is not written at once (customer's decision of 09.12.2026): the buyer
     # confirms it himself.
     assert buyer.get("/api/cabinet/garage").json()["vehicles"] == []
-    seen = owner.get(f"/api/c/{s.cmp}/vehicles/{card_id}").json()["vehicle"]["sale_offer"]
+    sold = owner.get(f"/api/c/{s.cmp}/vehicles/{card_id}").json()["vehicle"]
+    seen = sold["sale_offer"]
     assert (seen["state"], seen["linked"]) == ("open", True)
+    # A sold vehicle lies on the warehouse no more (customer's remark of 09.12.2026).
+    assert sold["state"] == "archived" and sold["storage"] is None
+    listed = owner.get(f"/api/c/{s.cmp}/vehicles").json()["vehicles"]
+    assert [v["storage"] for v in listed if v["id"] == card_id] in ([], [None])
     _confirm(buyer)
     garage = buyer.get("/api/cabinet/garage").json()["vehicles"]
     assert [v["vehicle_id"] for v in garage] == [
