@@ -580,7 +580,11 @@ export function StockVehiclePage() {
               </tr>
             </thead>
             <tbody>
-              <tr data-testid="stock-vehicle-unit">
+              <tr
+                data-testid="stock-vehicle-unit"
+                className={marking ? "markable" : undefined}
+                onClick={marking ? (e) => !isControl(e.target) && setMarked(!marked) : undefined}
+              >
                 {marking ? (
                   <td className="mark-col">
                     <input type="checkbox" aria-label={v.vehicle_id} checked={marked} onChange={(e) => setMarked(e.target.checked)} />
@@ -612,6 +616,12 @@ export function StockVehiclePage() {
  * of 08.12.2026): its sale price, its purchase price while it has none, its storage place, into
  * an order — which sells it — to another warehouse, written off. It does not go to a service
  * from here: that is done from its card. */
+/** A click anywhere in a row marks it, not only on the tick (customer's remark of 09.12.2026);
+ * a click on a field, a button or a link of the row does its own work. */
+function isControl(target: EventTarget): boolean {
+  return target instanceof Element && target.closest("input, button, a, select, textarea, label") !== null;
+}
+
 function VehicleBar({
   vehicle,
   contextId,
@@ -963,7 +973,11 @@ function PlaceDetails({ item, place, title }: { item: WarehouseItem; place: Item
               </thead>
               <tbody>
                 {place.assets.map((asset, index) => (
-                  <tr key={asset.id}>
+                  <tr
+                    key={asset.id}
+                    className={marking ? "markable" : undefined}
+                    onClick={marking ? (e) => !isControl(e.target) && mark(asset.id, !marked.has(asset.id)) : undefined}
+                  >
                     {marking ? (
                       <td className="mark-col">
                         <input

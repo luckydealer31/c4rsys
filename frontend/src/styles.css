@@ -572,6 +572,7 @@ tr.opens { cursor: pointer; }
 .journal-window { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0 12px; }
 /* The marks of the units and what is done with the marked ones. */
 .mark-col { width: 32px; }
+tr.markable { cursor: pointer; }
 .mark-col input { width: auto; }
 .units-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
   padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }

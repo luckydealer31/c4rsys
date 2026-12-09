@@ -538,7 +538,12 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const bar = page.locator(".place-head .units-bar");
   const act = (name: string) => bar.getByRole("button", { name, exact: true });
   await expect(bar).toHaveCount(0);
-  await unit.getByRole("checkbox").check();
+  // A click anywhere in the row marks it, a second one takes the mark off.
+  await unit.locator("td").nth(2).click();
+  await expect(unit.getByRole("checkbox")).toBeChecked();
+  await unit.locator("td.cost-col").click();
+  await expect(unit.getByRole("checkbox")).not.toBeChecked();
+  await unit.locator("td").nth(2).click();
   const [placeAt, barAt] = [(await page.locator(".place-head h2").boundingBox())!, (await bar.boundingBox())!];
   expect(barAt.x).toBeGreaterThan(placeAt.x + placeAt.width - 1);
   expect(Math.abs(barAt.y + barAt.height / 2 - (placeAt.y + placeAt.height / 2))).toBeLessThan(12);
