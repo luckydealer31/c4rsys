@@ -293,6 +293,13 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await goods.locator(".line-card").getByRole("button", { name: t("returns.give_back"), exact: true }).click();
   await expect(goods).toContainText(t("sales.state_returned"));
   await expect(goods).toContainText("60.00");
+  // An order without a rental has no delivery to add (customer's decision of 09.12.2026); the
+  // closing stands at the right edge of the head, after the cancel and the payment.
+  const contents = page.getByTestId("order-contents");
+  await expect(contents.getByRole("button", { name: `+ ${t("orders.add_goods")}`, exact: true })).toBeVisible();
+  await expect(contents.getByRole("button", { name: `+ ${t("orders.add_delivery")}`, exact: true })).toHaveCount(0);
+  await expect(page.locator(".order-head .actions button")).toHaveText([t("orders.cancel_button"), t("payments.pay"), t("orders.close")]);
+  await expect(page.locator(".order-head .tags-line")).toBeVisible();
   await page.goto(stockCard);
   await page.getByRole("checkbox", { name: t("stock.mark_all"), exact: true }).check();
   // Goods used on a vehicle of the company go into an internal order (customer's decisions of

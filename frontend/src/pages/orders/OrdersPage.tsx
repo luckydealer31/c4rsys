@@ -1,5 +1,6 @@
 import { ReopenOrder, SaleAdder, SaleGoods } from "../warehouse/Sales";
 import { OrderApprovals } from "./Approvals";
+import { NewTripForm } from "../trips/TripsPage";
 import { OrderDiscountsCard, useOrderDiscounts } from "./Discounts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -269,7 +270,7 @@ export function OrderPage() {
     Boolean(data?.client_id) && (can("client.find") || can("client.list")),
   );
   const close = useCommand<Record<string, unknown>, { order: Order }>(`/c/${company.public_id}/orders/${id}/close`);
-  const [shown, setWindow] = useState<"pay" | "goods" | "service" | "discounts" | "cancel" | null>(null);
+  const [shown, setWindow] = useState<"pay" | "goods" | "service" | "delivery" | "discounts" | "cancel" | null>(null);
   const [tab, setTab] = useState<"payments" | "documents" | "tasks" | "history">("payments");
   const discounts = useOrderDiscounts(id);
   if (order.isLoading) {
@@ -315,6 +316,9 @@ export function OrderPage() {
   const canService =
     (open || current.state === "preliminary") && Boolean(current.client_id) && can("order.edit");
   const canWorks = editable(current) && can("order.edit");
+  const hasRental = current.operations.some(
+    (op) => op.type === "rental" && op.state !== "proposed" && op.state !== "cancelled",
+  );
   const tabs = [
     { id: "payments", label: t("orders.payments") },
     { id: "documents", label: t("nav.documents") },
@@ -333,7 +337,15 @@ export function OrderPage() {
             {t(`orders.state_${current.state}`)}
           </span>
         </h1>
+        <TagsLine kind="order" id={current.id} />
+        {/* The cancel, the payment, the closing — in this order, the closing at the right edge
+            (customer's remark of 09.12.2026). */}
         <div className="actions">
+          {editable(current) && can("order.cancel") ? (
+            <button type="button" className="secondary" onClick={() => setWindow("cancel")}>
+              {t("orders.cancel_button")}
+            </button>
+          ) : null}
           {canPay ? (
             <button type="button" className="secondary" onClick={() => setWindow("pay")}>
               {t("payments.pay")}
@@ -348,14 +360,8 @@ export function OrderPage() {
               {t("orders.close")}
             </button>
           ) : null}
-          {editable(current) && can("order.cancel") ? (
-            <button type="button" className="secondary" onClick={() => setWindow("cancel")}>
-              {t("orders.cancel_button")}
-            </button>
-          ) : null}
         </div>
       </div>
-      <TagsLine kind="order" id={current.id} />
       <ErrorMessage error={close.error} />
 
       <div className="order-grid">
@@ -380,10 +386,12 @@ export function OrderPage() {
                     + {t("orders.add_work")}
                   </Link>
                 ) : null}
-                {canWorks && can("delivery.create") && current.state !== "preliminary" ? (
-                  <Link className="button secondary small" to={companyPath(company, `/trips/new?order=${current.id}`)}>
+                {/* A delivery belongs to a rental: without a rental in the order there is none
+                    (customer's decision of 09.12.2026). It is added in a window. */}
+                {canWorks && can("delivery.create") && current.state !== "preliminary" && hasRental ? (
+                  <button type="button" className="secondary small" onClick={() => setWindow("delivery")}>
                     + {t("orders.add_delivery")}
-                  </Link>
+                  </button>
                 ) : null}
                 {discounts.any ? (
                   <button type="button" className="secondary small" onClick={() => setWindow("discounts")}>
@@ -574,6 +582,17 @@ export function OrderPage() {
           <OrderServiceAdder
             order={current}
             onDone={async () => {
+              setWindow(null);
+              await refresh();
+            }}
+          />
+        </Modal>
+      ) : null}
+      {shown === "delivery" ? (
+        <Modal roomy title={`${t("orders.add_delivery")}: ${t("orders.order")} № ${current.number}`} onClose={() => setWindow(null)}>
+          <NewTripForm
+            orderId={current.id}
+            onCreated={async () => {
               setWindow(null);
               await refresh();
             }}

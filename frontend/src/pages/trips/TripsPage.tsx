@@ -229,15 +229,49 @@ function PointFields({
 export function NewTripPage() {
   const { t } = useTranslation();
   const company = useCompany();
-  const can = useCan();
   const navigate = useNavigate();
-  const refresh = useRefresh();
   const [params] = useSearchParams();
   const orderId = params.get("order");
+  return (
+    <div className="page">
+      <p>
+        {orderId ? (
+          <Link to={companyPath(company, `/orders/${orderId}`)}>← {t("trips.in_order")}</Link>
+        ) : (
+          <Link to={companyPath(company, "/trips")}>← {t("nav.trips")}</Link>
+        )}
+      </p>
+      <h1>{t("trips.new")}</h1>
+      <Card>
+        <NewTripForm
+          orderId={orderId}
+          vehicle={params.get("vehicle") ?? ""}
+          onCreated={(id) => navigate(companyPath(company, `/trips/${id}`))}
+        />
+      </Card>
+    </div>
+  );
+}
+
+/** The form of a new trip: on its page, and in a window of the order it is added to (customer's
+ * remark of 09.12.2026 — the order is not left). */
+export function NewTripForm({
+  orderId,
+  vehicle: initialVehicle = "",
+  onCreated,
+}: {
+  orderId: string | null;
+  vehicle?: string;
+  onCreated: (id: string) => void | Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
+  const refresh = useRefresh();
   const vehicles = useVehicles();
   const locations = useLocations();
   const drivers = useDrivers(can("delivery.assign"));
-  const [vehicleId, setVehicleId] = useState(params.get("vehicle") ?? "");
+  const [vehicleId, setVehicleId] = useState(initialVehicle);
   const [kind, setKind] = useState<"location" | "other">(orderId ? "other" : "location");
   const [locationId, setLocationId] = useState("");
   const [address, setAddress] = useState("");
@@ -267,25 +301,13 @@ export function NewTripPage() {
     });
     if (result) {
       await refresh();
-      navigate(companyPath(company, `/trips/${result.delivery.id}`));
+      await onCreated(result.delivery.id);
     }
   }
 
   return (
-    <div className="page">
-      <p>
-        <Link to={companyPath(company, "/trips")}>← {t("nav.trips")}</Link>
-      </p>
-      <h1>{t("trips.new")}</h1>
-      <Card>
         <form className="stack" onSubmit={submit}>
-          {orderId ? (
-            <p>
-              <Link to={companyPath(company, `/orders/${orderId}`)}>{t("trips.in_order")}</Link>
-            </p>
-          ) : (
-            <p className="muted small">{t("trips.internal_hint")}</p>
-          )}
+          {orderId ? null : <p className="muted small">{t("trips.internal_hint")}</p>}
           <Field label={t("trips.vehicle")}>
             <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
               <option value="">—</option>
@@ -353,8 +375,6 @@ export function NewTripPage() {
             </button>
           </div>
         </form>
-      </Card>
-    </div>
   );
 }
 

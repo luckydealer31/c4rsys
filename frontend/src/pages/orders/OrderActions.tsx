@@ -6,7 +6,7 @@ import { useNavigate } from "react-router";
 import { useApi } from "../../api/queries";
 import type { Client, Order, RentalProposal } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field } from "../../components/ui";
+import { Card, ErrorMessage, Field, IconButton } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment, fromLocalInput, toLocalInput, zoneShort } from "../../time";
 import { clientName } from "../clients/ClientsPage";
@@ -114,9 +114,7 @@ export function ResponsibleField({ order, onDone }: { order: Order; onDone: Done
       <>
         {name}{" "}
         {editable(order) && can("order.assign_responsible") ? (
-          <button type="button" className="secondary" onClick={() => setEditing(true)}>
-            {t("orders.change_responsible")}
-          </button>
+          <IconButton icon="edit" label={t("orders.change_responsible")} onClick={() => setEditing(true)} />
         ) : null}
       </>
     );
@@ -365,9 +363,7 @@ export function PaymentDueField({ order, onDone }: { order: Order; onDone: Done 
         {order.payment_due_on ?? t("orders.payment_due_none")}{" "}
         {order.overdue ? <span className="badge danger">{t("orders.overdue")}</span> : null}{" "}
         {allowed ? (
-          <button type="button" className="secondary" onClick={() => setEditing(true)}>
-            {t("orders.payment_due_set")}
-          </button>
+          <IconButton icon="edit" label={t("orders.payment_due_set")} onClick={() => setEditing(true)} />
         ) : null}
       </>
     );
