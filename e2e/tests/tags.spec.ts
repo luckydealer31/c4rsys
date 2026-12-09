@@ -92,6 +92,27 @@ test("tags of the company and personal tags are put on records and find them tog
   await page.goto(`${s.base}/clients/investors/${investor}`);
   await choose(page, ["VIP"]);
   await expect(page.locator(".tags-line .tag-chip")).toHaveText(["VIP"]);
+  // The vehicles of an investor are short cards side by side (customer's remark of 09.12.2026).
+  for (const model of ["Forza 350", "PCX 160"]) {
+    await ok(page, "POST", `/c/${cmpPath}/vehicles`, {
+      name: `Honda ${model}`,
+      relation: "managed",
+      owner_kind: "counterparty",
+      owner_counterparty_id: investor,
+      location_id: s.location,
+      odometer_unit: "km",
+      vehicle_type: "motorcycle",
+      make_other: "Honda",
+      model_other: model,
+    });
+  }
+  await page.goto(`${s.base}/clients/investors/${investor}?tab=vehicles`);
+  const tiles = page.getByTestId("investor-vehicle");
+  await expect(tiles).toHaveCount(2);
+  await expect(tiles.first()).toContainText("Honda");
+  await expect(tiles.first()).toContainText("Пхукет");
+  const [one, two] = [(await tiles.nth(0).boundingBox())!, (await tiles.nth(1).boundingBox())!];
+  expect(Math.abs(one.y - two.y)).toBeLessThan(4);
   await page.goto(`${s.base}/clients?tab=investors`);
   await expect(page.locator("table tbody tr")).toHaveCount(2);
   await page.getByTestId("tag-filter").getByRole("button", { name: new RegExp(t("tags.title")) }).click();

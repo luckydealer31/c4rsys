@@ -1461,3 +1461,9 @@ table.fit { width: auto; }
 /* Requests to the owner of a vehicle: blocks side by side, two or three in a line. */
 .request-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
 .request-tiles > .card { margin: 0; }
+/* Short cards of vehicles, two or three in a line. */
+.vehicle-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; align-items: start; }
+.vehicle-tile { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface); overflow-wrap: anywhere; }
+.vehicle-tile .facts { margin: 4px 0 0; }
+.vehicle-tile .actions { margin-top: 6px; }

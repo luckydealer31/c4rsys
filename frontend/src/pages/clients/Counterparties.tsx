@@ -22,6 +22,8 @@ import { DocumentsCard, Facts, MainCard, PersonHead, SupplierHistoryCard } from 
 import { LinkedDocuments } from "../documents/DocumentsPage";
 import { SupplierCard } from "../finance/Settlements";
 import { EndManagementModal } from "../vehicles/VehicleLifecycle";
+import { useVehicles } from "../vehicles/VehiclesPage";
+import { useLocations } from "../settings/LocationsPage";
 
 type Draft = {
   kind: "person" | "company";
@@ -252,6 +254,9 @@ function InvestorVehicles({ id }: { id: string }) {
     `/c/${company.public_id}/investors/${id}/vehicles`,
   );
   const vehicles = found.data?.vehicles ?? [];
+  // What the short cards show comes from the list of the vehicles the employee may see.
+  const cards = useVehicles();
+  const places = useLocations();
   const hidden = (found.data?.count ?? 0) - vehicles.length;
   const [ending, setEnding] = useState<{ id: string; name: string } | null>(null);
   const [ended, setEnded] = useState("");
@@ -265,16 +270,57 @@ function InvestorVehicles({ id }: { id: string }) {
         ) : null}
         {found.isLoading ? <Loading /> : null}
         {found.data && found.data.count === 0 ? <p className="muted">{t("investors.vehicles_none")}</p> : null}
-        {vehicles.map((v) => (
-          <div key={v.id} className="row-actions" style={{ justifyContent: "flex-start" }}>
-            <Link to={companyPath(company, `/vehicles/${v.id}`)}>{v.name}</Link>
-            {can("vehicle.relation") ? (
-              <button type="button" className="secondary small-button" onClick={() => setEnding(v)}>
-                {t("vehicles.end_management_button")}
-              </button>
-            ) : null}
-          </div>
-        ))}
+        {/* A short card of each vehicle, blocks side by side, not a bare line (customer's
+            remark of 09.12.2026). */}
+        <div className="vehicle-tiles">
+          {vehicles.map((v) => {
+            const full = cards.data?.vehicles.find((one) => one.id === v.id);
+            const c = full?.characteristics;
+            const model = c ? [c.make_name, c.model_name, c.year].filter(Boolean).join(" ") : "";
+            const place = places.data?.locations.find((l) => l.id === full?.location_id)?.name;
+            return (
+              <div key={v.id} className="vehicle-tile" data-testid="investor-vehicle">
+                <Link to={companyPath(company, `/vehicles/${v.id}`)}>
+                  <strong>{v.name}</strong>
+                </Link>
+                {full ? <span className="muted small">{full.vehicle_id}</span> : null}
+                <dl className="facts small">
+                  {model ? (
+                    <>
+                      <dt>{t("vehicles.model")}</dt>
+                      <dd>{model}</dd>
+                    </>
+                  ) : null}
+                  {c?.plate ? (
+                    <>
+                      <dt>{t("vehicles.plate")}</dt>
+                      <dd>{c.plate}</dd>
+                    </>
+                  ) : null}
+                  {c?.vin ? (
+                    <>
+                      <dt>{t("vehicles.vin")}</dt>
+                      <dd>{c.vin}</dd>
+                    </>
+                  ) : null}
+                  {place ? (
+                    <>
+                      <dt>{t("vehicles.location")}</dt>
+                      <dd>{place}</dd>
+                    </>
+                  ) : null}
+                </dl>
+                {can("vehicle.relation") ? (
+                  <div className="actions">
+                    <button type="button" className="secondary small-button" onClick={() => setEnding(v)}>
+                      {t("vehicles.end_management_button")}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
         {hidden > 0 ? <p className="muted small">{t("investors.vehicles_hidden", { count: hidden })}</p> : null}
         {ending ? (
           <EndFromInvestor
