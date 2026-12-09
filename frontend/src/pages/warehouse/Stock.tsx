@@ -655,88 +655,88 @@ function VehicleBar({
     return moving.run({ context_id: target, expected_version: vehicle.version });
   };
   const label = what === "cost" ? t("receipts.unit_cost") : t("stock.sale_price");
+  const title =
+    what === "place" ? t("stock.tags") : what === "move" ? t("operations.new_move") : label;
+  const close = () => {
+    setWhat(null);
+    setAmount("");
+  };
   return (
     <div className="units-bar" role="group" aria-label={t("stock.marked", { count: 1 })}>
-      {what === null ? (
-        <>
-          {can("warehouse.price.set") ? (
-            <button type="button" className="secondary" onClick={() => setWhat("price")}>
-              {t("stock.sale_price")}
-            </button>
-          ) : null}
-          {can("vehicle.edit") && !vehicle.acquisition && currency ? (
-            <button type="button" className="secondary" onClick={() => setWhat("cost")}>
-              {t("receipts.unit_cost")}
-            </button>
-          ) : null}
-          {can("warehouse.tags.edit") ? (
-            <button type="button" className="secondary" onClick={() => setWhat("place")}>
-              {t("stock.tags")}
-            </button>
-          ) : null}
-          {can("warehouse.sell") ? (
-            <button type="button" className="secondary" onClick={() => setOpened("order")}>
-              {t("send.to_order")}
-            </button>
-          ) : null}
-          {can("warehouse.move") && others.length ? (
-            <button type="button" className="secondary" onClick={() => setWhat("move")}>
-              {t("operations.new_move")}
-            </button>
-          ) : null}
-          {can("vehicle.dispose") ? (
-            <button type="button" className="secondary" onClick={() => setOpened("write_off")}>
-              {t("operations.new_write_off")}
-            </button>
-          ) : null}
-        </>
+      {can("warehouse.price.set") ? (
+        <button type="button" className="secondary" onClick={() => setWhat("price")}>
+          {t("stock.sale_price")}
+        </button>
       ) : null}
-      {what === "price" || what === "cost" ? (
-        <span className="price-input">
-          <input
-            inputMode="decimal"
-            autoFocus
-            aria-label={label}
-            placeholder={label}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-          <span className="small muted">{currency}</span>
-        </span>
+      {can("vehicle.edit") && !vehicle.acquisition && currency ? (
+        <button type="button" className="secondary" onClick={() => setWhat("cost")}>
+          {t("receipts.unit_cost")}
+        </button>
       ) : null}
-      {what === "place" ? <PlaceSelect contextId={contextId} value={tags} onChange={setTags} /> : null}
-      {what === "move" ? (
-        <select aria-label={t("operations.to")} value={target} onChange={(e) => setTarget(e.target.value)}>
-          <option value="">{t("operations.to")}</option>
-          {others.map((w) => (
-            <option key={w.context_id} value={w.context_id}>
-              {w.location_name}
-            </option>
-          ))}
-        </select>
+      {can("warehouse.tags.edit") ? (
+        <button type="button" className="secondary" onClick={() => setWhat("place")}>
+          {t("stock.tags")}
+        </button>
+      ) : null}
+      {can("warehouse.sell") ? (
+        <button type="button" className="secondary" onClick={() => setOpened("order")}>
+          {t("send.to_order")}
+        </button>
+      ) : null}
+      {can("warehouse.move") && others.length ? (
+        <button type="button" className="secondary" onClick={() => setWhat("move")}>
+          {t("operations.new_move")}
+        </button>
+      ) : null}
+      {can("vehicle.dispose") ? (
+        <button type="button" className="secondary" onClick={() => setOpened("write_off")}>
+          {t("operations.new_write_off")}
+        </button>
       ) : null}
       {what !== null ? (
-        <>
-          <button
-            type="button"
-            disabled={pending || (what === "move" && !target) || (what === "cost" && amount.trim() === "")}
-            onClick={async () => done(await save())}
-          >
-            {t("common.save")}
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              setWhat(null);
-              setAmount("");
-            }}
-          >
-            {t("common.cancel")}
-          </button>
-        </>
+        // Every action of the bar opens a window above the page, as the write-off does
+        // (customer's remark of 09.12.2026).
+        <Modal title={`${title}: ${vehicle.name}`} onClose={close} cross={false} centered>
+          {what === "price" || what === "cost" ? (
+            <Field label={label}>
+              <span className="price-input">
+                <input inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} />
+                <span className="small muted">{currency}</span>
+              </span>
+            </Field>
+          ) : null}
+          {what === "place" ? (
+            <Field label={t("stock.tags")}>
+              <PlaceSelect contextId={contextId} value={tags} onChange={setTags} />
+            </Field>
+          ) : null}
+          {what === "move" ? (
+            <Field label={t("operations.to")}>
+              <select value={target} onChange={(e) => setTarget(e.target.value)}>
+                <option value="">—</option>
+                {others.map((w) => (
+                  <option key={w.context_id} value={w.context_id}>
+                    {w.location_name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
+          <ErrorMessage error={price.error ?? cost.error ?? placing.error ?? moving.error} />
+          <div className="actions">
+            <button
+              type="button"
+              disabled={pending || (what === "move" && !target) || (what === "cost" && amount.trim() === "")}
+              onClick={async () => done(await save())}
+            >
+              {what === "move" ? t("operations.new_move") : t("common.save")}
+            </button>
+            <button type="button" className="secondary" onClick={close}>
+              {t("common.cancel")}
+            </button>
+          </div>
+        </Modal>
       ) : null}
-      <ErrorMessage error={price.error ?? cost.error ?? placing.error ?? moving.error} />
       {opened === "order" ? (
         <ToOrderModal marked={{ vehicle: { id: vehicle.id, name: vehicle.name }, contextId }} onClose={() => setOpened(null)} />
       ) : null}
@@ -762,7 +762,7 @@ function VehicleWriteOff({ vehicle, onClose }: { vehicle: Vehicle; onClose: () =
   const reason = (reasons.data?.reasons ?? []).find((r) => r.id === reasonId);
   const ready = reason !== undefined && (reason.code !== "other" || comment.trim() !== "");
   return (
-    <Modal title={`${t("operations.new_write_off")}: ${vehicle.name}`} onClose={onClose} cross={false}>
+    <Modal title={`${t("operations.new_write_off")}: ${vehicle.name}`} onClose={onClose} cross={false} centered>
       <p className="small muted">{t("vehicles.dispose_hint")}</p>
       <Field label={t("operations.reason")}>
         <select value={reasonId} onChange={(e) => setReasonId(e.target.value)}>

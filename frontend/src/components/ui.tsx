@@ -220,6 +220,7 @@ export function Modal({
   wide = false,
   roomy = false,
   cross = true,
+  centered = false,
 }: {
   title: string;
   onClose: () => void;
@@ -231,6 +232,9 @@ export function Modal({
   wide?: boolean;
   /** For a form with three fields in a line. */
   roomy?: boolean;
+  /** In the middle of the screen — for a small window whose contents do not grow (customer's
+   * remark of 09.12.2026); the others keep their top still. */
+  centered?: boolean;
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
@@ -242,7 +246,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={wide ? "modal modal-wide" : roomy ? "modal modal-roomy" : "modal"}
+      className={`${wide ? "modal modal-wide" : roomy ? "modal modal-roomy" : "modal"}${centered ? " modal-centered" : ""}`}
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();

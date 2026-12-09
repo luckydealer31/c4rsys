@@ -736,6 +736,9 @@ button.calendar-day:hover:not(.edge) { background: color-mix(in srgb, var(--acce
   /* The top of a window stands still: when its contents grow, it grows downwards and does
      not jump (customer's remark of 03.12.2026). */
   margin-top: max(24px, 6vh); margin-bottom: auto; max-height: calc(100vh - max(24px, 6vh) - 24px); }
+/* A small window of one action whose contents do not grow stands in the middle of the screen
+   (customer's remark of 09.12.2026). */
+.modal.modal-centered { margin-top: auto; max-height: calc(100vh - 48px); }
 .modal::backdrop { background: rgb(0 0 0 / 0.4); }
 .modal-body { padding: 20px; }
 @media (pointer: coarse), (max-width: 760px) { .icon-button { min-width: 44px; justify-content: center; } }

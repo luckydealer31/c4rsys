@@ -544,22 +544,30 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   expect(Math.abs(barAt.y + barAt.height / 2 - (placeAt.y + placeAt.height / 2))).toBeLessThan(12);
   await expect(act(t("send.to_service"))).toHaveCount(0);
   // The purchase price is put by its button while the vehicle has none.
+  // Every action of the bar opens a window above the page (customer's remark of 09.12.2026).
+  const win = page.getByRole("dialog");
+  const save = win.getByRole("button", { name: t("common.save"), exact: true });
   await act(t("receipts.unit_cost")).click();
-  await bar.getByRole("textbox").fill("400000");
-  await act(t("common.save")).click();
+  await expect(page.getByRole("dialog", { name: `${t("receipts.unit_cost")}: Stored Vios` })).toBeVisible();
+  await win.getByRole("textbox").fill("400000");
+  await save.click();
   await expect(bar).toHaveCount(0);
   await expect(unit.locator("td.cost-col")).toContainText("400000 THB");
   await unit.getByRole("checkbox").check();
   await expect(act(t("receipts.unit_cost"))).toHaveCount(0);
   await act(t("stock.sale_price")).click();
-  await bar.getByRole("textbox").fill("450000");
-  await act(t("common.save")).click();
+  await win.getByRole("textbox").fill("450000");
+  await save.click();
   await expect(unit.locator("td.price-col .price-shown")).toHaveText("450000.00 THB");
   // The storage place is one of the places of the warehouse it lies on.
   await unit.getByRole("checkbox").check();
   await act(t("stock.tags")).click();
-  await bar.getByLabel(t("stock.tags")).selectOption("Yard 1");
-  await act(t("common.save")).click();
+  await expect(page.getByRole("dialog", { name: `${t("stock.tags")}: Stored Vios` })).toBeVisible();
+  await win.locator("select").selectOption("Yard 1");
+  // The window stands in the middle of the screen.
+  const [winAt, view] = [(await win.boundingBox())!, page.viewportSize()!];
+  expect(Math.abs(winAt.y + winAt.height / 2 - view.height / 2)).toBeLessThan(4);
+  await save.click();
   await expect(page.getByTestId("stock-vehicle-place")).toHaveText("Yard 1");
   // Into an order — which sells it to the client of the order: there is no internal order.
   await unit.getByRole("checkbox").check();
