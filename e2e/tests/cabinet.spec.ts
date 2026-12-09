@@ -96,6 +96,16 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   const linksBox = (await client.getByTestId("company-links").boundingBox())!;
   expect(side.x).toBeGreaterThan(linksBox.x + linksBox.width);
   await expect(client.getByTestId("company-actions").getByTestId("my-break-link")).toBeVisible();
+  // Two plain buttons: «Break the link» over the line of the tabs, «Update the data» under it.
+  const tabsBox = (await client.getByTestId("company-roles").boundingBox())!;
+  const line = tabsBox.y + tabsBox.height;
+  const breakBox = (await client.getByTestId("my-break-link").boundingBox())!;
+  const giveBox = (await client.getByTestId("give-data").boundingBox())!;
+  expect(breakBox.y + breakBox.height).toBeLessThanOrEqual(line);
+  expect(giveBox.y).toBeGreaterThan(line);
+  // … and at the same distance from it (customer's remark of 09.12.2026).
+  expect(Math.abs(line - (breakBox.y + breakBox.height) - (giveBox.y - line))).toBeLessThanOrEqual(3);
+  await expect(client.getByTestId("company-actions").locator(".card")).toHaveCount(0);
   await client.getByTestId("give-data").click();
   const giving = client.getByTestId("give-data-form");
   // A small window in the middle, with small buttons side by side (customer's remark of

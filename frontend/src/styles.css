@@ -1472,9 +1472,12 @@ table.fit { width: auto; }
 /* The cabinet: a page of a company — what is read at the left, the buttons at the right. */
 .cabinet-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--gap); align-items: start; }
 .cabinet-main { min-width: 0; }
-/* Only the buttons of the block itself: a window opened from it keeps its own look. */
-.cabinet-aside .card > .stack > button, .cabinet-aside .card > .stack > .actions > button { width: 100%; }
-.cabinet-aside .card > .stack > .actions { flex-direction: column; align-items: stretch !important; margin-top: 0; }
+/* Two plain buttons: the first is as high as the tabs beside it and stands over their line,
+   the second under it. A window opened from them keeps its own look. */
+/* The line of the tabs passes in the middle of the gap between the two buttons. */
+.cabinet-aside { display: flex; flex-direction: column; gap: 12px; margin-top: -2px; }
+.cabinet-aside > button, .cabinet-aside > .actions > button { width: 100%; }
+.cabinet-aside > .actions { flex-direction: column; align-items: stretch !important; margin-top: 0; }
 @media (max-width: 900px) {
   .cabinet-grid { grid-template-columns: minmax(0, 1fr); }
   .cabinet-aside { order: -1; }

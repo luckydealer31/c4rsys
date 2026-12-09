@@ -412,20 +412,17 @@ function CompanyHistory() {
         </Card>
       ))}
         </div>
-        {/* What the person does with the link — a block of buttons at the side, not lines over
-            the whole width (customer's remark of 09.12.2026). */}
+        {/* What the person does with the link — two plain buttons at the side, without a block
+            around them: the first at the level of the tabs, over their line, the second under
+            it (customer's remarks of 09.12.2026). */}
         {link || company?.state === "accepted" ? (
           <aside className="cabinet-aside" data-testid="company-actions">
-            <Card>
-              <div className="stack">
-                {link ? <GiveFreshData base="/profile-links" link={link} modal /> : null}
-                {company?.state === "accepted" ? (
-                  <button type="button" className="secondary small" data-testid="my-break-link" onClick={() => setBreaking(true)}>
-                    {t("cabinet.break")}
-                  </button>
-                ) : null}
-              </div>
-            </Card>
+            {company?.state === "accepted" ? (
+              <button type="button" className="secondary small" data-testid="my-break-link" onClick={() => setBreaking(true)}>
+                {t("cabinet.break")}
+              </button>
+            ) : null}
+            {link ? <GiveFreshData base="/profile-links" link={link} modal /> : null}
           </aside>
         ) : null}
       </div>
