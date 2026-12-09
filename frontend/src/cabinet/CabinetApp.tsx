@@ -7,7 +7,7 @@ import { api } from "../api/client";
 import { useApi } from "../api/queries";
 import type { IncomingLink, IncomingOwnerRequest, SaleOffer, User } from "../api/types";
 import { useCommand } from "../api/useCommand";
-import { Card, ErrorMessage, Field, Loading } from "../components/ui";
+import { Card, ErrorMessage, Field, Loading, Modal } from "../components/ui";
 import { RailLink } from "../layout/AppShell";
 import { UserMenu } from "../layout/UserMenu";
 import { LinkRequests } from "../pages/account/LinkRequests";
@@ -305,14 +305,22 @@ function CompanyHistory() {
   return (
     <div className="page">
       <h1>{company?.company.display_name ?? ""}</h1>
+      <div className="cabinet-grid">
+        <div className="cabinet-main">
       {/* Every link with this company — also a broken one and one of another kind — is found
           here, not as a company of its own in the list (customer's remark of 09.12.2026). */}
       {company ? (
         <Card title={t("cabinet.links_title")}>
           <div data-testid="company-links">
             {(groupLinks(companies.data?.companies ?? []).find((g) => g.primary.company.public_id === company.company.public_id)?.links ?? []).map((l) => {
+              // A link that is over shows its whole period, from — to (customer's remark of
+              // 09.12.2026); one that lasts — since when.
               const text = `${t(`cabinet.role_${l.card_type}`)} · ${
-                l.state === "broken" ? t("cabinet.link_broken", { at: when(l.broken_at) }) : t("cabinet.linked_since", { at: when(l.linked_at) })
+                l.state === "broken" && l.linked_at
+                  ? t("cabinet.link_period", { from: when(l.linked_at), to: when(l.broken_at) })
+                  : l.state === "broken"
+                    ? t("cabinet.link_broken", { at: when(l.broken_at) })
+                    : t("cabinet.linked_since", { at: when(l.linked_at) })
               }`;
               return (
                 <div key={l.link_id} className="small">
@@ -324,39 +332,6 @@ function CompanyHistory() {
         </Card>
       ) : null}
       {company?.state === "broken" ? <p className="alert warn">{t("cabinet.broken_hint")}</p> : null}
-      {link ? <GiveFreshData base="/profile-links" link={link} /> : null}
-      {company?.state === "accepted" && !breaking ? (
-        <p>
-          <button type="button" className="link small" data-testid="my-break-link" onClick={() => setBreaking(true)}>
-            {t("cabinet.break")}
-          </button>
-        </p>
-      ) : null}
-      {company?.state === "accepted" && breaking ? (
-        <div className="stack" data-testid="my-break-form" style={{ maxWidth: 520 }}>
-          <p className="alert warn small">{t("cabinet.break_hint")}</p>
-          <ErrorMessage error={breakLink.error} />
-          <div className="actions">
-            <button
-              type="button"
-              className="small"
-              disabled={breakLink.pending}
-              onClick={async () => {
-                if ((await breakLink.run({})) !== null) {
-                  setBreaking(false);
-                  await queryClient.invalidateQueries({ queryKey: ["cabinet-companies"] });
-                  await queryClient.invalidateQueries({ queryKey: ["incoming-links"] });
-                }
-              }}
-            >
-              {t("links.break_yes")}
-            </button>
-            <button type="button" className="secondary small" onClick={() => setBreaking(false)}>
-              {t("common.cancel")}
-            </button>
-          </div>
-        </div>
-      ) : null}
       {history.isLoading ? <Loading /> : null}
       <ErrorMessage error={history.error as never} />
       {history.data?.orders.length === 0 ? (
@@ -410,6 +385,51 @@ function CompanyHistory() {
           ))}
         </Card>
       ))}
+        </div>
+        {/* What the person does with the link — a block of buttons at the side, not lines over
+            the whole width (customer's remark of 09.12.2026). */}
+        {link || company?.state === "accepted" ? (
+          <aside className="cabinet-aside" data-testid="company-actions">
+            <Card>
+              <div className="stack">
+                {link ? <GiveFreshData base="/profile-links" link={link} modal /> : null}
+                {company?.state === "accepted" ? (
+                  <button type="button" className="secondary small" data-testid="my-break-link" onClick={() => setBreaking(true)}>
+                    {t("cabinet.break")}
+                  </button>
+                ) : null}
+              </div>
+            </Card>
+          </aside>
+        ) : null}
+      </div>
+      {company?.state === "accepted" && breaking ? (
+        <Modal title={t("cabinet.break")} onClose={() => setBreaking(false)} centered cross={false}>
+          <div className="stack" data-testid="my-break-form">
+            <p className="alert warn small">{t("cabinet.break_hint")}</p>
+            <ErrorMessage error={breakLink.error} />
+            <div className="actions">
+              <button
+                type="button"
+                className="small"
+                disabled={breakLink.pending}
+                onClick={async () => {
+                  if ((await breakLink.run({})) !== null) {
+                    setBreaking(false);
+                    await queryClient.invalidateQueries({ queryKey: ["cabinet-companies"] });
+                    await queryClient.invalidateQueries({ queryKey: ["incoming-links"] });
+                  }
+                }}
+              >
+                {t("links.break_yes")}
+              </button>
+              <button type="button" className="secondary small" onClick={() => setBreaking(false)}>
+                {t("common.cancel")}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 }

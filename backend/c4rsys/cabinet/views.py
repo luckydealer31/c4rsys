@@ -64,7 +64,8 @@ def companies(request: HttpRequest) -> JsonResponse:
                 "public_id": link.company.public_id,
                 "display_name": link.company.display_name,
             },
-            "card_type": links.card_type_of(link),
+            # The list of the card: an investor is named an investor, not a counterparty.
+            "card_type": links.list_of(link),
             "state": link.state,
             "linked_at": link.decided_at.isoformat() if link.decided_at else None,
             "broken_at": link.broken_at.isoformat() if link.broken_at else None,

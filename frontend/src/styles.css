@@ -1467,3 +1467,12 @@ table.fit { width: auto; }
   border-radius: var(--radius); background: var(--surface); overflow-wrap: anywhere; }
 .vehicle-tile .facts { margin: 4px 0 0; }
 .vehicle-tile .actions { margin-top: 6px; }
+/* The cabinet: a page of a company — what is read at the left, the buttons at the right. */
+.cabinet-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--gap); align-items: start; }
+.cabinet-main { min-width: 0; }
+.cabinet-aside .stack > * { width: 100%; }
+.cabinet-aside .actions { flex-direction: column; align-items: stretch !important; margin-top: 0; }
+@media (max-width: 900px) {
+  .cabinet-grid { grid-template-columns: minmax(0, 1fr); }
+  .cabinet-aside { order: -1; }
+}

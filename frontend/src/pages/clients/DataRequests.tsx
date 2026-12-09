@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useApi } from "../../api/queries";
 import type { DataRequest, IncomingLink, ProfileLink, SharedCompare } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { ErrorMessage, Info } from "../../components/ui";
+import { ErrorMessage, Info, Modal } from "../../components/ui";
 import { useCompany } from "../../layout/CompanyShell";
 import { orderedFields, sharedValue } from "./ProfileLinkCard";
 
@@ -109,7 +109,7 @@ export function ProfileNews({
 /** The holder of a profile gives its fresh data to a linked company (§ 6.4.4): a person in the
  * cabinet (`base` is `/profile-links`), a company in its interface (`/c/<CMP>/incoming-links`).
  * A button; after it — the choice of what to give. */
-export function GiveFreshData({ base, link }: { base: string; link: IncomingLink }) {
+export function GiveFreshData({ base, link, modal = false }: { base: string; link: IncomingLink; modal?: boolean }) {
   const { t } = useTranslation();
   const offered = orderedFields(link.available).filter(([, value]) => value !== "" && value !== null);
   const [open, setOpen] = useState(false);
@@ -117,8 +117,7 @@ export function GiveFreshData({ base, link }: { base: string; link: IncomingLink
   const [chosen, setChosen] = useState<Set<string>>(() => new Set());
   const give = useCommand<{ fields: string[] }, unknown>(`${base}/${link.id}/give`);
 
-  if (!open) {
-    return (
+  const starter = (
       <div className="actions" style={{ alignItems: "center" }}>
         <button
           type="button"
@@ -133,9 +132,9 @@ export function GiveFreshData({ base, link }: { base: string; link: IncomingLink
         </button>
         {done ? <span className="badge ok">{t("data_requests.given")}</span> : null}
       </div>
-    );
-  }
-  return (
+  );
+  if (!open) return starter;
+  const form = (
     <div className="stack" data-testid="give-data-form">
       <p className="small">{t("data_requests.choose", { company: link.company.display_name })}</p>
       {offered.map(([field, value]) => (
@@ -176,5 +175,15 @@ export function GiveFreshData({ base, link }: { base: string; link: IncomingLink
         </button>
       </div>
     </div>
+  );
+  // Among the buttons at the side the choice opens as a window over the page.
+  if (!modal) return form;
+  return (
+    <>
+      {starter}
+      <Modal title={t("data_requests.give_start")} onClose={() => setOpen(false)} centered cross={false}>
+        {form}
+      </Modal>
+    </>
   );
 }

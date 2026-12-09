@@ -87,6 +87,12 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   await expect(client.getByTestId("company-links")).toContainText(t("cabinet.role_client"));
   // The fresh data of the profile are given by the person himself, from the page of the linked
   // company; the company does not ask for them (customer's decision of 26.11.2026).
+  // The buttons are a block at the side of the page, and the links card does not take the whole
+  // width (customer's remark of 09.12.2026).
+  const side = (await client.getByTestId("company-actions").boundingBox())!;
+  const linksBox = (await client.getByTestId("company-links").boundingBox())!;
+  expect(side.x).toBeGreaterThan(linksBox.x + linksBox.width);
+  await expect(client.getByTestId("company-actions").getByTestId("my-break-link")).toBeVisible();
   await client.getByTestId("give-data").click();
   const giving = client.getByTestId("give-data-form");
   await giving.getByRole("checkbox", { name: new RegExp(`^${t("links.field_email")}:`) }).check();
@@ -244,6 +250,8 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   await expect(client.getByTestId("my-break-form")).toContainText(t("cabinet.break_hint"));
   await client.getByTestId("my-break-form").getByRole("button", { name: t("links.break_yes"), exact: true }).click();
   await expect(client.getByText(t("cabinet.broken_hint"))).toBeVisible();
+  // A link that is over shows its period, from — to.
+  await expect(client.getByTestId("company-links")).toContainText(/\d{2}\.\d{2}\.\d{4}.* (по|to|ถึง) \d{2}\.\d{2}\.\d{4}/);
   await cabinet.close();
   await page.goto(`${s.base}/clients/${s.client}?tab=main#profile-link`);
   const linkCard = page.locator("#profile-link");

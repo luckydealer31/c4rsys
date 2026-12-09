@@ -5230,6 +5230,7 @@
     "links_title": "Links with the company",
     "not_client_hint": "This link has no orders: the orders are seen in the «client» link.",
     "linked_since": "linked since {{at}}",
+    "link_period": "linked from {{from}} to {{to}}",
     "link_broken": "link broken {{at}}",
     "broken_hint": "The link is broken: you see the history shared before; new operations are not shown.",
     "break": "Break the link with the company",
