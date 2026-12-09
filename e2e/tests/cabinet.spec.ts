@@ -258,6 +258,10 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   // earlier link stay in the card (customer's remarks of 26.11.2026).
   await client.goto("/");
   await client.getByRole("link", { name: /Тест Аренда/ }).first().click();
+  // The way back to the list of the companies is on the page (customer's remark of 09.12.2026).
+  await client.getByRole("button", { name: t("common.back"), exact: true }).click();
+  await expect(client.getByRole("heading", { level: 1 })).toHaveText(t("cabinet.companies"));
+  await client.getByRole("link", { name: /Тест Аренда/ }).first().click();
   await client.getByTestId("my-break-link").click();
   await expect(client.getByTestId("my-break-form")).toContainText(t("cabinet.break_hint"));
   await client.getByTestId("my-break-form").getByRole("button", { name: t("links.break_yes"), exact: true }).click();

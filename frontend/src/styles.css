@@ -1479,3 +1479,9 @@ table.fit { width: auto; }
   .cabinet-grid { grid-template-columns: minmax(0, 1fr); }
   .cabinet-aside { order: -1; }
 }
+/* A field offered to a company: the text keeps beside the tick; a value that does not fit goes
+   to the next line whole, and breaks only between its parts. */
+.give-field { display: flex; align-items: flex-start; gap: 8px; }
+.give-field > input { flex: none; margin-top: 3px; }
+.give-value { display: inline-block; max-width: 100%; }
+.give-value > span { white-space: nowrap; }

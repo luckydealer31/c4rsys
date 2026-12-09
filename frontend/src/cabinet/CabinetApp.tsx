@@ -7,7 +7,7 @@ import { api } from "../api/client";
 import { useApi } from "../api/queries";
 import type { IncomingLink, IncomingOwnerRequest, SaleOffer, User } from "../api/types";
 import { useCommand } from "../api/useCommand";
-import { Card, ErrorMessage, Field, Loading, Modal } from "../components/ui";
+import { Card, ErrorMessage, Field, IconButton, Loading, Modal } from "../components/ui";
 import { RailLink } from "../layout/AppShell";
 import { UserMenu } from "../layout/UserMenu";
 import { LinkRequests } from "../pages/account/LinkRequests";
@@ -312,7 +312,12 @@ function CompanyHistory() {
     .filter((r) => r.links.length > 0);
   return (
     <div className="page">
-      <h1>{company?.company.display_name ?? ""}</h1>
+      {/* The way back to the list of the companies (customer's remark of 09.12.2026): always
+          there — the tabs of the roles are steps of the history too. */}
+      <div className="card-head">
+        <IconButton icon="back" label={t("common.back")} onClick={() => navigate("/")} />
+        <h1>{company?.company.display_name ?? ""}</h1>
+      </div>
       <div className="cabinet-grid">
         <div className="cabinet-main">
       {/* What the person is for the company — a client, an investor, a counterparty — are tabs:

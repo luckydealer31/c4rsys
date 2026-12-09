@@ -141,7 +141,7 @@ export function GiveFreshData({ base, link, modal = false }: { base: string; lin
       {modal ? null : <p className="small">{t("data_requests.choose", { company: link.company.display_name })}</p>}
       {offered.map(([field, value]) => (
         <div key={field}>
-          <label className="small">
+          <label className="small give-field">
             <input
               type="checkbox"
               checked={chosen.has(field)}
@@ -151,8 +151,19 @@ export function GiveFreshData({ base, link, modal = false }: { base: string; lin
                 else next.add(field);
                 setChosen(next);
               }}
-            />{" "}
-            {t(`links.field_${field}`)}: <span className="muted">{sharedValue(value, t)}</span>
+            />
+            {/* A long value goes to a line of its own, and its parts — a number, a date — are
+                not torn (customer's remark of 09.12.2026). */}
+            <span>
+              {t(`links.field_${field}`)}:{" "}
+              <span className="muted give-value">
+                {sharedValue(value, t)
+                  .split(" · ")
+                  .map((part, i) => (
+                    <span key={i}>{i ? ` · ${part}` : part}</span>
+                  ))}
+              </span>
+            </span>
           </label>
         </div>
       ))}
