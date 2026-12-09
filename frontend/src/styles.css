@@ -1455,3 +1455,6 @@ table.fit { width: auto; }
   .order-grid { grid-template-columns: minmax(0, 1fr); }
   .order-aside { order: -1; }
 }
+/* A value with its pencil: one line, the pencil right after the value, a mark after it. */
+.fact-edit { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.fact-edit > span:first-child { white-space: nowrap; }

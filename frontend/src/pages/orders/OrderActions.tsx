@@ -6,7 +6,7 @@ import { useNavigate } from "react-router";
 import { useApi } from "../../api/queries";
 import type { Client, Order, RentalProposal } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, IconButton } from "../../components/ui";
+import { Card, ErrorMessage, Field, IconButton, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment, fromLocalInput, toLocalInput, zoneShort } from "../../time";
 import { clientName } from "../clients/ClientsPage";
@@ -109,16 +109,7 @@ export function ResponsibleField({ order, onDone }: { order: Order; onDone: Done
   const list = employees.data?.employees ?? [];
   const current = list.find((e) => e.id === order.responsible_employment_id);
   const name = current ? employeeName(current, t) : "—";
-  if (!editing || !editable(order) || !can("order.assign_responsible")) {
-    return (
-      <>
-        {name}{" "}
-        {editable(order) && can("order.assign_responsible") ? (
-          <IconButton icon="edit" label={t("orders.change_responsible")} onClick={() => setEditing(true)} />
-        ) : null}
-      </>
-    );
-  }
+  const allowed = editable(order) && can("order.assign_responsible");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -129,26 +120,40 @@ export function ResponsibleField({ order, onDone }: { order: Order; onDone: Done
     }
   }
 
+  // The value and its pencil keep one line; the change opens in a window (customer's remarks
+  // of 09.12.2026).
   return (
-    <form onSubmit={submit}>
-      <select value={employmentId} onChange={(e) => setEmploymentId(e.target.value)}>
-        <option value="">—</option>
-        {list
-          .filter((e) => e.state === "active")
-          .map((e) => (
-            <option key={e.id} value={e.id}>
-              {employeeName(e, t)}
-            </option>
-          ))}
-      </select>{" "}
-      <button type="submit" disabled={change.pending || !employmentId}>
-        {t("common.save")}
-      </button>{" "}
-      <button type="button" className="secondary" onClick={() => setEditing(false)}>
-        {t("common.cancel")}
-      </button>
-      <ErrorMessage error={change.error} />
-    </form>
+    <span className="fact-edit">
+      <span>{name}</span>
+      {allowed ? <IconButton icon="edit" label={t("orders.change_responsible")} onClick={() => setEditing(true)} /> : null}
+      {editing && allowed ? (
+        <Modal centered cross={false} title={t("orders.responsible")} onClose={() => setEditing(false)}>
+          <form onSubmit={submit}>
+            <Field label={t("orders.responsible")}>
+              <select value={employmentId} onChange={(e) => setEmploymentId(e.target.value)}>
+                <option value="">—</option>
+                {list
+                  .filter((e) => e.state === "active")
+                  .map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {employeeName(e, t)}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+            <ErrorMessage error={change.error} />
+            <div className="actions">
+              <button type="submit" disabled={change.pending || !employmentId}>
+                {t("common.save")}
+              </button>
+              <button type="button" className="secondary" onClick={() => setEditing(false)}>
+                {t("common.cancel")}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+    </span>
   );
 }
 
@@ -357,38 +362,39 @@ export function PaymentDueField({ order, onDone }: { order: Order; onDone: Done 
     }
   }
 
-  if (!editing) {
-    return (
-      <>
-        {order.payment_due_on ?? t("orders.payment_due_none")}{" "}
-        {order.overdue ? <span className="badge danger">{t("orders.overdue")}</span> : null}{" "}
-        {allowed ? (
-          <IconButton icon="edit" label={t("orders.payment_due_set")} onClick={() => setEditing(true)} />
-        ) : null}
-      </>
-    );
-  }
   return (
-    <form
-      onSubmit={(event: FormEvent) => {
-        event.preventDefault();
-        void save(dueOn || null);
-      }}
-    >
-      <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} aria-label={t("orders.payment_due")} />{" "}
-      <button type="submit" disabled={change.pending || !dueOn}>
-        {t("common.save")}
-      </button>{" "}
-      {order.payment_due_on ? (
-        <button type="button" className="secondary" disabled={change.pending} onClick={() => void save(null)}>
-          {t("orders.payment_due_clear")}
-        </button>
-      ) : null}{" "}
-      <button type="button" className="secondary" onClick={() => setEditing(false)}>
-        {t("common.cancel")}
-      </button>
-      <p className="muted small">{t("orders.payment_due_hint")}</p>
-      <ErrorMessage error={change.error} />
-    </form>
+    <span className="fact-edit">
+      <span>{order.payment_due_on ?? t("orders.payment_due_none")}</span>
+      {allowed ? <IconButton icon="edit" label={t("orders.payment_due_set")} onClick={() => setEditing(true)} /> : null}
+      {order.overdue ? <span className="badge danger">{t("orders.overdue")}</span> : null}
+      {editing ? (
+        <Modal centered cross={false} title={t("orders.payment_due")} onClose={() => setEditing(false)}>
+          <form
+            onSubmit={(event: FormEvent) => {
+              event.preventDefault();
+              void save(dueOn || null);
+            }}
+          >
+            <Field label={t("orders.payment_due")} hint={t("orders.payment_due_hint")}>
+              <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+            </Field>
+            <ErrorMessage error={change.error} />
+            <div className="actions">
+              <button type="submit" disabled={change.pending || !dueOn}>
+                {t("common.save")}
+              </button>
+              {order.payment_due_on ? (
+                <button type="button" className="secondary" disabled={change.pending} onClick={() => void save(null)}>
+                  {t("orders.payment_due_clear")}
+                </button>
+              ) : null}
+              <button type="button" className="secondary" onClick={() => setEditing(false)}>
+                {t("common.cancel")}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+    </span>
   );
 }

@@ -300,6 +300,23 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await expect(contents.getByRole("button", { name: `+ ${t("orders.add_delivery")}`, exact: true })).toHaveCount(0);
   await expect(page.locator(".order-head .actions button")).toHaveText([t("orders.cancel_button"), t("payments.pay"), t("orders.close")]);
   await expect(page.locator(".order-head .tags-line")).toBeVisible();
+  // The term of payment is set in a window; its pencil stays in the line of the value, also
+  // beside the mark of an overdue payment (customer's remarks of 09.12.2026).
+  const aside = page.locator(".order-aside");
+  await aside.getByRole("button", { name: t("orders.payment_due_set"), exact: true }).click();
+  const due = page.getByRole("dialog", { name: t("orders.payment_due") });
+  await due.locator("input[type=date]").fill("2020-01-01");
+  await due.getByRole("button", { name: t("common.save"), exact: true }).click();
+  await expect(aside).toContainText(t("orders.overdue"));
+  const [valueAt, pencilAt] = [
+    (await aside.getByText("2020-01-01", { exact: true }).boundingBox())!,
+    (await aside.getByRole("button", { name: t("orders.payment_due_set"), exact: true }).boundingBox())!,
+  ];
+  expect(Math.abs(valueAt.y + valueAt.height / 2 - (pencilAt.y + pencilAt.height / 2))).toBeLessThan(8);
+  expect(pencilAt.x).toBeLessThan(valueAt.x + valueAt.width + 12);
+  await aside.getByRole("button", { name: t("orders.change_responsible"), exact: true }).click();
+  await expect(page.getByRole("dialog", { name: t("orders.responsible") })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: t("common.cancel"), exact: true }).click();
   await page.goto(stockCard);
   await page.getByRole("checkbox", { name: t("stock.mark_all"), exact: true }).check();
   // Goods used on a vehicle of the company go into an internal order (customer's decisions of
