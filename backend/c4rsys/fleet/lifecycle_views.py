@@ -332,6 +332,10 @@ def take_sold_into_management(request: HttpRequest, cmp: str, card_id: UUID) -> 
         raise errors.permission_denied("vehicle.relation")
     expected_version = get_int(body, "expected_version")
     reason = get_str(body, "reason", max_length=REASON_MAX)
+    # Bringing the buyer's card of an investor back from the archive is a right of its own.
+    restore_investor = body.get("restore_investor") is True
+    if restore_investor and not access.RightsResolver().has_permission(actor, "investor.restore"):
+        raise errors.permission_denied("investor.restore")
 
     def handler(ctx: CommandContext) -> CommandResult:
         lifecycle.take_sold_into_management(
@@ -341,6 +345,7 @@ def take_sold_into_management(request: HttpRequest, cmp: str, card_id: UUID) -> 
             location_id=location_id,
             reason=reason,
             expected_version=expected_version,
+            restore_investor=restore_investor,
         )
         return CommandResult(200, _refreshed(context.company.id, card_id))
 
@@ -349,6 +354,7 @@ def take_sold_into_management(request: HttpRequest, cmp: str, card_id: UUID) -> 
         "location_id": str(location_id),
         "reason": reason,
         "expected_version": expected_version,
+        "restore_investor": restore_investor,
     }
     return services_run(request, "vehicle.take_sold_into_management", actor, payload, handler)
 

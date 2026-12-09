@@ -466,6 +466,7 @@ def take_sold_into_management(
     location_id: UUID,
     reason: str,
     expected_version: int,
+    restore_investor: bool = False,
 ) -> VehicleCard:
     """A vehicle the company sold is taken into its management from the buyer (customer's
     decision of 09.12.2026; § 8.7.6): the earlier card comes back with a new period, now as a
@@ -541,6 +542,24 @@ def take_sold_into_management(
         client = client.merged_into
     investor: Counterparty | None = None
     if client is not None:
+        # His card of an investor lies in the archive: the employee is offered to bring it back
+        # — with his word it is restored here (customer's decision of 09.12.2026).
+        archived = next(
+            (
+                c
+                for c in persons.cards_of(client.party_id)
+                if isinstance(c, Counterparty)
+                and c.role == counterparties.INVESTOR
+                and c.state == Counterparty.State.ARCHIVED
+            ),
+            None,
+        )
+        if archived is not None:
+            if not restore_investor:
+                raise errors.business_rule(
+                    "INVESTOR_ARCHIVED", name=owner_cards.full_name(archived)
+                )
+            counterparties.set_archived(ctx, company.id, archived.id, False, archived.version)
         found = persons.card_of_role(client, counterparties.INVESTOR) or persons.add_role(
             ctx, company, client, counterparties.INVESTOR
         )

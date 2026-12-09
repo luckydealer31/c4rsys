@@ -436,6 +436,38 @@ def test_a_sold_vehicle_is_taken_into_management_from_the_buyer(owner: Client, s
     assert again.json()["error"]["code"] == "VEHICLE_NOT_SOLD"
 
 
+def test_an_archived_investor_of_the_buyer_is_offered_to_be_restored(
+    owner: Client, s: Scenario
+) -> None:
+    """Customer's decision of 09.12.2026: not a refusal — the card comes back from the archive."""
+    buyer, _usr = person("buyer@example.com")
+    card_id, _line, _order = _sell(owner, s, _user_id("buyer@example.com"))
+    _confirm(buyer)
+    client = ClientCard.objects.get(pk=s.client)
+    from c4rsys.parties import persons
+
+    persons.add_role(_ctx(), client.company, client, "investor")
+    investor = Counterparty.objects.get(company_id=client.company_id, role="investor")
+    Counterparty.objects.filter(pk=investor.pk).update(state="archived")
+    url = f"/api/c/{s.cmp}/vehicles/{card_id}/take-sold-into-management"
+
+    def take(**more: Any) -> Any:
+        version = VehicleCard.objects.get(pk=card_id).version
+        body = {"location_id": s.location, "reason": "agreed", "expected_version": version}
+        return post(owner, url, {**body, **more}, key())
+
+    asked = take()
+    assert asked.status_code == 422 and asked.json()["error"]["code"] == "INVESTOR_ARCHIVED"
+    assert VehicleCard.objects.get(pk=card_id).state == "archived"
+    taken = take(restore_investor=True)
+    assert taken.status_code == 200, taken.content
+    investor.refresh_from_db()
+    assert investor.state == "active"
+    assert Counterparty.objects.filter(company_id=client.company_id, role="investor").count() == 1
+    shown = taken.json()["vehicle"]["owner"]
+    assert shown["counterparty"]["id"] == str(investor.id)
+
+
 def test_works_before_the_sale_are_passed_to_the_buyer(owner: Client, s: Scenario) -> None:
     buyer, _usr = person("buyer@example.com")
     buyer_id = _user_id("buyer@example.com")

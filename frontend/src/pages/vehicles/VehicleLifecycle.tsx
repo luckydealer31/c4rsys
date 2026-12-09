@@ -660,13 +660,26 @@ export function RelationCard({ vehicle }: { vehicle: Vehicle }) {
               {reasonField}
               <ErrorMessage error={takeSold.error} />
               <div className="actions">
-                <button
-                  type="button"
-                  disabled={!reason.trim() || !location || takeSold.pending}
-                  onClick={() => void run(takeSold, { location_id: location })}
-                >
-                  {t("vehicles.take_into_management_button")}
-                </button>
+                {/* The buyer's card of an investor lies in the archive: it is offered to bring
+                    it back, not refused (customer's decision of 09.12.2026). */}
+                {takeSold.error?.code === "INVESTOR_ARCHIVED" ? (
+                  <button
+                    type="button"
+                    data-testid="restore-investor"
+                    disabled={!reason.trim() || !location || takeSold.pending}
+                    onClick={() => void run(takeSold, { location_id: location, restore_investor: true })}
+                  >
+                    {t("vehicles.take_sold_restore_investor")}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!reason.trim() || !location || takeSold.pending}
+                    onClick={() => void run(takeSold, { location_id: location })}
+                  >
+                    {t("vehicles.take_into_management_button")}
+                  </button>
+                )}
               </div>
             </Modal>
           ) : null}
