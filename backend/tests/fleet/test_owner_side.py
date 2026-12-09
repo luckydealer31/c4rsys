@@ -19,7 +19,7 @@ from c4rsys.fleet.models import (
     VehicleOwnerRequest,
     VehicleOwnership,
 )
-from c4rsys.parties.models import ClientCard
+from c4rsys.parties.models import ClientCard, Counterparty
 from c4rsys.platform.commands import Actor, CommandContext
 from tests.accounts.helpers import post
 from tests.companies.helpers import key
@@ -416,6 +416,15 @@ def test_a_sold_vehicle_is_taken_into_management_from_the_buyer(owner: Client, s
     assert (card.state, card.relation) == ("active", "managed")
     assert str(card.accounting_location_id) == s.location
     assert card.storage_context_id is None and card.acquisition_cost is None
+    # The buyer is an investor now: the same being got the role, and the card of the investor
+    # is the declared owner (customer's decision of 09.12.2026).
+    shown = owner.get(f"/api/c/{s.cmp}/vehicles/{card_id}").json()["vehicle"]["owner"]
+    client = ClientCard.objects.get(pk=s.client)
+    investor = Counterparty.objects.get(company_id=client.company_id, role="investor")
+    assert investor.party_id == client.party_id is not None
+    assert (investor.last_name, investor.first_name) == (client.last_name, client.first_name)
+    assert shown["kind"] == "counterparty" and shown["counterparty"]["id"] == str(investor.id)
+    assert shown["name"] == shown["counterparty"]["name"] != ""
     # The buyer stays the owner; he is asked about the management.
     assert [v["vehicle_id"] for v in buyer.get("/api/cabinet/garage").json()["vehicles"]] == [
         card.vehicle.public_id

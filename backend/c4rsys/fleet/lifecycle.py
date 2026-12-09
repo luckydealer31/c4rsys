@@ -41,8 +41,8 @@ from c4rsys.fleet.models import (
     VehicleSaleOffer,
     VehicleTransferReversal,
 )
-from c4rsys.parties import links
-from c4rsys.parties.models import ClientCard
+from c4rsys.parties import counterparties, links, owner_cards, persons
+from c4rsys.parties.models import ClientCard, Counterparty
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
 
@@ -523,11 +523,35 @@ def take_sold_into_management(
         },
         reason=reason,
     )
+    # The buyer gives his vehicle into the management: he is an investor now. The same being
+    # gets the role — the card of an investor with the data of the client's one, nothing is
+    # entered twice — and that card is the declared owner (customer's decisions of 09.12.2026
+    # and 28.11.2026).
+    offer = (
+        VehicleSaleOffer.objects.filter(
+            vehicle_card=card,
+            order_id=ownership.order_id,
+            state=VehicleSaleOffer.State.ACCEPTED,
+        ).first()
+        if ownership.order_id is not None
+        else None
+    )
+    client = ClientCard.objects.filter(pk=offer.buyer_client_id).first() if offer else None
+    while client is not None and client.merged_into_id is not None:
+        client = client.merged_into
+    investor: Counterparty | None = None
+    if client is not None:
+        found = persons.card_of_role(client, counterparties.INVESTOR) or persons.add_role(
+            ctx, company, client, counterparties.INVESTOR
+        )
+        investor = found if isinstance(found, Counterparty) else None
     claim = VehicleOwnerClaim.objects.create(
         company_id=card.company_id,
         vehicle_card=card,
-        kind=VehicleOwnerClaim.Kind.PROFILE,
+        kind=VehicleOwnerClaim.Kind.COUNTERPARTY if investor else VehicleOwnerClaim.Kind.PROFILE,
         owner_user_id=ownership.owner_user_id,
+        counterparty=investor,
+        manual_name=owner_cards.full_name(investor) if investor else "",
         source="sale",
         created_by_user_id=ctx.actor.user_id,
     )
@@ -535,7 +559,12 @@ def take_sold_into_management(
         "vehicle.owner_declared",
         object_type="vehicle_card",
         object_id=card.id,
-        after={"kind": "profile", "source": "sale", "claim": str(claim.id)},
+        after={
+            "kind": claim.kind,
+            "source": "sale",
+            "claim": str(claim.id),
+            "counterparty_id": str(investor.id) if investor else None,
+        },
     )
     owner_requests.send_to_new_owner(
         ctx, card, claim, user_id=ownership.owner_user_id, company_id=None
