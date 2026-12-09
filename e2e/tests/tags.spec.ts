@@ -113,6 +113,7 @@ test("tags of the company and personal tags are put on records and find them tog
   await expect(tiles.first()).toContainText("Пхукет");
   const [one, two] = [(await tiles.nth(0).boundingBox())!, (await tiles.nth(1).boundingBox())!];
   expect(Math.abs(one.y - two.y)).toBeLessThan(4);
+  expect(Math.abs(one.height - two.height)).toBeLessThan(2);
   await page.goto(`${s.base}/clients?tab=investors`);
   await expect(page.locator("table tbody tr")).toHaveCount(2);
   await page.getByTestId("tag-filter").getByRole("button", { name: new RegExp(t("tags.title")) }).click();

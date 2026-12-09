@@ -136,7 +136,9 @@ export function GiveFreshData({ base, link, modal = false }: { base: string; lin
   if (!open) return starter;
   const form = (
     <div className="stack" data-testid="give-data-form">
-      <p className="small">{t("data_requests.choose", { company: link.company.display_name })}</p>
+      {/* In a window the explanation is under the «i» beside the title (customer's remark of
+          09.12.2026). */}
+      {modal ? null : <p className="small">{t("data_requests.choose", { company: link.company.display_name })}</p>}
       {offered.map(([field, value]) => (
         <div key={field}>
           <label className="small">
@@ -181,7 +183,13 @@ export function GiveFreshData({ base, link, modal = false }: { base: string; lin
   return (
     <>
       {starter}
-      <Modal title={t("data_requests.give_start")} onClose={() => setOpen(false)} centered cross={false}>
+      <Modal
+        title={t("data_requests.give_start")}
+        info={t("data_requests.choose", { company: link.company.display_name })}
+        onClose={() => setOpen(false)}
+        centered
+        cross={false}
+      >
         {form}
       </Modal>
     </>

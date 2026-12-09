@@ -221,8 +221,11 @@ export function Modal({
   roomy = false,
   cross = true,
   centered = false,
+  info,
 }: {
   title: string;
+  /** An explanation under the «i» beside the title. */
+  info?: string;
   onClose: () => void;
   children: ReactNode;
   /** Without the cross — where the window has its own «Cancel» beside the action (customer's
@@ -240,14 +243,21 @@ export function Modal({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      // The «i» beside the title is the first thing to take the focus, and its explanation
+      // would open by itself over the contents: the focus stays on the window.
+      if (info) dialog.focus();
+    }
     return () => dialog?.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <dialog
       ref={ref}
       className={`${wide ? "modal modal-wide" : roomy ? "modal modal-roomy" : "modal"}${centered ? " modal-centered" : ""}`}
       aria-label={title}
+      tabIndex={info ? -1 : undefined}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -258,7 +268,10 @@ export function Modal({
     >
       <div className="modal-body">
         <div className="page-head">
-          <h2 style={{ margin: 0 }}>{title}</h2>
+          <h2 style={{ margin: 0 }}>
+            {title}
+            {info ? <Info text={info} /> : null}
+          </h2>
           {cross ? <IconButton icon="close" label={t("common.cancel")} onClick={onClose} /> : null}
         </div>
         {children}

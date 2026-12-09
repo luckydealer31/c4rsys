@@ -1462,16 +1462,19 @@ table.fit { width: auto; }
 .request-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
 .request-tiles > .card { margin: 0; }
 /* Short cards of vehicles, two or three in a line. */
-.vehicle-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; align-items: start; }
+.vehicle-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; align-items: stretch; }
 .vehicle-tile { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--border);
   border-radius: var(--radius); background: var(--surface); overflow-wrap: anywhere; }
-.vehicle-tile .facts { margin: 4px 0 0; }
-.vehicle-tile .actions { margin-top: 6px; }
+.vehicle-tile .facts { margin: 4px 0 0; grid-template-columns: max-content minmax(0, 1fr); }
+.vehicle-tile .facts dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The blocks of a line are of one height: the button stays at the bottom. */
+.vehicle-tile .actions { margin-top: auto; padding-top: 6px; }
 /* The cabinet: a page of a company — what is read at the left, the buttons at the right. */
 .cabinet-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--gap); align-items: start; }
 .cabinet-main { min-width: 0; }
-.cabinet-aside .stack > * { width: 100%; }
-.cabinet-aside .actions { flex-direction: column; align-items: stretch !important; margin-top: 0; }
+/* Only the buttons of the block itself: a window opened from it keeps its own look. */
+.cabinet-aside .card > .stack > button, .cabinet-aside .card > .stack > .actions > button { width: 100%; }
+.cabinet-aside .card > .stack > .actions { flex-direction: column; align-items: stretch !important; margin-top: 0; }
 @media (max-width: 900px) {
   .cabinet-grid { grid-template-columns: minmax(0, 1fr); }
   .cabinet-aside { order: -1; }

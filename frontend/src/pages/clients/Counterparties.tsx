@@ -270,8 +270,9 @@ function InvestorVehicles({ id }: { id: string }) {
         ) : null}
         {found.isLoading ? <Loading /> : null}
         {found.data && found.data.count === 0 ? <p className="muted">{t("investors.vehicles_none")}</p> : null}
-        {/* A short card of each vehicle, blocks side by side, not a bare line (customer's
-            remark of 09.12.2026). */}
+        {/* A short card of each vehicle, blocks side by side, not a bare line; the name, the ID,
+            the model and the location only, so that the blocks are of one height (customer's
+            remarks of 09.12.2026). */}
         <div className="vehicle-tiles">
           {vehicles.map((v) => {
             const full = cards.data?.vehicles.find((one) => one.id === v.id);
@@ -288,19 +289,7 @@ function InvestorVehicles({ id }: { id: string }) {
                   {model ? (
                     <>
                       <dt>{t("vehicles.model")}</dt>
-                      <dd>{model}</dd>
-                    </>
-                  ) : null}
-                  {c?.plate ? (
-                    <>
-                      <dt>{t("vehicles.plate")}</dt>
-                      <dd>{c.plate}</dd>
-                    </>
-                  ) : null}
-                  {c?.vin ? (
-                    <>
-                      <dt>{t("vehicles.vin")}</dt>
-                      <dd>{c.vin}</dd>
+                      <dd title={model}>{model}</dd>
                     </>
                   ) : null}
                   {place ? (

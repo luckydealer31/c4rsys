@@ -6612,7 +6612,7 @@
     "paper_read_check": "Check the name on the next steps. The rest is written to the card and can be corrected there. The photo is kept in the card."
   },
   "data_requests": {
-    "give_start": "Update the data given",
+    "give_start": "Update the data",
     "given": "The data are given",
     "choose": "Choose what to give to «{{company}}». It receives only what is ticked.",
     "give": "Give the chosen data"

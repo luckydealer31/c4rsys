@@ -98,6 +98,15 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   await expect(client.getByTestId("company-actions").getByTestId("my-break-link")).toBeVisible();
   await client.getByTestId("give-data").click();
   const giving = client.getByTestId("give-data-form");
+  // A small window in the middle, with small buttons side by side (customer's remark of
+  // 09.12.2026).
+  const windowBox = (await client.locator("dialog.modal").boundingBox())!;
+  expect(windowBox.width).toBeLessThanOrEqual(520);
+  const [give, cancel] = [
+    (await giving.getByRole("button", { name: t("data_requests.give") }).boundingBox())!,
+    (await giving.getByRole("button", { name: t("common.cancel"), exact: true }).boundingBox())!,
+  ];
+  expect(Math.abs(give.y - cancel.y)).toBeLessThan(4);
   await giving.getByRole("checkbox", { name: new RegExp(`^${t("links.field_email")}:`) }).check();
   await giving.getByRole("button", { name: t("data_requests.give") }).click();
   await expect(client.getByText(t("data_requests.given"))).toBeVisible();
