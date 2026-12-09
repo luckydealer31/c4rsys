@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, Route, Routes, useParams } from "react-router";
+import { Link, Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 
 import { api } from "../api/client";
 import { useApi } from "../api/queries";
@@ -302,26 +302,47 @@ function CompanyHistory() {
   const queryClient = useQueryClient();
   const breakLink = useCommand<Record<string, never>, unknown>(`/profile-links/${linkId}/break`);
   const [breaking, setBreaking] = useState(false);
+  const navigate = useNavigate();
+  // The links with this company by what the person is for it; a tab opens the first of its
+  // links — one that lasts before a broken one, the latest among equal.
+  const ofCompany =
+    groupLinks(companies.data?.companies ?? []).find((g) => g.primary.company.public_id === company?.company.public_id)?.links ?? [];
+  const roleTabs = (["client", "investor", "counterparty"] as const)
+    .map((role) => ({ role, links: ofCompany.filter((l) => l.card_type === role) }))
+    .filter((r) => r.links.length > 0);
   return (
     <div className="page">
       <h1>{company?.company.display_name ?? ""}</h1>
       <div className="cabinet-grid">
         <div className="cabinet-main">
-      {/* Every link with this company — also a broken one and one of another kind — is found
-          here, not as a company of its own in the list (customer's remark of 09.12.2026). */}
+      {/* What the person is for the company — a client, an investor, a counterparty — are tabs:
+          each has its own links and its own history (customer's decision of 09.12.2026). */}
+      {roleTabs.length ? (
+        <div className="tabs left" data-testid="company-roles">
+          {roleTabs.map((r) => (
+            <button
+              key={r.role}
+              type="button"
+              className={r.role === company?.card_type ? "active" : ""}
+              onClick={() => navigate(`/companies/${r.links[0]?.link_id ?? linkId}`)}
+            >
+              {t(`persons.role_${r.role}`)}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {company ? (
         <Card title={t("cabinet.links_title")}>
           <div data-testid="company-links">
-            {(groupLinks(companies.data?.companies ?? []).find((g) => g.primary.company.public_id === company.company.public_id)?.links ?? []).map((l) => {
+            {(roleTabs.find((r) => r.role === company.card_type)?.links ?? []).map((l) => {
               // A link that is over shows its whole period, from — to (customer's remark of
               // 09.12.2026); one that lasts — since when.
-              const text = `${t(`cabinet.role_${l.card_type}`)} · ${
+              const text =
                 l.state === "broken" && l.linked_at
                   ? t("cabinet.link_period", { from: when(l.linked_at), to: when(l.broken_at) })
                   : l.state === "broken"
                     ? t("cabinet.link_broken", { at: when(l.broken_at) })
-                    : t("cabinet.linked_since", { at: when(l.linked_at) })
-              }`;
+                    : t("cabinet.linked_since", { at: when(l.linked_at) });
               return (
                 <div key={l.link_id} className="small">
                   {l.link_id === linkId ? <strong>{text}</strong> : <Link to={`/companies/${l.link_id}`}>{text}</Link>}

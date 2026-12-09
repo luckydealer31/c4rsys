@@ -5228,7 +5228,7 @@
     "role_counterparty": "counterparty",
     "role_investor": "investor",
     "links_title": "Links with the company",
-    "not_client_hint": "This link has no orders: the orders are seen in the «client» link.",
+    "not_client_hint": "This role has no orders: the orders are seen on the «Client» tab.",
     "linked_since": "linked since {{at}}",
     "link_period": "linked from {{from}} to {{to}}",
     "link_broken": "link broken {{at}}",

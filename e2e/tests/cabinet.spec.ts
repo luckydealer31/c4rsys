@@ -84,7 +84,10 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   await expect(tiles).toContainText(t("cabinet.role_client"));
   await client.getByRole("link", { name: /Тест Аренда/ }).click();
   await expect(client).toHaveURL(/\/companies\/[0-9a-f-]+$/);
-  await expect(client.getByTestId("company-links")).toContainText(t("cabinet.role_client"));
+  // What the person is for the company are tabs; here he is a client only (customer's decision
+  // of 09.12.2026).
+  await expect(client.getByTestId("company-roles").getByRole("button")).toHaveText([t("persons.role_client")]);
+  await expect(client.getByTestId("company-links")).toContainText(/\d{2}\.\d{2}\.\d{4}/);
   // The fresh data of the profile are given by the person himself, from the page of the linked
   // company; the company does not ask for them (customer's decision of 26.11.2026).
   // The buttons are a block at the side of the page, and the links card does not take the whole
@@ -252,6 +255,14 @@ test("a client links the card in the cabinet and sees the rental", async ({ page
   await expect(client.getByText(t("cabinet.broken_hint"))).toBeVisible();
   // A link that is over shows its period, from — to.
   await expect(client.getByTestId("company-links")).toContainText(/\d{2}\.\d{2}\.\d{4}.* (по|to|ถึง) \d{2}\.\d{2}\.\d{4}/);
+  // Each role keeps its own links and history on its own tab.
+  const roles = client.getByTestId("company-roles").getByRole("button");
+  if ((await roles.count()) > 1) {
+    await roles.nth(1).click();
+    await expect(roles.nth(1)).toHaveClass(/active/);
+    await expect(client.getByTestId("company-links").locator("div")).toHaveCount(1);
+    await expect(client.getByText(t("cabinet.not_client_hint"))).toBeVisible();
+  }
   await cabinet.close();
   await page.goto(`${s.base}/clients/${s.client}?tab=main#profile-link`);
   const linkCard = page.locator("#profile-link");
