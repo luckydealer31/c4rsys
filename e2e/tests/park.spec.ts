@@ -573,6 +573,9 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await unit.getByRole("checkbox").check();
   await act(t("send.to_order")).click();
   const toOrder = page.getByRole("dialog", { name: t("send.to_order") });
+  await expect(toOrder).toBeVisible();
+  const orderAt = (await toOrder.boundingBox())!;
+  expect(Math.abs(orderAt.y + orderAt.height / 2 - page.viewportSize()!.height / 2)).toBeLessThan(4);
   await expect(toOrder).toContainText("Stored Vios");
   await toOrder.getByRole("button", { name: t("common.cancel"), exact: true }).click();
   await expect(toOrder).toHaveCount(0);

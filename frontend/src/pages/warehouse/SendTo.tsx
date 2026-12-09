@@ -97,7 +97,7 @@ export function ToOrderModal({ marked, onClose }: { marked: ForOrder; onClose: (
   }
 
   return (
-    <Modal title={mode === "orders" ? t("send.to_order") : t("send.new_order")} onClose={onClose} roomy>
+    <Modal title={mode === "orders" ? t("send.to_order") : t("send.new_order")} onClose={onClose} roomy centered>
       <p className="small muted">
         {"vehicle" in marked ? marked.vehicle.name : `${t("stock.marked", { count: marked.ids.length })} · ${marked.item.name}`}{" "}
         <Info text={t(car ? "send.order_vehicle_hint" : "send.order_hint")} />
