@@ -943,7 +943,34 @@ function StandaloneFields({
 
 /** Services of an order: each its own line; a linked one opens the rental card on its settings,
  * a standalone one its own card (§ 13.4.5). New standalone services go to an open client order. */
-export function OrderServices({ order, onChange }: { order: Order; onChange: () => Promise<void> }) {
+/** A standalone service is added to an order in a window (customer's decision of 09.12.2026). */
+export function OrderServiceAdder({ order, onDone }: { order: Order; onDone: () => Promise<void> }) {
+  const company = useCompany();
+  const queryClient = useQueryClient();
+  const add = useCommand<Record<string, unknown>, { line: ServiceLine }>(`/c/${company.public_id}/service-lines`);
+  return (
+    <StandaloneFields
+      pending={add.pending}
+      error={add.error}
+      onSubmit={async (body) => {
+        if (await add.run({ ...body, order_id: order.id })) {
+          await queryClient.invalidateQueries({ queryKey: ["order-services", company.public_id, order.id] });
+          await onDone();
+        }
+      }}
+    />
+  );
+}
+
+export function OrderServices({
+  order,
+  onChange,
+  adder = true,
+}: {
+  order: Order;
+  onChange: () => Promise<void>;
+  adder?: boolean;
+}) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -960,7 +987,7 @@ export function OrderServices({ order, onChange }: { order: Order; onChange: () 
   }
 
   const items = lines.data?.lines ?? [];
-  if (!items.length && !(open && order.client_id && can("order.edit"))) return null;
+  if (!items.length && !(adder && open && order.client_id && can("order.edit"))) return null;
   return (
     <Card title={t("services.title")}>
       {lines.isLoading ? <Loading /> : null}
@@ -973,7 +1000,7 @@ export function OrderServices({ order, onChange }: { order: Order; onChange: () 
           link={companyPath(company, line.rental_id ? `/rentals/${line.rental_id}#service-${line.id}` : `/rentals/service-lines/${line.id}`)}
         />
       ))}
-      {open && order.client_id && can("order.edit") ? (
+      {adder && open && order.client_id && can("order.edit") ? (
         <>
           <h3>{t("services.add_standalone")}</h3>
           <StandaloneFields

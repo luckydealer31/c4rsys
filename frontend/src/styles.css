@@ -1420,3 +1420,37 @@ table.fit { width: auto; }
    other at one height (customer's remark of 26.11.2026). */
 .access-pair > div { display: flex; }
 .access-pair > div > .card { flex: 1; min-width: 0; }
+
+/* The page of an order (customer's decision of 09.12.2026): the contents on the left, the facts,
+   the sums and the closing in a narrow column on the right; on a narrow screen the column
+   stands above the contents. */
+.order-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.order-head h1 { margin: 0; flex: 1 1 auto; }
+.order-head h1 .badge { font-size: 13px; font-weight: 500; vertical-align: middle; }
+.order-head .actions { margin: 0; }
+.order-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--gap); align-items: start; margin-top: var(--gap); }
+.order-main { min-width: 0; }
+.order-aside dl.facts { grid-template-columns: 1fr; gap: 0; }
+.order-aside dl.facts dt { font-size: 12px; }
+.order-aside dl.facts dd { margin-bottom: 8px; }
+.order-totals dl { display: grid; grid-template-columns: 1fr max-content; gap: 4px 12px; margin: 0; }
+.order-totals dt { color: var(--muted, #666); }
+.order-totals dd { margin: 0; text-align: right; }
+.order-totals .total { font-weight: 600; border-top: 1px solid var(--border); padding-top: 6px; margin-top: 2px; color: var(--text); }
+.order-contents-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.order-contents-head h2 { margin: 0; flex: 1 1 auto; }
+.order-contents-head .actions { margin: 0; }
+/* The blocks of goods, services and offers are parts of the contents, not cards of their own. */
+.order-contents > .card, .order-tabs > .card, .order-page > .modal .card { border: 0; padding: 0; margin: 12px 0 0; background: transparent; box-shadow: none; }
+.order-contents > .card > h2 { font-size: 14px; margin-bottom: 4px; }
+.order-contents-empty { display: none; margin: 0; }
+.order-contents-head + .order-contents-empty { display: block; }
+.order-tabs > .tabs { margin-bottom: 8px; }
+/* In a window the form needs no frame of its own. */
+.order-page > .modal .modal-body > .line-card { border: 0; padding: 0; margin: 0; }
+.order-page > .modal .modal-body > .line-card > h3 { display: none; }
+.order-tabs > h2, .order-tabs > .card > h2, .order-page > .modal .card > h2 { display: none; }
+@media (max-width: 900px) {
+  .order-grid { grid-template-columns: minmax(0, 1fr); }
+  .order-aside { order: -1; }
+}

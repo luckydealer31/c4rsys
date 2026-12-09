@@ -564,6 +564,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await win.getByRole("textbox").fill("450000");
   await save.click();
   await expect(unit.locator("td.price-col .price-shown")).toHaveText("450000.00 THB");
+  await expect(bar).toHaveCount(0);
   // The storage place is one of the places of the warehouse it lies on.
   await unit.getByRole("checkbox").check();
   await act(t("stock.tags")).click();
@@ -574,6 +575,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   expect(Math.abs(winAt.y + winAt.height / 2 - view.height / 2)).toBeLessThan(4);
   await save.click();
   await expect(page.getByTestId("stock-vehicle-place")).toHaveText("Yard 1");
+  await expect(bar).toHaveCount(0);
   // Into an order — which sells it to the client of the order: there is no internal order.
   await unit.getByRole("checkbox").check();
   await act(t("send.to_order")).click();

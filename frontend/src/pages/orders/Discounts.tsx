@@ -43,6 +43,19 @@ export function discountText(d: { kind: string; value: string; currency: string;
 
 /** Discounts of the order (§ 12.5): on one position or on the order, never both on a position;
  * a conflict is resolved by an explicit choice of three (§ 12.5.3). */
+/** What the page of an order needs of its discounts: whether there is anything to discount and
+ * how much is taken off, by currency. */
+export function useOrderDiscounts(orderId: string) {
+  const company = useCompany();
+  const data = useApi<OrderDiscounts>(
+    ["order-discounts", company.public_id, orderId],
+    `/c/${company.public_id}/orders/${orderId}/discounts`,
+  );
+  const off: Record<string, number> = {};
+  for (const p of data.data?.positions ?? []) off[p.currency] = (off[p.currency] ?? 0) + Number(p.discount);
+  return { any: Boolean(data.data && (data.data.positions.length || data.data.applied.length)), off };
+}
+
 export function OrderDiscountsCard({ orderId, editable, onChange }: { orderId: string; editable: boolean; onChange: () => Promise<void> }) {
   const { t } = useTranslation();
   const company = useCompany();

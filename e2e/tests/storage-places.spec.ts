@@ -287,7 +287,7 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await ok(page, "POST", `/c/${s.cmp}/orders/${bought}/close`, { expected_version: await version() });
   await ok(page, "POST", `/c/${s.cmp}/orders/${bought}/reopen`, { expected_version: await version(), reason: "возврат" });
   await page.reload();
-  const goods = page.locator("section.card", { has: page.getByRole("heading", { name: t("sales.goods"), exact: true }) });
+  const goods = page.getByTestId("order-contents").locator("section.card", { has: page.getByRole("heading", { name: t("sales.goods"), exact: true }) });
   await goods.getByRole("button", { name: t("returns.give_back"), exact: true }).click();
   await goods.locator(".line-card input").first().fill("60");
   await goods.locator(".line-card").getByRole("button", { name: t("returns.give_back"), exact: true }).click();

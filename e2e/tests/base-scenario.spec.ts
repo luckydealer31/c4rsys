@@ -592,18 +592,22 @@ test("base example from registration to closing survives a restart", async ({ pa
   await expect(page).toHaveURL(/\/orders\/[0-9a-f-]+$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(`${t("orders.order")} № 1`);
   const amounts = (paid: string, left: string) =>
-    `${t("orders.charged")} 2000.00 · ${t("orders.paid")} ${paid} · ${t("orders.to_pay")} ${left} THB`;
-  await expect(page.locator("dl.facts")).toContainText(amounts("0.00", "2000.00"));
-  const receipt = card(page, t("payments.receive_title"));
+    `${t("orders.charged")}2000.00${t("orders.paid")}${paid}${t("orders.to_pay")}${left} THB`;
+  // The sums stand one under another in the column on the right; the payment opens in a window
+  // (customer's decision of 09.12.2026).
+  const totals = page.getByTestId("order-totals");
+  await expect(totals).toHaveText(amounts("0.00", "2000.00"));
+  await page.getByRole("button", { name: t("payments.pay"), exact: true }).click();
+  const receipt = page.getByRole("dialog", { name: t("payments.receive_title") });
   await expect(receipt.getByLabel(t("payments.amount", { currency: "THB" }))).toHaveValue("2000.00");
   await receipt.getByRole("button", { name: t("payments.receive"), exact: true }).click();
-  await expect(page.locator("dl.facts")).toContainText(amounts("2000.00", "0.00"));
+  await expect(totals).toHaveText(amounts("2000.00", "0.00"));
   await page.getByRole("button", { name: t("orders.close") }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(t("orders.state_closed"));
 
   // History with authors: issue, return, charge, payment, closing.
-  await page.getByRole("button", { name: t("rentals.history") }).click();
-  const history = card(page, t("rentals.history"));
+  await page.getByRole("tab", { name: t("rentals.history") }).click();
+  const history = page.getByTestId("order-tabs");
   for (const action of [
     "actions.rental_issued",
     "actions.rental_returned",

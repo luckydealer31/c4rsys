@@ -110,7 +110,16 @@ export function SaleStartPage() {
 
 /** Goods of an order (§ 11.9): reserved while the order is open, sold at closing. A reserved
  * line is removed without consumption; a sold one is cancelled after the order is reopened. */
-export function SaleGoods({ order, onChange }: { order: Order; onChange: () => Promise<void> }) {
+export function SaleGoods({
+  order,
+  onChange,
+  adder = true,
+}: {
+  order: Order;
+  onChange: () => Promise<void>;
+  /** The page of an order adds goods in a window of its own (customer's decision of 09.12.2026). */
+  adder?: boolean;
+}) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -135,7 +144,7 @@ export function SaleGoods({ order, onChange }: { order: Order; onChange: () => P
   const [orderLeft, setOrderLeft] = useState(false);
   const open = order.state === "open" || order.state === "ready_to_close";
   const all = lines.data?.lines ?? [];
-  if (!all.length && !(open && can("warehouse.sell") && order.client_id)) return null;
+  if (!all.length && !(adder && open && can("warehouse.sell") && order.client_id)) return null;
 
   async function refresh(result: unknown) {
     if (result === null) return;
@@ -299,13 +308,13 @@ export function SaleGoods({ order, onChange }: { order: Order; onChange: () => P
         </div>
       ) : null}
       <ErrorMessage error={remove.error ?? cancel.error ?? giveBack.error} />
-      {open && can("warehouse.sell") && order.client_id ? <SaleAdder orderId={order.id} onAdded={refresh} /> : null}
+      {adder && open && can("warehouse.sell") && order.client_id ? <SaleAdder orderId={order.id} onAdded={refresh} /> : null}
       <p className="muted small">{t("sales.hint")}</p>
     </Card>
   );
 }
 
-function SaleAdder({ orderId, onAdded }: { orderId: string; onAdded: (result: unknown) => Promise<void> }) {
+export function SaleAdder({ orderId, onAdded }: { orderId: string; onAdded: (result: unknown) => Promise<void> }) {
   const { t } = useTranslation();
   const company = useCompany();
   return (

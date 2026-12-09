@@ -1,6 +1,6 @@
-import { ReopenOrder, SaleGoods } from "../warehouse/Sales";
+import { ReopenOrder, SaleAdder, SaleGoods } from "../warehouse/Sales";
 import { OrderApprovals } from "./Approvals";
-import { OrderDiscountsCard } from "./Discounts";
+import { OrderDiscountsCard, useOrderDiscounts } from "./Discounts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +10,7 @@ import { api, type ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { Client, JournalEntry, Order } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, Loading, Switch } from "../../components/ui";
+import { Card, ErrorMessage, Field, Loading, Modal, Switch } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { FinanceTabs } from "../../layout/CompanyTabs";
 import { TagsLine } from "../tags/Tags";
@@ -20,7 +20,7 @@ import { LinkedTasks } from "../tasks/TasksPage";
 import { LinkedDocuments } from "../documents/DocumentsPage";
 import { CashReceipt, usePayments } from "../finance/CashReceipt";
 import { ClientFinder } from "../rentals/IssuePage";
-import { OrderServices } from "../rentals/Services";
+import { OrderServiceAdder, OrderServices } from "../rentals/Services";
 import { useCashAccounts } from "../finance/FinancePage";
 import { JournalTable } from "../settings/EmployeesPage";
 import { CancelOrder, editable, FormOrder, NewOrder, PaymentDueField, RentalProposals, ResponsibleField } from "./OrderActions";
@@ -269,7 +269,9 @@ export function OrderPage() {
     Boolean(data?.client_id) && (can("client.find") || can("client.list")),
   );
   const close = useCommand<Record<string, unknown>, { order: Order }>(`/c/${company.public_id}/orders/${id}/close`);
-  const [showHistory, setShowHistory] = useState(false);
+  const [shown, setWindow] = useState<"pay" | "goods" | "service" | "discounts" | "cancel" | null>(null);
+  const [tab, setTab] = useState<"payments" | "documents" | "tasks" | "history">("payments");
+  const discounts = useOrderDiscounts(id);
   if (order.isLoading) {
     return (
       <div className="page">
@@ -308,160 +310,36 @@ export function OrderPage() {
     }
   }
 
+  const canPay = open && Boolean(current.client_id) && can("finance.payment.receive");
+  const canGoods = open && Boolean(current.client_id) && can("warehouse.sell");
+  const canService =
+    (open || current.state === "preliminary") && Boolean(current.client_id) && can("order.edit");
+  const canWorks = editable(current) && can("order.edit");
+  const tabs = [
+    { id: "payments", label: t("orders.payments") },
+    { id: "documents", label: t("nav.documents") },
+    { id: "tasks", label: t("nav.tasks") },
+    { id: "history", label: t("rentals.history") },
+  ] as const;
+
   return (
-    <div className="page">
-      <h1>
-        {t("orders.order")} № {current.number} · {t(`orders.state_${current.state}`)}
-      </h1>
-      <TagsLine kind="order" id={current.id} />
-      <Card>
-        <dl className="facts">
-          <dt>{t("orders.client")}</dt>
-          <dd>
-            {current.is_internal ? (
-              t("orders.internal")
-            ) : client.data ? (
-              <Link to={companyPath(company, `/clients/${client.data.client.id}`)}>{clientName(client.data.client)}</Link>
-            ) : current.client_id ? (
-              "—"
-            ) : (
-              <SetClient key={current.version} order={current} onDone={refresh} />
-            )}
-          </dd>
-          <dt>{t("orders.responsible")}</dt>
-          <dd>
-            <ResponsibleField key={current.version} order={current} onDone={refresh} />
-          </dd>
-          <dt>{t("orders.payment_due")}</dt>
-          <dd>
-            <PaymentDueField key={`due-${current.version}`} order={current} onDone={refresh} />
-          </dd>
-          <dt>{t("orders.created")}</dt>
-          <dd>{when(current.created_at)}</dd>
-          {current.cancelled_at ? (
-            <>
-              <dt>{t("orders.cancelled")}</dt>
-              <dd>
-                {when(current.cancelled_at)} · {current.cancel_reason}
-              </dd>
-            </>
+    <div className="page order-page">
+      {/* The head names the order and holds its main actions (customer's decision of
+          09.12.2026): the payment, the closing, the cancel — each opens a window. */}
+      <div className="order-head">
+        <h1>
+          {t("orders.order")} № {current.number}{" "}
+          <span className={`badge${current.state === "ready_to_close" || current.state === "closed" ? " ok" : ""}`}>
+            {t(`orders.state_${current.state}`)}
+          </span>
+        </h1>
+        <div className="actions">
+          {canPay ? (
+            <button type="button" className="secondary" onClick={() => setWindow("pay")}>
+              {t("payments.pay")}
+            </button>
           ) : null}
-          {current.closed_at ? (
-            <>
-              <dt>{t("orders.closed")}</dt>
-              <dd>{when(current.closed_at)}</dd>
-            </>
-          ) : null}
-          <dt>{t("orders.amounts")}</dt>
-          <dd>
-            <OrderAmountsText order={current} />
-          </dd>
-        </dl>
-      </Card>
-
-      {current.operations.some(isLine) ? (
-      <Card title={t("orders.lines")}>
-        <table>
-          <tbody>
-            {current.operations.filter(isLine).map((op) => (
-              <tr key={op.id}>
-                <td>
-                  {op.type === "rental" ? (
-                    <Link to={companyPath(company, `/rentals/${op.id}`)}>{t("orders.line_rental")}</Link>
-                  ) : op.type === "service_work" ? (
-                    <Link to={companyPath(company, `/service/operations/${op.id}`)}>{t("orders.line_service_work")}</Link>
-                  ) : op.type === "delivery" ? (
-                    <Link to={companyPath(company, `/trips/${op.id}`)}>{t("orders.line_delivery")}</Link>
-                  ) : (
-                    t(`orders.line_${op.type}`)
-                  )}
-                </td>
-                <td>
-                  {op.type === "rental"
-                    ? t(`rentals.state_${op.state}`)
-                    : op.type === "service_work"
-                      ? t(`service.state_${op.state}`)
-                      : op.type === "delivery"
-                        ? t(`trips.state_${op.state}`)
-                        : t(`orders.op_state_${op.state}`)}
-                </td>
-                <td>{op.finished ? t("orders.finished") : t("orders.not_finished")}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
-      ) : null}
-
-      <OrderApprovals orderId={current.id} onChange={refresh} />
-      <OrderDiscountsCard orderId={current.id} editable={current.state === "open" || current.state === "ready_to_close"} onChange={refresh} />
-      <FormOrder order={current} onDone={refresh} />
-      <RentalProposals order={current} onDone={refresh} />
-      <OrderServices order={current} onChange={refresh} />
-      {editable(current) && can("order.edit") && (can("service.create") || can("delivery.create")) ? (
-        <div className="actions" style={{ marginBottom: 16 }}>
-          {can("service.create") ? (
-            <Link className="button secondary" to={companyPath(company, `/service/operations/new?order=${current.id}`)}>
-              {t("service.new_operation")}
-            </Link>
-          ) : null}
-          {can("delivery.create") && current.state !== "preliminary" ? (
-            <Link className="button secondary" to={companyPath(company, `/trips/new?order=${current.id}`)}>
-              {t("trips.new_delivery")}
-            </Link>
-          ) : null}
-        </div>
-      ) : null}
-      <SaleGoods order={current} onChange={refresh} />
-      <ReopenOrder order={current} onDone={refresh} />
-      <LinkedDocuments objectType="order" objectId={current.id} />
-      <LinkedTasks objectType="order" objectId={current.id} />
-
-      <Card title={t("orders.payments")}>
-        {own.length === 0 ? <p className="muted">{t("orders.no_payments")}</p> : null}
-        {own.length ? (
-          <table>
-            <tbody>
-              {own.map((p) => (
-                <tr key={p.id}>
-                  <td>№ {p.number}</td>
-                  <td>{when(p.posted_at)}</td>
-                  <td>{accountName.get(p.cash_account_id) ?? "—"}</td>
-                  <td>
-                    {p.allocations.find((a) => a.order_id === current.id)?.amount} {p.currency}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : null}
-      </Card>
-
-      {open && current.client_id && can("finance.payment.receive") ? (
-        <CashReceipt
-          clientId={current.client_id}
-          order={current}
-          onDone={refresh}
-        />
-      ) : null}
-
-      {open && can("order.close") ? (
-        <Card title={t("orders.closing")}>
-          {current.closing_conditions.length ? (
-            <ul>
-              {current.closing_conditions.map((c) => (
-                <li key={`${c.id}-${c.condition}`}>
-                  {c.operation === "service" || c.operation === "service_work" || c.operation === "delivery"
-                    ? t(`orders.condition_${c.condition}_${c.operation}`)
-                    : t(`orders.condition_${c.condition}`, { operation: t(`orders.operation_${c.operation}`) })}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>{t("orders.ready_to_close")}</p>
-          )}
-          <ErrorMessage error={close.error} />
-          <div className="actions">
+          {open && can("order.close") ? (
             <button
               type="button"
               disabled={close.pending || current.closing_conditions.length > 0}
@@ -469,25 +347,291 @@ export function OrderPage() {
             >
               {t("orders.close")}
             </button>
-          </div>
-        </Card>
-      ) : null}
-
-      <CancelOrder order={current} onDone={refresh} />
-
-      <div className="actions">
-        <button type="button" className="secondary" onClick={() => setShowHistory(!showHistory)}>
-          {t("rentals.history")}
-        </button>
+          ) : null}
+          {editable(current) && can("order.cancel") ? (
+            <button type="button" className="secondary" onClick={() => setWindow("cancel")}>
+              {t("orders.cancel_button")}
+            </button>
+          ) : null}
+        </div>
       </div>
-      {showHistory ? (
-        <Card title={t("rentals.history")}>
-          {history.isLoading ? <Loading /> : null}
-          <ErrorMessage error={history.error as ApiError} />
-          <JournalTable entries={history.data?.history ?? []} timeZone={zone} />
-        </Card>
+      <TagsLine kind="order" id={current.id} />
+      <ErrorMessage error={close.error} />
+
+      <div className="order-grid">
+        <div className="order-main">
+          <OrderApprovals orderId={current.id} onChange={refresh} />
+          <section className="card order-contents" data-testid="order-contents">
+            <div className="order-contents-head">
+              <h2>{t("orders.contents")}</h2>
+              <div className="actions">
+                {canGoods ? (
+                  <button type="button" className="secondary small" onClick={() => setWindow("goods")}>
+                    + {t("orders.add_goods")}
+                  </button>
+                ) : null}
+                {canService ? (
+                  <button type="button" className="secondary small" onClick={() => setWindow("service")}>
+                    + {t("orders.add_service")}
+                  </button>
+                ) : null}
+                {canWorks && can("service.create") ? (
+                  <Link className="button secondary small" to={companyPath(company, `/service/operations/new?order=${current.id}`)}>
+                    + {t("orders.add_work")}
+                  </Link>
+                ) : null}
+                {canWorks && can("delivery.create") && current.state !== "preliminary" ? (
+                  <Link className="button secondary small" to={companyPath(company, `/trips/new?order=${current.id}`)}>
+                    + {t("orders.add_delivery")}
+                  </Link>
+                ) : null}
+                {discounts.any ? (
+                  <button type="button" className="secondary small" onClick={() => setWindow("discounts")}>
+                    {t("discounts.title")}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            {current.operations.some(isLine) ? (
+              <table data-testid="order-lines">
+                <tbody>
+                  {current.operations.filter(isLine).map((op) => (
+                    <tr key={op.id}>
+                      <td>
+                        {op.type === "rental" ? (
+                          <Link to={companyPath(company, `/rentals/${op.id}`)}>{t("orders.line_rental")}</Link>
+                        ) : op.type === "service_work" ? (
+                          <Link to={companyPath(company, `/service/operations/${op.id}`)}>{t("orders.line_service_work")}</Link>
+                        ) : op.type === "delivery" ? (
+                          <Link to={companyPath(company, `/trips/${op.id}`)}>{t("orders.line_delivery")}</Link>
+                        ) : (
+                          t(`orders.line_${op.type}`)
+                        )}
+                      </td>
+                      <td>
+                        {op.type === "rental"
+                          ? t(`rentals.state_${op.state}`)
+                          : op.type === "service_work"
+                            ? t(`service.state_${op.state}`)
+                            : op.type === "delivery"
+                              ? t(`trips.state_${op.state}`)
+                              : t(`orders.op_state_${op.state}`)}
+                      </td>
+                      <td>{op.finished ? t("orders.finished") : t("orders.not_finished")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+            <FormOrder order={current} onDone={refresh} />
+            <RentalProposals order={current} onDone={refresh} />
+            <OrderServices order={current} onChange={refresh} adder={false} />
+            <SaleGoods order={current} onChange={refresh} adder={false} />
+            <p className="muted small order-contents-empty">{t("orders.contents_empty")}</p>
+          </section>
+          <ReopenOrder order={current} onDone={refresh} />
+
+          {/* Payments, documents, tasks and the history share one block with tabs. */}
+          <section className="card order-tabs" data-testid="order-tabs">
+            <div className="tabs left" role="tablist">
+              {tabs.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === x.id}
+                  className={tab === x.id ? "active" : ""}
+                  onClick={() => setTab(x.id)}
+                >
+                  {x.label}
+                </button>
+              ))}
+            </div>
+            {tab === "payments" ? (
+              <>
+                {own.length === 0 ? <p className="muted">{t("orders.no_payments")}</p> : null}
+                {own.length ? (
+                  <table>
+                    <tbody>
+                      {own.map((p) => (
+                        <tr key={p.id}>
+                          <td>№ {p.number}</td>
+                          <td>{when(p.posted_at)}</td>
+                          <td>{accountName.get(p.cash_account_id) ?? "—"}</td>
+                          <td>
+                            {p.allocations.find((a) => a.order_id === current.id)?.amount} {p.currency}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : null}
+              </>
+            ) : null}
+            {tab === "documents" ? <LinkedDocuments objectType="order" objectId={current.id} /> : null}
+            {tab === "tasks" ? <LinkedTasks objectType="order" objectId={current.id} /> : null}
+            {tab === "history" ? (
+              <>
+                {history.isLoading ? <Loading /> : null}
+                <ErrorMessage error={history.error as ApiError} />
+                <JournalTable entries={history.data?.history ?? []} timeZone={zone} />
+              </>
+            ) : null}
+          </section>
+        </div>
+
+        <aside className="order-aside">
+          <Card>
+            <dl className="facts">
+              <dt>{t("orders.client")}</dt>
+              <dd>
+                {current.is_internal ? (
+                  t("orders.internal")
+                ) : client.data ? (
+                  <Link to={companyPath(company, `/clients/${client.data.client.id}`)}>{clientName(client.data.client)}</Link>
+                ) : current.client_id ? (
+                  "—"
+                ) : (
+                  <SetClient key={current.version} order={current} onDone={refresh} />
+                )}
+              </dd>
+              <dt>{t("orders.responsible")}</dt>
+              <dd>
+                <ResponsibleField key={current.version} order={current} onDone={refresh} />
+              </dd>
+              <dt>{t("orders.payment_due")}</dt>
+              <dd>
+                <PaymentDueField key={`due-${current.version}`} order={current} onDone={refresh} />
+              </dd>
+              <dt>{t("orders.created")}</dt>
+              <dd>{when(current.created_at)}</dd>
+              {current.cancelled_at ? (
+                <>
+                  <dt>{t("orders.cancelled")}</dt>
+                  <dd>
+                    {when(current.cancelled_at)} · {current.cancel_reason}
+                  </dd>
+                </>
+              ) : null}
+              {current.closed_at ? (
+                <>
+                  <dt>{t("orders.closed")}</dt>
+                  <dd>{when(current.closed_at)}</dd>
+                </>
+              ) : null}
+            </dl>
+          </Card>
+          <OrderTotals order={current} off={discounts.off} />
+          {open && can("order.close") ? (
+            <Card title={t("orders.closing")}>
+              {current.closing_conditions.length ? (
+                <ul className="small">
+                  {current.closing_conditions.map((c) => (
+                    <li key={`${c.id}-${c.condition}`}>
+                      {c.operation === "service" || c.operation === "service_work" || c.operation === "delivery"
+                        ? t(`orders.condition_${c.condition}_${c.operation}`)
+                        : t(`orders.condition_${c.condition}`, { operation: t(`orders.operation_${c.operation}`) })}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="small">{t("orders.ready_to_close")}</p>
+              )}
+            </Card>
+          ) : null}
+        </aside>
+      </div>
+
+      {/* Every action of the page opens a window in the middle of the screen. */}
+      {shown === "pay" && current.client_id ? (
+        <Modal roomy centered title={t("payments.receive_title")} onClose={() => setWindow(null)}>
+          <CashReceipt
+            bare
+            clientId={current.client_id}
+            order={current}
+            onDone={async () => {
+              setWindow(null);
+              await refresh();
+            }}
+          />
+        </Modal>
+      ) : null}
+      {shown === "goods" ? (
+        <Modal roomy title={`${t("orders.add_goods")}: ${t("orders.order")} № ${current.number}`} onClose={() => setWindow(null)}>
+          <SaleAdder
+            orderId={current.id}
+            onAdded={async (result) => {
+              if (result === null) return;
+              setWindow(null);
+              await queryClient.invalidateQueries({ queryKey: ["warehouse-stock", company.public_id] });
+              await refresh();
+            }}
+          />
+        </Modal>
+      ) : null}
+      {shown === "service" ? (
+        <Modal roomy title={`${t("orders.add_service")}: ${t("orders.order")} № ${current.number}`} onClose={() => setWindow(null)}>
+          <OrderServiceAdder
+            order={current}
+            onDone={async () => {
+              setWindow(null);
+              await refresh();
+            }}
+          />
+        </Modal>
+      ) : null}
+      {shown === "discounts" ? (
+        <Modal roomy title={`${t("discounts.title")}: ${t("orders.order")} № ${current.number}`} onClose={() => setWindow(null)}>
+          <OrderDiscountsCard orderId={current.id} editable={open} onChange={refresh} />
+        </Modal>
+      ) : null}
+      {shown === "cancel" ? (
+        <Modal centered title={`${t("orders.cancel_title")}: № ${current.number}`} onClose={() => setWindow(null)}>
+          <CancelOrder
+            order={current}
+            onDone={async () => {
+              setWindow(null);
+              await refresh();
+            }}
+          />
+        </Modal>
       ) : null}
     </div>
+  );
+}
+
+/** The sums of an order one under another: charged, the discount, paid and what is left. */
+function OrderTotals({ order, off }: { order: Order; off: Record<string, number> }) {
+  const { t } = useTranslation();
+  const entries = Object.entries(order.amounts);
+  const estimated = Object.entries(order.estimated ?? {});
+  if (!entries.length && !estimated.length) return null;
+  return (
+    <section className="card order-totals" data-testid="order-totals">
+      {estimated.map(([currency, amount]) => (
+        <div key={`estimated-${currency}`} className="small">
+          {t("orders.estimated", { amount, currency })}
+        </div>
+      ))}
+      {entries.map(([currency, a]) => (
+        <dl key={currency}>
+          <dt>{t("orders.charged")}</dt>
+          <dd>{a.charged}</dd>
+          {off[currency] ? (
+            <>
+              <dt>{t("orders.discount_total")}</dt>
+              <dd>−{off[currency].toFixed(2)}</dd>
+            </>
+          ) : null}
+          <dt>{t("orders.paid")}</dt>
+          <dd>{a.paid}</dd>
+          <dt className="total">{Number(a.overpaid) > 0 ? t("orders.overpaid") : t("orders.to_pay")}</dt>
+          <dd className="total">
+            {Number(a.overpaid) > 0 ? a.overpaid : a.to_pay} {currency}
+          </dd>
+        </dl>
+      ))}
+    </section>
   );
 }
 
