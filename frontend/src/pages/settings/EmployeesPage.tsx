@@ -900,18 +900,18 @@ const JOURNAL_SECTIONS = [
 
 /** The height left on the screen under the place the block begins at: the block is scrolled in
  * itself, and what stands above it stays in sight (customer's remark of 02.12.2026). */
-function useRestOfScreen(watch: unknown) {
+export function useRestOfScreen(watch: unknown, below = 88, least = 240) {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number>();
   useLayoutEffect(() => {
     const fit = () => {
       const el = ref.current;
-      if (el) setHeight(Math.max(240, window.innerHeight - (el.getBoundingClientRect().top + window.scrollY) - 88));
+      if (el) setHeight(Math.max(least, window.innerHeight - (el.getBoundingClientRect().top + window.scrollY) - below));
     };
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [watch]);
+  }, [watch, below, least]);
   return [ref, height] as const;
 }
 

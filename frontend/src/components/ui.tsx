@@ -228,8 +228,8 @@ export function Modal({
   info?: string;
   onClose: () => void;
   children: ReactNode;
-  /** Without the cross — where the window has its own «Cancel» beside the action (customer's
-   * remark of 07.12.2026). */
+  /** Without the cross. Every window has it since the customer's decision of 10.12.2026 — it
+   * stands outside the window, and «Cancel» beside the action is not kept. */
   cross?: boolean;
   /** For a picture or a page of a document: as wide as the screen allows. */
   wide?: boolean;
@@ -266,13 +266,19 @@ export function Modal({
         if (event.target === ref.current) onClose();
       }}
     >
+      {/* The cross stands outside the window, beside its corner — on what is around it, where
+          any press closes the window (customer's decision of 10.12.2026, for every window). */}
+      {cross ? (
+        <span className="modal-out-cross">
+          <IconButton icon="close" label={t("common.cancel")} onClick={onClose} />
+        </span>
+      ) : null}
       <div className="modal-body">
         <div className="page-head">
           <h2 style={{ margin: 0 }}>
             {title}
             {info ? <Info text={info} /> : null}
           </h2>
-          {cross ? <IconButton icon="close" label={t("common.cancel")} onClick={onClose} /> : null}
         </div>
         {children}
       </div>

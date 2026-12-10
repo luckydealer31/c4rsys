@@ -183,9 +183,13 @@ export function GiveFreshData({ base, link, modal = false }: { base: string; lin
         >
           {t("data_requests.give")}
         </button>
-        <button type="button" className="secondary small" onClick={() => setOpen(false)}>
-          {t("common.cancel")}
-        </button>
+        {/* A window is closed by its cross or by a press beside it (customer's decision of
+            10.12.2026); on a page the form has its own «Cancel». */}
+        {modal ? null : (
+          <button type="button" className="secondary small" onClick={() => setOpen(false)}>
+            {t("common.cancel")}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -199,7 +203,6 @@ export function GiveFreshData({ base, link, modal = false }: { base: string; lin
         info={t("data_requests.choose", { company: link.company.display_name })}
         onClose={() => setOpen(false)}
         centered
-        cross={false}
       >
         {form}
       </Modal>

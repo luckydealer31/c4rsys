@@ -77,4 +77,54 @@ test("an order is cancelled with its only booking, or stays when the offer is sw
   await expect(page.getByText(t("orders.none_empty"))).toBeVisible();
   await page.getByRole("switch", { name: t("orders.filter_empty") }).uncheck();
   await expect(rows.filter({ hasText: t("orders.state_cancelled") })).toHaveCount(2);
+
+  // The list has no heading of its own; the filters stand at the top and «New order» opposite
+  // them, at the right; only the list is scrolled (customer's remarks of 10.12.2026).
+  await expect(page.getByRole("heading", { level: 1 })).not.toBeInViewport();
+  const bar = (await page.locator("main form.list-bar").boundingBox())!;
+  const add = (await page.getByTestId("new-order").boundingBox())!;
+  expect(add.x).toBeGreaterThan(bar.x + 400);
+  expect(Math.abs(add.y - bar.y)).toBeLessThan(12);
+  await expect(page.getByTestId("orders-window")).toBeVisible();
+  // A new order is a window in the middle: an internal order or a client, who is found or added
+  // right there; an order or a pre-order.
+  // On a low screen the tabs and the filters stay where they are: the list alone is scrolled.
+  // (The page itself is some pixels higher than any screen; the list adds nothing to that.)
+  const over = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  const usual = await over();
+  await page.setViewportSize({ width: 1280, height: 470 });
+  await page.waitForTimeout(300);
+  const sizes = await page.evaluate(() => {
+    const w = document.querySelector('[data-testid="orders-window"]')!;
+    return { list: [w.scrollHeight, w.clientHeight], page: [document.documentElement.scrollHeight, window.innerHeight] };
+  });
+  expect(sizes.list[0]).toBeGreaterThan(sizes.list[1]);
+  expect(await over()).toBeLessThanOrEqual(usual);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // The window is closed by its cross or by a press beside it.
+  await page.getByTestId("new-order").click();
+  // The cross stands outside the window, beside its corner (customer's remark of 10.12.2026).
+  const cross = page.getByRole("dialog").getByRole("button", { name: t("common.cancel"), exact: true });
+  const [crossBox, bodyBox] = [(await cross.boundingBox())!, (await page.locator("dialog .modal-body").boundingBox())!];
+  expect(crossBox.x).toBeGreaterThanOrEqual(bodyBox.x + bodyBox.width);
+  await cross.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByTestId("new-order").click();
+  await page.mouse.click(40, 600);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByTestId("new-order").click();
+  const form = page.getByTestId("new-order-form");
+  await expect(form.getByRole("checkbox", { name: t("orders.internal_order") })).toBeVisible();
+  await expect(form.getByRole("button", { name: t("orders.create"), exact: true })).toBeDisabled();
+  await form.getByRole("combobox", { name: t("rentals.find_client") }).fill("Нетакого");
+  await expect(form.getByText(t("rentals.client_not_found"))).toBeVisible();
+  await form.getByRole("button", { name: `+ ${t("rentals.new_client")}` }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: t("clients.create_title") })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await form.getByRole("combobox", { name: t("rentals.find_client") }).fill("Иван");
+  await form.getByRole("button", { name: /Иван Петров ·/ }).click();
+  await expect(form.getByRole("button", { name: t("rentals.change_client"), exact: true })).toBeVisible();
+  await form.getByRole("button", { name: t("orders.save_preliminary"), exact: true }).click();
+  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]+$/);
+  await expect(page.locator("main")).toContainText(t("orders.state_preliminary"));
 });

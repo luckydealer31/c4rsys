@@ -427,7 +427,7 @@ function CompanyHistory() {
         ) : null}
       </div>
       {company?.state === "accepted" && breaking ? (
-        <Modal title={t("cabinet.break")} onClose={() => setBreaking(false)} centered cross={false}>
+        <Modal title={t("cabinet.break")} onClose={() => setBreaking(false)} centered>
           <div className="stack" data-testid="my-break-form">
             <p className="alert warn small">{t("cabinet.break_hint")}</p>
             <ErrorMessage error={breakLink.error} />
@@ -445,9 +445,6 @@ function CompanyHistory() {
                 }}
               >
                 {t("links.break_yes")}
-              </button>
-              <button type="button" className="secondary small" onClick={() => setBreaking(false)}>
-                {t("common.cancel")}
               </button>
             </div>
           </div>

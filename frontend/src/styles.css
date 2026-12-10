@@ -1488,3 +1488,33 @@ table.fit { width: auto; }
 .give-field > input { flex: none; margin-top: 3px; }
 .give-value { display: inline-block; max-width: 100%; }
 .give-value > span { white-space: nowrap; }
+/* The top of a list: the filters at the left, the button that adds at the right. */
+.list-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.list-head > .list-bar { flex: 1 1 auto; min-width: 0; }
+.list-head > button { flex: none; }
+/* The window of a new order: room for the list of the found clients under the field. */
+.new-order { min-height: 200px; display: flex; flex-direction: column; }
+.new-order > .actions { margin-top: auto; padding-top: 12px; }
+.new-order .w-wide { width: 100%; }
+/* The cross of a window stands outside it, beside its upper right corner: the window lets it
+   out, and its body is what is scrolled. Where there is no room at the side — a narrow screen
+   or a wide window — the cross stays inside, in the corner. */
+.modal { overflow: visible; }
+.modal > .modal-body { max-height: inherit; overflow: auto; border-radius: var(--radius); }
+.modal-out-cross { position: absolute; top: -6px; left: calc(100% + 8px); z-index: 2; }
+.modal-out-cross .icon-button { color: #fff; }
+@media (max-width: 640px) {
+  .modal-out-cross { top: 10px; left: auto; right: 10px; }
+  .modal-out-cross .icon-button { color: inherit; }
+  .modal > .modal-body > .page-head { padding-right: 36px; }
+}
+@media (max-width: 840px) {
+  .modal-roomy > .modal-out-cross { top: 10px; left: auto; right: 10px; }
+  .modal-roomy > .modal-out-cross .icon-button { color: inherit; }
+  .modal-roomy > .modal-body > .page-head { padding-right: 36px; }
+}
+@media (max-width: 1080px) {
+  .modal-wide > .modal-out-cross { top: 10px; left: auto; right: 10px; }
+  .modal-wide > .modal-out-cross .icon-button { color: inherit; }
+  .modal-wide > .modal-body > .page-head { padding-right: 36px; }
+}

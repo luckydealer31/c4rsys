@@ -706,7 +706,7 @@ function VehicleBar({
       {what !== null ? (
         // Every action of the bar opens a window above the page, as the write-off does
         // (customer's remark of 09.12.2026).
-        <Modal title={`${title}: ${vehicle.name}`} onClose={close} cross={false} centered>
+        <Modal title={`${title}: ${vehicle.name}`} onClose={close} centered>
           {what === "price" || what === "cost" ? (
             <Field label={label}>
               <span className="price-input">
@@ -741,9 +741,6 @@ function VehicleBar({
             >
               {what === "move" ? t("operations.new_move") : t("common.save")}
             </button>
-            <button type="button" className="secondary" onClick={close}>
-              {t("common.cancel")}
-            </button>
           </div>
         </Modal>
       ) : null}
@@ -772,7 +769,7 @@ function VehicleWriteOff({ vehicle, onClose }: { vehicle: Vehicle; onClose: () =
   const reason = (reasons.data?.reasons ?? []).find((r) => r.id === reasonId);
   const ready = reason !== undefined && (reason.code !== "other" || comment.trim() !== "");
   return (
-    <Modal title={`${t("operations.new_write_off")}: ${vehicle.name}`} onClose={onClose} cross={false} centered>
+    <Modal title={`${t("operations.new_write_off")}: ${vehicle.name}`} onClose={onClose} centered>
       <p className="small muted">{t("vehicles.dispose_hint")}</p>
       <Field label={t("operations.reason")}>
         <select value={reasonId} onChange={(e) => setReasonId(e.target.value)}>
@@ -803,9 +800,6 @@ function VehicleWriteOff({ vehicle, onClose }: { vehicle: Vehicle; onClose: () =
           }}
         >
           {t("operations.new_write_off")}
-        </button>
-        <button type="button" className="secondary" onClick={onClose}>
-          {t("common.cancel")}
         </button>
       </div>
     </Modal>

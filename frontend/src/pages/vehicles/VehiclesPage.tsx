@@ -911,7 +911,7 @@ function ReturnToGarage({ vehicle }: { vehicle: Vehicle }) {
         </p>
       ) : null}
       {asking ? (
-        <Modal cross={false} title={`${t("vehicles.garage_button")}: ${vehicle.name}`} onClose={() => setAsking(false)}>
+        <Modal title={`${t("vehicles.garage_button")}: ${vehicle.name}`} onClose={() => setAsking(false)}>
           <Field label={t("vehicles.location")}>
             <select value={target} onChange={(e) => choose(e.target.value)}>
               <option value="">—</option>
@@ -951,11 +951,6 @@ function ReturnToGarage({ vehicle }: { vehicle: Vehicle }) {
               }}
             >
               {t("vehicles.garage_button")}
-            </button>
-            {/* Beside the action — «Cancel», plainer than the cross (customer's remark of
-                07.12.2026). */}
-            <button type="button" className="secondary" onClick={() => setAsking(false)}>
-              {t("common.cancel")}
             </button>
           </div>
         </Modal>
@@ -1008,7 +1003,7 @@ function TransferToWarehouse({ vehicle }: { vehicle: Vehicle }) {
         <p className="muted small">{t("vehicles.transfer_no_warehouse")}</p>
       ) : null}
       {asking ? (
-        <Modal cross={false} title={`${t("vehicles.transfer_button")}: ${vehicle.name}`} onClose={() => setAsking(false)}>
+        <Modal title={`${t("vehicles.transfer_button")}: ${vehicle.name}`} onClose={() => setAsking(false)}>
           <Field label={t("vehicles.transfer_target")}>
             <select value={target} onChange={(e) => setTarget(e.target.value)}>
               <option value="">—</option>
@@ -1038,11 +1033,6 @@ function TransferToWarehouse({ vehicle }: { vehicle: Vehicle }) {
               }}
             >
               {t("vehicles.transfer_button")}
-            </button>
-            {/* Beside the action — «Cancel», plainer than the cross (customer's remark of
-                07.12.2026). */}
-            <button type="button" className="secondary" onClick={() => setAsking(false)}>
-              {t("common.cancel")}
             </button>
           </div>
         </Modal>

@@ -23,7 +23,7 @@ import { CashReceipt, usePayments } from "../finance/CashReceipt";
 import { ClientFinder } from "../rentals/IssuePage";
 import { OrderServiceAdder, OrderServices } from "../rentals/Services";
 import { useCashAccounts } from "../finance/FinancePage";
-import { JournalTable } from "../settings/EmployeesPage";
+import { JournalTable, useRestOfScreen } from "../settings/EmployeesPage";
 import { CancelOrder, editable, FormOrder, NewOrder, PaymentDueField, RentalProposals, ResponsibleField } from "./OrderActions";
 
 export function useOrders() {
@@ -170,6 +170,10 @@ export function OrdersPage() {
   const [emptyOnly, setEmptyOnly] = useState(false);
   const listed = (orders.data?.orders ?? []).filter((order) => !emptyOnly || isEmpty(order));
 
+  // The list takes what is left of the screen under the tabs and the filters and is scrolled in
+  // itself (customer's remarks of 10.12.2026).
+  const [box, height] = useRestOfScreen(`${listed.length}:${emptyOnly}`, 104, 120);
+
   function apply(next: { q?: string; debt?: string }) {
     const merged = { q, debt, ...next };
     setParams(Object.fromEntries(Object.entries(merged).filter(([, v]) => v)));
@@ -178,8 +182,10 @@ export function OrdersPage() {
   return (
     <div className="page full">
       <FinanceTabs current="orders" />
-      <h1>{t("nav.orders")}</h1>
-      {can("order.create") ? <NewOrder /> : null}
+      {/* No heading over the list — the tab names the page; the filters stand at the top and
+          «New order» opposite them, at the right (customer's remarks of 10.12.2026). */}
+      <h1 className="sr-only">{t("nav.orders")}</h1>
+      <div className="list-head">
       <form
         className="list-bar"
         role="search"
@@ -205,6 +211,8 @@ export function OrdersPage() {
           {t("orders.filter_empty")}
         </Switch>
       </form>
+        {can("order.create") ? <NewOrder /> : null}
+      </div>
       {emptyOnly ? <CancelEmpty orders={listed} /> : null}
       <Card>
         {orders.isLoading ? <Loading /> : null}
@@ -212,6 +220,8 @@ export function OrdersPage() {
         {orders.data?.orders.length === 0 ? <p className="muted">{t("orders.none")}</p> : null}
         {orders.data?.orders.length && listed.length === 0 ? <p className="muted">{t("orders.none_empty")}</p> : null}
         {listed.length ? (
+          // Only the list is scrolled, not the whole page; its heading stays in sight.
+          <div className="scroll-window" data-testid="orders-window" ref={box} style={{ maxHeight: height }}>
           <table>
             <thead>
               <tr>
@@ -241,6 +251,7 @@ export function OrdersPage() {
               ))}
             </tbody>
           </table>
+          </div>
         ) : null}
       </Card>
     </div>

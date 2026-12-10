@@ -9,7 +9,7 @@ import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, IconButton, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment, fromLocalInput, toLocalInput, zoneShort } from "../../time";
-import { clientName } from "../clients/ClientsPage";
+import { ClientForm, clientName } from "../clients/ClientsPage";
 import { useVehicleTariffs } from "../rentals/Booking";
 import { ClientFinder } from "../rentals/IssuePage";
 import { employeeName, useEmployees } from "../settings/EmployeesPage";
@@ -22,15 +22,19 @@ type OrderResponse = { order: Order };
 export const editable = (order: Order) =>
   order.state === "preliminary" || order.state === "open" || order.state === "ready_to_close";
 
-/** § 12.1.7 (decision З3): «Create the order» for a client or the company itself; «Save as
- * preliminary» to discuss the lines and their cost first. */
+/** § 12.1.7 (decision З3): «Create the order» for a client or the company itself; a pre-order
+ * to discuss the lines and their cost first. A button of the list opens it as a window in the
+ * middle of the screen; a client who is not in the company yet is added right from it
+ * (customer's remarks of 10.12.2026). */
 export function NewOrder() {
   const { t } = useTranslation();
   const company = useCompany();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
   const [internal, setInternal] = useState(false);
   const [chosen, setChosen] = useState<Client | null>(null);
+  const [newClient, setNewClient] = useState(false);
   const create = useCommand<Record<string, unknown>, OrderResponse>(`/c/${company.public_id}/orders`);
   const ready = internal || chosen !== null;
 
@@ -42,31 +46,56 @@ export function NewOrder() {
     }
   }
 
+  function close() {
+    setOpen(false);
+    setInternal(false);
+    setChosen(null);
+    setNewClient(false);
+  }
+
   return (
-    <Card title={t("orders.new")}>
-      <label className="small">
-        <input type="checkbox" checked={internal} onChange={() => setInternal(!internal)} /> {t("orders.internal_order")}
-      </label>
-      {internal ? null : chosen ? (
-        <p>
-          <strong>{clientName(chosen)}</strong>{" "}
-          <button type="button" className="secondary" onClick={() => setChosen(null)}>
-            {t("rentals.change_client")}
-          </button>
-        </p>
-      ) : (
-        <ClientFinder onPick={setChosen} />
-      )}
-      <ErrorMessage error={create.error} />
-      <div className="actions">
-        <button type="button" disabled={create.pending || !ready} onClick={() => void save(false)}>
-          {t("orders.create")}
-        </button>
-        <button type="button" className="secondary" disabled={create.pending || !ready} onClick={() => void save(true)}>
-          {t("orders.save_preliminary")}
-        </button>
-      </div>
-    </Card>
+    <>
+      <button type="button" className="small" data-testid="new-order" onClick={() => setOpen(true)}>
+        + {t("orders.new")}
+      </button>
+      {open && !newClient ? (
+        <Modal title={t("orders.new")} onClose={close} centered>
+          <div className="stack new-order" data-testid="new-order-form">
+            <label className="small">
+              <input type="checkbox" checked={internal} onChange={() => setInternal(!internal)} /> {t("orders.internal_order")}
+            </label>
+            {internal ? null : chosen ? (
+              <p className="fact-edit">
+                <strong>{clientName(chosen)}</strong>
+                <IconButton icon="edit" label={t("rentals.change_client")} onClick={() => setChosen(null)} />
+              </p>
+            ) : (
+              <ClientFinder onPick={setChosen} onCreate={() => setNewClient(true)} />
+            )}
+            <ErrorMessage error={create.error} />
+            <div className="actions">
+              <button type="button" className="small" disabled={create.pending || !ready} onClick={() => void save(false)}>
+                {t("orders.create")}
+              </button>
+              <button type="button" className="secondary small" disabled={create.pending || !ready} onClick={() => void save(true)}>
+                {t("orders.save_preliminary")}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
+      {/* A new client: his form takes the place of the window and gives the client back to it. */}
+      {open && newClient ? (
+        <Modal wide title={t("clients.create_title")} onClose={() => setNewClient(false)}>
+          <ClientForm
+            onCreated={(created) => {
+              setChosen(created);
+              setNewClient(false);
+            }}
+          />
+        </Modal>
+      ) : null}
+    </>
   );
 }
 
@@ -127,7 +156,7 @@ export function ResponsibleField({ order, onDone }: { order: Order; onDone: Done
       <span>{name}</span>
       {allowed ? <IconButton icon="edit" label={t("orders.change_responsible")} onClick={() => setEditing(true)} /> : null}
       {editing && allowed ? (
-        <Modal centered cross={false} title={t("orders.responsible")} onClose={() => setEditing(false)}>
+        <Modal centered title={t("orders.responsible")} onClose={() => setEditing(false)}>
           <form onSubmit={submit}>
             <Field label={t("orders.responsible")}>
               <select value={employmentId} onChange={(e) => setEmploymentId(e.target.value)}>
@@ -145,9 +174,6 @@ export function ResponsibleField({ order, onDone }: { order: Order; onDone: Done
             <div className="actions">
               <button type="submit" disabled={change.pending || !employmentId}>
                 {t("common.save")}
-              </button>
-              <button type="button" className="secondary" onClick={() => setEditing(false)}>
-                {t("common.cancel")}
               </button>
             </div>
           </form>
@@ -368,7 +394,7 @@ export function PaymentDueField({ order, onDone }: { order: Order; onDone: Done 
       {allowed ? <IconButton icon="edit" label={t("orders.payment_due_set")} onClick={() => setEditing(true)} /> : null}
       {order.overdue ? <span className="badge danger">{t("orders.overdue")}</span> : null}
       {editing ? (
-        <Modal centered cross={false} title={t("orders.payment_due")} onClose={() => setEditing(false)}>
+        <Modal centered title={t("orders.payment_due")} onClose={() => setEditing(false)}>
           <form
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
@@ -388,9 +414,6 @@ export function PaymentDueField({ order, onDone }: { order: Order; onDone: Done 
                   {t("orders.payment_due_clear")}
                 </button>
               ) : null}
-              <button type="button" className="secondary" onClick={() => setEditing(false)}>
-                {t("common.cancel")}
-              </button>
             </div>
           </form>
         </Modal>
