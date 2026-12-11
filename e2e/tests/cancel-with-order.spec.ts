@@ -58,10 +58,25 @@ test("an order is cancelled with its only booking, or stays when the offer is sw
   const rows = page.locator("table tbody tr");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("№ 3");
-  await page.getByRole("switch", { name: t("rentals.filter_cancelled") }).check();
-  await expect(rows).toHaveCount(3);
-  await expect(rows.first()).toContainText("№ 3");
+  // The cancelled ones are a tab of their own, as the archive of the garage is; «All» does not
+  // hold them (customer's decision of 11.12.2026).
+  await expect(page.getByRole("switch", { name: t("rentals.filter_cancelled") })).toHaveCount(0);
+  const kindTab = (key: string) => page.locator(".tabs-bar").getByRole("button", { name: t(key), exact: true });
+  await kindTab("rentals.filter_cancelled").click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("№ 2");
   await expect(rows.last()).toContainText("№ 1");
+  // The buttons at the side begin a line lower than the tabs of the section — at the line of
+  // the filters (customer's decision of 11.12.2026).
+  const sideTop = (await page.locator(".side-actions").boundingBox())!.y;
+  const sectionTabs = (await page.locator(".tabs-bar").first().boundingBox())!;
+  const filterLine = (await page.locator(".tabs-bar").nth(1).boundingBox())!;
+  expect(sideTop).toBeGreaterThanOrEqual(sectionTabs.y + sectionTabs.height);
+  expect(Math.abs(sideTop - filterLine.y)).toBeLessThan(14);
+  // There is no list of locations in the line of the filters: a column of locations is narrowed
+  // from its heading (park.spec.ts); with one location there is nothing to choose from.
+  await expect(page.locator(".tabs-bar").getByRole("combobox")).toHaveCount(0);
+  await expect(page.locator("thead").getByRole("button", { name: t("rentals.issue_location"), exact: true })).toHaveCount(0);
   // A click on the heading of the number turns the order over.
   await page.getByRole("button", { name: new RegExp(`^${t("orders.order")}`) }).click();
   await expect(rows.first()).toContainText("№ 1");

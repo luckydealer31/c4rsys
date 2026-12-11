@@ -2150,7 +2150,6 @@
     "readings_from_inspection": "Readings from the inspection: odometer {{odometer}} {{unit}}, fuel {{fuel}}.",
     "inspection_planned": "planned",
     "inspection_in_progress": "in progress",
-    "filter_all_locations": "All locations",
     "none_found": "Nothing matches these conditions.",
     "tab_park": "Park",
     "park_all": "All",

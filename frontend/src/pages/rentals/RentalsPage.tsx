@@ -6,6 +6,7 @@ import type { Booking, Client, ExtraService, ServiceLine } from "../../api/types
 import { useApi } from "../../api/queries";
 import { Icon } from "../../components/icons";
 import { Card, FilterTabs, Loading, SortArrow, Switch } from "../../components/ui";
+import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { useFirstTab } from "../../layout/tabOrder";
@@ -27,27 +28,30 @@ import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 // same way (decisions of 16–17.11.2026): both kinds, the main one or the bookings alone; the
 // cancelled ones of either are switched on apart, off by itself; the location; the days of the
 // start; put by the number of the order, the newest first, turned over from the heading.
-type ListKind = "all" | "main" | "bookings";
+// The cancelled ones are a tab of their own, as the archive of the garage is: «All» does not
+// hold them (customer's decision of 11.12.2026).
+type ListKind = "all" | "main" | "bookings" | "cancelled";
 
 function useListFilters(name: string) {
   const company = useCompany();
   const [kind, setKind] = useState<ListKind>("all");
-  const [cancelled, setCancelled] = useState(false);
-  const [locationId, setLocationId] = useState("");
+  // The locations a column is narrowed by — chosen from its heading, as in the park (customer's
+  // decision of 11.12.2026): the names, by the key of the column.
+  const [places, setPlaces] = useState<Record<string, string[]>>({});
   const [from, to, setDates] = useStoredDates(`c4r.dates.${company.public_id}.${name}`);
   const [desc, setDesc] = useState(true);
   // The search of the list (customer's decision of 17.11.2026): by what a row shows and by a tag.
   const [q, setQ] = useState("");
-  return { kind, setKind, cancelled, setCancelled, locationId, setLocationId, from, to, setDates, desc, setDesc, q, setQ };
+  return { kind, setKind, places, setPlaces, from, to, setDates, desc, setDesc, q, setQ };
 }
 type ListFilters = ReturnType<typeof useListFilters>;
 
-/** Whether a row passes: what it is, whether it is cancelled, where and on which day it starts. */
-function passes(f: ListFilters, row: { booking: boolean; cancelled: boolean; locationId: string | null; day: string }) {
+/** Whether a row passes: what it is, whether it is cancelled, where — by the columns of the
+ * locations, each with the name the row shows in it — and on which day it starts. */
+function passes(f: ListFilters, row: { booking: boolean; cancelled: boolean; places: Record<string, string | undefined>; day: string }) {
   return (
-    (f.kind === "all" || (f.kind === "bookings") === row.booking) &&
-    (f.cancelled || !row.cancelled) &&
-    (!f.locationId || row.locationId === f.locationId) &&
+    (f.kind === "cancelled" ? row.cancelled : !row.cancelled && (f.kind === "all" || (f.kind === "bookings") === row.booking)) &&
+    Object.entries(f.places).every(([column, chosen]) => !chosen.length || chosen.includes(row.places[column] ?? "")) &&
     (!f.from || row.day >= f.from) &&
     (!f.to || (row.day !== "" && row.day <= f.to))
   );
@@ -71,7 +75,6 @@ function byOrder<T extends { id: string; order_id: string }>(rows: T[], numbers:
 function ListBar({ f, main }: { f: ListFilters; main: string }) {
   const { t } = useTranslation();
   const company = useCompany();
-  const locations = useLocations().data?.locations ?? [];
   const today = toLocalInput(new Date(), company.timezone ?? "UTC").slice(0, 10);
   const kinds: [ListKind, string][] = [
     // «All», not «Rentals and bookings»: the tab of the section already says what the list is
@@ -79,25 +82,11 @@ function ListBar({ f, main }: { f: ListFilters; main: string }) {
     ["all", t("common.all")],
     ["main", main],
     ["bookings", t("rentals.filter_bookings")],
+    ["cancelled", t("rentals.filter_cancelled")],
   ];
   return (
     <div className="tabs-bar">
       <FilterTabs items={kinds} value={f.kind} onChange={f.setKind} />
-      <div className="tabs-after">
-      <Switch name={t("rentals.filter_cancelled")} checked={f.cancelled} onChange={f.setCancelled}>
-        {t("rentals.filter_cancelled")}
-      </Switch>
-      {locations.length > 1 ? (
-        <select value={f.locationId} aria-label={t("rentals.issue_location")} onChange={(e) => f.setLocationId(e.target.value)}>
-          <option value="">{t("rentals.filter_all_locations")}</option>
-          {locations.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name}
-            </option>
-          ))}
-        </select>
-      ) : null}
-      </div>
       {/* The days of the start in one control (customer's decisions of 20.11.2026): the calendar
           alone while everything is shown; a date or a period chosen in it stands beside it with
           the arrows. The search keeps the right end and its place: the control stands right
@@ -108,6 +97,19 @@ function ListBar({ f, main }: { f: ListFilters; main: string }) {
         <SectionSearch compact value={f.q} onSearch={f.setQ} />
       </div>
     </div>
+  );
+}
+
+/** The heading of a column of locations: pressed, it opens the locations to tick, with «Show
+ * all» first — as in the park (customer's decision of 11.12.2026). With one location there is
+ * nothing to choose from, and the heading is plain. */
+function PlaceHead({ f, column, label, names }: { f: ListFilters; column: string; label: string; names: string[] }) {
+  const chosen = f.places[column] ?? [];
+  if (names.length < 2) return <th>{label}</th>;
+  return (
+    <HeadMenu label={label} sorted={null} narrowed={chosen.length > 0}>
+      <Ticks values={names} chosen={chosen} onChange={(next) => f.setPlaces({ ...f.places, [column]: next })} />
+    </HeadMenu>
   );
 }
 
@@ -228,6 +230,8 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
   const f = useListFilters("services");
   const orders = useOrders();
   const orderNumber = new Map((orders.data?.orders ?? []).map((o) => [o.id, o.number]));
+  const known = useLocations().data?.locations ?? [];
+  const placeName = new Map(known.map((l) => [l.id, l.name]));
   const all = lines;
   lines = byOrder(
     all.filter(
@@ -235,7 +239,7 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
         passes(f, {
           booking: line.state === "planned" || (line.state === "cancelled" && !line.actual_start),
           cancelled: line.state === "cancelled",
-          locationId: line.location_id,
+          places: { place: placeName.get(line.location_id ?? "") },
           day: dayIn(line.actual_start ?? line.period?.start ?? null, line.time_zone),
         }) &&
         hasText(f.q, [
@@ -255,7 +259,9 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
       {loading ? <Loading /> : null}
       {!loading && all.length === 0 ? <p className="muted">{t("services.no_lines")}</p> : null}
       {all.length > 0 && lines.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
-      {lines.length ? (
+      {/* The headings stay while nothing is found: what a column is narrowed by is taken off
+          from its heading. */}
+      {all.length ? (
         <div className="table-scroll">
           <table>
             <thead>
@@ -263,6 +269,7 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
                 <OrderHead f={f} />
                 <th>{t("rentals.service_name")}</th>
                 <th>{t("rentals.start")}</th>
+                <PlaceHead f={f} column="place" label={t("vehicles.location")} names={known.map((l) => l.name)} />
                 <th>{t("rentals.amount")}</th>
                 <th>{t("rentals.service_rental")}</th>
                 <th>{t("rentals.state")}</th>
@@ -289,6 +296,7 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
                       ? formatMoment(line.actual_start ?? line.period?.start ?? null, line.time_zone, i18n.language)
                       : "—"}
                   </td>
+                  <td>{placeName.get(line.location_id ?? "") ?? "—"}</td>
                   <td>{line.calculation ? `${line.calculation.amount} ${line.calculation.currency}` : "—"}</td>
                   <td>
                     {line.rental_id ? (
@@ -410,7 +418,7 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
         passes(f, {
           booking: isBooking(r),
           cancelled: ["cancelled", "annulled"].includes(r.state),
-          locationId: r.issue_location_id,
+          places: { issue: places.get(r.issue_location_id ?? ""), back: places.get(r.return_location_id ?? "") },
           day: dayIn(startOf(r), zoneOf(r)),
         }) &&
         (hasText(f.q, [
@@ -457,9 +465,9 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
               <th>{t("rentals.vehicle")}</th>
               <th>{t("rentals.client")}</th>
               <th>{t("rentals.start")}</th>
-              <th>{t("rentals.issue_location")}</th>
+              <PlaceHead f={f} column="issue" label={t("rentals.issue_location")} names={[...places.values()]} />
               <th>{t("rentals.end")}</th>
-              <th>{t("rentals.return_location")}</th>
+              <PlaceHead f={f} column="back" label={t("rentals.return_location")} names={[...places.values()]} />
               <th>{t("rentals.amount")}</th>
               <th>{t("rentals.state")}</th>
             </tr>

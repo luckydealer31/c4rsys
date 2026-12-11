@@ -884,6 +884,25 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await editing.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(terms).toContainText("1500 THB");
   await expect(terms).toContainText("5000 THB");
+  // The rentals and the bookings: a column of locations is narrowed from its heading, as in the
+  // park — «Show all» first, then the locations to tick (customer's decision of 11.12.2026).
+  await page.goto(`${s.base}/rentals?tab=rentals`);
+  const listed = page.locator("table tbody tr");
+  await expect(listed.first()).toBeVisible();
+  const everything = await listed.count();
+  await page.locator("thead").getByRole("button", { name: t("rentals.issue_location"), exact: true }).click();
+  const placePop = page.locator(".head-pop");
+  await expect(placePop.getByRole("button", { name: t("vehicles.filter_reset"), exact: true })).toHaveAttribute("aria-pressed", "true");
+  await placePop.getByRole("checkbox", { name: "Пхукет", exact: true }).check();
+  const atFirst = await listed.count();
+  await placePop.getByRole("checkbox", { name: "Пхукет", exact: true }).uncheck();
+  await placePop.getByRole("checkbox", { name: "Чалонг", exact: true }).check();
+  expect(atFirst + (await listed.count())).toBe(everything);
+  // With nothing found the headings stay, and «Show all» takes the choice off.
+  await expect(page.locator("thead").getByRole("button", { name: t("rentals.return_location"), exact: true })).toBeVisible();
+  await placePop.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
+  await expect(listed).toHaveCount(everything);
+  await page.keyboard.press("Escape");
   // The cards of one vehicle in the company: no doubles, the archive, the merge.
   await ownershipScenario(page, s, email);
 });

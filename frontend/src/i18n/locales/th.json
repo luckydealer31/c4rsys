@@ -2150,7 +2150,6 @@
     "readings_from_inspection": "ค่าจากการตรวจสภาพ: เลขไมล์ {{odometer}} {{unit}}, น้ำมัน {{fuel}}",
     "inspection_planned": "วางแผนไว้",
     "inspection_in_progress": "กำลังดำเนินการ",
-    "filter_all_locations": "ทุกสาขา",
     "none_found": "ไม่พบรายการตามเงื่อนไขนี้",
     "tab_park": "ลานรถ",
     "park_all": "ทั้งหมด",

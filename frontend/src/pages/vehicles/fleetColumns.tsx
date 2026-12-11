@@ -136,7 +136,7 @@ export function fleetRows(
  * choice made. Before the name stands the arrow that orders the list by it: pressed once —
  * one way, pressed again — the other way; the other columns are not ordered by (customer's
  * decisions of 07–08.12.2026). */
-function HeadMenu({
+export function HeadMenu({
   label,
   sorted,
   narrowed,
@@ -206,7 +206,7 @@ function ShowAll({ all, onClick }: { all: boolean; onClick: () => void }) {
   );
 }
 
-function Ticks({ values, chosen, onChange }: { values: string[]; chosen: string[]; onChange: (chosen: string[]) => void }) {
+export function Ticks({ values, chosen, onChange }: { values: string[]; chosen: string[]; onChange: (chosen: string[]) => void }) {
   return (
     <>
       <ShowAll all={!chosen.length} onClick={() => onChange([])} />

@@ -50,13 +50,14 @@ test("a completed service is cancelled in its order", async ({ page }) => {
   await page.goto(`${s.base}/rentals?tab=services`);
   const rows = page.locator("table tbody tr");
   await expect(page.getByText(t("rentals.none_found"))).toBeVisible();
-  await page.getByRole("switch", { name: t("rentals.filter_cancelled") }).check();
+  // The cancelled ones are a tab of their own (customer's decision of 11.12.2026).
+  await page.getByRole("button", { name: t("rentals.filter_cancelled"), exact: true }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("№ 1");
   await page.getByRole("button", { name: t("rentals.filter_bookings"), exact: true }).click();
   await expect(rows).toHaveCount(0);
   await page.getByRole("button", { name: t("rentals.filter_services"), exact: true }).click();
-  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveCount(0);
 
   // Customer's decisions of 22.11.2026: goods leave the warehouse into a service that already
   // exists; without a work they go into the order of the service, and there they are linked to

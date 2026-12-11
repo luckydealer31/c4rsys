@@ -479,6 +479,9 @@ label.check { display: inline-flex; gap: 6px; align-items: center; margin-right:
 .list-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: var(--gap); }
 .side-actions { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 16px; }
 .side-actions .button { justify-content: flex-start; padding: 6px 10px; font-size: 0.9rem; }
+/* The buttons at the side begin a line lower — at the line of the filters, not of the tabs of
+   the section (customer's decision of 11.12.2026). */
+@media (min-width: 901px) { .side-actions { margin-top: 58px; } }
 .toggle-chip { background: transparent; color: var(--muted); border: 1px solid var(--border);
   border-radius: 999px; padding: 5px 12px; font-size: 0.9rem; }
 /* The text keeps the colour of the page: the accent on its own tint is below the AA contrast. */
@@ -685,6 +688,11 @@ tr.markable { cursor: pointer; }
 @media (min-width: 901px) {
   .split.wide-below .schedule-strip { margin-right: -220px; }
   .split.wide-below .side-actions { position: static; }
+  /* The buttons of the section begin a line lower (customer's decision of 11.12.2026), so the
+     bar of the schedule is as high as they and the colours under them are: the strip begins
+     below both. */
+  .split.wide-below .card:has(> .schedule-bar) { min-height: 130px; display: flex; align-items: center; }
+  .split.wide-below .card > .schedule-bar { flex: 1; }
 }
 .schedule-bar .schedule-nav { margin-top: 0; }
 .schedule-places { position: relative; }

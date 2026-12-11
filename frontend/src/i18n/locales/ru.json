@@ -2150,7 +2150,6 @@
     "readings_from_inspection": "Показания из осмотра: одометр {{odometer}} {{unit}}, топливо {{fuel}}.",
     "inspection_planned": "запланирован",
     "inspection_in_progress": "проводится",
-    "filter_all_locations": "Все локации",
     "none_found": "По этим условиям ничего нет.",
     "tab_park": "Парк",
     "park_all": "Все",
