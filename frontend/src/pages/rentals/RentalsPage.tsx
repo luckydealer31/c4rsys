@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
@@ -46,13 +46,14 @@ import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 // same way (decisions of 16–17.11.2026): both kinds, the main one or the bookings alone; the
 // cancelled ones of either are switched on apart, off by itself; the location; the days of the
 // start; put by the number of the order, the newest first, turned over from the heading.
-// The cancelled ones are a tab of their own, as the archive of the garage is: «All» does not
-// hold them (customer's decision of 11.12.2026).
-type ListKind = "all" | "main" | "bookings" | "cancelled";
+// The cancelled ones are switched on by a switch and then stand among the rest, or are not
+// shown (customer's decision of 11.12.2026, in place of the tab of the same day).
+type ListKind = "all" | "main" | "bookings";
 
 function useListFilters(name: string) {
   const company = useCompany();
   const [kind, setKind] = useState<ListKind>("all");
+  const [cancelled, setCancelled] = useState(false);
   // The locations a column is narrowed by — chosen from its heading, as in the park (customer's
   // decision of 11.12.2026): the names, by the key of the column.
   const [places, setPlaces] = useState<Record<string, string[]>>({});
@@ -60,7 +61,7 @@ function useListFilters(name: string) {
   const [desc, setDesc] = useState(true);
   // The search of the list (customer's decision of 17.11.2026): by what a row shows and by a tag.
   const [q, setQ] = useState("");
-  return { kind, setKind, places, setPlaces, from, to, setDates, desc, setDesc, q, setQ };
+  return { kind, setKind, cancelled, setCancelled, places, setPlaces, from, to, setDates, desc, setDesc, q, setQ };
 }
 type ListFilters = ReturnType<typeof useListFilters>;
 
@@ -68,7 +69,8 @@ type ListFilters = ReturnType<typeof useListFilters>;
  * locations, each with the name the row shows in it — and on which day it starts. */
 function passes(f: ListFilters, row: { booking: boolean; cancelled: boolean; places: Record<string, string | undefined>; day: string }) {
   return (
-    (f.kind === "cancelled" ? row.cancelled : !row.cancelled && (f.kind === "all" || (f.kind === "bookings") === row.booking)) &&
+    (f.cancelled || !row.cancelled) &&
+    (f.kind === "all" || (f.kind === "bookings") === row.booking) &&
     Object.entries(f.places).every(([column, chosen]) => !chosen.length || chosen.includes(row.places[column] ?? "")) &&
     (!f.from || row.day >= f.from) &&
     (!f.to || (row.day !== "" && row.day <= f.to))
@@ -80,11 +82,11 @@ function dayIn(moment: string | null, zone: string) {
   return moment ? new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(moment)) : "";
 }
 
-/** By the number of the order; inside one order by the order of creation — the identifiers
- * grow with time. */
-function byOrder<T extends { id: string; order_id: string }>(rows: T[], numbers: Map<string, number>, desc: boolean) {
+/** By the number of the register (customer's decision of 11.12.2026: not by the order); a
+ * record without a number stands by the order of creation — the identifiers grow with time. */
+function byNumber<T extends { id: string; number: number | null }>(rows: T[], desc: boolean) {
   return [...rows].sort((a, b) => {
-    const [x, y] = [numbers.get(a.order_id) ?? 0, numbers.get(b.order_id) ?? 0];
+    const [x, y] = [a.number ?? 0, b.number ?? 0];
     const order = x !== y ? x - y : a.id < b.id ? -1 : 1;
     return desc ? -order : order;
   });
@@ -100,11 +102,15 @@ function ListBar({ f, main }: { f: ListFilters; main: string }) {
     ["all", t("common.all")],
     ["main", main],
     ["bookings", t("rentals.filter_bookings")],
-    ["cancelled", t("rentals.filter_cancelled")],
   ];
   return (
     <div className="tabs-bar">
       <FilterTabs items={kinds} value={f.kind} onChange={f.setKind} />
+      <div className="tabs-after">
+        <Switch name={t("rentals.filter_cancelled")} checked={f.cancelled} onChange={f.setCancelled}>
+          {t("rentals.filter_cancelled")}
+        </Switch>
+      </div>
       {/* The days of the start in one control (customer's decisions of 20.11.2026): the calendar
           alone while everything is shown; a date or a period chosen in it stands beside it with
           the arrows. The search keeps the right end and its place: the control stands right
@@ -138,17 +144,31 @@ function hasText(q: string, words: (string | number | null | undefined)[]) {
 }
 
 /** The heading of the number of the order: a click turns the list over. */
-function OrderHead({ f }: { f: ListFilters }) {
+/** The heading of the number of the register: the list is ordered by it, one way or the other
+ * (customer's decision of 11.12.2026). The arrow stands over the dots of the status, the word —
+ * over the numbers. */
+function NumberHead({ f }: { f: ListFilters }) {
   const { t } = useTranslation();
   return (
-    <th aria-sort={f.desc ? "descending" : "ascending"} style={{ width: 84 }}>
-      {/* The word stands over the numbers; the arrow hangs to the left of it (customer's
-          decision of 11.12.2026). */}
-      <button type="button" className="link order-sort" onClick={() => f.setDesc(!f.desc)}>
+    <th className="number-col" aria-sort={f.desc ? "descending" : "ascending"}>
+      <button type="button" className="link number-sort" onClick={() => f.setDesc(!f.desc)}>
         <SortArrow down={f.desc} />
-        <span>{t("orders.order")}</span>
+        <span>{t("rentals.number_column")}</span>
       </button>
     </th>
+  );
+}
+
+/** The number of a record with the dot of its status before it — no column of the status. */
+function NumberCell({ number, label, tone, children }: { number: number | null; label: string; tone: StateTone; children?: ReactNode }) {
+  return (
+    <td className="number-col">
+      <span className="number-cell">
+        <StateDot label={label} tone={tone} items={[]} />
+        <span>{number ? `№ ${number}` : "—"}</span>
+      </span>
+      {children}
+    </td>
   );
 }
 
@@ -236,15 +256,11 @@ export function RentalsPage() {
   );
 }
 
-/** Ordered extra services: each is a record of its own, also when it belongs to a rental — then
- * the row leads to that rental. */
+/** Ordered extra services: each is a record of its own, also when it belongs to a rental. The
+ * list says nothing of that rental (decision of 12.12.2026) — the card of the service will. */
 function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: boolean }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
-  const rentals = useRentals(useCan()("rental.view"));
-  const vehicles = useVehicles();
-  const vehicleName = new Map((vehicles.data?.vehicles ?? []).map((v) => [v.id, v.name]));
-  const rentalVehicle = new Map((rentals.data?.rentals ?? []).map((r) => [r.id, vehicleName.get(r.vehicle_card_id) ?? ""]));
   // Filtered as the rentals are (decision of 17.11.2026). A service not started yet is a
   // booking, and stays one when it is cancelled before its start.
   const f = useListFilters("services");
@@ -253,7 +269,7 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
   const known = useLocations().data?.locations ?? [];
   const placeName = new Map(known.map((l) => [l.id, l.name]));
   const all = lines;
-  lines = byOrder(
+  lines = byNumber(
     all.filter(
       (line) =>
         passes(f, {
@@ -266,10 +282,8 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
           line.name,
           line.equipment?.public_id,
           orderNumber.get(line.order_id),
-          line.rental_id ? rentalVehicle.get(line.rental_id) : "",
         ]),
     ),
-    orderNumber,
     f.desc,
   );
   return (
@@ -286,23 +300,20 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
           <table>
             <thead>
               <tr>
-                <th className="status-col">{t("rentals.status_column")}</th>
+                <NumberHead f={f} />
                 <th>{t("rentals.service_name")}</th>
                 {/* The location, the start and the end (customer's remark of 11.12.2026). */}
                 <PlaceHead f={f} column="place" label={t("vehicles.location")} names={known.map((l) => l.name)} />
                 <th>{t("rentals.start")}</th>
                 <th>{t("rentals.end")}</th>
-                <th>{t("rentals.service_rental")}</th>
-                <OrderHead f={f} />
+                <th style={{ width: 84 }}>{t("orders.order")}</th>
                 <th>{t("rentals.amount")}</th>
               </tr>
             </thead>
             <tbody>
               {lines.map((line) => (
                 <tr key={line.id}>
-                  <td className="status-col">
-                    <StateDot label={t(`services.state_${line.state}`)} tone={toneOf(line.state)} items={[]} />
-                  </td>
+                  <NumberCell number={line.number} label={t(`services.state_${line.state}`)} tone={toneOf(line.state)} />
                   <td>
                     <Link
                       to={companyPath(
@@ -330,15 +341,8 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
                         : null
                     }
                   />
-                  <td>
-                    {line.rental_id ? (
-                      <Link to={companyPath(company, `/rentals/${line.rental_id}`)}>
-                        {rentalVehicle.get(line.rental_id) || t("rentals.service_rental_open")}
-                      </Link>
-                    ) : (
-                      <span className="muted">{t("rentals.service_standalone")}</span>
-                    )}
-                  </td>
+                  {/* No column of the rental (customer's decision of 11.12.2026): it is not a must of a
+                      service; the linked rental stands in the card of the service. */}
                   <OrderCell id={line.order_id} numbers={orderNumber} />
                   <td>{line.calculation ? `${line.calculation.amount} ${line.calculation.currency}` : "—"}</td>
                 </tr>
@@ -445,7 +449,7 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
   const orders = useOrders();
   const orderNumber = new Map((orders.data?.orders ?? []).map((o) => [o.id, o.number]));
   const tagged = useTagMatch("rental");
-  const shown = byOrder(
+  const shown = byNumber(
     (waiting ? pending : all).filter(
       (r) =>
         passes(f, {
@@ -458,11 +462,10 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
           vehicleName.get(r.vehicle_card_id),
           r.client_id ? clientNames.get(r.client_id) : "",
           orderNumber.get(r.order_id),
-          r.booking?.number,
+          r.number,
         ]) ||
           tagged(r.id, f.q)),
     ),
-    orderNumber,
     f.desc,
   );
   const amounts = new Map(
@@ -497,14 +500,14 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
               {/* The order of the columns is the customer's of 11.12.2026: the status first — a
                   booking, a rental going on; where it is issued and when, where it is returned
                   and when; the order it belongs to stands before its amount. */}
-              <th className="status-col">{t("rentals.status_column")}</th>
+              <NumberHead f={f} />
               <th style={{ width: "20%" }}>{t("rentals.vehicle")}</th>
               <th>{t("rentals.client")}</th>
               <PlaceHead f={f} column="issue" label={t("rentals.issue_location")} names={[...places.values()]} />
               <th>{t("rentals.start")}</th>
               <PlaceHead f={f} column="back" label={t("rentals.return_location")} names={[...places.values()]} />
               <th>{t("rentals.end")}</th>
-              <OrderHead f={f} />
+              <th style={{ width: 84 }}>{t("orders.order")}</th>
               <th>{t("rentals.amount")}</th>
             </tr>
           </thead>
@@ -517,12 +520,11 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
               const end = rental.actual_end ?? (rental.state === "booked" ? rental.planned_end : null);
               return (
                 <tr key={rental.id}>
-                  <td className="status-col">
-                    <StateDot
-                      label={t(awaiting(rental) ? "rentals.state_awaiting" : `rentals.state_${rental.state}`)}
-                      tone={toneOf(awaiting(rental) ? "awaiting" : rental.state)}
-                      items={[]}
-                    />
+                  <NumberCell
+                    number={rental.number}
+                    label={t(awaiting(rental) ? "rentals.state_awaiting" : `rentals.state_${rental.state}`)}
+                    tone={toneOf(awaiting(rental) ? "awaiting" : rental.state)}
+                  >
                     {services.get(rental.id) ? (
                       <span className="badge"> {t("rentals.services_badge", { count: services.get(rental.id) })}</span>
                     ) : null}
@@ -537,14 +539,12 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
                         {t("deposit.missing_badge", { amount: rental.deposit.missing, currency: rental.deposit.currency })}
                       </span>
                     ) : null}
-                  </td>
+                  </NumberCell>
                   <td>
+                    {/* The number of the booking is the number of the register, in the first column. */}
                     <Link to={companyPath(company, `/rentals/${rental.id}`)}>
                       {vehicleName.get(rental.vehicle_card_id) ?? "—"}
                     </Link>
-                    {booking && !booking.direct ? (
-                      <div className="muted small">{t("bookings.number", { number: booking.number })}</div>
-                    ) : null}
                   </td>
                   <td>
                     {rental.client_id ? (clientNames.get(rental.client_id) ?? "—") : null}

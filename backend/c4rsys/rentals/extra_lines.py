@@ -42,6 +42,7 @@ from c4rsys.orders import services as orders
 from c4rsys.orders.services import OperationSummary
 from c4rsys.platform import errors, jobs, suspension
 from c4rsys.platform.commands import CommandContext
+from c4rsys.platform.counters import next_number
 from c4rsys.platform.money import round_money
 from c4rsys.rentals import extras, issue_policies, pricing
 from c4rsys.rentals.models import (
@@ -297,6 +298,7 @@ def payload(line: ExtraServiceLine) -> dict[str, Any]:
     snap = line.snapshot
     return {
         "id": str(line.id),
+        "number": line.number,
         "order_id": str(line.order_id),
         "service_id": str(line.service_id),
         "name": snap["name"],
@@ -530,6 +532,7 @@ def add_linked(
         raise errors.business_rule("SERVICE_NOT_APPLICABLE", field="service_id")
     line = ExtraServiceLine.objects.create(
         company_id=company_id,
+        number=next_number(company_id, "service_line"),
         order_id=rental.order_id,
         service=service,
         pricing=service.pricing,
@@ -700,6 +703,7 @@ def add_standalone(ctx: CommandContext, company_id: UUID, data: Standalone) -> E
         )
     line = ExtraServiceLine.objects.create(
         company_id=company_id,
+        number=next_number(company_id, "service_line"),
         order=order,
         service=service,
         pricing=service.pricing,

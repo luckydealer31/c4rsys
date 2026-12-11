@@ -873,8 +873,12 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .sort-arrow { vertical-align: -2px; flex: none; }
 .sort-arrow.down { transform: rotate(180deg); }
 .sort-arrow.idle { opacity: 0.5; }
-button.order-sort { display: inline-flex; align-items: center; gap: 4px; margin-left: -18px; white-space: nowrap; }
-button.order-sort .sort-arrow { vertical-align: 0; }
+/* The number of the register with the dot of its status: the arrow of the heading stands over
+   the dots, the word — over the numbers. */
+th.number-col, td.number-col { width: 104px; }
+button.number-sort, .number-cell { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+button.number-sort .sort-arrow { vertical-align: 0; width: 18px; }
+td.number-col .badge { display: block; margin-top: 4px; white-space: normal; }
 /* The button of the order beside a heading. */
 .head-sort { display: inline-flex; align-items: center; justify-content: center; padding: 2px 4px; margin: 0 2px 0 0; min-height: 0 !important;
   background: transparent; border: 0; color: var(--muted); cursor: pointer; vertical-align: middle; }
@@ -919,10 +923,8 @@ button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0
 .state-dot.limited { background: #9aa3ad; color: #9aa3ad; }
 .state-dot.booked { background: #6c8ef5; color: #6c8ef5; }
 /* The status of a rental and of a service is the same dot, in a narrow column of its own. */
-th.status-col, td.status-col { width: 76px; text-align: center; }
 /* A dash of an empty value stands in the middle of its column (customer's remark of 11.12.2026). */
 td.blank { text-align: center; color: var(--muted); }
-td.status-col .badge { display: block; margin-top: 4px; white-space: normal; }
 /* The dot is alive (customer's remark of 08.12.2026): a free, a rented and a serviced one glow
    and breathe — a soft ring goes out of it and fades; a restricted one stands still. */
 .state-dot.free, .state-dot.rented, .state-dot.service, .state-dot.booked {

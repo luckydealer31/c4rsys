@@ -2033,7 +2033,7 @@
     "username_set": "Set username"
   },
   "rentals": {
-    "status_column": "สถานะ",
+    "number_column": "№",
     "side_rental": "การเช่า",
     "side_booking": "การจอง",
     "park_menu_rental": "เช่า",
@@ -2131,9 +2131,6 @@
     "amount": "จำนวนเงิน",
     "services_badge": "บริการเสริม: {{count}}",
     "service_name": "บริการ",
-    "service_rental": "การเช่า",
-    "service_rental_open": "เปิดการเช่า",
-    "service_standalone": "ไม่มีการเช่า",
     "action_service": "สร้างการจองบริการ",
     "action_tariff": "สร้างอัตรา",
     "action_catalog_service": "สร้างบริการ",

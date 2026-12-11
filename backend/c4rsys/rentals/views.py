@@ -507,6 +507,8 @@ def _rental_payload(rental: Rental) -> dict[str, Any]:
         # § 14.3.7: permitted in advance, or waiting for a decision after the transfer.
         "issue_exception": issue_policies.payload(rental.id),
         "calc_timezone": rental.calc_timezone,
+        # The number in the register of the rentals and the bookings.
+        "number": rental.number,
         "planned_return_location_id": str(rental.planned_return_location_id)
         if rental.planned_return_location_id
         else None,
@@ -686,6 +688,8 @@ def _rental_summary(rental: Rental, exception: dict[str, Any] | None) -> dict[st
     rental_detail when it is opened."""
     return {
         "id": str(rental.id),
+        # The number in the register of the rentals and the bookings.
+        "number": rental.number,
         "order_id": str(rental.order_id),
         "vehicle_card_id": str(rental.vehicle_card_id),
         "client_id": str(rental.client_id) if rental.client_id else None,

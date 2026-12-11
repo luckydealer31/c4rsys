@@ -938,27 +938,33 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // The order of the columns (customer's decisions of 11.12.2026): the status first; where it is
   // issued and when, where it is returned and when; the order stands before its amount.
   await expect(page.locator("table thead th")).toHaveText([
-    t("rentals.status_column"),
+    new RegExp(t("rentals.number_column")),
     t("rentals.vehicle"),
     t("rentals.client"),
     t("rentals.issue_location"),
     t("rentals.start"),
     t("rentals.return_location"),
     t("rentals.end"),
-    new RegExp(t("orders.order")),
+    t("orders.order"),
     t("rentals.amount"),
   ]);
   // The status is a dot, as in the park; its word is under the pointer.
-  const statusDot = listed.first().locator("td.status-col .state-dot");
+  const statusDot = listed.first().locator("td.number-col .state-dot");
   const centre = async (target: Locator) => {
     const box = (await target.boundingBox())!;
     return box.x + box.width / 2;
   };
-  expect(Math.abs((await centre(statusDot)) - (await centre(page.locator("thead th.status-col"))))).toBeLessThan(2);
-  // The word of the heading of the order begins where the numbers begin; the arrow hangs before it.
-  const orderWord = (await page.locator("thead .order-sort span").boundingBox())!;
+  // No column of the status: the dot stands before the number of the register, the arrow of the
+  // heading — over the dots, its word — over the numbers (customer's decision of 11.12.2026).
+  expect(Math.abs((await centre(statusDot)) - (await centre(page.locator("thead .number-sort .sort-arrow"))))).toBeLessThan(2);
+  const numberWord = (await page.locator("thead .number-sort span").boundingBox())!;
+  const numberText = (await listed.first().locator(".number-cell > span").last().boundingBox())!;
+  expect(Math.abs(numberWord.x - numberText.x)).toBeLessThan(2);
+  await expect(listed.first().locator(".number-cell")).toContainText(/№ \d+/);
+  // The order is a plain column: its word begins where its numbers begin.
+  const orderWord = (await page.locator("thead th", { hasText: t("orders.order") }).last().boundingBox())!;
   const orderNumber = (await listed.first().getByRole("link", { name: /^№/ }).boundingBox())!;
-  expect(Math.abs(orderWord.x - orderNumber.x)).toBeLessThan(2);
+  expect(Math.abs(orderWord.x + 8 - orderNumber.x)).toBeLessThan(2);
   // A dash of an empty value stands in the middle of its column.
   await expect(listed.first().locator("td.blank").first()).toHaveCSS("text-align", "center");
   await expect(statusDot).toHaveAttribute("aria-label", /.+/);

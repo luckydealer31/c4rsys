@@ -92,6 +92,7 @@ def add_proposal(
         )
     rental = Rental.objects.create(
         company_id=company_id,
+        number=next_number(company_id, "rental"),
         order=order,
         vehicle_card=card,
         client_id=order.client_id,
@@ -169,7 +170,10 @@ def on_order_formed(ctx: CommandContext, company_id: UUID, order_id: UUID) -> No
         rule = bookings.policy_for(company_id, rental.issue_location_id)
         rental.state = Rental.State.BOOKED
         rental.booking_period = (start, end)
-        rental.booking_number = next_number(company_id, "booking")
+        # The booking keeps the number the record has in the register.
+        if rental.number is None:
+            rental.number = next_number(company_id, "rental")
+        rental.booking_number = rental.number
         rental.auto_cancel_rule = rule
         rental.auto_cancel_at = bookings._auto_cancel_at(rule, start)
         rental.version += 1

@@ -25,6 +25,7 @@ from c4rsys.orders import services as orders
 from c4rsys.parties import services as parties
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
+from c4rsys.platform.counters import next_number
 from c4rsys.rentals import billing, issue_policies, places, tariffs
 from c4rsys.rentals.models import Rental, Tariff
 
@@ -212,6 +213,7 @@ def issue(ctx: CommandContext, request: IssueRequest) -> Issued:
         with transaction.atomic():
             rental = Rental.objects.create(
                 company_id=company_id,
+                number=next_number(company_id, "rental"),
                 order=order,
                 vehicle_card=card,
                 client=client,

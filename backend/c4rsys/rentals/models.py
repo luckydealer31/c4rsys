@@ -267,8 +267,12 @@ class Rental(models.Model):
     actual_start = models.DateTimeField(null=True, blank=True)
     actual_end = models.DateTimeField(null=True, blank=True)
     actual_period = DateTimeRangeField(null=True, blank=True)
+    # The number in the one register of the rentals and the bookings of the company (customer's
+    # decision of 11.12.2026): given when the record is made, whatever it is made as.
+    number = models.PositiveIntegerField(null=True, blank=True)
     # Booking (§ 14.1): own number inside the company (customer's decision of 26.10.2026), the
-    # planned start and the period it holds.
+    # planned start and the period it holds. Since 11.12.2026 it is the number of the register:
+    # filled, it says the record is or was a booking.
     booking_number = models.PositiveIntegerField(null=True, blank=True)
     # A rental created ahead of its issue as a rental, not as a booking (decision of 15.11.2026):
     # the same holding of the vehicle until the issue, shown as a rental waiting for the issue.
@@ -316,6 +320,11 @@ class Rental(models.Model):
                 fields=["company", "booking_number"],
                 condition=Q(booking_number__isnull=False),
                 name="rental_booking_number_uniq",
+            ),
+            models.UniqueConstraint(
+                fields=["company", "number"],
+                condition=Q(number__isnull=False),
+                name="rental_number_uniq",
             ),
             # § 14.4.4: an issued rental has its client, tariff, issue location and start.
             models.CheckConstraint(
@@ -829,6 +838,9 @@ class ExtraServiceLine(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
     company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    # The number in the register of the ordered services of the company (customer's decision of
+    # 11.12.2026), given when the line is added.
+    number = models.PositiveIntegerField(null=True, blank=True)
     order = models.ForeignKey("orders.Order", on_delete=models.PROTECT, related_name="+")
     service = models.ForeignKey(ExtraService, on_delete=models.PROTECT, related_name="+")
     pricing = models.CharField(max_length=10, choices=ExtraService.Pricing.choices)
@@ -868,6 +880,11 @@ class ExtraServiceLine(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["company", "id"], name="rental_extra_service_line_company_id_uniq"
+            ),
+            models.UniqueConstraint(
+                fields=["company", "number"],
+                condition=Q(number__isnull=False),
+                name="rental_extra_service_line_number_uniq",
             ),
             # A standalone service has its location; a linked one takes the rental's.
             models.CheckConstraint(

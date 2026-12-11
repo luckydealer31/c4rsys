@@ -301,6 +301,8 @@ def create(ctx: CommandContext, company_id: UUID, data: BookingData) -> Rental:
     now = timezone.now()
     try:
         with transaction.atomic():
+            # One register of the rentals and the bookings: the booking has its number.
+            number = next_number(company_id, "rental")
             rental = Rental.objects.create(
                 company_id=company_id,
                 order=order,
@@ -319,7 +321,8 @@ def create(ctx: CommandContext, company_id: UUID, data: BookingData) -> Rental:
                 planned_end=data.planned_end,
                 booking_period=(data.planned_start, data.planned_end),
                 planned_return_location_id=data.planned_return_location_id,
-                booking_number=next_number(company_id, "booking"),
+                number=number,
+                booking_number=number,
                 direct=data.direct,
                 previous_booking=previous,
                 booking_contact=data.contact,

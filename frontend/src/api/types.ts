@@ -1153,6 +1153,8 @@ export type ClientHistory = {
 
 export type RentalSummary = {
   id: string;
+  /** The number in the register of the rentals and the bookings of the company. */
+  number: number | null;
   order_id: string;
   vehicle_card_id: string;
   client_id: string | null;
@@ -1371,6 +1373,8 @@ export type ServiceChoice = Pick<
 /** A service in an order: linked to a rental or standalone (§ 13.4.5, § 13.4.9, § 13.4.11). */
 export type ServiceLine = {
   id: string;
+  /** The number in the register of the ordered services of the company. */
+  number: number | null;
   order_id: string;
   service_id: string;
   name: string;

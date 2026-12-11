@@ -424,3 +424,20 @@ def test_booking_turned_into_a_rental_waiting_for_its_issue(owner: Client, s: Sc
     )
     assert bare.status_code == 200, bare.content
     assert not Inspection.objects.filter(rental_id=other["id"]).exists()
+
+
+def test_rentals_and_bookings_share_one_register_of_numbers(owner: Client, s: Scenario) -> None:
+    """Customer's decision of 11.12.2026: a booking and a rental issued at once take their numbers
+    from one register of the company; the number of a booking is the number of the register."""
+    first = _book(owner, s, 5, 7).json()["rental"]
+    other = add_vehicle(owner, s, s.location, "Honda Jazz")
+    issued = post(
+        owner, f"/api/c/{s.cmp}/rentals/issue", issue_body(s, vehicle_card_id=other), key()
+    ).json()["rental"]
+    second = _book(owner, s, 9, 11).json()["rental"]
+    assert [first["number"], issued["number"], second["number"]] == [1, 2, 3]
+    assert first["booking"]["number"] == 1 and second["booking"]["number"] == 3
+    # A rental issued at once is in the register and is not a booking.
+    assert issued["booking"] is None
+    listed = owner.get(f"/api/c/{s.cmp}/rentals").json()["rentals"]
+    assert sorted(row["number"] for row in listed) == [1, 2, 3]

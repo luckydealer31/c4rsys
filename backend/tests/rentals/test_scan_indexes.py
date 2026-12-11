@@ -31,7 +31,10 @@ def no_seq_scan(owner: Client) -> Iterator[None]:
     fields = {f.attname: getattr(model, f.attname) for f in Rental._meta.fields}
 
     def copy(**values: Any) -> Rental:
-        return Rental(**{**fields, "id": uuid.uuid4(), "actual_period": None, **values})
+        # The copies stand outside the register of numbers: the number is unique in a company.
+        return Rental(
+            **{**fields, "id": uuid.uuid4(), "actual_period": None, "number": None, **values}
+        )
 
     rows = [copy(state="cancelled", cancelled_at=NOW) for _ in range(3000)]
     # Bookings spread over a year, one day each; a few of them past their auto-cancel moment.

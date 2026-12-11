@@ -57,6 +57,7 @@ def test_list_row_is_the_summary_of_the_interface(owner: Client) -> None:
     # RentalSummary of frontend/src/api/types.ts; the card is GET /rentals/<id>.
     assert set(row) == {
         "id",
+        "number",
         "order_id",
         "vehicle_card_id",
         "client_id",

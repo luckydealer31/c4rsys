@@ -2033,7 +2033,7 @@
     "username_set": "Set username"
   },
   "rentals": {
-    "status_column": "Status",
+    "number_column": "№",
     "side_rental": "Rental",
     "side_booking": "Booking",
     "park_menu_rental": "Rental",
@@ -2131,9 +2131,6 @@
     "amount": "Amount",
     "services_badge": "extra services: {{count}}",
     "service_name": "Service",
-    "service_rental": "Rental",
-    "service_rental_open": "Open the rental",
-    "service_standalone": "without a rental",
     "action_service": "Create a service booking",
     "action_tariff": "Create a tariff",
     "action_catalog_service": "Create a service",

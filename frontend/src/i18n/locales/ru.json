@@ -2033,7 +2033,7 @@
     "username_set": "Задать имя пользователя"
   },
   "rentals": {
-    "status_column": "Статус",
+    "number_column": "№",
     "side_rental": "Аренда",
     "side_booking": "Бронь",
     "park_menu_rental": "Аренда",
@@ -2131,9 +2131,6 @@
     "amount": "Сумма",
     "services_badge": "доп. услуги: {{count}}",
     "service_name": "Услуга",
-    "service_rental": "Аренда",
-    "service_rental_open": "Открыть аренду",
-    "service_standalone": "без аренды",
     "action_service": "Создать бронь услуги",
     "action_tariff": "Создать тариф",
     "action_catalog_service": "Создать услугу",
