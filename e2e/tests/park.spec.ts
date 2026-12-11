@@ -89,19 +89,18 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const headOf = (label: string) => page.locator("thead").getByRole("button", { name: label, exact: true });
   const lineOf = (label: string) => page.getByRole("searchbox", { name: t("vehicles.search_by", { column: label }), exact: true });
   const parkBar = page.getByTestId("park-bar");
-  const fleetKinds = parkBar.getByRole("group", { name: t("rentals.park_shown") });
-  await expect(fleetKinds.getByRole("button")).toHaveText([t("vehicles.tab_own"), t("vehicles.tab_managed")]);
+  // The park is not divided into the own and the managed vehicles (customer's decision of
+  // 11.12.2026): the owner must not weigh on what is given out.
+  await expect(parkBar.getByRole("button", { name: t("vehicles.tab_own"), exact: true })).toHaveCount(0);
+  await expect(parkBar.getByRole("button", { name: t("vehicles.tab_managed"), exact: true })).toHaveCount(0);
   await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
-  // The line under the tabs is the one of the garage (customer's decision of 08.12.2026): the
-  // occupancy looks as the tabs under the tabs and stands first, the kinds of vehicles — right
-  // after it; a vehicle is not created from the park of the rental.
+  // The filter is tabs under the tabs: all and the free ones; those in a rental have no tab of
+  // their own (customer's decision of 11.12.2026). A vehicle is not created from the park.
   const occupancy = parkBar.getByRole("group", { name: t("vehicles.occupancy") });
-  await expect(occupancy.getByRole("button")).toHaveText([t("rentals.park_all"), t("rentals.park_free"), t("rentals.park_rented")]);
+  await expect(occupancy.getByRole("button")).toHaveText([t("rentals.park_all"), t("rentals.park_free")]);
   await expect(occupancy).toHaveClass(/tabs/);
-  const [barBox, kindsBox, occupancyBox] = [await boxOf(parkBar), await boxOf(fleetKinds), await boxOf(occupancy)];
+  const [barBox, occupancyBox] = [await boxOf(parkBar), await boxOf(occupancy)];
   expect(occupancyBox.x - barBox.x).toBeLessThan(4);
-  expect(kindsBox.x).toBeGreaterThan(occupancyBox.x + occupancyBox.width);
-  expect(kindsBox.x - (occupancyBox.x + occupancyBox.width)).toBeLessThan(24);
   await expect(page.locator(".side-actions")).toHaveCount(0);
   await expect(page.getByRole("link", { name: t("vehicles.create_button") })).toHaveCount(0);
   expect((await boxOf(page.locator("table").first())).width).toBeGreaterThan(barBox.width * 0.9);
@@ -308,12 +307,12 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(rows).toHaveCount(3);
 
   const filter = (key: string) => page.getByRole("button", { name: t(`rentals.park_${key}`), exact: true });
-  await filter("rented").click();
-  await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText("Toyota Yaris");
-  // The booked vehicle and the restricted one are free.
+  // Those in a rental have no tab of their own (customer's decision of 11.12.2026).
+  await expect(filter("rented")).toHaveCount(0);
+  // The booked vehicle and the restricted one are free; the one in a rental is not.
   await filter("free").click();
   await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: "Toyota Yaris" })).toHaveCount(0);
   await filter("all").click();
   await expect(rows).toHaveCount(3);
   // The choice of a column: by the name; with nothing found the headings stay.

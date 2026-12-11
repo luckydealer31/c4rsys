@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { RentalSummary, Vehicle } from "../../api/types";
-import { Card, Loading } from "../../components/ui";
+import { Card, FilterTabs, Loading } from "../../components/ui";
 import { useKept } from "../../components/kept";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -17,7 +17,6 @@ import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 
 type Status = "free" | "rented";
 // What the list is filtered by: the occupancy, or the vehicles whose rental is restricted.
-const FILTERS: Status[] = ["free", "rented"];
 const FLEET = ["own", "managed"] as const;
 
 /** The park of the rental (customer's decisions of 17.11.2026): the own and the managed vehicles
@@ -39,33 +38,26 @@ export function Park() {
   const serviced = new Set(operations.filter((o) => HOLDING_STATES.includes(o.state)).map((o) => o.vehicle_card_id));
   // One list, as in the garage (customer's decision of 07.12.2026): the location is a column,
   // the headings open the order and the choice of their columns.
-  // What the list is narrowed by — the columns, the tags, the occupancy and the kinds of
-  // vehicles — is kept for the user (customer's decisions of 08.12.2026).
-  const [kept, keep] = useKept<{ look: FleetLook; tags: string[]; status: Status | ""; kinds: string[] }>(
-    `rental:${company.public_id}`,
-    { look: NO_LOOK, tags: [], status: "", kinds: [...FLEET] },
-  );
+  // What the list is narrowed by — the columns, the tags and the occupancy — is kept for the
+  // user (customer's decisions of 08.12.2026). The park is not divided into the own and the
+  // managed vehicles: the owner must not weigh on what is given out; and it has no filter of
+  // those in a rental — they are among the rentals (customer's decisions of 11.12.2026). What
+  // was kept of these two before is left unread.
+  const [kept, keep] = useKept<{ look: FleetLook; tags: string[]; status: string }>(`rental:${company.public_id}`, {
+    look: NO_LOOK,
+    tags: [],
+    status: "",
+  });
   const look = { ...NO_LOOK, ...kept.look };
   const setLook = (next: FleetLook) => keep({ look: next });
-  const status = FILTERS.includes(kept.status as Status) ? kept.status : "";
-  const setStatus = (next: Status | "") => keep({ status: next });
+  const status: "" | "free" = kept.status === "free" ? "free" : "";
+  const setStatus = (next: "" | "free") => keep({ status: next });
   // The vehicle whose restriction is opened in a window over the list.
   const [restricting, setRestricting] = useState<string | null>(null);
   const tagsOf = useTagsOf("vehicle");
   // The tags the list is narrowed by: a vehicle is shown when it carries every chosen one.
   const tagIds = kept.tags;
   const setTagIds = (next: string[]) => keep({ tags: next });
-  const kinds = FLEET.filter((key) => kept.kinds.includes(key));
-  const shown = new Set<string>(kinds.length ? kinds : FLEET);
-  // Both switches are on at first; the last one that is on stays on.
-  const toggle = (key: (typeof FLEET)[number]) => {
-    if (shown.has(key) && shown.size === 1) return;
-    const next = new Set(shown);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    keep({ kinds: [...next] });
-  };
-
   // What holds each vehicle: the rental it is in, and its bookings from the nearest one.
   const active = new Map<string, RentalSummary>();
   const booked = new Map<string, RentalSummary[]>();
@@ -90,7 +82,7 @@ export function Park() {
     (v) => FLEET.some((r) => r === v.relation) && v.storage === null && v.state !== "archived",
   );
   const placeOf = (v: Vehicle) => locations.find((l) => l.id === v.location_id)?.name ?? t("vehicles.no_location");
-  const scoped = fleet.filter((v) => shown.has(v.relation) && (!status || statusOf(v) === status));
+  const scoped = fleet.filter((v) => !status || statusOf(v) === status);
   // The column of the tags offers the tags the vehicles of the park carry, as in the garage
   // (customer's remark of 07.12.2026).
   const carried = new Set(scoped.flatMap((v) => tagsOf(v.id).map((tag) => tag.id)));
@@ -120,33 +112,19 @@ export function Park() {
 
   return (
     <div>
-      {/* The line under the tabs looks as the one of the garage (customer's decision of
-          08.12.2026): the occupancy — as the tabs under the tabs, though it filters one list;
-          right after it — the kinds of vehicles, glued into one control. A vehicle is not
-          created from here: that is done in the garage. */}
+      {/* The filter of the list is tabs under the tabs: all the vehicles and the free ones
+          (customer's decision of 11.12.2026). A vehicle is not created from here: that is done
+          in the garage. */}
       <div className="tabs-bar" data-testid="park-bar">
-        <div className="tabs left" role="group" aria-label={t("vehicles.occupancy")}>
-          {(["", ...FILTERS] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={status === key}
-              className={status === key ? "active" : undefined}
-              onClick={() => setStatus(key)}
-            >
-              {t(key ? `rentals.park_${key}` : "rentals.park_all")}
-            </button>
-          ))}
-        </div>
-        <div className="tabs-after">
-          <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")}>
-            {FLEET.map((key) => (
-              <button key={key} type="button" aria-pressed={shown.has(key)} onClick={() => toggle(key)}>
-                {t(`vehicles.tab_${key}`)}
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilterTabs
+          label={t("vehicles.occupancy")}
+          items={[
+            ["", t("rentals.park_all")],
+            ["free", t("rentals.park_free")],
+          ]}
+          value={status}
+          onChange={setStatus}
+        />
       </div>
       {vehicles.isLoading ? <Loading /> : null}
       {vehicles.data && fleet.length === 0 ? (
