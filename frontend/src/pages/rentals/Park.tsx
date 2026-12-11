@@ -152,6 +152,7 @@ export function Park() {
                 onChange={setLook}
                 models={distinct(scoped.map(modelOf))}
                 plates={distinct(scoped.map((v) => v.characteristics.plate ?? ""))}
+                bodies={distinct(scoped.map((v) => v.characteristics.body_type ?? ""))}
                 locations={distinct(scoped.map(placeOf))}
                 odometer={t("vehicles.odometer")}
                 tags={<TagsHead kind="vehicle" chosen={tagIds} onChange={setTagIds} only={carried} />}

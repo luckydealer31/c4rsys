@@ -88,12 +88,16 @@ export type FleetLook = {
   plates: string[];
   models: string[];
   locations: string[];
+  /** The types of the body ticked over the pictures (customer's decision of 11.12.2026). */
+  bodies: string[];
   sort: { by: FleetColumn; down: boolean } | null;
 };
-export const NO_LOOK: FleetLook = { name: "", plate: "", plates: [], models: [], locations: [], sort: null };
+export const NO_LOOK: FleetLook = { name: "", plate: "", plates: [], models: [], locations: [], bodies: [], sort: null };
 
 export const isNarrowed = (look: FleetLook) =>
-  Boolean(look.name.trim() || look.plate.trim() || look.plates.length || look.models.length || look.locations.length);
+  Boolean(
+    look.name.trim() || look.plate.trim() || look.plates.length || look.models.length || look.locations.length || look.bodies.length,
+  );
 
 /** The vehicles the list shows, in its order. Not ordered by a column, they stand by their
  * locations, in the order of the locations. */
@@ -123,6 +127,7 @@ export function fleetRows(
           ? look.plates.includes(vehicle.characteristics.plate ?? "")
           : !look.plate.trim() || has(vehicle.characteristics.plate, look.plate)) &&
         (!look.models.length || look.models.includes(modelOf(vehicle))) &&
+        (!look.bodies.length || look.bodies.includes(vehicle.characteristics.body_type ?? "")) &&
         (!look.locations.length || look.locations.includes(placeOf(vehicle))),
     )
     .sort((a, b) =>
@@ -142,11 +147,11 @@ export function HeadMenu({
   narrowed,
   onSort,
   className = "",
-  marks,
+  before,
   children,
 }: {
   /** What stands over the dot of the state and over the picture, before the name. */
-  marks?: { status: string; body: string };
+  before?: ReactNode;
   label: string;
   sorted: "up" | "down" | null;
   narrowed: boolean;
@@ -164,9 +169,8 @@ export function HeadMenu({
     <th
       className={`search-head menu-head ${className}`}
       aria-sort={sorted === "up" ? "ascending" : sorted === "down" ? "descending" : undefined}
-      data-status={marks?.status}
-      data-body={marks?.body}
     >
+      {before}
       <span className="row-menu" ref={root}>
         {onSort ? (
           <button
@@ -214,7 +218,45 @@ function ShowAll({ all, onClick }: { all: boolean; onClick: () => void }) {
   );
 }
 
-export function Ticks({ values, chosen, onChange }: { values: string[]; chosen: string[]; onChange: (chosen: string[]) => void }) {
+/** The heading over the pictures: pressed, it opens the types of the body to tick. */
+function HeadPick({ label, narrowed, children }: { label: string; narrowed: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, close, root);
+  return (
+    <span className="row-menu head-body" ref={root}>
+      <button
+        type="button"
+        className={`head-search${narrowed ? " active" : ""}`}
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {label}
+        {narrowed ? <span className="head-dot" aria-hidden="true" /> : null}
+      </button>
+      {open ? (
+        <div className="popup head-pop" role="group" aria-label={label}>
+          {children}
+        </div>
+      ) : null}
+    </span>
+  );
+}
+
+export function Ticks({
+  values,
+  chosen,
+  onChange,
+  labelOf,
+}: {
+  values: string[];
+  chosen: string[];
+  onChange: (chosen: string[]) => void;
+  /** The words of a value, where the value is a code. */
+  labelOf?: (value: string) => string;
+}) {
   return (
     <>
       <ShowAll all={!chosen.length} onClick={() => onChange([])} />
@@ -225,7 +267,7 @@ export function Ticks({ values, chosen, onChange }: { values: string[]; chosen: 
             checked={chosen.includes(value)}
             onChange={(event) => onChange(event.target.checked ? [...chosen, value] : chosen.filter((one) => one !== value))}
           />
-          <span>{value || "—"}</span>
+          <span>{(labelOf ? labelOf(value) : value) || "—"}</span>
         </label>
       ))}
     </>
@@ -241,6 +283,7 @@ export function FleetHeads({
   onChange,
   models,
   plates,
+  bodies,
   locations,
   odometer,
   tags,
@@ -251,6 +294,8 @@ export function FleetHeads({
   models: string[];
   /** The plates of the list, to tick from. */
   plates: string[];
+  /** The types of the body of the list, to tick from. */
+  bodies: string[];
   locations: string[] | null;
   odometer: string;
   /** The heading of the column of the tags, after the odometer — where the list has one. */
@@ -280,7 +325,19 @@ export function FleetHeads({
         <HeadMenu
           label={name}
           className="name-head"
-          marks={{ status: t("vehicles.status_column"), body: t("vehicles.body_column") }}
+          before={
+            <>
+              <span className="head-status">{t("vehicles.status_column")}</span>
+              <HeadPick label={t("vehicles.body_column")} narrowed={look.bodies.length > 0}>
+                <Ticks
+                  values={bodies}
+                  chosen={look.bodies}
+                  onChange={(bodies) => onChange({ ...look, bodies })}
+                  labelOf={(code) => (code ? t(`vehicles.body.${code}`) : "")}
+                />
+              </HeadPick>
+            </>
+          }
           sorted={sorted("name")}
           narrowed={Boolean(look.name.trim())}
           onSort={onSort("name")}

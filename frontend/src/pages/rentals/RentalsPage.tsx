@@ -20,6 +20,11 @@ const TONES: Record<string, StateTone> = {
   completed: "free",
 };
 const toneOf = (state: string): StateTone => TONES[state] ?? "limited";
+
+/** A cell of a text; an empty one is a dash in the middle of its column. */
+function TextCell({ text }: { text: string | null | undefined }) {
+  return text && text !== "—" ? <td>{text}</td> : <td className="blank">—</td>;
+}
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { useFirstTab } from "../../layout/tabOrder";
@@ -137,8 +142,11 @@ function OrderHead({ f }: { f: ListFilters }) {
   const { t } = useTranslation();
   return (
     <th aria-sort={f.desc ? "descending" : "ascending"} style={{ width: 84 }}>
-      <button type="button" className="link" style={{ whiteSpace: "nowrap" }} onClick={() => f.setDesc(!f.desc)}>
-        <SortArrow down={f.desc} /> {t("orders.order")}
+      {/* The word stands over the numbers; the arrow hangs to the left of it (customer's
+          decision of 11.12.2026). */}
+      <button type="button" className="link order-sort" onClick={() => f.setDesc(!f.desc)}>
+        <SortArrow down={f.desc} />
+        <span>{t("orders.order")}</span>
       </button>
     </th>
   );
@@ -306,19 +314,22 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
                     </Link>
                     {line.equipment ? <span className="muted small"> · {line.equipment.public_id}</span> : null}
                   </td>
-                  <td>{placeName.get(line.location_id ?? "") ?? "—"}</td>
-                  <td>
-                    {/* The actual start when there is one; else the start of the booked period. */}
-                    {(line.actual_start ?? line.period?.start)
-                      ? formatMoment(line.actual_start ?? line.period?.start ?? null, line.time_zone, i18n.language)
-                      : "—"}
-                  </td>
-                  <td>
-                    {/* The actual end when there is one; else the end of the booked period. */}
-                    {(line.actual_end ?? line.period?.end)
-                      ? formatMoment(line.actual_end ?? line.period?.end ?? null, line.time_zone, i18n.language)
-                      : "—"}
-                  </td>
+                  <TextCell text={placeName.get(line.location_id ?? "")} />
+                  {/* The actual start and end when there are ones; else those of the booked period. */}
+                  <TextCell
+                    text={
+                      (line.actual_start ?? line.period?.start)
+                        ? formatMoment(line.actual_start ?? line.period?.start ?? null, line.time_zone, i18n.language)
+                        : null
+                    }
+                  />
+                  <TextCell
+                    text={
+                      (line.actual_end ?? line.period?.end)
+                        ? formatMoment(line.actual_end ?? line.period?.end ?? null, line.time_zone, i18n.language)
+                        : null
+                    }
+                  />
                   <td>
                     {line.rental_id ? (
                       <Link to={companyPath(company, `/rentals/${line.rental_id}`)}>
@@ -541,12 +552,10 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
                       <span className="badge">{t("bookings.client_missing_badge")}</span>
                     ) : null}
                   </td>
-                  <td>{places.get(rental.issue_location_id ?? "") ?? "—"}</td>
-                  <td>{formatMoment(start, zone, i18n.language)}</td>
-                  <td>
-                    {rental.return_location_id ? (places.get(rental.return_location_id) ?? "—") : "—"}
-                  </td>
-                  <td>{formatMoment(end, zone, i18n.language)}</td>
+                  <TextCell text={places.get(rental.issue_location_id ?? "")} />
+                  <TextCell text={start ? formatMoment(start, zone, i18n.language) : null} />
+                  <TextCell text={places.get(rental.return_location_id ?? "")} />
+                  <TextCell text={end ? formatMoment(end, zone, i18n.language) : null} />
                   <OrderCell id={rental.order_id} numbers={orderNumber} />
                   <td>{amounts.get(rental.order_id) || "—"}</td>
                 </tr>

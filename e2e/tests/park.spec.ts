@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { bangkok, bangkokIso, createCompany, ok, registerUser, uniqueEmail, waitForServer, type Company } from "../lib/api";
 import { t } from "../lib/i18n";
@@ -86,6 +86,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // columns, the two arrows beside them order the list.
   const boxOf = async (locator: ReturnType<typeof page.locator>) => (await locator.boundingBox())!;
   const heads = [t("vehicles.name"), t("vehicles.model_column"), t("vehicles.plate_column")];
+  // Before the name stand the headings of the dot and of the picture, in the same cell.
+  const nameHeadText = new RegExp(`${t("vehicles.body_column")}\\s*${t("vehicles.name")}$`);
   const headOf = (label: string) => page.locator("thead").getByRole("button", { name: label, exact: true });
   const lineOf = (label: string) => page.getByRole("searchbox", { name: t("vehicles.search_by", { column: label }), exact: true });
   const parkBar = page.getByTestId("park-bar");
@@ -108,7 +110,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // One table with no column of the occupancy (customer's decision of 07.12.2026): the state is
   // a dot at the start of the row, and what is done with a vehicle opens from it.
   await expect(page.locator("table")).toHaveCount(1);
-  await expect(page.locator("table thead th")).toHaveText([heads[0], heads[1], heads[2], t("vehicles.odometer"), t("tags.title"), t("vehicles.location")]);
+  await expect(page.locator("table thead th")).toHaveText([nameHeadText, heads[1], heads[2], t("vehicles.odometer"), t("tags.title"), t("vehicles.location")]);
   // The managed ones carry no mark in the park either (customer's remark of 07.12.2026).
   await expect(page.locator("table tbody .badge", { hasText: t("vehicles.relation_managed") })).toHaveCount(0);
   // The heading of the name stands over the name, not over the picture: its arrow begins where
@@ -118,8 +120,27 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const arrowAt = await boxOf(page.locator("thead").getByRole("button", { name: t("vehicles.sort_by", { column: heads[0] }), exact: true }));
   expect(Math.abs(arrowAt.x - nameAt.x)).toBeLessThan(4);
   expect((await boxOf(headOf(heads[0]))).x).toBeGreaterThan(nameAt.x + 8);
-  await expect(page.locator("thead th").first()).toHaveAttribute("data-status", t("vehicles.status_column"));
-  await expect(page.locator("thead th").first()).toHaveAttribute("data-body", t("vehicles.body_column"));
+  // Each stands over the middle of its own (customer's remark of 11.12.2026).
+  const midOf = async (target: Locator) => {
+    const box = await boxOf(target);
+    return box.x + box.width / 2;
+  };
+  const statusHead = page.locator("thead .head-status");
+  await expect(statusHead).toHaveText(t("vehicles.status_column"));
+  expect(Math.abs((await midOf(statusHead)) - (await midOf(rows.first().locator(".state-dot"))))).toBeLessThan(2);
+  const bodyHead = page.locator("thead .head-body").getByRole("button", { name: t("vehicles.body_column"), exact: true });
+  expect(Math.abs((await midOf(bodyHead)) - (await midOf(rows.first().locator(".vehicle-type-icon"))))).toBeLessThan(3);
+  // The heading over the pictures, pressed, offers the types of the body: one ticked leaves its vehicles.
+  await bodyHead.click();
+  const bodyPick = page.locator("thead .head-body .head-pop");
+  await expect(bodyPick.getByRole("button", { name: t("vehicles.filter_reset"), exact: true })).toHaveAttribute("aria-pressed", "true");
+  const shownBefore = await rows.count();
+  await bodyPick.getByRole("checkbox").first().check();
+  expect(await rows.count()).toBeLessThanOrEqual(shownBefore);
+  await bodyPick.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
+  await expect(rows).toHaveCount(shownBefore);
+  await bodyHead.click();
+  await expect(bodyPick).toHaveCount(0);
   // A dash of an empty value stands in the middle, not at the edge.
   await expect(rows.first().locator("td .dash").first()).toHaveCSS("text-align", "center");
   // The headings stand in one line.
@@ -160,7 +181,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // The location is a column: one table, not a card for every location.
   // The columns stand as the customer named them (07.12.2026): the location after the odometer.
   // The tags are a column, after the odometer and before the location (07.12.2026).
-  const garageHeads = [...heads, t("vehicles.odometer"), t("tags.title"), t("vehicles.location")];
+  const garageHeads = [nameHeadText, heads[1], heads[2], t("vehicles.odometer"), t("tags.title"), t("vehicles.location")];
   await expect(page.locator("table")).toHaveCount(1);
   // The garage is a list of the vehicles: it has neither the occupancy nor a menu of a row
   // (customer's decision of 07.12.2026).
@@ -170,7 +191,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // The arrows of the order stand before the name of the column — of the name only: the list
   // is not ordered by the other columns (customer's decision of 08.12.2026).
   const nameHead = page.locator("thead th").first();
-  expect((await boxOf(nameHead.locator(".head-sort"))).x).toBeLessThan((await boxOf(nameHead.locator(".head-search"))).x);
+  expect((await boxOf(nameHead.locator(".head-sort"))).x).toBeLessThan((await boxOf(nameHead.locator(".head-search").last())).x);
   await expect(page.locator("thead .head-sort")).toHaveCount(1);
   const garageRow = (name: string) => rows.filter({ hasText: name });
   // A heading, pressed, opens what its column is narrowed by.
@@ -452,7 +473,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // there and why; nothing is created in it and it has no kinds of the fleet.
   await page.getByRole("tab", { name: t("vehicles.archive_switch"), exact: true }).click();
   await expect(page).toHaveURL(/tab=archive/);
-  await expect(page.locator("table thead th")).toHaveText([...heads, t("vehicles.odometer"), t("tags.title"), t("vehicles.relation"), t("vehicles.archive_column")]);
+  await expect(page.locator("table thead th")).toHaveText([nameHeadText, heads[1], heads[2], t("vehicles.odometer"), t("tags.title"), t("vehicles.relation"), t("vehicles.archive_column")]);
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText(t("vehicles.relation_own"));
   await expect(rows).toContainText("Заведено дважды");
@@ -929,6 +950,17 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   ]);
   // The status is a dot, as in the park; its word is under the pointer.
   const statusDot = listed.first().locator("td.status-col .state-dot");
+  const centre = async (target: Locator) => {
+    const box = (await target.boundingBox())!;
+    return box.x + box.width / 2;
+  };
+  expect(Math.abs((await centre(statusDot)) - (await centre(page.locator("thead th.status-col"))))).toBeLessThan(2);
+  // The word of the heading of the order begins where the numbers begin; the arrow hangs before it.
+  const orderWord = (await page.locator("thead .order-sort span").boundingBox())!;
+  const orderNumber = (await listed.first().getByRole("link", { name: /^№/ }).boundingBox())!;
+  expect(Math.abs(orderWord.x - orderNumber.x)).toBeLessThan(2);
+  // A dash of an empty value stands in the middle of its column.
+  await expect(listed.first().locator("td.blank").first()).toHaveCSS("text-align", "center");
   await expect(statusDot).toHaveAttribute("aria-label", /.+/);
   await statusDot.hover();
   const everything = await listed.count();

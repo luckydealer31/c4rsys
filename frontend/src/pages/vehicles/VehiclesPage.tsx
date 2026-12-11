@@ -286,6 +286,7 @@ export function VehiclesPage() {
                 onChange={setLook}
                 models={models}
                 plates={distinct(scoped.map((v) => v.characteristics.plate ?? ""))}
+                bodies={distinct(scoped.map((v) => v.characteristics.body_type ?? ""))}
                 locations={placeNames}
                 odometer={t("vehicles.odometer")}
                 tags={<TagsHead kind="vehicle" chosen={tagIds} onChange={setTagIds} only={carried} />}

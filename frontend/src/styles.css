@@ -873,6 +873,8 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .sort-arrow { vertical-align: -2px; flex: none; }
 .sort-arrow.down { transform: rotate(180deg); }
 .sort-arrow.idle { opacity: 0.5; }
+button.order-sort { display: inline-flex; align-items: center; gap: 4px; margin-left: -18px; white-space: nowrap; }
+button.order-sort .sort-arrow { vertical-align: 0; }
 /* The button of the order beside a heading. */
 .head-sort { display: inline-flex; align-items: center; justify-content: center; padding: 2px 4px; margin: 0 2px 0 0; min-height: 0 !important;
   background: transparent; border: 0; color: var(--muted); cursor: pointer; vertical-align: middle; }
@@ -918,6 +920,8 @@ button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0
 .state-dot.booked { background: #6c8ef5; color: #6c8ef5; }
 /* The status of a rental and of a service is the same dot, in a narrow column of its own. */
 th.status-col, td.status-col { width: 76px; text-align: center; }
+/* A dash of an empty value stands in the middle of its column (customer's remark of 11.12.2026). */
+td.blank { text-align: center; color: var(--muted); }
 td.status-col .badge { display: block; margin-top: 4px; white-space: normal; }
 /* The dot is alive (customer's remark of 08.12.2026): a free, a rented and a serviced one glow
    and breathe — a soft ring goes out of it and fades; a restricted one stands still. */
@@ -965,11 +969,17 @@ td.status-col .badge { display: block; margin-top: 4px; white-space: normal; }
 /* Over the dot of the state and over the picture stand their names — the words come from the
    heading of the name (customer's remark of 11.12.2026). */
 .fleet-table th.name-head { position: relative; }
-.fleet-table th.name-head::after, .fleet-table.dotted th.name-head::before { position: absolute; top: 50%;
-  transform: translateY(-50%); text-align: center; white-space: nowrap; }
-.fleet-table th.name-head::after { content: attr(data-body); left: 0; width: 72px; }
-.fleet-table.dotted th.name-head::after { left: 58px; }
-.fleet-table.dotted th.name-head::before { content: attr(data-status); left: 0; width: 46px; }
+.fleet-table th.name-head .head-status, .fleet-table th.name-head .head-body { position: absolute; top: 50%;
+  transform: translateY(-50%); justify-content: center; text-align: center; white-space: nowrap; }
+/* Each stands over the middle of its own: the dot and the picture begin after the padding of
+   the cell (customer's remark of 11.12.2026: the word stood to the left of the dot). */
+.fleet-table th.name-head .head-body { left: 8px; width: 64px; }
+.fleet-table.dotted th.name-head .head-body { left: 66px; }
+.fleet-table th.name-head .head-status { left: 8px; width: 46px; }
+.fleet-table:not(.dotted) th.name-head .head-status { display: none; }
+/* The open list stands over the pictures and the dots of the rows. */
+.fleet-table th.name-head .head-body:has(.head-pop) { z-index: 45; }
+.fleet-table th.name-head .head-body .head-pop { width: max-content; min-width: 160px; max-width: 260px; text-align: left; }
 /* A dash of an empty value stands in the middle, under its heading, not at the edge. */
 .fleet-table td .dash { display: inline-block; min-width: 3.8em; text-align: center; color: var(--muted); }
 /* The last column ends at the right edge, as the first one begins at the left one. */
@@ -988,7 +998,8 @@ td.status-col .badge { display: block; margin-top: 4px; white-space: normal; }
   .fleet-table thead tr { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 0 8px; }
   .fleet-table thead th { display: none; padding: 0; border: 0; }
   .fleet-table thead th.search-head { display: block; padding: 0; }
-  .fleet-table th.name-head::before, .fleet-table th.name-head::after { content: none !important; }
+  .fleet-table th.name-head .head-status { display: none; }
+  .fleet-table th.name-head .head-body { position: static; transform: none; width: auto; margin-right: 14px; }
   .fleet-table .vehicle-cell > :first-child { margin: 0 !important; }
   .fleet-table th.last-place:last-child, .fleet-table td.last-place:last-child { text-align: left; }
   .fleet-table td .dash { min-width: 0; }
