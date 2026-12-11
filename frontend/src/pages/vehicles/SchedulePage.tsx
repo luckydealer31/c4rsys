@@ -76,34 +76,13 @@ export function ScheduleLegend() {
   );
 }
 
+/** The vehicles of the schedule of the rental: the own and the managed ones, together. */
+const RENTED_OUT = new Set(["own", "managed"]);
+
 export function ScheduleTab({ legend = true }: { legend?: boolean }) {
-  const { t } = useTranslation();
-  const [shown, setShown] = useState<Set<string>>(new Set(["own", "managed"]));
-  const toggle = (key: string) => {
-    if (shown.has(key) && shown.size === 1) return;
-    const next = new Set(shown);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    setShown(next);
-  };
-  // The switches stand in the bar of the schedule, with its other controls (customer's remark
-  // of 20.11.2026).
-  return (
-    <ScheduleView
-      relations={shown}
-      legend={legend}
-      filters={
-        // One joined pair without marks: what is outlined is shown — both, in one outline.
-        <div className="segmented outlined" role="group" aria-label={t("schedule.kinds")}>
-          {["own", "managed"].map((key) => (
-            <button key={key} type="button" aria-pressed={shown.has(key)} onClick={() => toggle(key)}>
-              {t(`vehicles.tab_${key}`)}
-            </button>
-          ))}
-        </div>
-      }
-    />
-  );
+  // The schedule is not divided into the own and the managed vehicles, as the park is not: the
+  // owner must not weigh on what is given out (customer's decision of 11.12.2026).
+  return <ScheduleView relations={RENTED_OUT} legend={legend} />;
 }
 
 /** The schedule of vehicles (decisions Б3, В-4): a row per vehicle with its bookings, rentals,

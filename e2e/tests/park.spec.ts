@@ -757,20 +757,11 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   expect(left.x).toBeLessThan(spans.x - 100);
   expect(Math.abs(left.y + left.height / 2 - (spans.y + spans.height / 2))).toBeLessThan(8);
   await expect(places).toContainText(t("schedule.all_locations"));
-  // The kinds of vehicles are switched in the same bar; the strip takes the whole width of the
-  // page, to the right edge of the buttons of the section.
-  const kind = page.locator(".schedule-bar").getByRole("button", { name: t("vehicles.tab_own"), exact: true });
-  await expect(kind).toHaveAttribute("aria-pressed", "true");
-  // A joined pair without marks: pressed, a kind is hidden; the last one that is on stays on.
-  const managed = page.locator(".schedule-bar").getByRole("button", { name: t("vehicles.tab_managed"), exact: true });
-  await managed.click();
-  await expect(managed).toHaveAttribute("aria-pressed", "false");
-  await kind.click();
-  await expect(kind).toHaveAttribute("aria-pressed", "true");
-  await managed.click();
-  await expect(managed).toHaveAttribute("aria-pressed", "true");
-  const pair = (await page.getByRole("group", { name: t("schedule.kinds") }).boundingBox())!;
-  expect(Math.abs(pair.height - left.height)).toBeLessThan(3);
+  // The schedule is not divided into the own and the managed vehicles (customer's decision of
+  // 11.12.2026); the strip takes the whole width of the page, to the right edge of the buttons
+  // of the section.
+  await expect(page.locator(".schedule-bar").getByRole("button", { name: t("vehicles.tab_own"), exact: true })).toHaveCount(0);
+  await expect(page.locator(".schedule-bar").getByRole("button", { name: t("vehicles.tab_managed"), exact: true })).toHaveCount(0);
   const wide = (await page.locator(".schedule-strip").boundingBox())!;
   const side = (await page.locator(".side-actions").boundingBox())!;
   expect(Math.abs(wide.x + wide.width - (side.x + side.width))).toBeLessThan(4);
