@@ -2033,6 +2033,8 @@
     "username_set": "Set username"
   },
   "rentals": {
+    "side_rental": "การเช่า",
+    "side_booking": "การจอง",
     "park_menu_rental": "เช่า",
     "park_menu_booking": "จอง",
     "park_menu_restriction": "ข้อจำกัด",
@@ -5443,12 +5445,12 @@
     "create": "สร้าง"
   },
   "schedule": {
+    "locations": "สาขา",
     "title": "ตารางเวลา",
     "span": "ช่วงเวลา",
     "span_day": "วัน",
     "span_week": "สัปดาห์",
     "span_month": "เดือน",
-    "location": "สถานที่",
     "kind_booking": "การจอง",
     "kind_rental": "การเช่า",
     "kind_service": "บริการ",
@@ -5458,8 +5460,6 @@
     "go_to": "ไปยังวันที่",
     "back": "ก่อนหน้า",
     "forward": "ถัดไป",
-    "all_locations": "ทุกสาขา",
-    "locations_count": "สาขา: {{count}}",
     "legend": "ความหมายของสี"
   },
   "inspections": {

@@ -2033,6 +2033,8 @@
     "username_set": "Задать имя пользователя"
   },
   "rentals": {
+    "side_rental": "Аренда",
+    "side_booking": "Бронь",
     "park_menu_rental": "Аренда",
     "park_menu_booking": "Бронь",
     "park_menu_restriction": "Ограничение",
@@ -5443,12 +5445,12 @@
     "create": "Создать"
   },
   "schedule": {
+    "locations": "Локации",
     "title": "Расписание",
     "span": "Период",
     "span_day": "День",
     "span_week": "Неделя",
     "span_month": "Месяц",
-    "location": "Локация",
     "kind_booking": "Бронь",
     "kind_rental": "Аренда",
     "kind_service": "Сервис",
@@ -5458,8 +5460,6 @@
     "go_to": "Перейти к дате",
     "back": "Назад",
     "forward": "Вперёд",
-    "all_locations": "Все локации",
-    "locations_count": "Локаций: {{count}}",
     "legend": "Обозначения"
   },
   "inspections": {

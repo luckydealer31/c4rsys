@@ -53,7 +53,7 @@ test("the tabs of a section are put in the user's order in the mode of the order
   await expect(page).toHaveURL(/tab=catalog/);
   // The section opens on the tab put first — from the menu and by its own address; the other
   // tabs are opened as before.
-  await page.getByRole("link", { name: t("nav.rentals"), exact: true }).click();
+  await page.locator("nav").getByRole("link", { name: t("nav.rentals"), exact: true }).click();
   await expect(tabOf(page, t("rentals.tab_park"))).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("park-bar")).toBeVisible();
   await tabOf(page, t("rentals.tab_rentals")).click();

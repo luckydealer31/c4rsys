@@ -38,7 +38,7 @@ test("an employee without the right to issue is refused by the server", async ({
   // The list of rentals is open; the issue is not offered.
   await staff.goto(`${s.base}/rentals`);
   await expect(staff.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(staff.getByRole("link", { name: t("vehicles.action_rental"), exact: true })).toHaveCount(0);
+  await expect(staff.locator(".side-actions").getByRole("link", { name: t("rentals.side_rental"), exact: true })).toHaveCount(0);
 
   // The screen of a new rental opened by its address: the server refuses, nothing is created.
   await staff.goto(`${s.base}/rentals/new`);

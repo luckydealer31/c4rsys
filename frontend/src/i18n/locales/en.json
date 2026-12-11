@@ -2033,6 +2033,8 @@
     "username_set": "Set username"
   },
   "rentals": {
+    "side_rental": "Rental",
+    "side_booking": "Booking",
     "park_menu_rental": "Rental",
     "park_menu_booking": "Booking",
     "park_menu_restriction": "Restriction",
@@ -5443,12 +5445,12 @@
     "create": "Create"
   },
   "schedule": {
+    "locations": "Locations",
     "title": "Schedule",
     "span": "Period",
     "span_day": "Day",
     "span_week": "Week",
     "span_month": "Month",
-    "location": "Location",
     "kind_booking": "Booking",
     "kind_rental": "Rental",
     "kind_service": "Service",
@@ -5458,8 +5460,6 @@
     "go_to": "Go to a date",
     "back": "Back",
     "forward": "Forward",
-    "all_locations": "All locations",
-    "locations_count": "Locations: {{count}}",
     "legend": "Colours"
   },
   "inspections": {

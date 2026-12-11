@@ -4,7 +4,6 @@ import { Link, useSearchParams } from "react-router";
 
 import type { Booking, Client, ExtraService, ServiceLine } from "../../api/types";
 import { useApi } from "../../api/queries";
-import { Icon } from "../../components/icons";
 import { Card, FilterTabs, Loading, SortArrow, Switch } from "../../components/ui";
 import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -21,7 +20,7 @@ import { rangesText, unitText, useTariffs } from "../tariffs/TariffsPage";
 import { Park } from "./Park";
 import { serviceTerms } from "./Services";
 import { mayTrips, TripsView } from "../trips/TripsPage";
-import { ScheduleLegend, ScheduleTab } from "../vehicles/SchedulePage";
+import { ScheduleTab } from "../vehicles/SchedulePage";
 import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 
 // The lists of the section — rentals with bookings, and the ordered services — are filtered the
@@ -158,10 +157,11 @@ export function RentalsPage() {
     `/c/${company.public_id}/service-lines`,
     can("order.view") || can("rental.view"),
   );
-  const booking: [boolean, string, string] = [can("rental.book"), "/rentals/book", t("vehicles.action_booking")];
+  // Short names and no plus (customer's decision of 11.12.2026): «Rental», «Booking».
+  const booking: [boolean, string, string] = [can("rental.book"), "/rentals/book", t("rentals.side_booking")];
   const actions: [boolean, string, string][] =
     tab === "rentals" || tab === "schedule"
-      ? [[can("rental.issue"), "/rentals/new", t("vehicles.action_rental")], booking]
+      ? [[can("rental.issue"), "/rentals/new", t("rentals.side_rental")], booking]
       : tab === "trips"
         ? [
             // The buttons of the trips stand with those of the other tabs, at the right.
@@ -185,7 +185,7 @@ export function RentalsPage() {
     <div className="page full">
       <h1 className="sr-only">{t("nav.rentals")}</h1>
       {/* Under the schedule the strip takes the whole width of the page, below the buttons. */}
-      <div className={allowed.length ? `split${tab === "schedule" ? " wide-below" : ""}` : ""}>
+      <div className={allowed.length ? `split${tab === "schedule" ? " wide-below" : ""}${tab === "rentals" || tab === "schedule" ? " short-side" : ""}` : ""}>
         <div>
           <SectionTabs
             section="rentals"
@@ -193,7 +193,7 @@ export function RentalsPage() {
             tabs={TABS.map((key) => ({ key, text: t(`rentals.tab_${key}`) }))}
             onSelect={(key) => setParams({ tab: key })}
           />
-          {tab === "schedule" ? <ScheduleTab legend={false} /> : null}
+          {tab === "schedule" ? <ScheduleTab /> : null}
           {tab === "trips" ? <TripsView actions={false} /> : null}
           {tab === "rentals" ? <RentalsList lines={lines.data?.lines ?? []} /> : null}
           {tab === "services" ? <OrderedServices lines={lines.data?.lines ?? []} loading={lines.isLoading} /> : null}
@@ -204,11 +204,9 @@ export function RentalsPage() {
           <aside className="side-actions" aria-label={t("vehicles.actions_title")}>
             {allowed.map(([, path, label]) => (
               <Link key={path} className="button secondary" to={companyPath(company, path)}>
-                <Icon name="plus" size={16} /> {label}
+                {label}
               </Link>
             ))}
-            {/* The colours of the schedule are explained here, under the buttons. */}
-            {tab === "schedule" ? <ScheduleLegend /> : null}
           </aside>
         ) : null}
       </div>

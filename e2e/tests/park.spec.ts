@@ -719,9 +719,15 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // turn a day, a week or a month; the chosen span pressed again brings today back.
   await page.goto(`${s.base}/rentals?tab=schedule`);
   const go = page.getByRole("button", { name: t("schedule.go_to"), exact: true });
-  // The colours are explained beside the buttons of the section; the bar is one line and does
-  // not repeat the dates the strip shows.
-  await expect(page.locator(".side-actions").getByRole("note", { name: t("schedule.legend") })).toContainText(t("schedule.kind_booking"));
+  // The colours are explained in the line of the calendar, at its left (customer's decision of
+  // 11.12.2026); the bar is one line and does not repeat the dates the strip shows.
+  const colours = page.locator(".schedule-bar").getByRole("note", { name: t("schedule.legend") });
+  await expect(colours).toContainText(t("schedule.kind_booking"));
+  await expect(page.locator(".side-actions").getByRole("note")).toHaveCount(0);
+  // The buttons at the side are short and carry no plus: «Rental», «Booking».
+  await expect(page.locator(".side-actions").getByRole("link")).toHaveText([t("rentals.side_rental"), t("rentals.side_booking")]);
+  await expect(page.locator(".side-actions svg")).toHaveCount(0);
+  expect((await page.locator(".side-actions").boundingBox())!.width).toBeLessThan(130);
   await expect(page.locator(".schedule-bar ~ *")).toHaveCount(0);
   const span = (key: string) => page.getByRole("button", { name: t(`schedule.span_${key}`), exact: true });
   const turn = (key: string) => page.getByRole("button", { name: t(`schedule.${key}`), exact: true });
@@ -756,14 +762,14 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // The span and the date stand side by side, in one line.
   const [spans, nav] = [(await span("day").boundingBox())!, (await go.boundingBox())!];
   expect(Math.abs(spans.y + spans.height / 2 - (nav.y + nav.height / 2))).toBeLessThan(8);
-  // The locations are a list at the left of the same line — all, one or several; the last one
-  // that is on stays on. The span and the date stand at the right.
-  const places = page.getByRole("button", { name: t("schedule.location"), exact: true });
-  const choice = page.getByRole("dialog", { name: t("schedule.location") });
+  // The locations are chosen in the strip itself: «Locations» stands over the names of the
+  // vehicles, at the left of the days, and opens the same choice as a heading of the park —
+  // «Show all» and the locations to tick; the bar has no list of locations (customer's decision
+  // of 11.12.2026).
+  const places = page.locator(".schedule-strip").getByRole("button", { name: t("schedule.locations"), exact: true });
+  const choice = page.locator(".schedule-strip .head-pop");
+  await expect(page.locator(".schedule-bar .places-button")).toHaveCount(0);
   const left = (await places.boundingBox())!;
-  expect(left.x).toBeLessThan(spans.x - 100);
-  expect(Math.abs(left.y + left.height / 2 - (spans.y + spans.height / 2))).toBeLessThan(8);
-  await expect(places).toContainText(t("schedule.all_locations"));
   // The schedule is not divided into the own and the managed vehicles (customer's decision of
   // 11.12.2026); the strip takes the whole width of the page, to the right edge of the buttons
   // of the section.
@@ -776,17 +782,20 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // One shape in the line: the span is as high as the date and the list of locations.
   const frame = (await page.getByRole("group", { name: t("schedule.span") }).boundingBox())!;
   expect(Math.abs(frame.height - nav.height)).toBeLessThan(3);
-  expect(Math.abs(frame.height - left.height)).toBeLessThan(3);
   const pajero = page.getByRole("link", { name: /Mitsubishi Pajero/ });
   await expect(pajero).toBeVisible();
+  // «Locations» stands over the names: at their left edge, above the first of them.
+  const firstName = (await page.locator(".schedule-strip").getByRole("link").first().boundingBox())!;
+  expect(Math.abs(left.x - firstName.x)).toBeLessThan(6);
+  expect(left.y).toBeLessThan(firstName.y);
   await places.click();
-  await choice.getByLabel("Чалонг").uncheck();
+  await expect(choice.getByRole("button", { name: t("vehicles.filter_reset"), exact: true })).toHaveAttribute("aria-pressed", "true");
+  // The list is as wide as its words.
+  expect((await choice.boundingBox())!.width).toBeLessThan(200);
+  await choice.getByRole("checkbox", { name: "Пхукет", exact: true }).check();
   await expect(pajero).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Honda Civic" })).toBeVisible();
-  await expect(places).toContainText("Пхукет");
-  await choice.getByLabel("Пхукет").click();
-  await expect(choice.getByLabel("Пхукет")).toBeChecked();
-  await choice.getByLabel(t("schedule.all_locations")).check();
+  await choice.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
   await expect(pajero).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(choice).toHaveCount(0);

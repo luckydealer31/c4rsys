@@ -533,7 +533,7 @@ test("base example from registration to closing survives a restart", async ({ pa
   // One company: no switch between «this company» and «all», only the list.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("notifications.title"));
   await expect(page.getByRole("button", { name: t("notifications.scope_this") })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: t("nav.rentals"), exact: true })).toBeVisible();
+  await expect(page.locator("nav").getByRole("link", { name: t("nav.rentals"), exact: true })).toBeVisible();
 
   // A rental from 3 days ago 10:00 to 1 day ago 10:00; issued with odometer 10 000, fuel 8.
   await page.goto(`${base}/rentals/new`);

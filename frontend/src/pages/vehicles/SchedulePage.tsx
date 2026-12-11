@@ -1,3 +1,4 @@
+import { Ticks } from "./fleetColumns";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router";
@@ -79,10 +80,10 @@ export function ScheduleLegend() {
 /** The vehicles of the schedule of the rental: the own and the managed ones, together. */
 const RENTED_OUT = new Set(["own", "managed"]);
 
-export function ScheduleTab({ legend = true }: { legend?: boolean }) {
+export function ScheduleTab() {
   // The schedule is not divided into the own and the managed vehicles, as the park is not: the
   // owner must not weigh on what is given out (customer's decision of 11.12.2026).
-  return <ScheduleView relations={RENTED_OUT} legend={legend} />;
+  return <ScheduleView relations={RENTED_OUT} />;
 }
 
 /** The schedule of vehicles (decisions Б3, В-4): a row per vehicle with its bookings, rentals,
@@ -91,12 +92,9 @@ export function ScheduleTab({ legend = true }: { legend?: boolean }) {
 export function ScheduleView({
   relations,
   filters,
-  legend = true,
 }: {
   relations: Set<string>;
   filters?: ReactNode;
-  /** Whether the colours are explained under the bar; a page may show them elsewhere. */
-  legend?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
@@ -113,8 +111,10 @@ export function ScheduleView({
   const picker = useRef<HTMLDivElement>(null);
   const closePicker = useCallback(() => setPicking(false), []);
   useDismiss(picking, closePicker, picker);
-  // The locations switched off; none at first.
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  // The locations the strip is narrowed to, by their names; none — every location is shown.
+  // They are chosen from «Locations» over the names of the vehicles, as a column of the park
+  // is narrowed from its heading (customer's decision of 11.12.2026).
+  const [chosen, setChosen] = useState<string[]>([]);
   const [choosing, setChoosing] = useState(false);
   const places = useRef<HTMLDivElement>(null);
   const closePlaces = useCallback(() => setChoosing(false), []);
@@ -169,53 +169,25 @@ export function ScheduleView({
   const known = locations.data?.locations ?? [];
   const groups = [
     ...known
-      .filter((l) => !hidden.has(l.id))
+      .filter((l) => !chosen.length || chosen.includes(l.name))
       .map((l) => ({ id: l.id, name: l.name, rows: rows.filter((v) => info.get(v.id)?.location_id === l.id) })),
     {
       id: "none",
       name: t("vehicles.no_location"),
       // The vehicles of no location are shown while every location is.
-      rows: hidden.size ? [] : rows.filter((v) => !known.some((l) => l.id === info.get(v.id)?.location_id)),
+      rows: chosen.length ? [] : rows.filter((v) => !known.some((l) => l.id === info.get(v.id)?.location_id)),
     },
   ].filter((group) => group.rows.length > 0);
-  const togglePlace = (id: string) => {
-    const next = new Set(hidden);
-    if (next.has(id)) next.delete(id);
-    else if (next.size < known.length - 1) next.add(id);
-    setHidden(next);
-  };
-
   return (
     <>
       <Card>
-        {/* One line (customer's remarks of 20.11.2026): the locations in a list at the left —
-            all, one or several, there may be dozens of them; the span and the date with its
-            arrows at the right. */}
+        {/* One line (customer's remarks of 20.11.2026): the span and the date with its arrows,
+            at the right. The locations are chosen in the strip itself, over the names of the
+            vehicles (customer's decision of 11.12.2026). */}
         <div className="schedule-bar">
-          {known.length > 1 ? (
-            <div className="schedule-places" ref={places}>
-              <button type="button" className="secondary places-button" aria-expanded={choosing} aria-label={t("schedule.location")} onClick={() => setChoosing(!choosing)}>
-                {hidden.size === 0
-                  ? t("schedule.all_locations")
-                  : known.length - hidden.size === 1
-                    ? (known.find((l) => !hidden.has(l.id))?.name ?? "")
-                    : t("schedule.locations_count", { count: known.length - hidden.size })}
-                <span aria-hidden="true">▾</span>
-              </button>
-              {choosing ? (
-                <div className="popup places-pop" role="dialog" aria-label={t("schedule.location")}>
-                  <label className="check">
-                    <input type="checkbox" checked={hidden.size === 0} onChange={() => setHidden(new Set())} /> {t("schedule.all_locations")}
-                  </label>
-                  {known.map((l) => (
-                    <label key={l.id} className="check">
-                      <input type="checkbox" checked={!hidden.has(l.id)} onChange={() => togglePlace(l.id)} /> {l.name}
-                    </label>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
+          {/* The colours are explained in the line of the calendar, at its left (customer's
+              decision of 11.12.2026, in place of the one of 20.11.2026 — beside the buttons). */}
+          <ScheduleLegend />
           {filters ? <div className="schedule-filters">{filters}</div> : null}
           <div className="schedule-right">
             <div className="segmented" role="group" aria-label={t("schedule.span")}>
@@ -280,17 +252,38 @@ export function ScheduleView({
           </div>
           </div>
         </div>
-        {/* The dates are read from the strip itself; the colours are explained beside the
-            buttons of the section when the page has them (customer's remarks of 20.11.2026). */}
-        {legend ? <ScheduleLegend /> : null}
+        {/* The dates are read from the strip itself. */}
       </Card>
       {schedule.isLoading ? <Loading /> : null}
       <ErrorMessage error={schedule.error as never} />
       {schedule.data ? (
-        <div className="card schedule-strip" style={{ overflowX: "auto" }}>
+        <div className="card schedule-strip" style={{ overflowX: "auto", minHeight: choosing ? Math.min(320, 34 * (known.length + 1) + 24) + 70 : undefined }}>
           {/* A month fills the width; a longer period is as much wider and is scrolled. */}
           <div style={{ minWidth: 760, paddingRight: 24, width: days > 31 ? `calc(200px + (100% - 224px) * ${days / 31})` : undefined }}>
-            <div style={{ display: "flex", marginLeft: 200, position: "relative" }}>
+            <div style={{ display: "flex" }}>
+              {/* Over the names of the vehicles: the locations the strip shows. */}
+              <div className="schedule-name schedule-places-head search-head menu-head" style={{ width: 200, flexShrink: 0 }} ref={places}>
+                {known.length > 1 ? (
+                  <span className="row-menu">
+                    <button
+                      type="button"
+                      className={`head-search${chosen.length ? " active" : ""}`}
+                      aria-haspopup="true"
+                      aria-expanded={choosing}
+                      onClick={() => setChoosing(!choosing)}
+                    >
+                      {t("schedule.locations")}
+                      {chosen.length ? <span className="head-dot" aria-hidden="true" /> : null}
+                    </button>
+                    {choosing ? (
+                      <div className="popup head-pop" role="group" aria-label={t("schedule.locations")}>
+                        <Ticks values={known.map((l) => l.name)} chosen={chosen} onChange={setChosen} />
+                      </div>
+                    ) : null}
+                  </span>
+                ) : null}
+              </div>
+              <div style={{ display: "flex", flex: 1, position: "relative" }}>
               {Array.from({ length: ticks }, (_, i) => (
                 <div key={i} className="muted small" style={{ flex: 1, borderLeft: "1px solid var(--border, #ddd)", paddingLeft: 2 }}>
                   {hours && i % 2 !== 0 ? "" : tickLabel(i)}
@@ -302,6 +295,7 @@ export function ScheduleView({
                   24:00
                 </div>
               ) : null}
+              </div>
             </div>
             {rows.length === 0 ? <p className="muted">{t("schedule.no_vehicles")}</p> : null}
             {groups.map((group) => (
