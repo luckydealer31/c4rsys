@@ -917,6 +917,16 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await placePop.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
   await expect(listed).toHaveCount(everything);
   await page.keyboard.press("Escape");
+  // With an empty table the list of a heading opens whole, over the page: it is not cut by
+  // the frame of the table (customer's remark of 11.12.2026).
+  const sectionSearch = page.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true });
+  await sectionSearch.fill("нет такого");
+  await sectionSearch.press("Enter");
+  await expect(listed).toHaveCount(0);
+  await page.locator("thead").getByRole("button", { name: t("rentals.issue_location"), exact: true }).click();
+  await placePop.getByRole("checkbox", { name: "Чалонг", exact: true }).check();
+  await placePop.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
+  await page.keyboard.press("Escape");
   // The cards of one vehicle in the company: no doubles, the archive, the merge.
   await ownershipScenario(page, s, email);
 });

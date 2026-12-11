@@ -936,6 +936,9 @@ button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0
 .fleet-table.dotted tr.limited .vehicle-cell > :not(.state-dot):not(.state-menu) { opacity: 0.5; }
 .fleet-table.dotted th.name-head { padding-left: 114px; }
 .table-scroll:has(> .fleet-table) { overflow: visible; }
+/* While the list of a heading is open it is not cut by the frame of the table — also when the
+   table is empty and has no rows to open over (customer's remark of 11.12.2026). */
+.table-scroll:has(.head-pop) { overflow: visible; }
 .side-actions .switch { padding: 4px 2px; }
 .state-pop .menu-row { text-decoration: none; color: var(--text); }
 
