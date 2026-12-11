@@ -669,14 +669,32 @@ tr.markable { cursor: pointer; }
 .schedule-right { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: stretch; margin-left: auto; }
 /* One shape in the line (customer's remark of 20.11.2026): the span has the corners and the
    height of the arrows, the date and the list of locations. */
-.schedule-bar .segmented { border-radius: 6px; margin-right: 0; border-color: var(--accent); }
-.schedule-bar .segmented button { border-radius: 4px; }
+.schedule-bar .segmented { margin-right: 0; }
 .schedule-bar .schedule-nav { align-items: stretch; }
 /* What the colours of the strip mean: in a line under the bar, in a column beside the buttons. */
 .schedule-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; color: var(--muted); }
 .schedule-mark { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; }
 /* In the line of the calendar, at its left. */
-.schedule-bar .schedule-legend { margin: 0 auto 0 0; align-self: center; }
+.schedule-bar .schedule-legend { margin: 0 0 0 auto; align-self: center; display: grid; grid-template-columns: auto auto;
+  gap: 4px 20px; font-size: 0.92rem; color: var(--text); }
+.schedule-bar .schedule-mark { width: 12px; height: 12px; margin-right: 7px; border-radius: 3px; vertical-align: -1px; }
+/* The span and the date stand at the left, in quiet frames (agent's choice of 11.12.2026, the
+   customer asked for a neater look): the span is a soft switch — the chosen one is tinted, not
+   filled; the arrows and the date are one frame with thin lines between them. */
+.schedule-bar .schedule-right { margin-left: 0; }
+.schedule-bar .segmented { border-radius: 8px; border-color: var(--border); padding: 3px; background: var(--surface); }
+.schedule-bar .segmented button { border-radius: 6px; padding: 5px 14px; }
+.schedule-bar .segmented button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent); font-weight: 600; }
+.schedule-bar .schedule-nav { gap: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.schedule-bar .schedule-nav > button, .schedule-bar .schedule-nav .schedule-date { border: 0; border-radius: 0; background: transparent;
+  color: var(--text); height: 100%; }
+.schedule-bar .schedule-nav > button { padding: 6px 12px; color: var(--muted); }
+.schedule-bar .schedule-nav > button:hover, .schedule-bar .schedule-nav .schedule-date:hover { color: var(--accent); }
+.schedule-bar .schedule-nav > button:first-child { border-radius: 7px 0 0 7px; }
+.schedule-bar .schedule-nav > button:last-child { border-radius: 0 7px 7px 0; }
+.schedule-bar .schedule-nav > * + * { border-left: 1px solid var(--border); }
+.schedule-bar .schedule-nav .schedule-date svg { color: var(--accent); }
 .schedule-legend > span { white-space: nowrap; }
 /* A joined pair where what is chosen is outlined, not filled; both chosen stand in one outline. */
 .schedule-bar .segmented.outlined { border-color: transparent; padding: 0; }

@@ -182,12 +182,9 @@ export function ScheduleView({
     <>
       <Card>
         {/* One line (customer's remarks of 20.11.2026): the span and the date with its arrows,
-            at the right. The locations are chosen in the strip itself, over the names of the
+            at the left. The locations are chosen in the strip itself, over the names of the
             vehicles (customer's decision of 11.12.2026). */}
         <div className="schedule-bar">
-          {/* The colours are explained in the line of the calendar, at its left (customer's
-              decision of 11.12.2026, in place of the one of 20.11.2026 — beside the buttons). */}
-          <ScheduleLegend />
           {filters ? <div className="schedule-filters">{filters}</div> : null}
           <div className="schedule-right">
             <div className="segmented" role="group" aria-label={t("schedule.span")}>
@@ -251,6 +248,10 @@ export function ScheduleView({
             </button>
           </div>
           </div>
+          {/* The colours are explained in the line of the calendar, at its right — over the days
+              of the strip, in two lines; the span and the date stand at the left (customer's
+              decisions of 11.12.2026, in place of the one of 20.11.2026 — beside the buttons). */}
+          <ScheduleLegend />
         </div>
         {/* The dates are read from the strip itself. */}
       </Card>

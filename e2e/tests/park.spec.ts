@@ -719,10 +719,15 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // turn a day, a week or a month; the chosen span pressed again brings today back.
   await page.goto(`${s.base}/rentals?tab=schedule`);
   const go = page.getByRole("button", { name: t("schedule.go_to"), exact: true });
-  // The colours are explained in the line of the calendar, at its left (customer's decision of
-  // 11.12.2026); the bar is one line and does not repeat the dates the strip shows.
+  // The colours are explained in the line of the calendar, at its right, in two lines; the span
+  // and the date stand at the left (customer's decisions of 11.12.2026); the bar does not
+  // repeat the dates the strip shows.
   const colours = page.locator(".schedule-bar").getByRole("note", { name: t("schedule.legend") });
   await expect(colours).toContainText(t("schedule.kind_booking"));
+  const [coloursBox, spanBox] = [(await colours.boundingBox())!, (await page.getByRole("group", { name: t("schedule.span") }).boundingBox())!];
+  expect(coloursBox.x).toBeGreaterThan(spanBox.x + spanBox.width + 100);
+  const marks = await colours.locator("> span").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  expect(new Set(marks).size).toBe(2);
   await expect(page.locator(".side-actions").getByRole("note")).toHaveCount(0);
   // The buttons at the side are short and carry no plus: «Rental», «Booking».
   await expect(page.locator(".side-actions").getByRole("link")).toHaveText([t("rentals.side_rental"), t("rentals.side_booking")]);
