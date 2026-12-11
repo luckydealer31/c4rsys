@@ -5,7 +5,21 @@ import { Link, useSearchParams } from "react-router";
 import type { Booking, Client, ExtraService, ServiceLine } from "../../api/types";
 import { useApi } from "../../api/queries";
 import { Card, FilterTabs, Loading, SortArrow, Switch } from "../../components/ui";
-import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
+import { HeadMenu, StateDot, Ticks, type StateTone } from "../vehicles/fleetColumns";
+
+/** The status of a row is a dot, as in the park (customer's decision of 11.12.2026): what goes
+ *  on is red, what is booked is blue, what is finished is green, what is cancelled is grey —
+ *  the colours are the agent's choice; the word is under the pointer. */
+const TONES: Record<string, StateTone> = {
+  active: "rented",
+  started: "rented",
+  booked: "booked",
+  awaiting: "booked",
+  planned: "booked",
+  returned: "free",
+  completed: "free",
+};
+const toneOf = (state: string): StateTone => TONES[state] ?? "limited";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { useFirstTab } from "../../layout/tabOrder";
@@ -122,7 +136,7 @@ function hasText(q: string, words: (string | number | null | undefined)[]) {
 function OrderHead({ f }: { f: ListFilters }) {
   const { t } = useTranslation();
   return (
-    <th aria-sort={f.desc ? "descending" : "ascending"}>
+    <th aria-sort={f.desc ? "descending" : "ascending"} style={{ width: 84 }}>
       <button type="button" className="link" style={{ whiteSpace: "nowrap" }} onClick={() => f.setDesc(!f.desc)}>
         <SortArrow down={f.desc} /> {t("orders.order")}
       </button>
@@ -264,19 +278,23 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
           <table>
             <thead>
               <tr>
-                <OrderHead f={f} />
+                <th className="status-col">{t("rentals.status_column")}</th>
                 <th>{t("rentals.service_name")}</th>
-                <th>{t("rentals.start")}</th>
+                {/* The location, the start and the end (customer's remark of 11.12.2026). */}
                 <PlaceHead f={f} column="place" label={t("vehicles.location")} names={known.map((l) => l.name)} />
-                <th>{t("rentals.amount")}</th>
+                <th>{t("rentals.start")}</th>
+                <th>{t("rentals.end")}</th>
                 <th>{t("rentals.service_rental")}</th>
-                <th>{t("rentals.state")}</th>
+                <OrderHead f={f} />
+                <th>{t("rentals.amount")}</th>
               </tr>
             </thead>
             <tbody>
               {lines.map((line) => (
                 <tr key={line.id}>
-                  <OrderCell id={line.order_id} numbers={orderNumber} />
+                  <td className="status-col">
+                    <StateDot label={t(`services.state_${line.state}`)} tone={toneOf(line.state)} items={[]} />
+                  </td>
                   <td>
                     <Link
                       to={companyPath(
@@ -288,14 +306,19 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
                     </Link>
                     {line.equipment ? <span className="muted small"> · {line.equipment.public_id}</span> : null}
                   </td>
+                  <td>{placeName.get(line.location_id ?? "") ?? "—"}</td>
                   <td>
                     {/* The actual start when there is one; else the start of the booked period. */}
                     {(line.actual_start ?? line.period?.start)
                       ? formatMoment(line.actual_start ?? line.period?.start ?? null, line.time_zone, i18n.language)
                       : "—"}
                   </td>
-                  <td>{placeName.get(line.location_id ?? "") ?? "—"}</td>
-                  <td>{line.calculation ? `${line.calculation.amount} ${line.calculation.currency}` : "—"}</td>
+                  <td>
+                    {/* The actual end when there is one; else the end of the booked period. */}
+                    {(line.actual_end ?? line.period?.end)
+                      ? formatMoment(line.actual_end ?? line.period?.end ?? null, line.time_zone, i18n.language)
+                      : "—"}
+                  </td>
                   <td>
                     {line.rental_id ? (
                       <Link to={companyPath(company, `/rentals/${line.rental_id}`)}>
@@ -305,7 +328,8 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
                       <span className="muted">{t("rentals.service_standalone")}</span>
                     )}
                   </td>
-                  <td>{t(`services.state_${line.state}`)}</td>
+                  <OrderCell id={line.order_id} numbers={orderNumber} />
+                  <td>{line.calculation ? `${line.calculation.amount} ${line.calculation.currency}` : "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -459,15 +483,18 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
         <table>
           <thead>
             <tr>
-              <OrderHead f={f} />
-              <th>{t("rentals.vehicle")}</th>
+              {/* The order of the columns is the customer's of 11.12.2026: the status first — a
+                  booking, a rental going on; where it is issued and when, where it is returned
+                  and when; the order it belongs to stands before its amount. */}
+              <th className="status-col">{t("rentals.status_column")}</th>
+              <th style={{ width: "20%" }}>{t("rentals.vehicle")}</th>
               <th>{t("rentals.client")}</th>
-              <th>{t("rentals.start")}</th>
               <PlaceHead f={f} column="issue" label={t("rentals.issue_location")} names={[...places.values()]} />
-              <th>{t("rentals.end")}</th>
+              <th>{t("rentals.start")}</th>
               <PlaceHead f={f} column="back" label={t("rentals.return_location")} names={[...places.values()]} />
+              <th>{t("rentals.end")}</th>
+              <OrderHead f={f} />
               <th>{t("rentals.amount")}</th>
-              <th>{t("rentals.state")}</th>
             </tr>
           </thead>
           <tbody>
@@ -479,30 +506,12 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
               const end = rental.actual_end ?? (rental.state === "booked" ? rental.planned_end : null);
               return (
                 <tr key={rental.id}>
-                  <OrderCell id={rental.order_id} numbers={orderNumber} />
-                  <td>
-                    <Link to={companyPath(company, `/rentals/${rental.id}`)}>
-                      {vehicleName.get(rental.vehicle_card_id) ?? "—"}
-                    </Link>
-                    {booking && !booking.direct ? (
-                      <div className="muted small">{t("bookings.number", { number: booking.number })}</div>
-                    ) : null}
-                  </td>
-                  <td>
-                    {rental.client_id ? (clientNames.get(rental.client_id) ?? "—") : null}
-                    {booking?.client_missing && rental.state === "booked" ? (
-                      <span className="badge">{t("bookings.client_missing_badge")}</span>
-                    ) : null}
-                  </td>
-                  <td>{formatMoment(start, zone, i18n.language)}</td>
-                  <td>{places.get(rental.issue_location_id ?? "") ?? "—"}</td>
-                  <td>{formatMoment(end, zone, i18n.language)}</td>
-                  <td>
-                    {rental.return_location_id ? (places.get(rental.return_location_id) ?? "—") : "—"}
-                  </td>
-                  <td>{amounts.get(rental.order_id) || "—"}</td>
-                  <td>
-                    {t(awaiting(rental) ? "rentals.state_awaiting" : `rentals.state_${rental.state}`)}
+                  <td className="status-col">
+                    <StateDot
+                      label={t(awaiting(rental) ? "rentals.state_awaiting" : `rentals.state_${rental.state}`)}
+                      tone={toneOf(awaiting(rental) ? "awaiting" : rental.state)}
+                      items={[]}
+                    />
                     {services.get(rental.id) ? (
                       <span className="badge"> {t("rentals.services_badge", { count: services.get(rental.id) })}</span>
                     ) : null}
@@ -518,6 +527,28 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
                       </span>
                     ) : null}
                   </td>
+                  <td>
+                    <Link to={companyPath(company, `/rentals/${rental.id}`)}>
+                      {vehicleName.get(rental.vehicle_card_id) ?? "—"}
+                    </Link>
+                    {booking && !booking.direct ? (
+                      <div className="muted small">{t("bookings.number", { number: booking.number })}</div>
+                    ) : null}
+                  </td>
+                  <td>
+                    {rental.client_id ? (clientNames.get(rental.client_id) ?? "—") : null}
+                    {booking?.client_missing && rental.state === "booked" ? (
+                      <span className="badge">{t("bookings.client_missing_badge")}</span>
+                    ) : null}
+                  </td>
+                  <td>{places.get(rental.issue_location_id ?? "") ?? "—"}</td>
+                  <td>{formatMoment(start, zone, i18n.language)}</td>
+                  <td>
+                    {rental.return_location_id ? (places.get(rental.return_location_id) ?? "—") : "—"}
+                  </td>
+                  <td>{formatMoment(end, zone, i18n.language)}</td>
+                  <OrderCell id={rental.order_id} numbers={orderNumber} />
+                  <td>{amounts.get(rental.order_id) || "—"}</td>
                 </tr>
               );
             })}

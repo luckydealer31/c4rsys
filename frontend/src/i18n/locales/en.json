@@ -2033,6 +2033,7 @@
     "username_set": "Set username"
   },
   "rentals": {
+    "status_column": "Status",
     "side_rental": "Rental",
     "side_booking": "Booking",
     "park_menu_rental": "Rental",
@@ -2122,7 +2123,7 @@
     "missing_return_inspection_check_missing": "The required acceptance check was not done: record the reason",
     "missing_damage_estimate_missing": "A new damage has no estimate or no charge",
     "tab_rentals": "Bookings and rentals",
-    "tab_services": "Extra services",
+    "tab_services": "Services",
     "tab_catalog": "Tariffs and services",
     "filter_bookings": "Bookings",
     "filter_rentals": "Rentals",
@@ -2454,6 +2455,8 @@
     "UTC": "UTC, Reykjavík, Dakar"
   },
   "vehicles": {
+    "status_column": "Status",
+    "body_column": "Body",
     "all_makes": "All makes",
     "body": {
       "classic": "Classic",

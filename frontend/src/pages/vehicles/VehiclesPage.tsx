@@ -314,10 +314,10 @@ export function VehiclesPage() {
                       <span>{modelOf(vehicle) || "—"}</span>
                     </td>
                     <td data-label={t("vehicles.plate_column")}>
-                      <span>{vehicle.characteristics.plate || "—"}</span>
+                      {vehicle.characteristics.plate ? <span>{vehicle.characteristics.plate}</span> : <span className="dash">—</span>}
                     </td>
                     <td data-label={t("vehicles.odometer")}>
-                      {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : "—"}
+                      {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : <span className="dash">—</span>}
                     </td>
                     <td data-label={t("tags.title")}>
                       <RowTags tags={tagsOf(vehicle.id)} />
@@ -331,7 +331,7 @@ export function VehiclesPage() {
                       </td>
                     ) : null}
                     {view !== "list" ? null : (
-                      <td data-label={t("vehicles.location")}>
+                      <td className="last-place" data-label={t("vehicles.location")}>
                         <span>{placeOf(vehicle)}</span>
                       </td>
                     )}

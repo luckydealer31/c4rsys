@@ -23,7 +23,7 @@ export const rentalLimited = (vehicle: Vehicle) =>
  * rental, orange is in the service, grey is under a restriction. Its words are under the
  * pointer; pressed, it opens what is done with the vehicle. With nothing to do it is a plain dot. */
 export type StateItem = { text: string } & ({ to: string } | { onClick: () => void });
-export type StateTone = "free" | "rented" | "service" | "limited";
+export type StateTone = "free" | "rented" | "service" | "limited" | "booked";
 
 export function StateDot({ label, tone, items }: { label: string; tone: StateTone; items: StateItem[] }) {
   const { t } = useTranslation();
@@ -142,8 +142,11 @@ export function HeadMenu({
   narrowed,
   onSort,
   className = "",
+  marks,
   children,
 }: {
+  /** What stands over the dot of the state and over the picture, before the name. */
+  marks?: { status: string; body: string };
   label: string;
   sorted: "up" | "down" | null;
   narrowed: boolean;
@@ -158,7 +161,12 @@ export function HeadMenu({
   useDismiss(open, close, root);
   const order = t("vehicles.sort_by", { column: label });
   return (
-    <th className={`search-head menu-head ${className}`} aria-sort={sorted === "up" ? "ascending" : sorted === "down" ? "descending" : undefined}>
+    <th
+      className={`search-head menu-head ${className}`}
+      aria-sort={sorted === "up" ? "ascending" : sorted === "down" ? "descending" : undefined}
+      data-status={marks?.status}
+      data-body={marks?.body}
+    >
       <span className="row-menu" ref={root}>
         {onSort ? (
           <button
@@ -269,7 +277,14 @@ export function FleetHeads({
   return (
     <thead>
       <tr>
-        <HeadMenu label={name} className="name-head" sorted={sorted("name")} narrowed={Boolean(look.name.trim())} onSort={onSort("name")}>
+        <HeadMenu
+          label={name}
+          className="name-head"
+          marks={{ status: t("vehicles.status_column"), body: t("vehicles.body_column") }}
+          sorted={sorted("name")}
+          narrowed={Boolean(look.name.trim())}
+          onSort={onSort("name")}
+        >
           {line("name", name)}
         </HeadMenu>
         <HeadMenu label={model} sorted={null} narrowed={look.models.length > 0}>
@@ -305,7 +320,7 @@ export function FleetHeads({
         <th>{odometer}</th>
         {tags === undefined ? null : <th>{tags}</th>}
         {locations ? (
-          <HeadMenu label={place} sorted={null} narrowed={look.locations.length > 0}>
+          <HeadMenu label={place} className="last-place" sorted={null} narrowed={look.locations.length > 0}>
             <Ticks values={locations} chosen={look.locations} onChange={(locations) => onChange({ ...look, locations })} />
           </HeadMenu>
         ) : null}

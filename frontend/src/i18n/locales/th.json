@@ -2033,6 +2033,7 @@
     "username_set": "Set username"
   },
   "rentals": {
+    "status_column": "สถานะ",
     "side_rental": "การเช่า",
     "side_booking": "การจอง",
     "park_menu_rental": "เช่า",
@@ -2122,7 +2123,7 @@
     "missing_return_inspection_check_missing": "ไม่ได้ตรวจสภาพตอนรับคืนตามที่บังคับ: ระบุเหตุผล",
     "missing_damage_estimate_missing": "ความเสียหายใหม่ยังไม่มีการประเมินหรือการเรียกเก็บ",
     "tab_rentals": "การจองและการเช่า",
-    "tab_services": "บริการเสริม",
+    "tab_services": "บริการ",
     "tab_catalog": "อัตราและบริการ",
     "filter_bookings": "การจอง",
     "filter_rentals": "การเช่า",
@@ -2454,6 +2455,8 @@
     "UTC": "UTC, Reykjavík, Dakar"
   },
   "vehicles": {
+    "status_column": "สถานะ",
+    "body_column": "ตัวถัง",
     "all_makes": "All makes",
     "body": {
       "classic": "คลาสสิก",

@@ -2033,6 +2033,7 @@
     "username_set": "Задать имя пользователя"
   },
   "rentals": {
+    "status_column": "Статус",
     "side_rental": "Аренда",
     "side_booking": "Бронь",
     "park_menu_rental": "Аренда",
@@ -2122,7 +2123,7 @@
     "missing_return_inspection_check_missing": "Обязательная проверка при приёме не выполнена: оформите причину",
     "missing_damage_estimate_missing": "У нового повреждения нет оценки или начисления",
     "tab_rentals": "Аренды и брони",
-    "tab_services": "Доп. услуги",
+    "tab_services": "Услуги",
     "tab_catalog": "Тарифы и услуги",
     "filter_bookings": "Брони",
     "filter_rentals": "Аренды",
@@ -2454,6 +2455,8 @@
     "UTC": "UTC, Рейкьявик, Дакар"
   },
   "vehicles": {
+    "status_column": "Статус",
+    "body_column": "Кузов",
     "all_makes": "Все марки",
     "body": {
       "classic": "Классик",

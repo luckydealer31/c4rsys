@@ -111,9 +111,20 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(page.locator("table thead th")).toHaveText([heads[0], heads[1], heads[2], t("vehicles.odometer"), t("tags.title"), t("vehicles.location")]);
   // The managed ones carry no mark in the park either (customer's remark of 07.12.2026).
   await expect(page.locator("table tbody .badge", { hasText: t("vehicles.relation_managed") })).toHaveCount(0);
-  // The heading of the name stands over the name, not over the picture.
+  // The heading of the name stands over the name, not over the picture: its arrow begins where
+  // the names begin, the word follows it; over the dot and over the picture stand their names
+  // (customer's remark of 11.12.2026).
   const nameAt = await boxOf(rows.first().getByRole("link").first());
-  expect(Math.abs((await boxOf(headOf(heads[0]))).x - nameAt.x)).toBeLessThan(4);
+  const arrowAt = await boxOf(page.locator("thead").getByRole("button", { name: t("vehicles.sort_by", { column: heads[0] }), exact: true }));
+  expect(Math.abs(arrowAt.x - nameAt.x)).toBeLessThan(4);
+  expect((await boxOf(headOf(heads[0]))).x).toBeGreaterThan(nameAt.x + 8);
+  await expect(page.locator("thead th").first()).toHaveAttribute("data-status", t("vehicles.status_column"));
+  await expect(page.locator("thead th").first()).toHaveAttribute("data-body", t("vehicles.body_column"));
+  // A dash of an empty value stands in the middle, not at the edge.
+  await expect(rows.first().locator("td .dash").first()).toHaveCSS("text-align", "center");
+  // The headings stand in one line.
+  const headTops = await page.locator("thead th").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+  expect(new Set(headTops).size).toBe(1);
   // The table fits the page: the buttons of a row are not cut.
   const cut = await page.locator(".table-scroll").first().evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(cut).toBeLessThanOrEqual(1);
@@ -903,6 +914,23 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await page.goto(`${s.base}/rentals?tab=rentals`);
   const listed = page.locator("table tbody tr");
   await expect(listed.first()).toBeVisible();
+  // The order of the columns (customer's decisions of 11.12.2026): the status first; where it is
+  // issued and when, where it is returned and when; the order stands before its amount.
+  await expect(page.locator("table thead th")).toHaveText([
+    t("rentals.status_column"),
+    t("rentals.vehicle"),
+    t("rentals.client"),
+    t("rentals.issue_location"),
+    t("rentals.start"),
+    t("rentals.return_location"),
+    t("rentals.end"),
+    new RegExp(t("orders.order")),
+    t("rentals.amount"),
+  ]);
+  // The status is a dot, as in the park; its word is under the pointer.
+  const statusDot = listed.first().locator("td.status-col .state-dot");
+  await expect(statusDot).toHaveAttribute("aria-label", /.+/);
+  await statusDot.hover();
   const everything = await listed.count();
   await page.locator("thead").getByRole("button", { name: t("rentals.issue_location"), exact: true }).click();
   const placePop = page.locator(".head-pop");

@@ -857,7 +857,11 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .fleet-table.flat .col-state { width: 15%; }
 .fleet-table.flat .col-archive { width: 20%; }
 .fleet-table.flat .col-odometer { width: 9%; }
-.fleet-table.flat .col-tags { width: 12%; }
+/* The widths of 11.12.2026 (customer's remark): the name takes less, the plate and the odometer
+   stand closer, the tags have room for five or six, the location ends at the right edge. */
+.fleet-table.flat .col-plate { width: 11%; }
+.fleet-table.flat .col-tags { width: 24%; }
+.fleet-table.flat .col-location { width: 10%; }
 .tags-head-part { display: flex; flex-direction: column; gap: 6px; }
 /* The heading of a column opens its order and its choice. */
 .head-search.active { color: var(--accent); }
@@ -873,7 +877,7 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .head-sort { display: inline-flex; align-items: center; justify-content: center; padding: 2px 4px; margin: 0 2px 0 0; min-height: 0 !important;
   background: transparent; border: 0; color: var(--muted); cursor: pointer; vertical-align: middle; }
 /* The heading of the name stays over the name: its arrows stand before it, over the picture. */
-.fleet-table th.name-head .head-sort { margin-left: -24px; }
+.fleet-table th.name-head .head-sort { padding-left: 0; }
 .head-sort:hover, .head-sort.active { color: var(--accent); }
 .menu-head .row-menu { display: inline-flex; align-items: center; }
 .menu-check { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 6px; cursor: pointer; }
@@ -911,9 +915,13 @@ button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0
 .state-dot.rented { background: #d64545; color: #d64545; }
 .state-dot.service { background: #e8912d; color: #e8912d; }
 .state-dot.limited { background: #9aa3ad; color: #9aa3ad; }
+.state-dot.booked { background: #6c8ef5; color: #6c8ef5; }
+/* The status of a rental and of a service is the same dot, in a narrow column of its own. */
+th.status-col, td.status-col { width: 76px; text-align: center; }
+td.status-col .badge { display: block; margin-top: 4px; white-space: normal; }
 /* The dot is alive (customer's remark of 08.12.2026): a free, a rented and a serviced one glow
    and breathe — a soft ring goes out of it and fades; a restricted one stands still. */
-.state-dot.free, .state-dot.rented, .state-dot.service {
+.state-dot.free, .state-dot.rented, .state-dot.service, .state-dot.booked {
   background-image: radial-gradient(circle at 35% 30%, color-mix(in srgb, #fff 55%, currentColor), currentColor 70%);
   animation: state-dot-pulse 1.8s ease-out infinite; }
 @keyframes state-dot-pulse {
@@ -934,7 +942,9 @@ button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0
 /* A restricted row is greyed, but not its dot: the hint and the menu of the dot are read in full. */
 .fleet-table.dotted tr.limited > td:first-child { opacity: 1; }
 .fleet-table.dotted tr.limited .vehicle-cell > :not(.state-dot):not(.state-menu) { opacity: 0.5; }
-.fleet-table.dotted th.name-head { padding-left: 114px; }
+.fleet-table.dotted th.name-head { padding-left: 142px; }
+/* The dot of the state has room for its heading over it. */
+.fleet-table.dotted .vehicle-cell > :first-child { margin: 0 14px; }
 .table-scroll:has(> .fleet-table) { overflow: visible; }
 /* While the list of a heading is open it is not cut by the frame of the table — also when the
    table is empty and has no rows to open over (customer's remark of 11.12.2026). */
@@ -952,6 +962,19 @@ button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0
 .head-search:hover { color: var(--accent); }
 .search-head input { width: 100%; max-width: 220px; padding: 3px 8px; font-size: 0.85rem; border-radius: 999px; }
 .fleet-table td { overflow-wrap: anywhere; }
+/* Over the dot of the state and over the picture stand their names — the words come from the
+   heading of the name (customer's remark of 11.12.2026). */
+.fleet-table th.name-head { position: relative; }
+.fleet-table th.name-head::after, .fleet-table.dotted th.name-head::before { position: absolute; top: 50%;
+  transform: translateY(-50%); text-align: center; white-space: nowrap; }
+.fleet-table th.name-head::after { content: attr(data-body); left: 0; width: 72px; }
+.fleet-table.dotted th.name-head::after { left: 58px; }
+.fleet-table.dotted th.name-head::before { content: attr(data-status); left: 0; width: 46px; }
+/* A dash of an empty value stands in the middle, under its heading, not at the edge. */
+.fleet-table td .dash { display: inline-block; min-width: 3.8em; text-align: center; color: var(--muted); }
+/* The last column ends at the right edge, as the first one begins at the left one. */
+.fleet-table th.last-place:last-child, .fleet-table td.last-place:last-child { text-align: right; }
+.fleet-table th.last-place:last-child .head-pop { left: auto; right: 0; text-align: left; }
 .fleet-table .badge { white-space: nowrap; }
 /* On a narrow screen a row of the park and of the garage is a block of its own: the vehicle on
    top across the whole width, under it the occupancy and the mileage with their names, then the
@@ -965,6 +988,10 @@ button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0
   .fleet-table thead tr { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 0 8px; }
   .fleet-table thead th { display: none; padding: 0; border: 0; }
   .fleet-table thead th.search-head { display: block; padding: 0; }
+  .fleet-table th.name-head::before, .fleet-table th.name-head::after { content: none !important; }
+  .fleet-table .vehicle-cell > :first-child { margin: 0 !important; }
+  .fleet-table th.last-place:last-child, .fleet-table td.last-place:last-child { text-align: left; }
+  .fleet-table td .dash { min-width: 0; }
   .fleet-head { padding: 0 2px; }
   .fleet-table thead tr { position: relative; }
   .menu-head .row-menu { position: static; }
