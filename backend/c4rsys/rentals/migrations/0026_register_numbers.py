@@ -60,6 +60,9 @@ class Migration(migrations.Migration):
             field=models.PositiveIntegerField(blank=True, null=True),
         ),
         migrations.RunPython(number_all, migrations.RunPython.noop),
+        # A booking is updated twice above, which leaves deferred checks of its foreign keys
+        # pending; PostgreSQL builds no index on a table with pending checks, so they run here.
+        migrations.RunSQL("SET CONSTRAINTS ALL IMMEDIATE", migrations.RunSQL.noop),
         migrations.AddConstraint(
             model_name="rental",
             constraint=models.UniqueConstraint(
