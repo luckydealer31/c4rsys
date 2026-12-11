@@ -81,6 +81,9 @@ export function Park() {
     // A card in the archive is not a part of the park.
     (v) => FLEET.some((r) => r === v.relation) && v.storage === null && v.state !== "archived",
   );
+  // How many vehicles a tab holds stands beside its name, in brackets (customer's remark of
+  // 11.12.2026): of the whole park, whatever the columns and the tags narrow the list to.
+  const counted = (name: string, count: number) => (vehicles.data ? `${name} (${count})` : name);
   const placeOf = (v: Vehicle) => locations.find((l) => l.id === v.location_id)?.name ?? t("vehicles.no_location");
   const scoped = fleet.filter((v) => !status || statusOf(v) === status);
   // The column of the tags offers the tags the vehicles of the park carry, as in the garage
@@ -119,8 +122,8 @@ export function Park() {
         <FilterTabs
           label={t("vehicles.occupancy")}
           items={[
-            ["", t("rentals.park_all")],
-            ["free", t("rentals.park_free")],
+            ["", counted(t("rentals.park_all"), fleet.length)],
+            ["free", counted(t("rentals.park_free"), fleet.filter((v) => statusOf(v) === "free").length)],
           ]}
           value={status}
           onChange={setStatus}

@@ -97,7 +97,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // The filter is tabs under the tabs: all and the free ones; those in a rental have no tab of
   // their own (customer's decision of 11.12.2026). A vehicle is not created from the park.
   const occupancy = parkBar.getByRole("group", { name: t("vehicles.occupancy") });
-  await expect(occupancy.getByRole("button")).toHaveText([t("rentals.park_all"), t("rentals.park_free")]);
+  // How many vehicles a tab holds stands beside its name (customer's remark of 11.12.2026).
+  await expect(occupancy.getByRole("button")).toHaveText([`${t("rentals.park_all")} (3)`, `${t("rentals.park_free")} (2)`]);
   await expect(occupancy).toHaveClass(/tabs/);
   const [barBox, occupancyBox] = [await boxOf(parkBar), await boxOf(occupancy)];
   expect(occupancyBox.x - barBox.x).toBeLessThan(4);
@@ -306,10 +307,12 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await page.goBack();
   await expect(rows).toHaveCount(3);
 
-  const filter = (key: string) => page.getByRole("button", { name: t(`rentals.park_${key}`), exact: true });
+  const filter = (key: string) => page.getByTestId("park-bar").getByRole("button", { name: new RegExp(`^${t(`rentals.park_${key}`)}( \\(\\d+\\))?$`) });
   // Those in a rental have no tab of their own (customer's decision of 11.12.2026).
   await expect(filter("rented")).toHaveCount(0);
   // The booked vehicle and the restricted one are free; the one in a rental is not.
+  await expect(filter("all")).toHaveText(`${t("rentals.park_all")} (3)`);
+  await expect(filter("free")).toHaveText(`${t("rentals.park_free")} (2)`);
   await filter("free").click();
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({ hasText: "Toyota Yaris" })).toHaveCount(0);
