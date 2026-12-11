@@ -51,6 +51,10 @@ test("an order is cancelled with its only booking, or stays when the offer is sw
   // listed until they are switched on; the newest stands first, by the number of the order.
   await book(page, s, 5);
   await page.goto(`${s.base}/rentals`);
+  // The arrow of the order stands before the name of the column (customer's remark of 11.12.2026).
+  const orderHead = page.locator("thead th[aria-sort] button");
+  await expect(orderHead.locator("svg.sort-arrow")).toHaveAttribute("data-direction", "down");
+  expect(await orderHead.evaluate((el) => el.firstElementChild?.tagName.toLowerCase() === "svg" && el.firstChild === el.firstElementChild)).toBe(true);
   const rows = page.locator("table tbody tr");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("№ 3");

@@ -166,14 +166,18 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const head = (label: string) => page.locator("thead").getByRole("button", { name: label, exact: true });
   const pop = page.locator(".head-pop");
   const names = () => rows.locator("td:first-child a").allTextContents();
-  // Beside a heading stand the two arrows that order the list by its column: pressed once —
-  // one way, pressed again — the other way.
+  // Beside a heading stands the arrow that orders the list by its column — one, up or down,
+  // the same in every list (customer's decision of 11.12.2026): pressed once — one way, pressed
+  // again — the other way.
   const sort = page.locator("thead").getByRole("button", { name: t("vehicles.sort_by", { column: heads[0] }), exact: true });
+  await expect(sort.locator("svg.sort-arrow")).toHaveAttribute("data-direction", "none");
   await sort.click();
   await expect(page.locator("thead th").first()).toHaveAttribute("aria-sort", "ascending");
+  await expect(sort.locator("svg.sort-arrow")).toHaveAttribute("data-direction", "up");
   expect(await names()).toEqual(["Honda Civic", "Mazda 3", "Toyota Yaris"]);
   await sort.click();
   await expect(page.locator("thead th").first()).toHaveAttribute("aria-sort", "descending");
+  await expect(sort.locator("svg.sort-arrow")).toHaveAttribute("data-direction", "down");
   expect(await names()).toEqual(["Toyota Yaris", "Mazda 3", "Honda Civic"]);
   // The name and the plate are narrowed by a line.
   await head(heads[0]).click();

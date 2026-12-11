@@ -833,10 +833,14 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .head-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .head-pop { left: 0; top: calc(100% + 4px); width: 250px; font-weight: 400; font-size: 0.9rem; color: var(--text); }
 .head-pop { max-height: 320px; overflow-y: auto; }
-/* The two arrows that order the list by the column, turned upright. */
+/* The arrow of the order of a list, one everywhere: up or down; pale while the list is not
+   ordered by its column. */
+.sort-arrow { vertical-align: -2px; flex: none; }
+.sort-arrow.down { transform: rotate(180deg); }
+.sort-arrow.idle { opacity: 0.5; }
+/* The button of the order beside a heading. */
 .head-sort { display: inline-flex; align-items: center; justify-content: center; padding: 2px 4px; margin: 0 2px 0 0; min-height: 0 !important;
   background: transparent; border: 0; color: var(--muted); cursor: pointer; vertical-align: middle; }
-.head-sort svg { transform: rotate(90deg); }
 /* The heading of the name stays over the name: its arrows stand before it, over the picture. */
 .fleet-table th.name-head .head-sort { margin-left: -24px; }
 .head-sort:hover, .head-sort.active { color: var(--accent); }

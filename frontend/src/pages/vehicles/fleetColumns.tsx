@@ -1,9 +1,9 @@
+import { SortArrow } from "../../components/ui";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { Vehicle } from "../../api/types";
-import { MotionIcon } from "../../components/motion/MotionIcon";
 import { useDismiss } from "../../components/useDismiss";
 import type { Tag } from "../tags/Tags";
 
@@ -133,7 +133,7 @@ export function fleetRows(
 }
 
 /** The heading of a column: pressed, it opens what the column is narrowed by — a dot marks a
- * choice made. Before the name stand the two arrows that order the list by it: pressed once —
+ * choice made. Before the name stands the arrow that orders the list by it: pressed once —
  * one way, pressed again — the other way; the other columns are not ordered by (customer's
  * decisions of 07–08.12.2026). */
 function HeadMenu({
@@ -168,7 +168,7 @@ function HeadMenu({
             title={order}
             onClick={() => onSort(sorted === "up")}
           >
-            <MotionIcon name="swap" size={14} />
+            <SortArrow down={sorted === "down"} idle={!sorted} />
           </button>
         ) : null}
         <button

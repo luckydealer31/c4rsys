@@ -9,7 +9,7 @@ import { Link } from "react-router";
 import { useApi } from "../../api/queries";
 import type { Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, IconButton, Modal } from "../../components/ui";
+import { Card, ErrorMessage, Field, IconButton, Modal, SortArrow } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { currencies, formatMoment } from "../../time";
 
@@ -104,8 +104,8 @@ function Moves({ incomes, expenses }: { incomes: Line[]; expenses: Line[] }) {
   const head = (by: "at" | "amount", label: string) => (
     <th className={by === "amount" ? "num" : undefined} aria-sort={sort.by === by ? (sort.desc ? "descending" : "ascending") : undefined}>
       <button type="button" className="link" onClick={() => setSort({ by, desc: sort.by === by ? !sort.desc : true })}>
+        {sort.by === by ? <><SortArrow down={sort.desc} /> </> : null}
         {label}
-        {sort.by === by ? (sort.desc ? " ↓" : " ↑") : ""}
       </button>
     </th>
   );

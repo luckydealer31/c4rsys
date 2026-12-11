@@ -181,6 +181,27 @@ export function FilterTabs<K extends string>({
   );
 }
 
+/** The arrow of the order of a list — one everywhere (customer's decision of 11.12.2026): up —
+ * from the first to the last (A→Z, 1→9, the earliest first), down — the other way. `idle` — the
+ * list is not ordered by this column yet: the arrow is pale. It stands before the name of what
+ * the list is ordered by. */
+export function SortArrow({ down, idle = false }: { down: boolean; idle?: boolean }) {
+  return (
+    <svg
+      className={`sort-arrow${down ? " down" : ""}${idle ? " idle" : ""}`}
+      data-direction={idle ? "none" : down ? "down" : "up"}
+      viewBox="0 0 24 24"
+      width="14"
+      height="14"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      {/* A bold, filled arrow (customer's remark of 11.12.2026). */}
+      <path d="M12 2 21 12h-5.5v10h-7V12H3z" />
+    </svg>
+  );
+}
+
 export function Loading() {
   const { t } = useTranslation();
   return <p className="muted">{t("common.loading")}</p>;

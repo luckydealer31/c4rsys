@@ -5,7 +5,7 @@ import { Link, useSearchParams } from "react-router";
 import type { Booking, Client, ExtraService, ServiceLine } from "../../api/types";
 import { useApi } from "../../api/queries";
 import { Icon } from "../../components/icons";
-import { Card, FilterTabs, Loading, Switch } from "../../components/ui";
+import { Card, FilterTabs, Loading, SortArrow, Switch } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { useFirstTab } from "../../layout/tabOrder";
@@ -123,7 +123,7 @@ function OrderHead({ f }: { f: ListFilters }) {
   return (
     <th aria-sort={f.desc ? "descending" : "ascending"}>
       <button type="button" className="link" style={{ whiteSpace: "nowrap" }} onClick={() => f.setDesc(!f.desc)}>
-        {t("orders.order")} {f.desc ? "↓" : "↑"}
+        <SortArrow down={f.desc} /> {t("orders.order")}
       </button>
     </th>
   );
