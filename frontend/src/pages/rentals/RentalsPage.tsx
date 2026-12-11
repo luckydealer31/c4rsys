@@ -5,7 +5,7 @@ import { Link, useSearchParams } from "react-router";
 import type { Booking, Client, ExtraService, ServiceLine } from "../../api/types";
 import { useApi } from "../../api/queries";
 import { Icon } from "../../components/icons";
-import { Card, Loading, Switch } from "../../components/ui";
+import { Card, FilterTabs, Loading, Switch } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { useFirstTab } from "../../layout/tabOrder";
@@ -68,25 +68,22 @@ function byOrder<T extends { id: string; order_id: string }>(rows: T[], numbers:
   });
 }
 
-function ListBar({ f, both, main }: { f: ListFilters; both: string; main: string }) {
+function ListBar({ f, main }: { f: ListFilters; main: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const locations = useLocations().data?.locations ?? [];
   const today = toLocalInput(new Date(), company.timezone ?? "UTC").slice(0, 10);
   const kinds: [ListKind, string][] = [
-    ["all", both],
+    // «All», not «Rentals and bookings»: the tab of the section already says what the list is
+    // (customer's decision of 11.12.2026).
+    ["all", t("common.all")],
     ["main", main],
     ["bookings", t("rentals.filter_bookings")],
   ];
   return (
-    <div className="list-bar">
-      <div className="segmented" role="group">
-        {kinds.map(([key, label]) => (
-          <button key={key} type="button" aria-pressed={f.kind === key} onClick={() => f.setKind(key)}>
-            {label}
-          </button>
-        ))}
-      </div>
+    <div className="tabs-bar">
+      <FilterTabs items={kinds} value={f.kind} onChange={f.setKind} />
+      <div className="tabs-after">
       <Switch name={t("rentals.filter_cancelled")} checked={f.cancelled} onChange={f.setCancelled}>
         {t("rentals.filter_cancelled")}
       </Switch>
@@ -100,6 +97,7 @@ function ListBar({ f, both, main }: { f: ListFilters; both: string; main: string
           ))}
         </select>
       ) : null}
+      </div>
       {/* The days of the start in one control (customer's decisions of 20.11.2026): the calendar
           alone while everything is shown; a date or a period chosen in it stands beside it with
           the arrows. The search keeps the right end and its place: the control stands right
@@ -251,8 +249,9 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
     f.desc,
   );
   return (
+    <>
+      <ListBar f={f} main={t("rentals.filter_services")} />
     <Card>
-      <ListBar f={f} both={t("rentals.filter_services_both")} main={t("rentals.filter_services")} />
       {loading ? <Loading /> : null}
       {!loading && all.length === 0 ? <p className="muted">{t("services.no_lines")}</p> : null}
       {all.length > 0 && lines.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
@@ -308,6 +307,7 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
         </div>
       ) : null}
     </Card>
+    </>
   );
 }
 
@@ -438,8 +438,8 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
   }
   return (
     <>
+      <ListBar f={f} main={t("rentals.filter_rentals")} />
       <Card>
-        <ListBar f={f} both={t("rentals.filter_both")} main={t("rentals.filter_rentals")} />
         {pending.length || waiting ? (
           <label className="small">
             <input type="checkbox" checked={waiting} onChange={() => setWaiting(!waiting)} />{" "}

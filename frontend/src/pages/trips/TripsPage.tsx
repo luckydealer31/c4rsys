@@ -8,7 +8,7 @@ import { useApi } from "../../api/queries";
 import type { Delivery, DeliveryPoint, Location } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
-import { Card, ErrorMessage, Field, Loading, Switch } from "../../components/ui";
+import { Card, ErrorMessage, Field, FilterTabs, Loading, Switch } from "../../components/ui";
 import { OrderLeft, OrderOffer, useOrderOffer } from "../orders/CancelWith";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { workHome } from "../../layout/CompanyTabs";
@@ -122,26 +122,33 @@ export function TripsView({ actions = true }: { actions?: boolean }) {
         </div>
       ) : null}
       {kinds.length ? (
-        <Card>
-          <div className="list-bar">
+        <>
+          {/* The filter is tabs under the tabs, as in the other lists (customer's decision of
+              11.12.2026). */}
+          <div className="tabs-bar">
             {kinds.length > 1 ? (
-              <div className="segmented" role="group" aria-label={t("trips.kinds")}>
-                {kinds.map((key) => (
-                  <button key={key} type="button" aria-pressed={kind === key} onClick={() => setChosen(key)}>
-                    {t(`trips.kind_${key}`)}
-                  </button>
-                ))}
-              </div>
+              <FilterTabs
+                label={t("trips.kinds")}
+                items={kinds.map((key): [TripKind, string] => [key, t(`trips.kind_${key}`)])}
+                value={kind}
+                onChange={setChosen}
+              />
             ) : null}
             {kind === "free" ? null : (
-              <Switch name={t("trips.finished")} checked={finished} onChange={setFinished}>
-                {t("trips.finished")}
-              </Switch>
+              <div className="tabs-after">
+                <Switch name={t("trips.finished")} checked={finished} onChange={setFinished}>
+                  {t("trips.finished")}
+                </Switch>
+              </div>
             )}
-            <PeriodControl from={from} to={to} today={today} onDates={setDates} />
+            <div className="bar-end">
+              <PeriodControl from={from} to={to} today={today} onDates={setDates} />
+            </div>
           </div>
-          <TripTable items={shown} loading={list.isLoading} />
-        </Card>
+          <Card>
+            <TripTable items={shown} loading={list.isLoading} />
+          </Card>
+        </>
       ) : null}
     </div>
   );

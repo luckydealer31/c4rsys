@@ -411,6 +411,7 @@
     "matched_messenger": "messenger"
   },
   "common": {
+    "all": "All",
     "cancel": "Cancel",
     "coming_later": "This section comes with the next part of the interface.",
     "edit": "Edit",
@@ -1728,7 +1729,6 @@
     "payment_due_clear": "Remove the term",
     "payment_due_hint": "After this date an unpaid balance is overdue.",
     "overdue": "Payment overdue",
-    "filter_all": "All orders",
     "filter_debt": "With debt",
     "filter_overdue": "Overdue debt",
     "client_missing": "The client is not specified",
@@ -2150,10 +2150,8 @@
     "readings_from_inspection": "Readings from the inspection: odometer {{odometer}} {{unit}}, fuel {{fuel}}.",
     "inspection_planned": "planned",
     "inspection_in_progress": "in progress",
-    "filter_both": "Rentals and bookings",
     "filter_all_locations": "All locations",
     "none_found": "Nothing matches these conditions.",
-    "filter_services_both": "Services and bookings",
     "tab_park": "Park",
     "park_all": "All",
     "park_free": "Free",

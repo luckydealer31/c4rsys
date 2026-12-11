@@ -1488,10 +1488,11 @@ table.fit { width: auto; }
 .give-field > input { flex: none; margin-top: 3px; }
 .give-value { display: inline-block; max-width: 100%; }
 .give-value > span { white-space: nowrap; }
-/* The top of a list: the filters at the left, the button that adds at the right. */
-.list-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.list-head > .list-bar { flex: 1 1 auto; min-width: 0; }
-.list-head > button { flex: none; }
+/* The filters of a list in the line of its tabs: switches and choices right after the tabs,
+   the dates, the search and the button that adds at the right end. */
+.tabs-after { gap: 12px; }
+.tabs-after select { width: auto; }
+.tabs-bar > .bar-end { align-self: center; padding-bottom: 6px; }
 /* The window of a new order: room for the list of the found clients under the field. */
 .new-order { min-height: 200px; display: flex; flex-direction: column; }
 .new-order > .actions { margin-top: auto; padding-top: 12px; }

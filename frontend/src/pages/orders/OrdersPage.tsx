@@ -3,7 +3,7 @@ import { OrderApprovals } from "./Approvals";
 import { NewTripForm } from "../trips/TripsPage";
 import { OrderDiscountsCard, useOrderDiscounts } from "./Discounts";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router";
 
@@ -11,7 +11,8 @@ import { api, type ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { Client, JournalEntry, Order } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, Loading, Modal, Switch } from "../../components/ui";
+import { Card, ErrorMessage, Field, FilterTabs, Loading, Modal, Switch } from "../../components/ui";
+import { SectionSearch } from "../search/SearchPage";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { FinanceTabs } from "../../layout/CompanyTabs";
 import { TagsLine } from "../tags/Tags";
@@ -153,7 +154,6 @@ export function OrdersPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const debt = params.get("debt") ?? "";
-  const [text, setText] = useState(q);
   const filtered = Boolean(q || debt);
   const all = useOrders();
   const query = new URLSearchParams({ ...(q ? { q } : {}), ...(debt ? { debt } : {}) }).toString();
@@ -183,35 +183,30 @@ export function OrdersPage() {
     <div className="page full">
       <FinanceTabs current="orders" />
       {/* No heading over the list — the tab names the page; the filters stand at the top and
-          «New order» opposite them, at the right (customer's remarks of 10.12.2026). */}
+          «New order» opposite them, at the right (customer's remarks of 10.12.2026). The filter
+          of the debt is tabs under the tabs, as in the park, and the search is the one of the
+          other lists (customer's decision of 11.12.2026). */}
       <h1 className="sr-only">{t("nav.orders")}</h1>
-      <div className="list-head">
-      <form
-        className="list-bar"
-        role="search"
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          apply({ q: text.trim() });
-        }}
-      >
-        <input
-          type="search"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={t("search.section_placeholder")}
-          aria-label={t("search.section_placeholder")}
-          style={{ width: 280 }}
+      <div className="tabs-bar" data-testid="orders-bar">
+        <FilterTabs
+          label={t("orders.filter_debt")}
+          items={[
+            ["", t("common.all")],
+            ["any", t("orders.filter_debt")],
+            ["overdue", t("orders.filter_overdue")],
+          ]}
+          value={debt}
+          onChange={(key) => apply({ debt: key })}
         />
-        <select value={debt} onChange={(e) => apply({ debt: e.target.value })} aria-label={t("orders.filter_debt")}>
-          <option value="">{t("orders.filter_all")}</option>
-          <option value="any">{t("orders.filter_debt")}</option>
-          <option value="overdue">{t("orders.filter_overdue")}</option>
-        </select>
-        <Switch name={t("orders.filter_empty")} checked={emptyOnly} onChange={setEmptyOnly}>
-          {t("orders.filter_empty")}
-        </Switch>
-      </form>
-        {can("order.create") ? <NewOrder /> : null}
+        <div className="tabs-after">
+          <Switch name={t("orders.filter_empty")} checked={emptyOnly} onChange={setEmptyOnly}>
+            {t("orders.filter_empty")}
+          </Switch>
+        </div>
+        <div className="bar-end">
+          <SectionSearch compact value={q} onSearch={(text) => apply({ q: text })} />
+          {can("order.create") ? <NewOrder /> : null}
+        </div>
       </div>
       {emptyOnly ? <CancelEmpty orders={listed} /> : null}
       <Card>

@@ -81,10 +81,20 @@ test("an order is cancelled with its only booking, or stays when the offer is sw
   // The list has no heading of its own; the filters stand at the top and «New order» opposite
   // them, at the right; only the list is scrolled (customer's remarks of 10.12.2026).
   await expect(page.getByRole("heading", { level: 1 })).not.toBeInViewport();
-  const bar = (await page.locator("main form.list-bar").boundingBox())!;
+  const bar = (await page.getByTestId("orders-bar").boundingBox())!;
   const add = (await page.getByTestId("new-order").boundingBox())!;
   expect(add.x).toBeGreaterThan(bar.x + 400);
-  expect(Math.abs(add.y - bar.y)).toBeLessThan(12);
+  expect(add.y).toBeGreaterThanOrEqual(bar.y - 2);
+  expect(add.y + add.height).toBeLessThanOrEqual(bar.y + bar.height + 2);
+  // The filter of the debt is tabs under the tabs, as in the park: «All» first (customer's
+  // decision of 11.12.2026).
+  const debtTabs = page.getByTestId("orders-bar").getByRole("group", { name: t("orders.filter_debt") }).getByRole("button");
+  await expect(debtTabs).toHaveText([t("common.all"), t("orders.filter_debt"), t("orders.filter_overdue")]);
+  await debtTabs.nth(2).click();
+  await expect(page).toHaveURL(/debt=overdue/);
+  await expect(debtTabs.nth(2)).toHaveAttribute("aria-pressed", "true");
+  await debtTabs.nth(0).click();
+  await expect(rows).toHaveCount(3);
   await expect(page.getByTestId("orders-window")).toBeVisible();
   // A new order is a window in the middle: an internal order or a client, who is found or added
   // right there; an order or a pre-order.

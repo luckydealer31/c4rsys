@@ -411,6 +411,7 @@
     "matched_messenger": "แอปส่งข้อความ"
   },
   "common": {
+    "all": "ทั้งหมด",
     "cancel": "Cancel",
     "coming_later": "This section comes with the next part of the interface.",
     "edit": "Edit",
@@ -1728,7 +1729,6 @@
     "payment_due_clear": "ลบกำหนด",
     "payment_due_hint": "หลังวันนี้ยอดค้างชำระถือว่าเกินกำหนด",
     "overdue": "เกินกำหนดชำระ",
-    "filter_all": "คำสั่งซื้อทั้งหมด",
     "filter_debt": "มีหนี้",
     "filter_overdue": "หนี้เกินกำหนด",
     "client_missing": "ยังไม่ระบุลูกค้า",
@@ -2150,10 +2150,8 @@
     "readings_from_inspection": "ค่าจากการตรวจสภาพ: เลขไมล์ {{odometer}} {{unit}}, น้ำมัน {{fuel}}",
     "inspection_planned": "วางแผนไว้",
     "inspection_in_progress": "กำลังดำเนินการ",
-    "filter_both": "การเช่าและการจอง",
     "filter_all_locations": "ทุกสาขา",
     "none_found": "ไม่พบรายการตามเงื่อนไขนี้",
-    "filter_services_both": "บริการและการจอง",
     "tab_park": "ลานรถ",
     "park_all": "ทั้งหมด",
     "park_free": "ว่าง",

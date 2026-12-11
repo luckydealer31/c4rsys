@@ -411,6 +411,7 @@
     "matched_messenger": "мессенджер"
   },
   "common": {
+    "all": "Все",
     "cancel": "Отмена",
     "coming_later": "Этот раздел появится в следующей части интерфейса.",
     "edit": "Изменить",
@@ -1728,7 +1729,6 @@
     "payment_due_clear": "Убрать срок",
     "payment_due_hint": "После этой даты неоплаченный остаток считается просроченным.",
     "overdue": "Оплата просрочена",
-    "filter_all": "Все заказы",
     "filter_debt": "С долгом",
     "filter_overdue": "Просроченный долг",
     "client_missing": "Клиент не указан",
@@ -2150,10 +2150,8 @@
     "readings_from_inspection": "Показания из осмотра: одометр {{odometer}} {{unit}}, топливо {{fuel}}.",
     "inspection_planned": "запланирован",
     "inspection_in_progress": "проводится",
-    "filter_both": "Аренды и брони",
     "filter_all_locations": "Все локации",
     "none_found": "По этим условиям ничего нет.",
-    "filter_services_both": "Услуги и брони",
     "tab_park": "Парк",
     "park_all": "Все",
     "park_free": "Свободно",

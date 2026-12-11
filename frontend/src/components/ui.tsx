@@ -151,6 +151,36 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
   );
 }
 
+/** A filter of one list drawn as tabs under the tabs of the section — «All» and the kinds — the
+ * same in every list (customer's decision of 11.12.2026, by the look of the park). */
+export function FilterTabs<K extends string>({
+  label,
+  items,
+  value,
+  onChange,
+}: {
+  label?: string;
+  items: [K, string][];
+  value: K;
+  onChange: (key: K) => void;
+}) {
+  return (
+    <div className="tabs left" role="group" aria-label={label}>
+      {items.map(([key, text]) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={value === key}
+          className={value === key ? "active" : undefined}
+          onClick={() => onChange(key)}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Loading() {
   const { t } = useTranslation();
   return <p className="muted">{t("common.loading")}</p>;
