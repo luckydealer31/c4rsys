@@ -3075,7 +3075,7 @@
     "end_clients_title": "Clients alike",
     "end_clients_hint": "The owner of the vehicle becomes a client. Some clients are alike: choose the same person or company, or create a new client with the data of the investor. The chosen card is not changed.",
     "end_clients_new": "Create a new client",
-    "filter_reset": "Show all",
+    "filter_reset": "All",
     "sort_by": "Sort: {{column}}"
   },
   "warehouse": {
