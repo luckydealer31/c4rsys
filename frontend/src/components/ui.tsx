@@ -193,11 +193,15 @@ export function SortArrow({ down, idle = false }: { down: boolean; idle?: boolea
       viewBox="0 0 24 24"
       width="14"
       height="14"
-      fill="currentColor"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
     >
-      {/* A bold, filled arrow (customer's remark of 11.12.2026). */}
-      <path d="M12 2 21 12h-5.5v10h-7V12H3z" />
+      {/* A thin arrow: a bold one did not go with the text (customer's remark of 11.12.2026). */}
+      <path d="M12 20V4M5 11l7-7 7 7" />
     </svg>
   );
 }
