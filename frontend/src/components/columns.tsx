@@ -163,18 +163,31 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
       event.preventDefault();
       const col = th.dataset.col ?? "";
       const from = event.clientX;
-      const start = th.getBoundingClientRect().width;
+      // Only the two columns at the line change, as in a spreadsheet (customer's remark of
+      // 12.12.2026): what one gains, the next one gives. For that every column shown is held
+      // at the width it has now — else the table, as wide as the page, would share the change
+      // among all of them.
+      const shown = [...head.querySelectorAll<HTMLTableCellElement>(":scope > tr > th[data-col]")].filter(
+        (one) => one.getBoundingClientRect().width > 0,
+      );
+      const held = Object.fromEntries(shown.map((one) => [one.dataset.col ?? "", Math.round(one.getBoundingClientRect().width)]));
+      const start = held[col] ?? 0;
+      const next = shown[shown.indexOf(th) + 1]?.dataset.col;
+      const room = next ? (held[next] ?? 0) - NARROWEST : Infinity;
+      let widths = held;
       let width = start;
       const move = (moved: PointerEvent) => {
-        width = Math.max(NARROWEST, Math.round(start + moved.clientX - from));
+        const change = Math.min(room, Math.max(NARROWEST - start, Math.round(moved.clientX - from)));
+        width = start + change;
+        widths = { ...held, [col]: width, ...(next ? { [next]: (held[next] ?? 0) - change } : {}) };
         const { kept: last, columns: all } = now.current;
-        mark(table, all, { ...last, widths: { ...last.widths, [col]: width } });
+        mark(table, all, { ...last, widths: { ...last.widths, ...widths } });
       };
       const up = () => {
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
         document.body.classList.remove("cols-dragging");
-        if (width !== start) keep({ widths: { ...now.current.kept.widths, [col]: width } });
+        if (width !== start) keep({ widths: { ...now.current.kept.widths, ...widths } });
         // The press that ends the dragging is not a press on the heading: it orders nothing.
         const swallow = (click: MouseEvent) => click.stopPropagation();
         window.addEventListener("click", swallow, { capture: true, once: true });

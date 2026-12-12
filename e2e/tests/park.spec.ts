@@ -987,23 +987,32 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // The line between two headings is taken from either side: here from the side of the next one.
   await page.mouse.move(startBox.x + startBox.width + 3, startBox.y + startBox.height / 2);
   await page.mouse.down();
-  await page.mouse.move(startBox.x + startBox.width + 83, startBox.y + startBox.height / 2, { steps: 4 });
+  // Only the two columns at the line change (customer's remark of 12.12.2026): what one gains,
+  // the next one gives; every other column stays as wide as it was.
+  const widthOf = async (index: number) => (await ownHeads.nth(index).boundingBox())!.width;
+  const [vehicleWas, issueWas, backWas, endWas] = [await widthOf(1), await widthOf(3), await widthOf(5), await widthOf(6)];
+  await page.mouse.move(startBox.x + startBox.width + 33, startBox.y + startBox.height / 2, { steps: 4 });
   await page.mouse.up();
   await keptNow;
-  expect(Math.abs((await startHead.boundingBox())!.width - startBox.width - 80)).toBeLessThan(3);
+  expect(Math.abs((await startHead.boundingBox())!.width - startBox.width - 30)).toBeLessThan(3);
+  expect(Math.abs((await widthOf(5)) - backWas + 30)).toBeLessThan(3);
+  expect(Math.abs((await widthOf(1)) - vehicleWas)).toBeLessThan(3);
+  expect(Math.abs((await widthOf(3)) - issueWas)).toBeLessThan(3);
+  expect(Math.abs((await widthOf(6)) - endWas)).toBeLessThan(3);
   // And made narrower again, from its own side.
   const widened = (await startHead.boundingBox())!;
   keptNow = settingsKept();
   await page.mouse.move(widened.x + widened.width - 3, widened.y + widened.height / 2);
   await page.mouse.down();
-  await page.mouse.move(widened.x + widened.width - 23, widened.y + widened.height / 2, { steps: 4 });
+  await page.mouse.move(widened.x + widened.width - 13, widened.y + widened.height / 2, { steps: 4 });
   await page.mouse.up();
   await keptNow;
-  expect(Math.abs((await startHead.boundingBox())!.width - startBox.width - 60)).toBeLessThan(3);
+  expect(Math.abs((await startHead.boundingBox())!.width - startBox.width - 20)).toBeLessThan(3);
+  expect(Math.abs((await widthOf(1)) - vehicleWas)).toBeLessThan(3);
   await page.reload();
   await expect(listed.first()).toBeVisible();
   await expect(ownHeads.filter({ visible: true })).toHaveCount(8);
-  expect(Math.abs((await ownHeads.nth(4).boundingBox())!.width - startBox.width - 60)).toBeLessThan(3);
+  expect(Math.abs((await ownHeads.nth(4).boundingBox())!.width - startBox.width - 20)).toBeLessThan(3);
   // The order: a column is carried by its three bars — by the pointer or by the arrows of the
   // keyboard; the cells of the rows follow their headings.
   await columnsButton.click();
