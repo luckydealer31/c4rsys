@@ -281,6 +281,7 @@ export function VehiclesPage() {
                 <col className="col-plate" />
                 <col className="col-odometer" />
                 <col className="col-tags" />
+                <col className="col-owner" />
                 {view === "client" ? null : <col className="col-location" />}
                 {archive ? <col className="col-archive" /> : null}
               </colgroup>
@@ -326,6 +327,7 @@ export function VehiclesPage() {
                     <td data-label={t("tags.title")}>
                       <RowTags tags={tagsOf(vehicle.id)} />
                     </td>
+                    <td data-label={t("ownership.owner")}>{vehicle.owner?.name || <span className="dash">—</span>}</td>
                     {/* The archive: what the card was, since when it is there and why. */}
                     {archive ? <td data-label={t("vehicles.relation")}>{t(`vehicles.relation_${vehicle.relation}`)}</td> : null}
                     {archive ? (

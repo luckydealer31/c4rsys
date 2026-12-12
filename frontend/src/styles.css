@@ -862,6 +862,7 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .fleet-table.flat .col-plate { width: 11%; }
 .fleet-table.flat .col-tags { width: 24%; }
 .fleet-table.flat .col-location { width: 10%; }
+.fleet-table .col-owner { width: 14%; }
 .tags-head-part { display: flex; flex-direction: column; gap: 6px; }
 /* The heading of a column opens its order and its choice. */
 .head-search.active { color: var(--accent); }
@@ -894,9 +895,15 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 body.cols-moving { cursor: grabbing; user-select: none; }
 /* Weak on purpose: a heading that sticks to the top of its window keeps sticking. */
 :where(table[data-cols] > thead) th[data-col] { position: relative; }
-table[data-cols] > thead th[data-col]::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 8px;
-  cursor: col-resize; }
-table[data-cols] > thead th[data-col]:hover::after { border-right: 2px solid var(--border); }
+/* The line between two headings is what is dragged for the width: it is seen while the pointer
+   is over the headings, and taken from either side. */
+table[data-cols] > thead th[data-col]::after, table[data-cols] > thead th[data-col]::before { content: ""; position: absolute;
+  top: 0; bottom: 0; width: 8px; cursor: col-resize; }
+table[data-cols] > thead th[data-col]::after { right: 0; }
+table[data-cols] > thead th[data-col]::before { left: 0; }
+table[data-cols] > thead th[data-col]:first-child::before { content: none; }
+table[data-cols] > thead:hover th[data-col]::after { border-right: 1px solid var(--border); }
+table[data-cols] > thead th[data-col]:hover::after { border-right: 2px solid var(--accent); }
 body.cols-dragging { cursor: col-resize; user-select: none; }
 /* The locations of the issue and of the return in the list of the rentals: short names, little room. */
 th.narrow-place { width: 9%; }

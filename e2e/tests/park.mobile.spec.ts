@@ -40,7 +40,7 @@ test("on a phone the park and the garage show a vehicle across the width of the 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     // The names of the occupancy and of the mileage stand before their values.
     const labels = await row
-      .locator("td[data-label]")
+      .locator("td[data-label]:visible")
       .evaluateAll((cells) => cells.map((td) => getComputedStyle(td, "::before").content.replace(/"/g, "")));
     // The location is a column in both parks (customer's decisions of 07.12.2026).
     expect(labels).toEqual([

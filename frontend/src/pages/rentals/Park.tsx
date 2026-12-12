@@ -148,6 +148,7 @@ export function Park() {
                 <col className="col-plate" />
                 <col className="col-odometer" />
                 <col className="col-tags" />
+                <col className="col-owner" />
                 <col className="col-location" />
               </colgroup>
               <FleetHeads
@@ -251,6 +252,7 @@ export function Park() {
                         <td data-label={t("tags.title")}>
                           <RowTags tags={tagsOf(vehicle.id)} />
                         </td>
+                        <td data-label={t("ownership.owner")}>{vehicle.owner?.name || <span className="dash">—</span>}</td>
                         <td className="last-place" data-label={t("vehicles.location")}>
                           <span>{placeOf(vehicle)}</span>
                         </td>

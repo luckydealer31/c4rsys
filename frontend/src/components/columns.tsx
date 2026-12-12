@@ -14,10 +14,17 @@ import { useDismiss } from "./useDismiss";
  * The list itself is not written anew for that. The hidden columns and the widths are rules of
  * a style sheet of this table, by the place of the heading among the others; the order is the
  * cells of every row put in the order of the headings after each drawing. */
-type Kept = { hidden: string[]; widths: Record<string, number>; order: string[] };
-type Column = { col: string; label: string; place: number; locked: boolean };
+type Kept = { hidden: string[]; shown: string[]; widths: Record<string, number>; order: string[] };
+/** `locked` — always shown (`data-lock`); `fixed` — keeps its place (`data-fixed`); `off` — a
+ * column the list has for whoever wants it, not shown until its user puts it on (`data-off`). */
+type Column = { col: string; label: string; place: number; locked: boolean; fixed: boolean; off: boolean };
 
-const NONE: Kept = { hidden: [], widths: {}, order: [] };
+const NONE: Kept = { hidden: [], shown: [], widths: {}, order: [] };
+
+function isHidden(column: Column, kept: Kept): boolean {
+  if (column.locked) return false;
+  return column.off ? !(kept.shown ?? []).includes(column.col) : (kept.hidden ?? []).includes(column.col);
+}
 const NARROWEST = 48;
 const EDGE = 8;
 
@@ -27,7 +34,7 @@ function rules(name: string, columns: Column[], kept: Kept): string {
     .map((column) => {
       // The column of a table that sets its widths by `col` goes and narrows with its cells.
       const cells = `${table} > * > tr > :nth-child(${column.place}):not([colspan]), ${table} > colgroup > col:nth-child(${column.place})`;
-      if (!column.locked && kept.hidden.includes(column.col)) return `${cells} { display: none; }`;
+      if (isHidden(column, kept)) return `${cells} { display: none; }`;
       const width = kept.widths[column.col];
       // The words break where they must: a column is made as narrow as its user wants it.
       return width ? `${cells} { width: ${width}px !important; min-width: 0; overflow-wrap: anywhere; }` : "";
@@ -58,13 +65,13 @@ function asDrawn(row: Element): Element[] {
   return cells.sort((one, other) => home(one) - home(other));
 }
 
-/** Puts the cells of every row in the order of the user: the named columns that are not locked
+/** Puts the cells of every row in the order of the user: the named columns that are not fixed
  * change places among themselves, every other one keeps its place. */
 function arrange(table: HTMLTableElement, order: string[]) {
   const head = table.tHead?.rows[0];
   if (!head) return;
   const heads = asDrawn(head) as HTMLElement[];
-  const names = heads.map((th) => (th.dataset.col && th.dataset.lock === undefined ? th.dataset.col : null));
+  const names = heads.map((th) => (th.dataset.col && th.dataset.fixed === undefined ? th.dataset.col : null));
   const moved = names.filter((name): name is string => name !== null);
   const wanted = [...order.filter((name) => moved.includes(name)), ...moved.filter((name) => !order.includes(name))];
   const left = [...wanted];
@@ -103,6 +110,8 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
         label: th.dataset.label ?? th.textContent?.trim() ?? "",
         place: th.cellIndex + 1,
         locked: th.dataset.lock !== undefined,
+        fixed: th.dataset.fixed !== undefined,
+        off: th.dataset.off !== undefined,
       }));
     // Set only when the headings have changed, so the drawing does not go round.
     if (JSON.stringify(found) !== JSON.stringify(last.columns)) setColumns(found);
@@ -125,7 +134,8 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
     if (sheet.current) sheet.current.textContent = rules(list, columns, kept);
   }, [list, columns, kept]);
 
-  // The width: the right edge of a heading is dragged; pressed twice, it gives the width back.
+  // The width: the line between two headings is dragged, taken from either side of it; pressed
+  // twice, it gives the width back.
   useEffect(() => {
     if (!table) return;
     const head = table.tHead;
@@ -136,8 +146,13 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
       // What a heading opens hangs out of it: only the edge of the heading itself is the edge.
       if (!th || !head.contains(th) || target.closest(".popup, .cols-menu")) return null;
       const box = th.getBoundingClientRect();
-      const inside = event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-      return inside && event.clientX >= box.right - EDGE ? th : null;
+      if (event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) return null;
+      if (event.clientX >= box.right - EDGE) return th;
+      if (event.clientX > box.left + EDGE) return null;
+      // The left side of the line: it is the edge of the heading shown before this one.
+      let before = th.previousElementSibling as HTMLTableCellElement | null;
+      while (before && before.getBoundingClientRect().width === 0) before = before.previousElementSibling as HTMLTableCellElement | null;
+      return before?.dataset.col ? before : null;
     };
     const down = (event: PointerEvent) => {
       const th = event.button === 0 ? edgeOf(event) : null;
@@ -185,37 +200,48 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
   }, [table, list]);
 
   const ref = useCallback((node: HTMLTableElement | null) => setTable(node), []);
-  const hidden = kept.hidden ?? [];
+  const toggle = (column: Column, on: boolean) => {
+    const key = column.off ? "shown" : "hidden";
+    const listed = (kept[key] ?? []).filter((one) => one !== column.col);
+    // A column that is off by itself is kept among the shown ones, any other — among the hidden.
+    keep({ [key]: on === column.off ? [...listed, column.col] : listed });
+  };
+  const changed =
+    (kept.hidden ?? []).length > 0 ||
+    (kept.shown ?? []).length > 0 ||
+    Object.keys(kept.widths ?? {}).length > 0 ||
+    (kept.order ?? []).length > 0;
   return {
     ref,
     // The list puts the button beside its search (customer's decision of 12.12.2026: not at
     // the table itself).
     button: (
-          <ColumnsButton
-            columns={columns.filter((column) => !column.locked)}
-            hidden={hidden}
-            changed={hidden.length > 0 || Object.keys(kept.widths ?? {}).length > 0 || (kept.order ?? []).length > 0}
-            onHidden={(next) => keep({ hidden: next })}
-            onOrder={(order) => keep({ order })}
-            onReset={() => keep({ hidden: [], widths: {}, order: [] })}
-          />
+      <ColumnsButton
+        columns={columns.filter((column) => !column.fixed)}
+        isShown={(column) => !isHidden(column, kept)}
+        changed={changed}
+        onToggle={toggle}
+        onOrder={(order) => keep({ order })}
+        onReset={() => keep({ hidden: [], shown: [], widths: {}, order: [] })}
+      />
     ),
   };
 }
 
 function ColumnsButton({
   columns,
-  hidden,
+  isShown,
   changed,
-  onHidden,
+  onToggle,
   onOrder,
   onReset,
 }: {
-  /** The columns its user may hide and move, as they stand now. */
+  /** The columns its user may move, as they stand now; the locked ones among them are always
+   * shown. */
   columns: Column[];
-  hidden: string[];
+  isShown: (column: Column) => boolean;
   changed: boolean;
-  onHidden: (hidden: string[]) => void;
+  onToggle: (column: Column, on: boolean) => void;
   onOrder: (order: string[]) => void;
   onReset: () => void;
 }) {
@@ -226,7 +252,7 @@ function ColumnsButton({
   const items = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, root);
-  const shown = columns.filter((column) => !hidden.includes(column.col));
+  const shown = columns.filter(isShown);
   const names = columns.map((column) => column.col);
   const move = (col: string, to: number) => {
     const from = names.indexOf(col);
@@ -297,12 +323,11 @@ function ColumnsButton({
                 <label className="menu-check">
                   <input
                     type="checkbox"
-                    checked={!hidden.includes(column.col)}
-                    // The last column shown stays: a list of the numbers alone says nothing.
-                    disabled={shown.length === 1 && shown[0]?.col === column.col}
-                    onChange={(event) =>
-                      onHidden(event.target.checked ? hidden.filter((one) => one !== column.col) : [...hidden, column.col])
-                    }
+                    checked={isShown(column)}
+                    // A column the list cannot do without is only moved; the last column shown
+                    // stays: a list of the numbers alone says nothing.
+                    disabled={column.locked || (shown.length === 1 && shown[0]?.col === column.col)}
+                    onChange={(event) => onToggle(column, event.target.checked)}
                   />
                   <span>{column.label || "—"}</span>
                 </label>

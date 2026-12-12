@@ -110,7 +110,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // One table with no column of the occupancy (customer's decision of 07.12.2026): the state is
   // a dot at the start of the row, and what is done with a vehicle opens from it.
   await expect(page.locator("table")).toHaveCount(1);
-  await expect(page.locator("table thead th")).toHaveText([nameHeadText, heads[1], heads[2], t("vehicles.odometer"), t("tags.title"), t("vehicles.location")]);
+  await expect(page.locator("table thead th:visible")).toHaveText([nameHeadText, heads[1], heads[2], t("vehicles.odometer"), t("tags.title"), t("vehicles.location")]);
   // The managed ones carry no mark in the park either (customer's remark of 07.12.2026).
   await expect(page.locator("table tbody .badge", { hasText: t("vehicles.relation_managed") })).toHaveCount(0);
   // The heading of the name stands over the name, not over the picture: its arrow begins where
@@ -144,7 +144,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // A dash of an empty value stands in the middle, not at the edge.
   await expect(rows.first().locator("td .dash").first()).toHaveCSS("text-align", "center");
   // The headings stand in one line.
-  const headTops = await page.locator("thead th").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+  const headTops = await page.locator("thead th:visible").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
   expect(new Set(headTops).size).toBe(1);
   // The table fits the page: the buttons of a row are not cut.
   const cut = await page.locator(".table-scroll").first().evaluate((el) => el.scrollWidth - el.clientWidth);
@@ -185,7 +185,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(page.locator("table")).toHaveCount(1);
   // The garage is a list of the vehicles: it has neither the occupancy nor a menu of a row
   // (customer's decision of 07.12.2026).
-  await expect(page.locator("table thead th")).toHaveText(garageHeads);
+  await expect(page.locator("table thead th:visible")).toHaveText(garageHeads);
   await expect(page.locator("table tbody").getByRole("button")).toHaveCount(0);
   await expect(page.locator(".state-dot")).toHaveCount(0);
   // The arrows of the order stand before the name of the column — of the name only: the list
@@ -250,7 +250,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await sent;
   await page.goto(`${s.base}/contacts`);
   await page.goto(`${s.base}/vehicles`);
-  await expect(page.locator("table thead th")).toHaveText(garageHeads);
+  await expect(page.locator("table thead th:visible")).toHaveText(garageHeads);
   await expect(rows).toHaveCount(0);
   await head(heads[2]).click();
   await expect(pop.getByRole("searchbox")).toHaveValue("нет такого");
@@ -362,7 +362,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await lineOf(heads[0]).fill("нет такого");
   await expect(rows).toHaveCount(0);
   await expect(page.getByText(t("rentals.none_found"), { exact: true })).toBeVisible();
-  await expect(page.locator("table thead th")).toHaveCount(6);
+  await expect(page.locator("table thead th:visible")).toHaveCount(6);
   await lineOf(heads[0]).fill("");
   await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(3);
@@ -473,7 +473,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // there and why; nothing is created in it and it has no kinds of the fleet.
   await page.getByRole("tab", { name: t("vehicles.archive_switch"), exact: true }).click();
   await expect(page).toHaveURL(/tab=archive/);
-  await expect(page.locator("table thead th")).toHaveText([nameHeadText, heads[1], heads[2], t("vehicles.odometer"), t("tags.title"), t("vehicles.relation"), t("vehicles.archive_column")]);
+  await expect(page.locator("table thead th:visible")).toHaveText([nameHeadText, heads[1], heads[2], t("vehicles.odometer"), t("tags.title"), t("vehicles.relation"), t("vehicles.archive_column")]);
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText(t("vehicles.relation_own"));
   await expect(rows).toContainText("Заведено дважды");
@@ -955,8 +955,11 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const columnsButton = page.getByRole("button", { name: t("columns.title"), exact: true });
   await columnsButton.click();
   const columnsMenu = page.getByRole("group", { name: t("columns.title") });
-  // The number and the vehicle are never hidden: they are not offered.
+  // The number keeps its place and is not offered; the vehicle is always shown, yet it is moved
+  // as the others are (customer's remark of 12.12.2026).
+  await expect(columnsMenu.getByLabel(t("rentals.vehicle"), { exact: true })).toBeDisabled();
   await expect(columnsMenu.locator("label")).toHaveText([
+    t("rentals.vehicle"),
     t("rentals.client"),
     t("rentals.issue_column"),
     t("rentals.start"),
@@ -976,9 +979,19 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const startHead = ownHeads.nth(4);
   const startBox = (await startHead.boundingBox())!;
   keptNow = settingsKept();
-  await page.mouse.move(startBox.x + startBox.width - 3, startBox.y + startBox.height / 2);
+  // The line between two headings is taken from either side: here from the side of the next one.
+  await page.mouse.move(startBox.x + startBox.width + 3, startBox.y + startBox.height / 2);
   await page.mouse.down();
-  await page.mouse.move(startBox.x + startBox.width + 57, startBox.y + startBox.height / 2, { steps: 4 });
+  await page.mouse.move(startBox.x + startBox.width + 83, startBox.y + startBox.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await keptNow;
+  expect(Math.abs((await startHead.boundingBox())!.width - startBox.width - 80)).toBeLessThan(3);
+  // And made narrower again, from its own side.
+  const widened = (await startHead.boundingBox())!;
+  keptNow = settingsKept();
+  await page.mouse.move(widened.x + widened.width - 3, widened.y + widened.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(widened.x + widened.width - 23, widened.y + widened.height / 2, { steps: 4 });
   await page.mouse.up();
   await keptNow;
   expect(Math.abs((await startHead.boundingBox())!.width - startBox.width - 60)).toBeLessThan(3);
@@ -1007,10 +1020,12 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await page.mouse.up();
   await keptNow;
   await expect(columnsMenu.locator("label").first()).toHaveText(t("rentals.amount"));
-  await expect(shownHeads.nth(2)).toHaveText(t("rentals.amount"));
+  // The vehicle gives its place up as any other column does.
+  await expect(shownHeads.nth(1)).toHaveText(t("rentals.amount"));
+  await expect(shownHeads.nth(2)).toHaveText(t("rentals.vehicle"));
   await page.reload();
   await expect(listed.first()).toBeVisible();
-  await expect(shownHeads.nth(2)).toHaveText(t("rentals.amount"));
+  await expect(shownHeads.nth(1)).toHaveText(t("rentals.amount"));
   await expect(shownHeads.nth(3)).toHaveText(t("rentals.start"));
   // The button stands beside the search of the list, not at the table.
   await expect(page.locator(".bar-end").getByRole("button", { name: t("columns.title"), exact: true })).toBeVisible();

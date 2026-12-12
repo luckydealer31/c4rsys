@@ -58,6 +58,18 @@ test("a completed service is cancelled in its order", async ({ page }) => {
   // The client of the service stands after the service (customer's remark of 12.12.2026).
   await expect(page.locator("table thead th").nth(2)).toHaveText(t("rentals.client"));
   await expect(rows.first().locator("td").nth(2)).toContainText("Петров");
+  // What the list has besides — the rental of the service — is a column for whoever wants it
+  // (customer's remark of 12.12.2026): not in sight until it is put on among the columns.
+  const rentalHead = page.locator("table thead th", { hasText: t("rentals.rental") });
+  await expect(rentalHead).toBeHidden();
+  await page.getByRole("button", { name: t("columns.title"), exact: true }).click();
+  const serviceColumns = page.getByRole("group", { name: t("columns.title") });
+  await expect(serviceColumns.getByLabel(t("rentals.rental"), { exact: true })).not.toBeChecked();
+  await serviceColumns.getByLabel(t("rentals.rental"), { exact: true }).check();
+  await expect(rentalHead).toBeVisible();
+  await serviceColumns.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
+  await expect(rentalHead).toBeHidden();
+  await page.keyboard.press("Escape");
   await cancelledSwitch.click();
   await expect(rows).toHaveCount(0);
   await page.getByRole("button", { name: t("rentals.filter_services"), exact: true }).click();

@@ -177,6 +177,7 @@ export function HeadMenu({
       data-col={col}
       data-label={col ? label : undefined}
       data-lock={col && lock ? "" : undefined}
+      data-fixed={col && lock ? "" : undefined}
       aria-sort={sorted === "up" ? "ascending" : sorted === "down" ? "descending" : undefined}
     >
       {before}
@@ -387,6 +388,11 @@ export function FleetHeads({
         </HeadMenu>
         <th data-col="odometer">{odometer}</th>
         {tags === undefined ? null : <th data-col="tags">{tags}</th>}
+        {/* What the list has for whoever wants it (customer's remark of 12.12.2026): not shown
+            until its user puts it on among the columns. */}
+        <th data-col="owner" data-off="">
+          {t("ownership.owner")}
+        </th>
         {locations ? (
           <HeadMenu label={place} col="location" className="last-place" sorted={null} narrowed={look.locations.length > 0}>
             <Ticks values={locations} chosen={look.locations} onChange={(locations) => onChange({ ...look, locations })} />

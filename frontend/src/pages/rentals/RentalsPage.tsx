@@ -181,7 +181,7 @@ function hasText(q: string, words: (string | number | null | undefined)[]) {
 function NumberHead({ f }: { f: ListFilters }) {
   const { t } = useTranslation();
   return (
-    <th className="number-col" data-col="number" data-lock="" aria-sort={f.desc ? "descending" : "ascending"}>
+    <th className="number-col" data-col="number" data-lock="" data-fixed="" aria-sort={f.desc ? "descending" : "ascending"}>
       <button type="button" className="link number-sort" onClick={() => f.setDesc(!f.desc)}>
         <SortArrow down={f.desc} />
         <span>{t("rentals.number_column")}</span>
@@ -296,6 +296,12 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
   // booking, and stays one when it is cancelled before its start.
   const f = useListFilters("services");
   const cols = useColumns("services");
+  // The rental a service belongs to: a column for whoever wants it (customer's remark of
+  // 12.12.2026), not shown until it is put on.
+  const rentals = useRentals(useCan()("rental.view"));
+  const vehicles = useVehicles();
+  const vehicleName = new Map((vehicles.data?.vehicles ?? []).map((v) => [v.id, v.name]));
+  const rentalOf = new Map((rentals.data?.rentals ?? []).map((r) => [r.id, r]));
   const orders = useOrders();
   const orderNumber = new Map((orders.data?.orders ?? []).map((o) => [o.id, o.number]));
   // The client of a service is the client of its order (customer's remark of 12.12.2026).
@@ -343,6 +349,9 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
                 <th style={{ width: "20%" }} data-col="client">
                   {t("rentals.client")}
                 </th>
+                <th data-col="rental" data-off="">
+                  {t("rentals.rental")}
+                </th>
                 {/* The location, the start and the end (customer's remark of 11.12.2026). */}
                 <PlaceHead f={f} column="place" col="location" label={t("vehicles.location")} names={known.map((l) => l.name)} />
                 <th data-col="start">{t("rentals.start")}</th>
@@ -369,6 +378,16 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
                     {line.equipment ? <span className="muted small"> · {line.equipment.public_id}</span> : null}
                   </td>
                   <TextCell text={orderClient.get(line.order_id)} />
+                  {rentalOf.get(line.rental_id ?? "") ? (
+                    <td>
+                      <Link to={companyPath(company, `/rentals/${line.rental_id}`)}>
+                        № {rentalOf.get(line.rental_id ?? "")?.number}
+                      </Link>{" "}
+                      {vehicleName.get(rentalOf.get(line.rental_id ?? "")?.vehicle_card_id ?? "")}
+                    </td>
+                  ) : (
+                    <TextCell text={null} />
+                  )}
                   <TextCell text={placeName.get(line.location_id ?? "")} />
                   {/* The actual start and end when there are ones; else those of the booked period. */}
                   <TextCell
@@ -385,8 +404,6 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
                         : null
                     }
                   />
-                  {/* No column of the rental (customer's decision of 11.12.2026): it is not a must of a
-                      service; the linked rental stands in the card of the service. */}
                   <OrderCell id={line.order_id} numbers={orderNumber} />
                   <td>{line.calculation ? `${line.calculation.amount} ${line.calculation.currency}` : "—"}</td>
                 </tr>
