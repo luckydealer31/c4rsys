@@ -11,9 +11,11 @@ import { useDismiss } from "./useDismiss";
  * on a heading is the name of the column, `data-lock` keeps it where it is and from being
  * hidden; a heading without a name is left as it is.
  *
- * The list itself is not written anew for that. The hidden columns and the widths are rules of
- * a style sheet of this table, by the place of the heading among the others; the order is the
- * cells of every row put in the order of the headings after each drawing. */
+ * The list itself is not written anew for that: after each drawing the cells of every row are
+ * put in the order of the headings, and the cells of a hidden or a widened column are marked.
+ * No style sheet is made on the fly — the server lets in only the styles of the site itself
+ * (CSP `style-src 'self'`), so a sheet written here would be thrown away by the browser, as it
+ * was on the test server on 12.12.2026. A class and a property of the cell are let in. */
 type Kept = { hidden: string[]; shown: string[]; widths: Record<string, number>; order: string[] };
 /** `locked` — always shown (`data-lock`); `fixed` — keeps its place (`data-fixed`); `off` — a
  * column the list has for whoever wants it, not shown until its user puts it on (`data-off`). */
@@ -28,18 +30,27 @@ function isHidden(column: Column, kept: Kept): boolean {
 const NARROWEST = 48;
 const EDGE = 8;
 
-function rules(name: string, columns: Column[], kept: Kept): string {
-  const table = `table[data-cols="${name}"]`;
-  return columns
-    .map((column) => {
-      // The column of a table that sets its widths by `col` goes and narrows with its cells.
-      const cells = `${table} > * > tr > :nth-child(${column.place}):not([colspan]), ${table} > colgroup > col:nth-child(${column.place})`;
-      if (isHidden(column, kept)) return `${cells} { display: none; }`;
-      const width = kept.widths[column.col];
-      // The words break where they must: a column is made as narrow as its user wants it.
-      return width ? `${cells} { width: ${width}px !important; min-width: 0; overflow-wrap: anywhere; }` : "";
-    })
-    .join("\n");
+/** Marks the cells of every row: `cols-off` — of a hidden column; `cols-sized` with the width
+ * in `--cols-w` — of a column its user has made wider or narrower. */
+function mark(table: HTMLTableElement, columns: Column[], kept: Kept) {
+  const count = table.tHead?.rows[0]?.children.length ?? 0;
+  const rows = table.querySelectorAll<HTMLElement>(":scope > thead > tr, :scope > colgroup, :scope > tbody > tr, :scope > tfoot > tr");
+  for (const row of rows) {
+    if (row.children.length !== count) continue;
+    for (const column of columns) {
+      const cell = row.children[column.place - 1] as HTMLElement | undefined;
+      if (!cell) continue;
+      const hidden = isHidden(column, kept);
+      const width = hidden ? undefined : (kept.widths ?? {})[column.col];
+      if (cell.classList.contains("cols-off") !== hidden) cell.classList.toggle("cols-off", hidden);
+      if (cell.classList.contains("cols-sized") !== Boolean(width)) cell.classList.toggle("cols-sized", Boolean(width));
+      const value = width ? `${width}px` : "";
+      if (cell.style.getPropertyValue("--cols-w") !== value) {
+        if (value) cell.style.setProperty("--cols-w", value);
+        else cell.style.removeProperty("--cols-w");
+      }
+    }
+  }
 }
 
 /** Where a cell stood in its row as the list has drawn it: the cells are moved afterwards, and a
@@ -90,7 +101,6 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
   const [kept, keep] = useKept<Kept>(name, NONE);
   const [table, setTable] = useState<HTMLTableElement | null>(null);
   const [columns, setColumns] = useState<Column[]>([]);
-  const sheet = useRef<HTMLStyleElement | null>(null);
   const now = useRef({ kept, columns });
   now.current = { kept, columns };
 
@@ -115,24 +125,17 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
       }));
     // Set only when the headings have changed, so the drawing does not go round.
     if (JSON.stringify(found) !== JSON.stringify(last.columns)) setColumns(found);
+    mark(table, found, last.kept);
   };
   useLayoutEffect(() => settle.current());
   useEffect(() => {
     if (!table) return;
     const watcher = new MutationObserver(() => settle.current());
-    watcher.observe(table, { childList: true, subtree: true });
+    // The classes too: the list may write the class of a cell anew and take the mark off.
+    watcher.observe(table, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     return () => watcher.disconnect();
   }, [table]);
 
-  useLayoutEffect(() => {
-    const style = document.createElement("style");
-    document.head.appendChild(style);
-    sheet.current = style;
-    return () => style.remove();
-  }, []);
-  useLayoutEffect(() => {
-    if (sheet.current) sheet.current.textContent = rules(list, columns, kept);
-  }, [list, columns, kept]);
 
   // The width: the line between two headings is dragged, taken from either side of it; pressed
   // twice, it gives the width back.
@@ -165,7 +168,7 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
       const move = (moved: PointerEvent) => {
         width = Math.max(NARROWEST, Math.round(start + moved.clientX - from));
         const { kept: last, columns: all } = now.current;
-        if (sheet.current) sheet.current.textContent = rules(list, all, { ...last, widths: { ...last.widths, [col]: width } });
+        mark(table, all, { ...last, widths: { ...last.widths, [col]: width } });
       };
       const up = () => {
         window.removeEventListener("pointermove", move);

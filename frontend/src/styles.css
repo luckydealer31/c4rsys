@@ -895,6 +895,11 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 body.cols-moving { cursor: grabbing; user-select: none; }
 /* Weak on purpose: a heading that sticks to the top of its window keeps sticking. */
 :where(table[data-cols] > thead) th[data-col] { position: relative; }
+/* The cells of a hidden column and of a column made wider or narrower by its user are marked by
+   components/columns.tsx: no style sheet is written on the fly (CSP). The words break where
+   they must, so a column is made as narrow as its user wants it. */
+table[data-cols] .cols-off { display: none !important; }
+table[data-cols] .cols-sized { width: var(--cols-w) !important; min-width: 0; overflow-wrap: anywhere; }
 /* The line between two headings is what is dragged for the width: it is seen while the pointer
    is over the headings, and taken from either side. */
 table[data-cols] > thead th[data-col]::after, table[data-cols] > thead th[data-col]::before { content: ""; position: absolute;

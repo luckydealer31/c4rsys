@@ -975,6 +975,11 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(ownHeads.filter({ visible: true })).toHaveCount(8);
   await expect(ownHeads.nth(2)).toBeHidden();
   await expect(listed.first().locator("td").nth(2)).toBeHidden();
+  // The server lets in only the styles of the site itself (CSP): a sheet written on the fly is
+  // thrown away there, as it was on 12.12.2026 — nothing was hidden or widened on the test
+  // server while this scenario passed. The cells are marked instead; no sheet names the table.
+  await expect(listed.first().locator("td").nth(2)).toHaveClass(/cols-off/);
+  expect(await page.evaluate(() => [...document.querySelectorAll("style")].filter((one) => one.textContent?.includes("data-cols=")).length)).toBe(0);
   await page.keyboard.press("Escape");
   const startHead = ownHeads.nth(4);
   const startBox = (await startHead.boundingBox())!;
