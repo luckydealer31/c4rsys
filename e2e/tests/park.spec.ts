@@ -96,7 +96,20 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // 11.12.2026): the owner must not weigh on what is given out.
   await expect(parkBar.getByRole("button", { name: t("vehicles.tab_own"), exact: true })).toHaveCount(0);
   await expect(parkBar.getByRole("button", { name: t("vehicles.tab_managed"), exact: true })).toHaveCount(0);
-  await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
+  // The search of the section stands in the line of its tabs and narrows the park too
+  // (customer's decision of 12.12.2026): by what a row shows.
+  const parkSearch = page.locator(".tabs-bar").first().getByRole("searchbox", { name: t("search.section_placeholder"), exact: true });
+  const parkRows = page.locator("table tbody tr");
+  const parkCount = await parkRows.count();
+  const parkFirst = (await parkRows.first().locator(".name-cell a").first().innerText()).trim();
+  await parkSearch.fill("нет такого");
+  await parkSearch.press("Enter");
+  await expect(parkRows).toHaveCount(0);
+  await parkSearch.fill(parkFirst);
+  await parkSearch.press("Enter");
+  await expect(parkRows.first()).toContainText(parkFirst);
+  await parkSearch.fill("");
+  await expect(parkRows).toHaveCount(parkCount);
   // The filter is tabs under the tabs: all and the free ones; those in a rental have no tab of
   // their own (customer's decision of 11.12.2026). A vehicle is not created from the park.
   const occupancy = parkBar.getByRole("group", { name: t("vehicles.occupancy") });
@@ -265,6 +278,9 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const archiveTab = page.getByRole("tab", { name: t("vehicles.archive_switch"), exact: true });
   await expect(page.getByRole("switch")).toHaveCount(0);
   await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
+  // The company is not such a section: its header keeps the search of the whole company
+  // (customer's decision of 12.12.2026).
+  await expect(page.locator(".topbar-search")).toHaveCount(1);
   await expect(page.locator(".row-menu-button")).toHaveCount(0);
   await expect(page.locator(".side-actions")).toHaveCount(0);
   const [tabAt, pairAt, newAt, archiveAt, tableAt, pageAt] = [
@@ -868,7 +884,10 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // The buttons at the side are short and carry no plus: «Rental», «Booking».
   await expect(page.locator(".side-actions").getByRole("link")).toHaveText([t("rentals.side_rental"), t("rentals.side_booking")]);
   await expect(page.locator(".side-actions svg")).toHaveCount(0);
-  expect((await page.locator(".side-actions").boundingBox())!.width).toBeLessThan(130);
+  // They stand in the line of the tabs of the section (customer's decision of 12.12.2026).
+  const [buttonsAt, tabsLine] = [(await page.locator(".side-actions").boundingBox())!, (await page.locator(".tabs-bar").first().boundingBox())!];
+  expect(buttonsAt.y).toBeGreaterThanOrEqual(tabsLine.y - 1);
+  expect(buttonsAt.y + buttonsAt.height).toBeLessThanOrEqual(tabsLine.y + tabsLine.height + 1);
   await expect(page.locator(".schedule-bar ~ *")).toHaveCount(0);
   const span = (key: string) => page.getByRole("button", { name: t(`schedule.span_${key}`), exact: true });
   const turn = (key: string) => page.getByRole("button", { name: t(`schedule.${key}`), exact: true });

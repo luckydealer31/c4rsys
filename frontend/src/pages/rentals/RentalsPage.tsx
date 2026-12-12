@@ -60,9 +60,7 @@ function useListFilters(name: string) {
   const [places, setPlaces] = useState<Record<string, string[]>>({});
   const [from, to, setDates] = useStoredDates(`c4r.dates.${company.public_id}.${name}`);
   const [desc, setDesc] = useState(true);
-  // The search of the list (customer's decision of 17.11.2026): by what a row shows and by a tag.
-  const [q, setQ] = useState("");
-  return { kind, setKind, cancelled, setCancelled, places, setPlaces, from, to, setDates, desc, setDesc, q, setQ };
+  return { kind, setKind, cancelled, setCancelled, places, setPlaces, from, to, setDates, desc, setDesc };
 }
 type ListFilters = ReturnType<typeof useListFilters>;
 
@@ -114,12 +112,10 @@ function ListBar({ f, main, columns }: { f: ListFilters; main: string; columns: 
       </div>
       {/* The days of the start in one control (customer's decisions of 20.11.2026): the calendar
           alone while everything is shown; a date or a period chosen in it stands beside it with
-          the arrows. The search keeps the right end and its place: the control stands right
-          before it and grows to the left, so nothing jumps and no gap is left between them;
-          on a narrower screen the two go to the next line together. */}
+          the arrows. The search of the section stands a line higher, with the tabs
+          of the section (customer's decision of 12.12.2026). */}
       <div className="bar-end">
         <PeriodControl from={f.from} to={f.to} today={today} onDates={f.setDates} />
-        <SectionSearch compact value={f.q} onSearch={f.setQ} />
         {columns}
       </div>
     </div>
@@ -254,34 +250,48 @@ export function RentalsPage() {
             [can("tariff.create"), "/rentals/services/new", t("rentals.action_catalog_service")],
           ];
   const allowed = actions.filter(([may]) => may);
+  // One search for the section: what is typed stays when another tab is opened, and each tab
+  // narrows its own list by it. The tabs that have nothing to search yet show no field.
+  const [q, setQ] = useState("");
+  const searched = tab === "rentals" || tab === "services" || tab === "park";
   return (
     <div className="page full">
       <h1 className="sr-only">{t("nav.rentals")}</h1>
-      {/* Under the schedule the strip takes the whole width of the page, below the buttons. */}
-      <div className={allowed.length ? `split${tab === "schedule" ? " wide-below" : ""}${tab === "rentals" || tab === "schedule" ? " short-side" : ""}` : ""}>
-        <div>
+      {/* The search of the section and the buttons that begin a record stand in the line of the
+          tabs of the section, at its right end (customer's decision of 12.12.2026): the search
+          is of the whole section, not of one tab, and with the buttons up there the list takes
+          the whole width of the page. */}
+      <div>
+        <div className={allowed.length ? `under-buttons${tab === "rentals" || tab === "schedule" ? "" : " long"}` : undefined}>
           <SectionTabs
             section="rentals"
             current={tab}
             tabs={TABS.map((key) => ({ key, text: t(`rentals.tab_${key}`) }))}
             onSelect={(key) => setParams({ tab: key })}
+            end={
+              searched || allowed.length ? (
+                <div className="section-end">
+                  {searched ? <SectionSearch compact value={q} onSearch={setQ} /> : null}
+                  {allowed.length ? (
+                    <div className="side-actions" role="group" aria-label={t("vehicles.actions_title")}>
+                      {allowed.map(([, path, label]) => (
+                        <Link key={path} className="button secondary" to={companyPath(company, path)}>
+                          {label}
+                        </Link>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null
+            }
           />
           {tab === "schedule" ? <ScheduleTab /> : null}
           {tab === "trips" ? <TripsView actions={false} /> : null}
-          {tab === "rentals" ? <RentalsList lines={lines.data?.lines ?? []} /> : null}
-          {tab === "services" ? <OrderedServices lines={lines.data?.lines ?? []} loading={lines.isLoading} /> : null}
-          {tab === "park" ? <Park /> : null}
+          {tab === "rentals" ? <RentalsList lines={lines.data?.lines ?? []} q={q} /> : null}
+          {tab === "services" ? <OrderedServices lines={lines.data?.lines ?? []} loading={lines.isLoading} q={q} /> : null}
+          {tab === "park" ? <Park q={q} /> : null}
           {tab === "catalog" ? <Catalog /> : null}
         </div>
-        {allowed.length ? (
-          <aside className="side-actions" aria-label={t("vehicles.actions_title")}>
-            {allowed.map(([, path, label]) => (
-              <Link key={path} className="button secondary" to={companyPath(company, path)}>
-                {label}
-              </Link>
-            ))}
-          </aside>
-        ) : null}
       </div>
     </div>
   );
@@ -289,7 +299,7 @@ export function RentalsPage() {
 
 /** Ordered extra services: each is a record of its own, also when it belongs to a rental. The
  * list says nothing of that rental (decision of 12.12.2026) — the card of the service will. */
-function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: boolean }) {
+function OrderedServices({ lines, loading, q }: { lines: ServiceLine[]; loading: boolean; q: string }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   // Filtered as the rentals are (decision of 17.11.2026). A service not started yet is a
@@ -319,7 +329,7 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
           places: { place: placeName.get(line.location_id ?? "") },
           day: dayIn(line.actual_start ?? line.period?.start ?? null, line.time_zone),
         }) &&
-        hasText(f.q, [
+        hasText(q, [
           line.name,
           line.equipment?.public_id,
           orderNumber.get(line.order_id),
@@ -477,7 +487,7 @@ function Catalog() {
 /** Bookings and rentals in one list with a filter by kind; locations are columns of the list
  * (decision of 24.10.2026). The amount is the charged total of the order of the rental; the
  * extra services ordered with a rental are counted in its row (decision of 11.11.2026). */
-function RentalsList({ lines }: { lines: ServiceLine[] }) {
+function RentalsList({ lines, q }: { lines: ServiceLine[]; q: string }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -515,13 +525,13 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
           places: { issue: places.get(r.issue_location_id ?? ""), back: places.get(r.return_location_id ?? "") },
           day: dayIn(startOf(r), zoneOf(r)),
         }) &&
-        (hasText(f.q, [
+        (hasText(q, [
           vehicleName.get(r.vehicle_card_id),
           r.client_id ? clientNames.get(r.client_id) : "",
           orderNumber.get(r.order_id),
           r.number,
         ]) ||
-          tagged(r.id, f.q)),
+          tagged(r.id, q)),
     ),
     f.desc,
   );

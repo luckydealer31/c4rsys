@@ -27,7 +27,7 @@ const FLEET = ["own", "managed"] as const;
  * occupied and is a line under the state (customer's decision of 04.12.2026). A vehicle whose rental is restricted stays in the list, greyed: in place
  * of the buttons of its row stands the red mark «Restricted» with the reason under the pointer;
  * a restriction is not an occupancy, and such a vehicle is always in the list. A booking and a rental are begun from the row. */
-export function Park() {
+export function Park({ q = "" }: { q?: string }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -87,7 +87,15 @@ export function Park() {
   // 11.12.2026): of the whole park, whatever the columns and the tags narrow the list to.
   const counted = (name: string, count: number) => (vehicles.data ? `${name} (${count})` : name);
   const placeOf = (v: Vehicle) => locations.find((l) => l.id === v.location_id)?.name ?? t("vehicles.no_location");
-  const scoped = fleet.filter((v) => !status || statusOf(v) === status);
+  // The search of the section (customer's decision of 12.12.2026): by what a row shows — the
+  // name, the make and model, the plate, the VIN, the owner, the location — and by a tag.
+  const asked = q.trim().toLowerCase();
+  const found = (v: Vehicle) =>
+    !asked ||
+    [v.name, modelOf(v), v.characteristics.plate, v.characteristics.vin, v.vehicle_id, v.owner?.name, placeOf(v), ...tagsOf(v.id).map((tag) => tag.name)].some(
+      (word) => (word ?? "").toLowerCase().includes(asked),
+    );
+  const scoped = fleet.filter((v) => (!status || statusOf(v) === status) && found(v));
   // The column of the tags offers the tags the vehicles of the park carry, as in the garage
   // (customer's remark of 07.12.2026).
   const carried = new Set(scoped.flatMap((v) => tagsOf(v.id).map((tag) => tag.id)));

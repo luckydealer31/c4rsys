@@ -69,13 +69,34 @@ test("an order is cancelled with its only booking, or stays when the offer is sw
   await expect(rows.last()).toContainText("№ 1");
   await cancelledSwitch.click();
   await expect(rows).toHaveCount(1);
-  // The buttons at the side begin a line lower than the tabs of the section — at the line of
-  // the filters (customer's decision of 11.12.2026).
-  const sideTop = (await page.locator(".side-actions").boundingBox())!.y;
+  // The search of the section and the buttons that begin a record stand in the line of the
+  // tabs of the section, at its right end (customer's decision of 12.12.2026); the line of the
+  // filters has no search, and the list takes the whole width of the page.
   const sectionTabs = (await page.locator(".tabs-bar").first().boundingBox())!;
   const filterLine = (await page.locator(".tabs-bar").nth(1).boundingBox())!;
-  expect(sideTop).toBeGreaterThanOrEqual(sectionTabs.y + sectionTabs.height);
-  expect(Math.abs(sideTop - filterLine.y)).toBeLessThan(14);
+  const sideAt = (await page.locator(".side-actions").boundingBox())!;
+  const searchAt = (await page.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true }).boundingBox())!;
+  for (const at of [sideAt, searchAt]) {
+    expect(at.y).toBeGreaterThanOrEqual(sectionTabs.y - 1);
+    expect(at.y + at.height).toBeLessThanOrEqual(sectionTabs.y + sectionTabs.height + 1);
+  }
+  expect(searchAt.x + searchAt.width).toBeLessThan(sideAt.x);
+  expect(Math.abs(sideAt.x + sideAt.width - (sectionTabs.x + sectionTabs.width))).toBeLessThan(2);
+  await expect(page.locator(".tabs-bar").nth(1).getByRole("searchbox")).toHaveCount(0);
+  // The buttons stand one under the other: «Rental» above, «Booking» below (customer's remark
+  // of 12.12.2026).
+  const [rentalAt, bookingAt] = [
+    (await page.locator(".side-actions").getByRole("link").nth(0).boundingBox())!,
+    (await page.locator(".side-actions").getByRole("link").nth(1).boundingBox())!,
+  ];
+  expect(bookingAt.y).toBeGreaterThanOrEqual(rentalAt.y + rentalAt.height);
+  expect(Math.abs(bookingAt.x - rentalAt.x)).toBeLessThan(2);
+  // In a section that searches itself the header has no search of the whole company
+  // (customer's decision of 12.12.2026).
+  await expect(page.locator(".topbar-search")).toHaveCount(0);
+  expect(Math.abs((await page.locator("table").first().boundingBox())!.width - sectionTabs.width)).toBeLessThan(60);
+  // The line of the filters ends before the buttons: the second one stands beside it.
+  expect(filterLine.x + filterLine.width).toBeLessThan(sideAt.x);
   // There is no list of locations in the line of the filters: a column of locations is narrowed
   // from its heading (park.spec.ts); with one location there is nothing to choose from.
   await expect(page.locator(".tabs-bar").getByRole("combobox")).toHaveCount(0);
