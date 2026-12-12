@@ -12,6 +12,7 @@ import { useApi } from "../../api/queries";
 import type { Client, JournalEntry, Order } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, FilterTabs, Loading, Modal, Switch } from "../../components/ui";
+import { useColumns } from "../../components/columns";
 import { SectionSearch } from "../search/SearchPage";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { FinanceTabs } from "../../layout/CompanyTabs";
@@ -168,6 +169,7 @@ export function OrdersPage() {
   // Orders left without positions — everything in them was cancelled — are found by a switch
   // and cancelled at once (customer's decision of 16.11.2026).
   const [emptyOnly, setEmptyOnly] = useState(false);
+  const cols = useColumns("orders");
   const listed = (orders.data?.orders ?? []).filter((order) => !emptyOnly || isEmpty(order));
 
   // The list takes what is left of the screen under the tabs and the filters and is scrolled in
@@ -205,6 +207,7 @@ export function OrdersPage() {
         </div>
         <div className="bar-end">
           <SectionSearch compact value={q} onSearch={(text) => apply({ q: text })} />
+          {cols.button}
           {can("order.create") ? <NewOrder /> : null}
         </div>
       </div>
@@ -217,14 +220,16 @@ export function OrdersPage() {
         {listed.length ? (
           // Only the list is scrolled, not the whole page; its heading stays in sight.
           <div className="scroll-window" data-testid="orders-window" ref={box} style={{ maxHeight: height }}>
-          <table>
+          <table ref={cols.ref}>
             <thead>
               <tr>
-                <th>{t("orders.number")}</th>
-                <th>{t("orders.client")}</th>
-                <th>{t("orders.created")}</th>
-                <th>{t("orders.amounts")}</th>
-                <th>{t("orders.state")}</th>
+                <th data-col="number" data-lock="">
+                  {t("orders.number")}
+                </th>
+                <th data-col="client">{t("orders.client")}</th>
+                <th data-col="created">{t("orders.created")}</th>
+                <th data-col="amounts">{t("orders.amounts")}</th>
+                <th data-col="state">{t("orders.state")}</th>
               </tr>
             </thead>
             <tbody>

@@ -948,6 +948,80 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
     t("orders.order"),
     t("rentals.amount"),
   ]);
+  // The columns are the user's own (customer's decision of 12.12.2026): a column is hidden from
+  // the button of the columns, a heading is dragged by its right edge for the width; both are
+  // kept in the profile and stand after the page is opened again; «All» gives everything back.
+  const ownHeads = page.locator("table thead th");
+  const columnsButton = page.getByRole("button", { name: t("columns.title"), exact: true });
+  await columnsButton.click();
+  const columnsMenu = page.getByRole("group", { name: t("columns.title") });
+  // The number and the vehicle are never hidden: they are not offered.
+  await expect(columnsMenu.locator("label")).toHaveText([
+    t("rentals.client"),
+    t("rentals.issue_column"),
+    t("rentals.start"),
+    t("rentals.return_column"),
+    t("rentals.end"),
+    t("orders.order"),
+    t("rentals.amount"),
+  ]);
+  const settingsKept = () => page.waitForResponse((r) => r.url().endsWith("/me") && r.request().method() === "PATCH" && r.ok());
+  let keptNow = settingsKept();
+  await columnsMenu.getByLabel(t("rentals.client"), { exact: true }).uncheck();
+  await keptNow;
+  await expect(ownHeads.filter({ visible: true })).toHaveCount(8);
+  await expect(ownHeads.nth(2)).toBeHidden();
+  await expect(listed.first().locator("td").nth(2)).toBeHidden();
+  await page.keyboard.press("Escape");
+  const startHead = ownHeads.nth(4);
+  const startBox = (await startHead.boundingBox())!;
+  keptNow = settingsKept();
+  await page.mouse.move(startBox.x + startBox.width - 3, startBox.y + startBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(startBox.x + startBox.width + 57, startBox.y + startBox.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await keptNow;
+  expect(Math.abs((await startHead.boundingBox())!.width - startBox.width - 60)).toBeLessThan(3);
+  await page.reload();
+  await expect(listed.first()).toBeVisible();
+  await expect(ownHeads.filter({ visible: true })).toHaveCount(8);
+  expect(Math.abs((await ownHeads.nth(4).boundingBox())!.width - startBox.width - 60)).toBeLessThan(3);
+  // The order: a column is carried by its three bars — by the pointer or by the arrows of the
+  // keyboard; the cells of the rows follow their headings.
+  await columnsButton.click();
+  const grip = (column: string) => columnsMenu.getByRole("button", { name: t("columns.move", { column }), exact: true });
+  keptNow = settingsKept();
+  await grip(t("rentals.start")).focus();
+  await page.keyboard.press("ArrowUp");
+  await keptNow;
+  const shownHeads = ownHeads.filter({ visible: true });
+  await expect(shownHeads.nth(2)).toHaveText(t("rentals.start"));
+  await expect(shownHeads.nth(3)).toHaveText(t("rentals.issue_column"));
+  await expect(listed.first().locator("td:visible").nth(2)).toContainText("2026");
+  const amountGrip = (await grip(t("rentals.amount")).boundingBox())!;
+  const firstLine = (await columnsMenu.locator(".cols-item").first().boundingBox())!;
+  keptNow = settingsKept();
+  await page.mouse.move(amountGrip.x + amountGrip.width / 2, amountGrip.y + amountGrip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(amountGrip.x + amountGrip.width / 2, firstLine.y + firstLine.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await keptNow;
+  await expect(columnsMenu.locator("label").first()).toHaveText(t("rentals.amount"));
+  await expect(shownHeads.nth(2)).toHaveText(t("rentals.amount"));
+  await page.reload();
+  await expect(listed.first()).toBeVisible();
+  await expect(shownHeads.nth(2)).toHaveText(t("rentals.amount"));
+  await expect(shownHeads.nth(3)).toHaveText(t("rentals.start"));
+  // The button stands beside the search of the list, not at the table.
+  await expect(page.locator(".bar-end").getByRole("button", { name: t("columns.title"), exact: true })).toBeVisible();
+  await columnsButton.click();
+  keptNow = settingsKept();
+  await columnsMenu.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
+  await keptNow;
+  await expect(ownHeads.filter({ visible: true })).toHaveCount(9);
+  await page.keyboard.press("Escape");
+  await expect(ownHeads.nth(2)).toHaveText(t("rentals.client"));
+  await expect(ownHeads.nth(8)).toHaveText(t("rentals.amount"));
   // The status is a dot, as in the park; its word is under the pointer.
   const statusDot = listed.first().locator("td.number-col .state-dot");
   const centre = async (target: Locator) => {

@@ -1,0 +1,339 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Icon } from "./icons";
+import { useKept } from "./kept";
+import { useDismiss } from "./useDismiss";
+
+/** The columns of a list as its user wants them (customer's decisions of 12.12.2026): which of
+ * them are shown, in what order they stand and how wide they are — personal, kept in the
+ * profile, so they are the same on every device. The list names its columns itself: `data-col`
+ * on a heading is the name of the column, `data-lock` keeps it where it is and from being
+ * hidden; a heading without a name is left as it is.
+ *
+ * The list itself is not written anew for that. The hidden columns and the widths are rules of
+ * a style sheet of this table, by the place of the heading among the others; the order is the
+ * cells of every row put in the order of the headings after each drawing. */
+type Kept = { hidden: string[]; widths: Record<string, number>; order: string[] };
+type Column = { col: string; label: string; place: number; locked: boolean };
+
+const NONE: Kept = { hidden: [], widths: {}, order: [] };
+const NARROWEST = 48;
+const EDGE = 8;
+
+function rules(name: string, columns: Column[], kept: Kept): string {
+  const table = `table[data-cols="${name}"]`;
+  return columns
+    .map((column) => {
+      // The column of a table that sets its widths by `col` goes and narrows with its cells.
+      const cells = `${table} > * > tr > :nth-child(${column.place}):not([colspan]), ${table} > colgroup > col:nth-child(${column.place})`;
+      if (!column.locked && kept.hidden.includes(column.col)) return `${cells} { display: none; }`;
+      const width = kept.widths[column.col];
+      // The words break where they must: a column is made as narrow as its user wants it.
+      return width ? `${cells} { width: ${width}px !important; min-width: 0; overflow-wrap: anywhere; }` : "";
+    })
+    .join("\n");
+}
+
+/** Where a cell stood in its row as the list has drawn it: the cells are moved afterwards, and a
+ * cell the list adds later stands before the one it was drawn before. */
+const homes = new WeakMap<Element, number>();
+
+function asDrawn(row: Element): Element[] {
+  const cells = [...row.children];
+  if (!cells.some((cell) => homes.has(cell))) cells.forEach((cell, index) => homes.set(cell, index));
+  const home = (cell: Element) => homes.get(cell) ?? 0;
+  [...cells].reverse().forEach((cell) => {
+    if (homes.has(cell)) return;
+    const known = cells.filter((one) => homes.has(one)).map(home);
+    const next = cell.nextElementSibling;
+    if (!next) {
+      homes.set(cell, Math.max(...known) + 1);
+      return;
+    }
+    const after = home(next);
+    const before = Math.max(after - 1, ...known.filter((one) => one < after));
+    homes.set(cell, (before + after) / 2);
+  });
+  return cells.sort((one, other) => home(one) - home(other));
+}
+
+/** Puts the cells of every row in the order of the user: the named columns that are not locked
+ * change places among themselves, every other one keeps its place. */
+function arrange(table: HTMLTableElement, order: string[]) {
+  const head = table.tHead?.rows[0];
+  if (!head) return;
+  const heads = asDrawn(head) as HTMLElement[];
+  const names = heads.map((th) => (th.dataset.col && th.dataset.lock === undefined ? th.dataset.col : null));
+  const moved = names.filter((name): name is string => name !== null);
+  const wanted = [...order.filter((name) => moved.includes(name)), ...moved.filter((name) => !order.includes(name))];
+  const left = [...wanted];
+  const from = names.map((name, index) => (name === null ? index : names.indexOf(left.shift() ?? name)));
+  const rows: Element[] = [head, ...table.querySelectorAll(":scope > colgroup, :scope > tbody > tr, :scope > tfoot > tr")];
+  for (const row of rows) {
+    if (row.children.length !== heads.length) continue;
+    const drawn = asDrawn(row);
+    const placed = from.flatMap((index) => drawn[index] ?? []);
+    if (placed.some((cell, index) => row.children[index] !== cell)) row.append(...placed);
+  }
+}
+
+export function useColumns(list: string): { ref: (table: HTMLTableElement | null) => void; button: ReactNode } {
+  const name = `cols:${list}`;
+  const [kept, keep] = useKept<Kept>(name, NONE);
+  const [table, setTable] = useState<HTMLTableElement | null>(null);
+  const [columns, setColumns] = useState<Column[]>([]);
+  const sheet = useRef<HTMLStyleElement | null>(null);
+  const now = useRef({ kept, columns });
+  now.current = { kept, columns };
+
+  // The headings are read and the cells are put in their order after every drawing — of the
+  // page and of a part of the list alone: a list may get or lose a column or a row by itself.
+  const settle = useRef(() => {});
+  settle.current = () => {
+    if (!table) return;
+    table.dataset.cols = list;
+    const last = now.current;
+    arrange(table, last.kept.order ?? []);
+    const heads = [...table.querySelectorAll<HTMLTableCellElement>(":scope > thead > tr > th")];
+    const found = heads
+      .filter((th) => th.dataset.col)
+      .map((th) => ({
+        col: th.dataset.col ?? "",
+        label: th.dataset.label ?? th.textContent?.trim() ?? "",
+        place: th.cellIndex + 1,
+        locked: th.dataset.lock !== undefined,
+      }));
+    // Set only when the headings have changed, so the drawing does not go round.
+    if (JSON.stringify(found) !== JSON.stringify(last.columns)) setColumns(found);
+  };
+  useLayoutEffect(() => settle.current());
+  useEffect(() => {
+    if (!table) return;
+    const watcher = new MutationObserver(() => settle.current());
+    watcher.observe(table, { childList: true, subtree: true });
+    return () => watcher.disconnect();
+  }, [table]);
+
+  useLayoutEffect(() => {
+    const style = document.createElement("style");
+    document.head.appendChild(style);
+    sheet.current = style;
+    return () => style.remove();
+  }, []);
+  useLayoutEffect(() => {
+    if (sheet.current) sheet.current.textContent = rules(list, columns, kept);
+  }, [list, columns, kept]);
+
+  // The width: the right edge of a heading is dragged; pressed twice, it gives the width back.
+  useEffect(() => {
+    if (!table) return;
+    const head = table.tHead;
+    if (!head) return;
+    const edgeOf = (event: MouseEvent) => {
+      const target = event.target as Element;
+      const th = target.closest<HTMLTableCellElement>("th[data-col]");
+      // What a heading opens hangs out of it: only the edge of the heading itself is the edge.
+      if (!th || !head.contains(th) || target.closest(".popup, .cols-menu")) return null;
+      const box = th.getBoundingClientRect();
+      const inside = event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+      return inside && event.clientX >= box.right - EDGE ? th : null;
+    };
+    const down = (event: PointerEvent) => {
+      const th = event.button === 0 ? edgeOf(event) : null;
+      if (!th) return;
+      event.preventDefault();
+      const col = th.dataset.col ?? "";
+      const from = event.clientX;
+      const start = th.getBoundingClientRect().width;
+      let width = start;
+      const move = (moved: PointerEvent) => {
+        width = Math.max(NARROWEST, Math.round(start + moved.clientX - from));
+        const { kept: last, columns: all } = now.current;
+        if (sheet.current) sheet.current.textContent = rules(list, all, { ...last, widths: { ...last.widths, [col]: width } });
+      };
+      const up = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        document.body.classList.remove("cols-dragging");
+        if (width !== start) keep({ widths: { ...now.current.kept.widths, [col]: width } });
+        // The press that ends the dragging is not a press on the heading: it orders nothing.
+        const swallow = (click: MouseEvent) => click.stopPropagation();
+        window.addEventListener("click", swallow, { capture: true, once: true });
+        window.setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+      };
+      document.body.classList.add("cols-dragging");
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    };
+    const twice = (event: MouseEvent) => {
+      const th = edgeOf(event);
+      if (!th) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const col = th.dataset.col ?? "";
+      keep({ widths: Object.fromEntries(Object.entries(now.current.kept.widths).filter(([key]) => key !== col)) });
+    };
+    head.addEventListener("pointerdown", down);
+    head.addEventListener("dblclick", twice, true);
+    return () => {
+      head.removeEventListener("pointerdown", down);
+      head.removeEventListener("dblclick", twice, true);
+    };
+    // `keep` is the same work at every drawing; the table is what the listeners hang on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table, list]);
+
+  const ref = useCallback((node: HTMLTableElement | null) => setTable(node), []);
+  const hidden = kept.hidden ?? [];
+  return {
+    ref,
+    // The list puts the button beside its search (customer's decision of 12.12.2026: not at
+    // the table itself).
+    button: (
+          <ColumnsButton
+            columns={columns.filter((column) => !column.locked)}
+            hidden={hidden}
+            changed={hidden.length > 0 || Object.keys(kept.widths ?? {}).length > 0 || (kept.order ?? []).length > 0}
+            onHidden={(next) => keep({ hidden: next })}
+            onOrder={(order) => keep({ order })}
+            onReset={() => keep({ hidden: [], widths: {}, order: [] })}
+          />
+    ),
+  };
+}
+
+function ColumnsButton({
+  columns,
+  hidden,
+  changed,
+  onHidden,
+  onOrder,
+  onReset,
+}: {
+  /** The columns its user may hide and move, as they stand now. */
+  columns: Column[];
+  hidden: string[];
+  changed: boolean;
+  onHidden: (hidden: string[]) => void;
+  onOrder: (order: string[]) => void;
+  onReset: () => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState({ top: 0, right: 0 });
+  const root = useRef<HTMLSpanElement>(null);
+  const items = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, close, root);
+  const shown = columns.filter((column) => !hidden.includes(column.col));
+  const names = columns.map((column) => column.col);
+  const move = (col: string, to: number) => {
+    const from = names.indexOf(col);
+    if (to < 0 || to >= names.length || to === from) return;
+    const next = names.filter((name) => name !== col);
+    next.splice(to, 0, col);
+    onOrder(next);
+  };
+  // The line under the pointer takes the dragged column: its place among the lines. The
+  // pointer is followed over the whole page, for the lines change places under it.
+  const latest = useRef(move);
+  latest.current = move;
+  const grab = (col: string) => {
+    const follow = (event: PointerEvent) => {
+      const lines = [...(items.current?.children ?? [])];
+      const over = lines.findIndex((line) => event.clientY < line.getBoundingClientRect().bottom);
+      latest.current(col, over < 0 ? lines.length - 1 : over);
+    };
+    const drop = () => {
+      window.removeEventListener("pointermove", follow);
+      window.removeEventListener("pointerup", drop);
+      document.body.classList.remove("cols-moving");
+    };
+    document.body.classList.add("cols-moving");
+    window.addEventListener("pointermove", follow);
+    window.addEventListener("pointerup", drop);
+  };
+  // The bars moved by the keyboard keep the keyboard after their line has changed its place.
+  const held = useRef<string | null>(null);
+  useEffect(() => {
+    if (!held.current) return;
+    items.current?.querySelector<HTMLElement>(`[data-grip="${held.current}"]`)?.focus();
+    held.current = null;
+  });
+  if (!columns.length) return null;
+  return (
+    <span className="cols-menu" ref={root}>
+      <button
+        type="button"
+        className={`cols-button${changed ? " active" : ""}`}
+        aria-label={t("columns.title")}
+        aria-haspopup="true"
+        aria-expanded={open}
+        title={t("columns.title")}
+        onClick={(event) => {
+          // The list hangs from the button over everything: a window that scrolls its list
+          // does not cut it.
+          const box = event.currentTarget.getBoundingClientRect();
+          setAt({ top: box.bottom + 6, right: Math.max(8, window.innerWidth - box.right) });
+          setOpen(!open);
+        }}
+      >
+<Icon name="settings" size={18} />
+      </button>
+      {open ? (
+        <div className="popup head-pop cols-pop" role="group" aria-label={t("columns.title")} style={at}>
+          {/* «All» first, as in every choice of a column: it shows every column again and gives
+              the widths and the order back. */}
+          <button type="button" className="menu-row show-all" aria-pressed={!changed} onClick={onReset}>
+            <span className="mark" aria-hidden="true">
+              ✓
+            </span>
+            {t("vehicles.filter_reset")}
+          </button>
+          <div ref={items}>
+            {columns.map((column, index) => (
+              <div key={column.col} className="cols-item">
+                <label className="menu-check">
+                  <input
+                    type="checkbox"
+                    checked={!hidden.includes(column.col)}
+                    // The last column shown stays: a list of the numbers alone says nothing.
+                    disabled={shown.length === 1 && shown[0]?.col === column.col}
+                    onChange={(event) =>
+                      onHidden(event.target.checked ? hidden.filter((one) => one !== column.col) : [...hidden, column.col])
+                    }
+                  />
+                  <span>{column.label || "—"}</span>
+                </label>
+                {/* The three bars: dragged, they carry the column to its place; the arrows of
+                    the keyboard do the same. */}
+                <button
+                  type="button"
+                  className="cols-grip"
+                  aria-label={t("columns.move", { column: column.label })}
+                  title={t("columns.move", { column: column.label })}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                    event.preventDefault();
+                    held.current = column.col;
+                    move(column.col, index + (event.key === "ArrowUp" ? -1 : 1));
+                  }}
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    grab(column.col);
+                  }}
+                  data-grip={column.col}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    <path d="M5 7h14M5 12h14M5 17h14" />
+                  </svg>
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </span>
+  );
+}

@@ -9,6 +9,7 @@ import { CardSettings } from "./CardSettings";
 import { ClientGroupsCard } from "../orders/Discounts";
 import type { CardDuplicate, Client, ClientContact } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
+import { useColumns } from "../../components/columns";
 import { Icon } from "../../components/icons";
 import { Card, ErrorMessage, Field, IconButton, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -213,6 +214,7 @@ function ClientsList() {
   // The list is filtered by tags, and the tags stand in its rows (decisions of 28.11.2026).
   const [tags, setTags] = useState<string[]>([]);
   const tagsOf = useTagsOf("client");
+  const cols = useColumns("clients");
   const list = useApi<{ clients: Client[] }>(
     ["clients", company.public_id, query, archived, tags.join(",")],
     `/c/${company.public_id}/clients?q=${encodeURIComponent(query)}&state=${archived ? "archived" : "active"}&tags=${tags.join(",")}`,
@@ -236,15 +238,18 @@ function ClientsList() {
               <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
               {t("cards.show_archived")}
             </label>
+            {cols.button}
           </div>
           {list.isLoading ? <Loading /> : null}
           {/* The tags are a column; its heading filters the list (remark of 03.12.2026). */}
-          <table>
+          <table ref={cols.ref}>
             <thead>
               <tr>
-                <th>{t("cards.column_name")}</th>
-                <th>{t("cards.column_contacts")}</th>
-                <th>
+                <th data-col="name" data-lock="">
+                  {t("cards.column_name")}
+                </th>
+                <th data-col="contacts">{t("cards.column_contacts")}</th>
+                <th data-col="tags">
                   <TagsHead kind="client" chosen={tags} onChange={setTags} />
                 </th>
                 <th aria-label={t("cards.row_actions")} />

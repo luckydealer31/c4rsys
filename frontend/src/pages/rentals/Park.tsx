@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import type { RentalSummary, Vehicle } from "../../api/types";
 import { Card, FilterTabs, Loading } from "../../components/ui";
+import { useColumns } from "../../components/columns";
 import { useKept } from "../../components/kept";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -43,6 +44,7 @@ export function Park() {
   // managed vehicles: the owner must not weigh on what is given out; and it has no filter of
   // those in a rental — they are among the rentals (customer's decisions of 11.12.2026). What
   // was kept of these two before is left unread.
+  const cols = useColumns("park");
   const [kept, keep] = useKept<{ look: FleetLook; tags: string[]; status: string }>(`rental:${company.public_id}`, {
     look: NO_LOOK,
     tags: [],
@@ -128,6 +130,7 @@ export function Park() {
           value={status}
           onChange={setStatus}
         />
+        <div className="bar-end">{cols.button}</div>
       </div>
       {vehicles.isLoading ? <Loading /> : null}
       {vehicles.data && fleet.length === 0 ? (
@@ -138,7 +141,7 @@ export function Park() {
       {vehicles.data && fleet.length ? (
         <Card>
           <div className="table-scroll">
-            <table className="fleet-table flat dotted">
+            <table className="fleet-table flat dotted" ref={cols.ref}>
               <colgroup>
                 <col />
                 <col className="col-model" />

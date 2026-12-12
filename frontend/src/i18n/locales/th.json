@@ -410,6 +410,10 @@
     "contact_wrong_messenger": "ระบุหมายเลขโทรศัพท์หรือชื่อผู้ใช้",
     "matched_messenger": "แอปส่งข้อความ"
   },
+  "columns": {
+    "move": "ย้าย: {{column}}",
+    "title": "คอลัมน์"
+  },
   "common": {
     "all": "ทั้งหมด",
     "cancel": "Cancel",

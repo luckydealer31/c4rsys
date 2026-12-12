@@ -875,6 +875,29 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .sort-arrow.idle { opacity: 0.5; }
 /* The number of the register with the dot of its status: the arrow of the heading stands over
    the dots, the word — over the numbers. */
+/* The columns of a list as its user wants them (components/columns.tsx): the button with the
+   columns to tick, and the right edge of a heading, dragged for the width. */
+/* The button of the columns: a gear beside the search of the list; its list hangs from it over
+   everything. No transform here: the list is placed from the window. */
+.cols-menu { position: relative; display: inline-flex; flex: none; }
+.list-bar > .cols-menu { margin-left: auto; }
+.cols-button { display: inline-flex; align-items: center; padding: 6px 9px; background: var(--surface); color: var(--accent);
+  border: 1px solid var(--border); border-radius: 8px; }
+.cols-button:hover, .cols-button[aria-expanded="true"], .cols-button.active { border-color: var(--accent); }
+.popup.cols-pop { position: fixed; left: auto; width: max-content; min-width: 210px; max-width: 300px; z-index: 60;
+  text-align: left; white-space: normal; }
+.cols-item { display: flex; align-items: center; gap: 8px; }
+.cols-item > label { flex: 1; min-width: 0; }
+.cols-grip { flex: none; display: inline-flex; padding: 4px; background: transparent; border: 0; color: var(--muted);
+  cursor: grab; touch-action: none; border-radius: 6px; }
+.cols-grip:hover, .cols-grip:focus-visible { color: var(--accent); }
+body.cols-moving { cursor: grabbing; user-select: none; }
+/* Weak on purpose: a heading that sticks to the top of its window keeps sticking. */
+:where(table[data-cols] > thead) th[data-col] { position: relative; }
+table[data-cols] > thead th[data-col]::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 8px;
+  cursor: col-resize; }
+table[data-cols] > thead th[data-col]:hover::after { border-right: 2px solid var(--border); }
+body.cols-dragging { cursor: col-resize; user-select: none; }
 /* The locations of the issue and of the return in the list of the rentals: short names, little room. */
 th.narrow-place { width: 9%; }
 th.number-col, td.number-col { width: 104px; }

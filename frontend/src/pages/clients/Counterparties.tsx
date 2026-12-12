@@ -8,6 +8,7 @@ import { apiList, cardPath, listPath, type PartyList } from "./cardLists";
 import { useApi } from "../../api/queries";
 import type { Counterparty, Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
+import { useColumns } from "../../components/columns";
 import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
@@ -65,6 +66,7 @@ export function CounterpartiesList({ list: of = "counterparty" }: { list?: Party
   const [tags, setTags] = useState<string[]>([]);
   const kind = investors ? "investor" : "counterparty";
   const tagsOf = useTagsOf(kind);
+  const cols = useColumns("counterparties");
   const list = useApi<{ counterparties: Counterparty[] }>(
     [api, company.public_id, query, archived, tags.join(",")],
     `/c/${company.public_id}/${api}?q=${encodeURIComponent(query)}&state=${archived ? "archived" : "active"}&tags=${tags.join(",")}`,
@@ -88,16 +90,19 @@ export function CounterpartiesList({ list: of = "counterparty" }: { list?: Party
               <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
               {t("counterparties.show_archived")}
             </label>
+            {cols.button}
           </div>
           {list.isLoading ? <Loading /> : null}
           {list.data?.counterparties.length === 0 ? <p className="muted">{t(`${api}.none`)}</p> : null}
-          <table>
+          <table ref={cols.ref}>
             <thead>
               <tr>
-                <th>{t("cards.column_name")}</th>
-                <th>{t("cards.column_kind")}</th>
-                <th>{t("cards.column_contacts")}</th>
-                <th>
+                <th data-col="name" data-lock="">
+                  {t("cards.column_name")}
+                </th>
+                <th data-col="kind">{t("cards.column_kind")}</th>
+                <th data-col="contacts">{t("cards.column_contacts")}</th>
+                <th data-col="tags">
                   <TagsHead kind={kind} chosen={tags} onChange={setTags} />
                 </th>
                 <th aria-label={t("cards.row_actions")} />

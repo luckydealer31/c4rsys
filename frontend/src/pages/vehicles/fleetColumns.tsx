@@ -148,8 +148,14 @@ export function HeadMenu({
   onSort,
   className = "",
   before,
+  col,
+  lock = false,
   children,
 }: {
+  /** The name of the column for the columns its user chooses (`useColumns`); `lock` — it is
+   * never hidden. */
+  col?: string;
+  lock?: boolean;
   /** What stands over the dot of the state and over the picture, before the name. */
   before?: ReactNode;
   label: string;
@@ -168,6 +174,9 @@ export function HeadMenu({
   return (
     <th
       className={`search-head menu-head ${className}`}
+      data-col={col}
+      data-label={col ? label : undefined}
+      data-lock={col && lock ? "" : undefined}
       aria-sort={sorted === "up" ? "ascending" : sorted === "down" ? "descending" : undefined}
     >
       {before}
@@ -325,6 +334,8 @@ export function FleetHeads({
         <HeadMenu
           label={name}
           className="name-head"
+          col="name"
+          lock
           before={
             <>
               <span className="head-status">{t("vehicles.status_column")}</span>
@@ -344,10 +355,10 @@ export function FleetHeads({
         >
           {line("name", name)}
         </HeadMenu>
-        <HeadMenu label={model} sorted={null} narrowed={look.models.length > 0}>
+        <HeadMenu label={model} col="model" sorted={null} narrowed={look.models.length > 0}>
           <Ticks values={models} chosen={look.models} onChange={(models) => onChange({ ...look, models })} />
         </HeadMenu>
-        <HeadMenu label={plate} sorted={null} narrowed={Boolean(look.plate.trim() || look.plates.length)}>
+        <HeadMenu label={plate} col="plate" sorted={null} narrowed={Boolean(look.plate.trim() || look.plates.length)}>
           {/* The plates of the list, to tick one or several; the line narrows what is offered
               (customer's decision of 08.12.2026). The ticked ones stay offered. */}
           <input
@@ -374,15 +385,17 @@ export function FleetHeads({
               </label>
             ))}
         </HeadMenu>
-        <th>{odometer}</th>
-        {tags === undefined ? null : <th>{tags}</th>}
+        <th data-col="odometer">{odometer}</th>
+        {tags === undefined ? null : <th data-col="tags">{tags}</th>}
         {locations ? (
-          <HeadMenu label={place} className="last-place" sorted={null} narrowed={look.locations.length > 0}>
+          <HeadMenu label={place} col="location" className="last-place" sorted={null} narrowed={look.locations.length > 0}>
             <Ticks values={locations} chosen={look.locations} onChange={(locations) => onChange({ ...look, locations })} />
           </HeadMenu>
         ) : null}
-        {rest.map((text) => (
-          <th key={text}>{text}</th>
+        {rest.map((text, index) => (
+          <th key={text} data-col={`rest${index}`}>
+            {text}
+          </th>
         ))}
       </tr>
     </thead>

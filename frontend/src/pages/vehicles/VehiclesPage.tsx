@@ -16,6 +16,7 @@ import { VehicleInspectionsSplit, VehicleRentalsSplit } from "./VehiclePeek";
 import { VehicleTariffTerms } from "./VehicleTariffTerms";
 import { useFirstTab } from "../../layout/tabOrder";
 import { useLocations } from "../settings/LocationsPage";
+import { useColumns } from "../../components/columns";
 import { useKept } from "../../components/kept";
 import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, type FleetLook } from "./fleetColumns";
 import { VehicleFinance } from "./VehicleFinance";
@@ -109,6 +110,7 @@ export function VehiclesPage() {
   // 07.12.2026, instead of the search of the section).
   // What the list is narrowed by — the columns, the tags and the kinds of vehicles — is kept
   // for the user (customer's decisions of 08.12.2026).
+  const cols = useColumns("garage");
   const [kept, keep] = useKept<{ look: FleetLook; tags: string[]; kinds: string[] }>(`garage:${company.public_id}`, {
     look: NO_LOOK,
     tags: [],
@@ -245,6 +247,7 @@ export function VehiclesPage() {
         }
         end={
           <div className="garage-end" role="group" aria-label={t("vehicles.actions_title")} data-testid="garage-side">
+            {view === "list" ? cols.button : null}
             {allowed.map(([, path, label]) => (
               <Link key={path} className="button secondary" to={companyPath(company, path)}>
                 <Icon name="plus" size={16} /> {label}
@@ -271,7 +274,7 @@ export function VehiclesPage() {
       {vehicles.data && scoped.length ? (
         <Card>
           <div className="table-scroll">
-            <table className="fleet-table flat">
+            <table className="fleet-table flat" ref={cols.ref}>
               <colgroup>
                 <col />
                 <col className="col-model" />

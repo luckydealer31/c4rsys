@@ -410,6 +410,10 @@
     "contact_wrong_messenger": "Give a phone number or a nickname (letters, digits, dot, dash, underscore).",
     "matched_messenger": "messenger"
   },
+  "columns": {
+    "move": "Move: {{column}}",
+    "title": "Columns"
+  },
   "common": {
     "all": "All",
     "cancel": "Cancel",

@@ -28,6 +28,7 @@ function TextCell({ text }: { text: string | null | undefined }) {
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { useFirstTab } from "../../layout/tabOrder";
+import { useColumns } from "../../components/columns";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
 import { formatMoment, toLocalInput } from "../../time";
 import { clientName } from "../clients/ClientsPage";
@@ -92,7 +93,7 @@ function byNumber<T extends { id: string; number: number | null }>(rows: T[], de
   });
 }
 
-function ListBar({ f, main }: { f: ListFilters; main: string }) {
+function ListBar({ f, main, columns }: { f: ListFilters; main: string; columns: ReactNode }) {
   const { t } = useTranslation();
   const company = useCompany();
   const today = toLocalInput(new Date(), company.timezone ?? "UTC").slice(0, 10);
@@ -119,6 +120,7 @@ function ListBar({ f, main }: { f: ListFilters; main: string }) {
       <div className="bar-end">
         <PeriodControl from={f.from} to={f.to} today={today} onDates={f.setDates} />
         <SectionSearch compact value={f.q} onSearch={f.setQ} />
+        {columns}
       </div>
     </div>
   );
@@ -132,8 +134,10 @@ function PlaceHead({
   column,
   label,
   names,
+  col,
   narrow = false,
 }: {
+  col: string;
   f: ListFilters;
   column: string;
   label: string;
@@ -141,9 +145,13 @@ function PlaceHead({
   narrow?: boolean;
 }) {
   const chosen = f.places[column] ?? [];
-  if (names.length < 2) return <th className={narrow ? "narrow-place" : undefined}>{label}</th>;
+  if (names.length < 2) return (
+      <th className={narrow ? "narrow-place" : undefined} data-col={col}>
+        {label}
+      </th>
+    );
   return (
-    <HeadMenu label={label} sorted={null} narrowed={chosen.length > 0} className={narrow ? "narrow-place" : ""}>
+    <HeadMenu label={label} col={col} sorted={null} narrowed={chosen.length > 0} className={narrow ? "narrow-place" : ""}>
       <Ticks values={names} chosen={chosen} onChange={(next) => f.setPlaces({ ...f.places, [column]: next })} />
     </HeadMenu>
   );
@@ -173,7 +181,7 @@ function hasText(q: string, words: (string | number | null | undefined)[]) {
 function NumberHead({ f }: { f: ListFilters }) {
   const { t } = useTranslation();
   return (
-    <th className="number-col" aria-sort={f.desc ? "descending" : "ascending"}>
+    <th className="number-col" data-col="number" data-lock="" aria-sort={f.desc ? "descending" : "ascending"}>
       <button type="button" className="link number-sort" onClick={() => f.setDesc(!f.desc)}>
         <SortArrow down={f.desc} />
         <span>{t("rentals.number_column")}</span>
@@ -287,6 +295,7 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
   // Filtered as the rentals are (decision of 17.11.2026). A service not started yet is a
   // booking, and stays one when it is cancelled before its start.
   const f = useListFilters("services");
+  const cols = useColumns("services");
   const orders = useOrders();
   const orderNumber = new Map((orders.data?.orders ?? []).map((o) => [o.id, o.number]));
   // The client of a service is the client of its order (customer's remark of 12.12.2026).
@@ -315,7 +324,7 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
   );
   return (
     <>
-      <ListBar f={f} main={t("rentals.filter_services")} />
+      <ListBar f={f} main={t("rentals.filter_services")} columns={cols.button} />
     <Card>
       {loading ? <Loading /> : null}
       {!loading && all.length === 0 ? <p className="muted">{t("services.no_lines")}</p> : null}
@@ -324,18 +333,24 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
           from its heading. */}
       {all.length ? (
         <div className="table-scroll">
-          <table>
+          <table ref={cols.ref}>
             <thead>
               <tr>
                 <NumberHead f={f} />
-                <th style={{ width: "24%" }}>{t("rentals.service_name")}</th>
-                <th style={{ width: "20%" }}>{t("rentals.client")}</th>
+                <th style={{ width: "24%" }} data-col="service" data-lock="">
+                  {t("rentals.service_name")}
+                </th>
+                <th style={{ width: "20%" }} data-col="client">
+                  {t("rentals.client")}
+                </th>
                 {/* The location, the start and the end (customer's remark of 11.12.2026). */}
-                <PlaceHead f={f} column="place" label={t("vehicles.location")} names={known.map((l) => l.name)} />
-                <th>{t("rentals.start")}</th>
-                <th>{t("rentals.end")}</th>
-                <th style={{ width: 84 }}>{t("orders.order")}</th>
-                <th>{t("rentals.amount")}</th>
+                <PlaceHead f={f} column="place" col="location" label={t("vehicles.location")} names={known.map((l) => l.name)} />
+                <th data-col="start">{t("rentals.start")}</th>
+                <th data-col="end">{t("rentals.end")}</th>
+                <th style={{ width: 84 }} data-col="order">
+                  {t("orders.order")}
+                </th>
+                <th data-col="amount">{t("rentals.amount")}</th>
               </tr>
             </thead>
             <tbody>
@@ -463,6 +478,7 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
   // What is listed (decision of 16.11.2026): rentals and bookings, rentals alone or bookings
   // alone; the cancelled ones of either are switched on apart, off by itself.
   const f = useListFilters("rentals");
+  const cols = useColumns("rentals");
   // A rental created ahead of its issue is a rental, not a booking (decision of 15.11.2026).
   const awaiting = (r: { state: string; booking?: Booking | null }) => r.state === "booked" && Boolean(r.booking?.direct);
   // A booking stays a booking when it is cancelled; the same for a rental.
@@ -506,7 +522,7 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
   }
   return (
     <>
-      <ListBar f={f} main={t("rentals.filter_rentals")} />
+      <ListBar f={f} main={t("rentals.filter_rentals")} columns={cols.button} />
       <Card>
         {pending.length || waiting ? (
           <label className="small">
@@ -518,23 +534,29 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
         {rentals.data?.rentals.length === 0 ? <p className="muted">{t("rentals.none")}</p> : null}
         {all.length > 0 && shown.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
         <div className="table-scroll">
-        <table>
+        <table ref={cols.ref}>
           <thead>
             <tr>
               {/* The order of the columns is the customer's of 11.12.2026: the status first — a
                   booking, a rental going on; where it is issued and when, where it is returned
                   and when; the order it belongs to stands before its amount. */}
               <NumberHead f={f} />
-              <th style={{ width: "20%" }}>{t("rentals.vehicle")}</th>
+              <th style={{ width: "20%" }} data-col="vehicle" data-lock="">
+                {t("rentals.vehicle")}
+              </th>
               {/* The client wider, the two locations narrower and named shortly (customer's remark
                   of 12.12.2026). */}
-              <th style={{ width: "20%" }}>{t("rentals.client")}</th>
-              <PlaceHead f={f} column="issue" narrow label={t("rentals.issue_column")} names={[...places.values()]} />
-              <th>{t("rentals.start")}</th>
-              <PlaceHead f={f} column="back" narrow label={t("rentals.return_column")} names={[...places.values()]} />
-              <th>{t("rentals.end")}</th>
-              <th style={{ width: 84 }}>{t("orders.order")}</th>
-              <th>{t("rentals.amount")}</th>
+              <th style={{ width: "20%" }} data-col="client">
+                {t("rentals.client")}
+              </th>
+              <PlaceHead f={f} column="issue" col="issue" narrow label={t("rentals.issue_column")} names={[...places.values()]} />
+              <th data-col="start">{t("rentals.start")}</th>
+              <PlaceHead f={f} column="back" col="back" narrow label={t("rentals.return_column")} names={[...places.values()]} />
+              <th data-col="end">{t("rentals.end")}</th>
+              <th style={{ width: 84 }} data-col="order">
+                {t("orders.order")}
+              </th>
+              <th data-col="amount">{t("rentals.amount")}</th>
             </tr>
           </thead>
           <tbody>
