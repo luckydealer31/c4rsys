@@ -147,17 +147,14 @@ export function HeadMenu({
   narrowed,
   onSort,
   className = "",
-  before,
   col,
   lock = false,
   children,
 }: {
   /** The name of the column for the columns its user chooses (`useColumns`); `lock` — it is
-   * never hidden. */
+   * never hidden, yet it is moved as any other (customer's remark of 12.12.2026). */
   col?: string;
   lock?: boolean;
-  /** What stands over the dot of the state and over the picture, before the name. */
-  before?: ReactNode;
   label: string;
   sorted: "up" | "down" | null;
   narrowed: boolean;
@@ -177,10 +174,8 @@ export function HeadMenu({
       data-col={col}
       data-label={col ? label : undefined}
       data-lock={col && lock ? "" : undefined}
-      data-fixed={col && lock ? "" : undefined}
       aria-sort={sorted === "up" ? "ascending" : sorted === "down" ? "descending" : undefined}
     >
-      {before}
       <span className="row-menu" ref={root}>
         {onSort ? (
           <button
@@ -287,10 +282,16 @@ export function Ticks({
 /** The headings of the one list: `locations` — the names to choose from, none for the client
  * vehicles (they have no location); the columns stand as the customer named
  * them on 07.12.2026 — the name, the make with the model, the plate, the odometer, the location,
- * and then `rest`, the headings that are not pressed. */
+ * and then `rest`, the headings that are not pressed.
+ *
+ * The dot of the state, the picture of the body and the name are three columns (customer's
+ * remark of 12.12.2026). The dot (`dot` — the list has one) carries no word over it, stands
+ * first at the left edge and is neither hidden, nor moved, nor made wider. The picture is put
+ * off and moved as any column, its width is set. The name is never hidden, yet it is moved. */
 export function FleetHeads({
   look,
   onChange,
+  dot = false,
   models,
   plates,
   bodies,
@@ -299,6 +300,8 @@ export function FleetHeads({
   tags,
   rest,
 }: {
+  /** The rows begin with the dot of the state. */
+  dot?: boolean;
   look: FleetLook;
   onChange: (look: FleetLook) => void;
   models: string[];
@@ -329,27 +332,27 @@ export function FleetHeads({
     </>
   );
   const [name, model, place, plate] = [t("vehicles.name"), t("vehicles.model_column"), t("vehicles.location"), t("vehicles.plate_column")];
+  const body = t("vehicles.body_column");
   return (
     <thead>
       <tr>
+        {/* No word over the dots: the name of the column is read out, not shown. */}
+        {dot ? <th className="dot-head" data-col="state" data-lock="" data-fixed="" data-rigid="" aria-label={t("vehicles.status_column")} /> : null}
+        <th className="search-head menu-head body-head" data-col="body" data-label={body} data-rigid="">
+          <HeadPick label={body} narrowed={look.bodies.length > 0}>
+            <Ticks
+              values={bodies}
+              chosen={look.bodies}
+              onChange={(bodies) => onChange({ ...look, bodies })}
+              labelOf={(code) => (code ? t(`vehicles.body.${code}`) : "")}
+            />
+          </HeadPick>
+        </th>
         <HeadMenu
           label={name}
           className="name-head"
           col="name"
           lock
-          before={
-            <>
-              <span className="head-status">{t("vehicles.status_column")}</span>
-              <HeadPick label={t("vehicles.body_column")} narrowed={look.bodies.length > 0}>
-                <Ticks
-                  values={bodies}
-                  chosen={look.bodies}
-                  onChange={(bodies) => onChange({ ...look, bodies })}
-                  labelOf={(code) => (code ? t(`vehicles.body.${code}`) : "")}
-                />
-              </HeadPick>
-            </>
-          }
           sorted={sorted("name")}
           narrowed={Boolean(look.name.trim())}
           onSort={onSort("name")}

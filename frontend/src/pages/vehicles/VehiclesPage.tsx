@@ -276,6 +276,7 @@ export function VehiclesPage() {
           <div className="table-scroll">
             <table className="fleet-table flat" ref={cols.ref}>
               <colgroup>
+                <col className="col-body" />
                 <col />
                 <col className="col-model" />
                 <col className="col-plate" />
@@ -299,20 +300,20 @@ export function VehiclesPage() {
               <tbody>
                 {list.map((vehicle) => (
                   <tr key={vehicle.id} className={!archive && vehicle.storage ? "limited" : undefined}>
-                    <td>
-                      <div className="vehicle-cell">
-                        <VehicleTypeIcon type={vehicle.characteristics.vehicle_type} body={vehicle.characteristics.body_type} />
-                        <div>
-                          {/* The managed ones carry no mark (customer's remark of 07.12.2026):
-                              the pair «own | managed» over the list tells them apart. */}
-                          <Link to={companyPath(company, `/vehicles/${vehicle.id}`)}>{vehicle.name}</Link>
-                          {/* The garage is a list of the vehicles, with no occupancy (customer's
-                              decision of 07.12.2026); the one on a warehouse says so by its ID. */}
-                          <div className="muted small">
-                            {vehicle.vehicle_id}
-                            {!archive && vehicle.storage ? ` · ${t("vehicles.stored_badge")}` : ""}
-                          </div>
-                        </div>
+                    {/* The picture and the name are cells of their own, as in the park
+                        (customer's remark of 12.12.2026). */}
+                    <td className="body-cell">
+                      <VehicleTypeIcon type={vehicle.characteristics.vehicle_type} body={vehicle.characteristics.body_type} />
+                    </td>
+                    <td className="name-cell">
+                      {/* The managed ones carry no mark (customer's remark of 07.12.2026):
+                          the pair «own | managed» over the list tells them apart. */}
+                      <Link to={companyPath(company, `/vehicles/${vehicle.id}`)}>{vehicle.name}</Link>
+                      {/* The garage is a list of the vehicles, with no occupancy (customer's
+                          decision of 07.12.2026); the one on a warehouse says so by its ID. */}
+                      <div className="muted small">
+                        {vehicle.vehicle_id}
+                        {!archive && vehicle.storage ? ` · ${t("vehicles.stored_badge")}` : ""}
                       </div>
                     </td>
                     <td data-label={t("vehicles.model_column")}>

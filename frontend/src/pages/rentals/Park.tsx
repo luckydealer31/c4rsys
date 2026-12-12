@@ -143,6 +143,8 @@ export function Park() {
           <div className="table-scroll">
             <table className="fleet-table flat dotted" ref={cols.ref}>
               <colgroup>
+                <col className="col-dot" />
+                <col className="col-body" />
                 <col />
                 <col className="col-model" />
                 <col className="col-plate" />
@@ -152,6 +154,7 @@ export function Park() {
                 <col className="col-location" />
               </colgroup>
               <FleetHeads
+                dot
                 look={look}
                 onChange={setLook}
                 models={distinct(scoped.map(modelOf))}
@@ -179,66 +182,68 @@ export function Park() {
                     ].join(tone === "limited" ? ": " : " · ");
                     return (
                       <tr key={vehicle.id} className={restricted ? "limited" : undefined}>
-                        <td>
-                          <div className="vehicle-cell">
-                            {/* The state is a dot at the start of the row, pressed: what is done
-                                with the vehicle opens under it — a rental, a booking, a service,
-                                the restriction (customer's decision of 07.12.2026). A vehicle in
-                                a rental is booked for later, not issued; a restricted one is
-                                neither booked nor issued, and the reason is under the pointer. */}
-                            <StateDot
-                              label={tip}
-                              tone={tone}
-                              items={[
-                                ...(!restricted && state !== "rented" && can("rental.issue")
-                                  ? [{ to: companyPath(company, `/rentals/new?vehicle=${vehicle.id}`), text: t("rentals.park_menu_rental") }]
-                                  : []),
-                                ...(!restricted && can("rental.book")
-                                  ? [{ to: companyPath(company, `/rentals/book?vehicle=${vehicle.id}`), text: t("rentals.park_menu_booking") }]
-                                  : []),
-                                ...(can("service.create")
-                                  ? [{ to: companyPath(company, `/service/operations/new?vehicle=${vehicle.id}`), text: t("nav.service") }]
-                                  : []),
-                                ...((
-                                  vehicle.restriction
-                                    ? can("vehicle.restriction.change") || can("vehicle.restriction.lift")
-                                    : can("vehicle.restriction.set")
-                                )
-                                  ? [{ onClick: () => setRestricting(vehicle.id), text: t("rentals.park_menu_restriction") }]
-                                  : []),
-                              ]}
-                            />
-                            <VehicleTypeIcon
-                              type={vehicle.characteristics.vehicle_type}
-                              body={vehicle.characteristics.body_type}
-                            />
-                            <div>
-                              {/* The managed ones carry no mark, as in the garage (customer's
-                                  remark of 07.12.2026): the pair over the list tells them apart. */}
-                              <Link to={companyPath(company, `/vehicles/${vehicle.id}`)}>{vehicle.name}</Link>
-                              <div className="muted small">{vehicle.vehicle_id}</div>
-                              {/* What holds the vehicle and what waits for it stand under its name. */}
-                              {rental ? (
-                                <div className="small">
-                                  <Link to={companyPath(company, `/rentals/${rental.id}`)}>
-                                    {rental.planned_end
-                                      ? t("rentals.park_until", { when: when(rental.planned_end) })
-                                      : t("rentals.park_rental")}
-                                  </Link>
-                                </div>
-                              ) : null}
-                              {next?.booking ? (
-                                <div className="small">
-                                  <Link to={companyPath(company, `/rentals/${next.id}`)}>
-                                    {t(next.booking.direct ? "rentals.park_rental_from" : "rentals.park_booking_from", {
-                                      number: next.booking.number,
-                                      when: when(next.booking.planned_start),
-                                    })}
-                                  </Link>
-                                </div>
-                              ) : null}
+                        {/* The state is a dot at the start of the row, pressed: what is done
+                            with the vehicle opens under it — a rental, a booking, a service,
+                            the restriction (customer's decision of 07.12.2026). A vehicle in
+                            a rental is booked for later, not issued; a restricted one is
+                            neither booked nor issued, and the reason is under the pointer. The
+                            dot, the picture and the name are cells of their own (customer's
+                            remark of 12.12.2026). */}
+                        <td className="dot-cell">
+                          <StateDot
+                            label={tip}
+                            tone={tone}
+                            items={[
+                              ...(!restricted && state !== "rented" && can("rental.issue")
+                                ? [{ to: companyPath(company, `/rentals/new?vehicle=${vehicle.id}`), text: t("rentals.park_menu_rental") }]
+                                : []),
+                              ...(!restricted && can("rental.book")
+                                ? [{ to: companyPath(company, `/rentals/book?vehicle=${vehicle.id}`), text: t("rentals.park_menu_booking") }]
+                                : []),
+                              ...(can("service.create")
+                                ? [{ to: companyPath(company, `/service/operations/new?vehicle=${vehicle.id}`), text: t("nav.service") }]
+                                : []),
+                              ...((
+                                vehicle.restriction
+                                  ? can("vehicle.restriction.change") || can("vehicle.restriction.lift")
+                                  : can("vehicle.restriction.set")
+                              )
+                                ? [{ onClick: () => setRestricting(vehicle.id), text: t("rentals.park_menu_restriction") }]
+                                : []),
+                            ]}
+                          />
+                        </td>
+                        <td className="body-cell">
+                          <VehicleTypeIcon
+                            type={vehicle.characteristics.vehicle_type}
+                            body={vehicle.characteristics.body_type}
+                          />
+                        </td>
+                        <td className="name-cell">
+                          {/* The managed ones carry no mark, as in the garage (customer's
+                              remark of 07.12.2026): the pair over the list tells them apart. */}
+                          <Link to={companyPath(company, `/vehicles/${vehicle.id}`)}>{vehicle.name}</Link>
+                          <div className="muted small">{vehicle.vehicle_id}</div>
+                          {/* What holds the vehicle and what waits for it stand under its name. */}
+                          {rental ? (
+                            <div className="small">
+                              <Link to={companyPath(company, `/rentals/${rental.id}`)}>
+                                {rental.planned_end
+                                  ? t("rentals.park_until", { when: when(rental.planned_end) })
+                                  : t("rentals.park_rental")}
+                              </Link>
                             </div>
-                          </div>
+                          ) : null}
+                          {next?.booking ? (
+                            <div className="small">
+                              <Link to={companyPath(company, `/rentals/${next.id}`)}>
+                                {t(next.booking.direct ? "rentals.park_rental_from" : "rentals.park_booking_from", {
+                                  number: next.booking.number,
+                                  when: when(next.booking.planned_start),
+                                })}
+                              </Link>
+                            </div>
+                          ) : null}
                         </td>
                         <td data-label={t("vehicles.model_column")}>
                           <span>{modelOf(vehicle) || "—"}</span>

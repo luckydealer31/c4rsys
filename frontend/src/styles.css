@@ -840,9 +840,6 @@ th.num, td.num { text-align: right; white-space: nowrap; }
   :root:not([data-theme="light"]) .vehicle-type-icon.picture { filter: invert(1); mix-blend-mode: screen; }
 }
 :root[data-theme="dark"] .vehicle-type-icon.picture { filter: invert(1); mix-blend-mode: screen; }
-/* The picture and the name of a vehicle in its cell. The cell itself stays a cell of the table:
-   as a flexible box it stood apart from its row, and the line under the row broke. */
-.vehicle-cell { display: flex; align-items: center; gap: 12px; }
 /* The lists of vehicles — one table for a location (the park, the garage). The widths of the
    columns are set, not left to what a table holds: else the same column stood in a different
    vertical in every location (customer's remark of 18.11.2026). The name takes what is left. */
@@ -874,8 +871,9 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .sort-arrow { vertical-align: -2px; flex: none; }
 .sort-arrow.down { transform: rotate(180deg); }
 .sort-arrow.idle { opacity: 0.5; }
-/* The number of the register with the dot of its status: the arrow of the heading stands over
-   the dots, the word — over the numbers. */
+/* The number of the register with the dot of its status before it. The arrow of the heading
+   stands right beside its word — apart from it, it read as a sign of its own (customer's remark
+   of 12.12.2026). */
 /* The columns of a list as its user wants them (components/columns.tsx): the button with the
    columns to tick, and the right edge of a heading, dragged for the width. */
 /* The button of the columns: a gear beside the search of the list; its list hangs from it over
@@ -907,19 +905,24 @@ table[data-cols] > thead th[data-col]::after, table[data-cols] > thead th[data-c
 table[data-cols] > thead th[data-col]::after { right: 0; }
 table[data-cols] > thead th[data-col]::before { left: 0; }
 table[data-cols] > thead th[data-col]:first-child::before { content: none; }
+/* A column of a set width (a dot, a picture) is not dragged: the line with nothing to change at
+   its left is not there. */
+table[data-cols] > thead th.cols-dead-before::before, table[data-cols] > thead th.cols-dead-after::after { content: none; }
 table[data-cols] > thead:hover th[data-col]::after { border-right: 1px solid var(--border); }
 table[data-cols] > thead th[data-col]:hover::after { border-right: 2px solid var(--accent); }
 body.cols-dragging { cursor: col-resize; user-select: none; }
 /* The locations of the issue and of the return in the list of the rentals: short names, little room. */
 th.narrow-place { width: 9%; }
 th.number-col, td.number-col { width: 104px; }
-button.number-sort, .number-cell { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
-button.number-sort .sort-arrow { vertical-align: 0; width: 18px; }
+.number-cell { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+button.number-sort { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
+/* The word still stands over the numbers: the arrow takes the place over the dot, close to its word. */
+button.number-sort .sort-arrow { vertical-align: 0; margin-left: 4px; }
 td.number-col .badge { display: block; margin-top: 4px; white-space: normal; }
 /* The button of the order beside a heading. */
 .head-sort { display: inline-flex; align-items: center; justify-content: center; padding: 2px 4px; margin: 0 2px 0 0; min-height: 0 !important;
   background: transparent; border: 0; color: var(--muted); cursor: pointer; vertical-align: middle; }
-/* The heading of the name stays over the name: its arrows stand before it, over the picture. */
+/* The arrow of the name begins where the names begin. */
 .fleet-table th.name-head .head-sort { padding-left: 0; }
 .head-sort:hover, .head-sort.active { color: var(--accent); }
 .menu-head .row-menu { display: inline-flex; align-items: center; }
@@ -949,10 +952,13 @@ td.number-col .badge { display: block; margin-top: 4px; white-space: normal; }
 /* As wide as its longest line, in any language (customer's remark of 08.12.2026). */
 .state-pop { left: 0; top: calc(100% + 4px); width: max-content; min-width: 0; max-width: 260px; }
 .state-pop .menu-row { white-space: nowrap; padding-right: 18px; }
-/* The state of a vehicle of the park: a round dot at the start of its row. */
-.state-dot { display: inline-block; flex: none; width: 18px; height: 18px; min-height: 0 !important; padding: 0;
+/* The state of a vehicle of the park: a round dot at the start of its row. Small and flat —
+   no light on it, no body (customer's remark of 12.12.2026). */
+.state-dot { display: inline-block; flex: none; width: 12px; height: 12px; min-height: 0 !important; padding: 0;
   border: 0; border-radius: 50%; background: var(--muted); }
-button.state-dot { cursor: pointer; }
+button.state-dot { cursor: pointer; position: relative; }
+/* A small dot is still pressed by a finger: what is pressed is wider than what is seen. */
+button.state-dot::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
 button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent); }
 .state-dot.free { background: #5fd16a; color: #5fd16a; }
 .state-dot.rented { background: #d64545; color: #d64545; }
@@ -962,15 +968,13 @@ button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0
 /* The status of a rental and of a service is the same dot, in a narrow column of its own. */
 /* A dash of an empty value stands in the middle of its column (customer's remark of 11.12.2026). */
 td.blank { text-align: center; color: var(--muted); }
-/* The dot is alive (customer's remark of 08.12.2026): a free, a rented and a serviced one glow
-   and breathe — a soft ring goes out of it and fades; a restricted one stands still. */
-.state-dot.free, .state-dot.rented, .state-dot.service, .state-dot.booked {
-  background-image: radial-gradient(circle at 35% 30%, color-mix(in srgb, #fff 55%, currentColor), currentColor 70%);
-  animation: state-dot-pulse 1.8s ease-out infinite; }
+/* The dot is alive (customer's remark of 08.12.2026): a free, a rented and a serviced one
+   breathe — a soft ring goes out of it and fades; a restricted one stands still. The dot itself
+   is one flat colour: the light that made a ball of it is gone (customer's remark of 12.12.2026). */
+.state-dot.free, .state-dot.rented, .state-dot.service, .state-dot.booked { animation: state-dot-pulse 1.8s ease-out infinite; }
 @keyframes state-dot-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 60%, transparent); filter: brightness(1); }
-  50% { filter: brightness(1.15); }
-  100% { box-shadow: 0 0 0 9px transparent; filter: brightness(1); }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 50%, transparent); }
+  100% { box-shadow: 0 0 0 5px transparent; }
 }
 @media (prefers-reduced-motion: reduce) { .state-dot { animation: none !important; } }
 /* What the dot says is shown the moment the pointer is over it. */
@@ -982,12 +986,22 @@ td.blank { text-align: center; color: var(--muted); }
   position: absolute; z-index: 40; left: calc(100% + 8px); top: 50%; transform: translateY(-50%);
   width: max-content; max-width: 320px; padding: 4px 8px; border-radius: 6px; background: #1f2430; color: #fff;
   font-size: 0.8rem; font-weight: 500; line-height: 1.3; text-align: left; white-space: normal; pointer-events: none; }
-/* A restricted row is greyed, but not its dot: the hint and the menu of the dot are read in full. */
-.fleet-table.dotted tr.limited > td:first-child { opacity: 1; }
-.fleet-table.dotted tr.limited .vehicle-cell > :not(.state-dot):not(.state-menu) { opacity: 0.5; }
-.fleet-table.dotted th.name-head { padding-left: 142px; }
-/* The dot of the state has room for its heading over it. */
-.fleet-table.dotted .vehicle-cell > :first-child { margin: 0 14px; }
+/* A restricted row is greyed, but not its dot: the hint and the menu of the dot are read in
+   full. Every other cell is greyed, wherever its user has put it. */
+.fleet-table tr.limited > td { opacity: 0.5; }
+.fleet-table tr.limited > td.dot-cell { opacity: 1; }
+/* The dot, the picture of the body and the name are three columns (customer's remark of
+   12.12.2026). The dot has no word over it and stands at the very left edge of the table, with
+   no room around it; the dot and the picture are as wide as they are, not dragged. */
+.fleet-table .col-dot { width: 18px; }
+.fleet-table .col-body { width: 80px; }
+.fleet-table th.dot-head, .fleet-table td.dot-cell { padding-left: 0; padding-right: 0; }
+.fleet-table td.dot-cell, .fleet-table td.body-cell, .fleet-table td.name-cell { vertical-align: middle; }
+/* A block, so the dot stands in the middle of the height of its row whatever the line is. */
+.fleet-table td.dot-cell > .state-menu, .fleet-table td.dot-cell .state-dot { display: block; }
+.fleet-table td.dot-cell > .state-menu { width: 12px; }
+.fleet-table th.body-head, .fleet-table td.body-cell { text-align: center; }
+.fleet-table td.body-cell .vehicle-type-icon { display: block; margin: 0 auto; }
 .table-scroll:has(> .fleet-table) { overflow: visible; }
 /* While the list of a heading is open it is not cut by the frame of the table — also when the
    table is empty and has no rows to open over (customer's remark of 11.12.2026). */
@@ -995,30 +1009,20 @@ td.blank { text-align: center; color: var(--muted); }
 .side-actions .switch { padding: 4px 2px; }
 .state-pop .menu-row { text-decoration: none; color: var(--text); }
 
-/* The heading of the name stands over the name, not over the picture of the vehicle (64 wide,
-   12 apart). A searched column: its heading is pressed and becomes the line it is searched by
-   (customer's decisions of 07.12.2026). */
-.fleet-table th.name-head { padding-left: 84px; }
+/* A searched column: its heading is pressed and becomes the line it is searched by (customer's
+   decisions of 07.12.2026). */
 .head-search { display: inline-flex; align-items: center; gap: 5px; padding: 0; min-height: 0 !important;
   background: transparent; border: 0; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
 .head-search svg { opacity: 0.55; }
 .head-search:hover { color: var(--accent); }
 .search-head input { width: 100%; max-width: 220px; padding: 3px 8px; font-size: 0.85rem; border-radius: 999px; }
 .fleet-table td { overflow-wrap: anywhere; }
-/* Over the dot of the state and over the picture stand their names — the words come from the
-   heading of the name (customer's remark of 11.12.2026). */
-.fleet-table th.name-head { position: relative; }
-.fleet-table th.name-head .head-status, .fleet-table th.name-head .head-body { position: absolute; top: 50%;
-  transform: translateY(-50%); justify-content: center; text-align: center; white-space: nowrap; }
-/* Each stands over the middle of its own: the dot and the picture begin after the padding of
-   the cell (customer's remark of 11.12.2026: the word stood to the left of the dot). */
-.fleet-table th.name-head .head-body { left: 8px; width: 64px; }
-.fleet-table.dotted th.name-head .head-body { left: 66px; }
-.fleet-table th.name-head .head-status { left: 8px; width: 46px; }
-.fleet-table:not(.dotted) th.name-head .head-status { display: none; }
+/* Over the pictures stands their name, in the middle; pressed, it offers the types of the body
+   (customer's remark of 11.12.2026). */
+.fleet-table th.body-head .head-body { white-space: nowrap; }
 /* The open list stands over the pictures and the dots of the rows. */
-.fleet-table th.name-head .head-body:has(.head-pop) { z-index: 45; }
-.fleet-table th.name-head .head-body .head-pop { width: max-content; min-width: 160px; max-width: 260px; text-align: left; }
+.fleet-table th.body-head .head-body:has(.head-pop) { z-index: 45; }
+.fleet-table th.body-head .head-body .head-pop { width: max-content; min-width: 160px; max-width: 260px; text-align: left; }
 /* A dash of an empty value stands in the middle, under its heading, not at the edge. */
 .fleet-table td .dash { display: inline-block; min-width: 3.8em; text-align: center; color: var(--muted); }
 /* The last column ends at the right edge, as the first one begins at the left one. */
@@ -1037,9 +1041,6 @@ td.blank { text-align: center; color: var(--muted); }
   .fleet-table thead tr { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 0 8px; }
   .fleet-table thead th { display: none; padding: 0; border: 0; }
   .fleet-table thead th.search-head { display: block; padding: 0; }
-  .fleet-table th.name-head .head-status { display: none; }
-  .fleet-table th.name-head .head-body { position: static; transform: none; width: auto; margin-right: 14px; }
-  .fleet-table .vehicle-cell > :first-child { margin: 0 !important; }
   .fleet-table th.last-place:last-child, .fleet-table td.last-place:last-child { text-align: left; }
   .fleet-table td .dash { min-width: 0; }
   .fleet-head { padding: 0 2px; }
@@ -1048,6 +1049,13 @@ td.blank { text-align: center; color: var(--muted); }
   .head-pop { max-width: 100%; }
   .menu-check { min-height: 44px; }
   .fleet-table, .fleet-table tbody, .fleet-table tr, .fleet-table td { display: block; width: auto; }
+  /* The dot, the picture and the name stand in one line on top, wherever their columns are put
+     on a wide screen; the rest follows, each across the whole width. */
+  .fleet-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+  .fleet-table tbody td { flex: 0 0 100%; min-width: 0; }
+  .fleet-table tbody td.dot-cell { flex: none; order: -3; }
+  .fleet-table tbody td.body-cell { flex: none; order: -2; }
+  .fleet-table tbody td.name-cell { flex: 1 1 0; order: -1; }
   .fleet-table tr { border-bottom: 1px solid var(--border); padding: 10px 0; }
   .fleet-table tr:last-child { border-bottom: 0; }
   .fleet-table td { border-bottom: 0; padding: 3px 0; overflow-wrap: normal; }

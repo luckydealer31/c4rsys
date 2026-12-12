@@ -8,8 +8,9 @@ import { useDismiss } from "./useDismiss";
 /** The columns of a list as its user wants them (customer's decisions of 12.12.2026): which of
  * them are shown, in what order they stand and how wide they are — personal, kept in the
  * profile, so they are the same on every device. The list names its columns itself: `data-col`
- * on a heading is the name of the column, `data-lock` keeps it where it is and from being
- * hidden; a heading without a name is left as it is.
+ * on a heading is the name of the column, `data-lock` keeps it from being hidden, `data-fixed`
+ * keeps it where it stands, `data-rigid` keeps its width; a heading without a name is left as
+ * it is.
  *
  * The list itself is not written anew for that: after each drawing the cells of every row are
  * put in the order of the headings, and the cells of a hidden or a widened column are marked.
@@ -17,9 +18,10 @@ import { useDismiss } from "./useDismiss";
  * (CSP `style-src 'self'`), so a sheet written here would be thrown away by the browser, as it
  * was on the test server on 12.12.2026. A class and a property of the cell are let in. */
 type Kept = { hidden: string[]; shown: string[]; widths: Record<string, number>; order: string[] };
-/** `locked` — always shown (`data-lock`); `fixed` — keeps its place (`data-fixed`); `off` — a
- * column the list has for whoever wants it, not shown until its user puts it on (`data-off`). */
-type Column = { col: string; label: string; place: number; locked: boolean; fixed: boolean; off: boolean };
+/** `locked` — always shown (`data-lock`); `fixed` — keeps its place (`data-fixed`); `rigid` — as
+ * wide as the list has made it, not dragged (`data-rigid`: a dot, a picture); `off` — a column
+ * the list has for whoever wants it, not shown until its user puts it on (`data-off`). */
+type Column = { col: string; label: string; place: number; locked: boolean; fixed: boolean; rigid: boolean; off: boolean };
 
 const NONE: Kept = { hidden: [], shown: [], widths: {}, order: [] };
 
@@ -41,7 +43,7 @@ function mark(table: HTMLTableElement, columns: Column[], kept: Kept) {
       const cell = row.children[column.place - 1] as HTMLElement | undefined;
       if (!cell) continue;
       const hidden = isHidden(column, kept);
-      const width = hidden ? undefined : (kept.widths ?? {})[column.col];
+      const width = hidden || column.rigid ? undefined : (kept.widths ?? {})[column.col];
       if (cell.classList.contains("cols-off") !== hidden) cell.classList.toggle("cols-off", hidden);
       if (cell.classList.contains("cols-sized") !== Boolean(width)) cell.classList.toggle("cols-sized", Boolean(width));
       const value = width ? `${width}px` : "";
@@ -84,7 +86,14 @@ function arrange(table: HTMLTableElement, order: string[]) {
   const heads = asDrawn(head) as HTMLElement[];
   const names = heads.map((th) => (th.dataset.col && th.dataset.fixed === undefined ? th.dataset.col : null));
   const moved = names.filter((name): name is string => name !== null);
-  const wanted = [...order.filter((name) => moved.includes(name)), ...moved.filter((name) => !order.includes(name))];
+  // A column the kept order does not know — the list has got it since, or it could not be moved
+  // then — stands after the column it is drawn after, not at the end of the row.
+  const wanted = order.filter((name) => moved.includes(name));
+  moved.forEach((name, index) => {
+    if (wanted.includes(name)) return;
+    const before = moved.slice(0, index).reverse().find((one) => wanted.includes(one));
+    wanted.splice(before ? wanted.indexOf(before) + 1 : 0, 0, name);
+  });
   const left = [...wanted];
   const from = names.map((name, index) => (name === null ? index : names.indexOf(left.shift() ?? name)));
   const rows: Element[] = [head, ...table.querySelectorAll(":scope > colgroup, :scope > tbody > tr, :scope > tfoot > tr")];
@@ -121,11 +130,21 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
         place: th.cellIndex + 1,
         locked: th.dataset.lock !== undefined,
         fixed: th.dataset.fixed !== undefined,
+        rigid: th.dataset.rigid !== undefined,
         off: th.dataset.off !== undefined,
       }));
     // Set only when the headings have changed, so the drawing does not go round.
     if (JSON.stringify(found) !== JSON.stringify(last.columns)) setColumns(found);
     mark(table, found, last.kept);
+    // A line with no column to its left whose width may change is not a line to drag: it is
+    // not drawn and shows no pointer of a width.
+    let live = false;
+    for (const th of heads) {
+      if (!th.dataset.col || th.classList.contains("cols-off")) continue;
+      th.classList.toggle("cols-dead-before", !live);
+      if (th.dataset.rigid === undefined) live = true;
+      th.classList.toggle("cols-dead-after", !live);
+    }
   };
   useLayoutEffect(() => settle.current());
   useEffect(() => {
@@ -157,8 +176,20 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
       while (before && before.getBoundingClientRect().width === 0) before = before.previousElementSibling as HTMLTableCellElement | null;
       return before?.dataset.col ? before : null;
     };
+    const shownHeads = () =>
+      [...head.querySelectorAll<HTMLTableCellElement>(":scope > tr > th[data-col]")].filter((one) => one.getBoundingClientRect().width > 0);
+    // The two columns a line changes: the nearest on each side whose width may change. A column
+    // of a set width (`data-rigid`) between them is carried along as it is.
+    const sidesOf = (shown: HTMLTableCellElement[], edge: HTMLTableCellElement) => {
+      const free = (one: HTMLTableCellElement) => one.dataset.rigid === undefined;
+      const at = shown.indexOf(edge);
+      return [shown.slice(0, at + 1).reverse().find(free) ?? null, shown.slice(at + 1).find(free) ?? null] as const;
+    };
     const down = (event: PointerEvent) => {
-      const th = event.button === 0 ? edgeOf(event) : null;
+      const edge = event.button === 0 ? edgeOf(event) : null;
+      if (!edge) return;
+      const shown = shownHeads();
+      const [th, after] = sidesOf(shown, edge);
       if (!th) return;
       event.preventDefault();
       const col = th.dataset.col ?? "";
@@ -167,12 +198,13 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
       // 12.12.2026): what one gains, the next one gives. For that every column shown is held
       // at the width it has now — else the table, as wide as the page, would share the change
       // among all of them.
-      const shown = [...head.querySelectorAll<HTMLTableCellElement>(":scope > tr > th[data-col]")].filter(
-        (one) => one.getBoundingClientRect().width > 0,
+      const held = Object.fromEntries(
+        shown
+          .filter((one) => one.dataset.rigid === undefined)
+          .map((one) => [one.dataset.col ?? "", Math.round(one.getBoundingClientRect().width)]),
       );
-      const held = Object.fromEntries(shown.map((one) => [one.dataset.col ?? "", Math.round(one.getBoundingClientRect().width)]));
       const start = held[col] ?? 0;
-      const next = shown[shown.indexOf(th) + 1]?.dataset.col;
+      const next = after?.dataset.col;
       const room = next ? (held[next] ?? 0) - NARROWEST : Infinity;
       let widths = held;
       let width = start;
@@ -198,7 +230,8 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
       window.addEventListener("pointerup", up);
     };
     const twice = (event: MouseEvent) => {
-      const th = edgeOf(event);
+      const edge = edgeOf(event);
+      const th = edge ? sidesOf(shownHeads(), edge)[0] : null;
       if (!th) return;
       event.preventDefault();
       event.stopPropagation();
