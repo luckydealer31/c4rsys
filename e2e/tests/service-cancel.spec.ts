@@ -55,6 +55,9 @@ test("a completed service is cancelled in its order", async ({ page }) => {
   await cancelledSwitch.click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("№ 1");
+  // The client of the service stands after the service (customer's remark of 12.12.2026).
+  await expect(page.locator("table thead th").nth(2)).toHaveText(t("rentals.client"));
+  await expect(rows.first().locator("td").nth(2)).toContainText("Петров");
   await cancelledSwitch.click();
   await expect(rows).toHaveCount(0);
   await page.getByRole("button", { name: t("rentals.filter_services"), exact: true }).click();

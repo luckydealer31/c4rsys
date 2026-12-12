@@ -875,6 +875,8 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .sort-arrow.idle { opacity: 0.5; }
 /* The number of the register with the dot of its status: the arrow of the heading stands over
    the dots, the word — over the numbers. */
+/* The locations of the issue and of the return in the list of the rentals: short names, little room. */
+th.narrow-place { width: 9%; }
 th.number-col, td.number-col { width: 104px; }
 button.number-sort, .number-cell { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
 button.number-sort .sort-arrow { vertical-align: 0; width: 18px; }

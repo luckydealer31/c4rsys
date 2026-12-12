@@ -127,14 +127,37 @@ function ListBar({ f, main }: { f: ListFilters; main: string }) {
 /** The heading of a column of locations: pressed, it opens the locations to tick, with «Show
  * all» first — as in the park (customer's decision of 11.12.2026). With one location there is
  * nothing to choose from, and the heading is plain. */
-function PlaceHead({ f, column, label, names }: { f: ListFilters; column: string; label: string; names: string[] }) {
+function PlaceHead({
+  f,
+  column,
+  label,
+  names,
+  narrow = false,
+}: {
+  f: ListFilters;
+  column: string;
+  label: string;
+  names: string[];
+  narrow?: boolean;
+}) {
   const chosen = f.places[column] ?? [];
-  if (names.length < 2) return <th>{label}</th>;
+  if (names.length < 2) return <th className={narrow ? "narrow-place" : undefined}>{label}</th>;
   return (
-    <HeadMenu label={label} sorted={null} narrowed={chosen.length > 0}>
+    <HeadMenu label={label} sorted={null} narrowed={chosen.length > 0} className={narrow ? "narrow-place" : ""}>
       <Ticks values={names} chosen={chosen} onChange={(next) => f.setPlaces({ ...f.places, [column]: next })} />
     </HeadMenu>
   );
+}
+
+/** The names of the clients of the company by their ids, for the lists. */
+function useClientNames() {
+  const company = useCompany();
+  const clients = useApi<{ clients: Client[] }>(
+    ["clients", company.public_id, ""],
+    `/c/${company.public_id}/clients?q=`,
+    useCan()("client.list"),
+  );
+  return new Map((clients.data?.clients ?? []).map((c) => [c.id, clientName(c)]));
 }
 
 /** Whether the text of the search stands in one of the words of a row. */
@@ -266,6 +289,9 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
   const f = useListFilters("services");
   const orders = useOrders();
   const orderNumber = new Map((orders.data?.orders ?? []).map((o) => [o.id, o.number]));
+  // The client of a service is the client of its order (customer's remark of 12.12.2026).
+  const clientNames = useClientNames();
+  const orderClient = new Map((orders.data?.orders ?? []).map((o) => [o.id, clientNames.get(o.client_id ?? "")]));
   const known = useLocations().data?.locations ?? [];
   const placeName = new Map(known.map((l) => [l.id, l.name]));
   const all = lines;
@@ -282,6 +308,7 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
           line.name,
           line.equipment?.public_id,
           orderNumber.get(line.order_id),
+          orderClient.get(line.order_id),
         ]),
     ),
     f.desc,
@@ -301,7 +328,8 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
             <thead>
               <tr>
                 <NumberHead f={f} />
-                <th>{t("rentals.service_name")}</th>
+                <th style={{ width: "24%" }}>{t("rentals.service_name")}</th>
+                <th style={{ width: "20%" }}>{t("rentals.client")}</th>
                 {/* The location, the start and the end (customer's remark of 11.12.2026). */}
                 <PlaceHead f={f} column="place" label={t("vehicles.location")} names={known.map((l) => l.name)} />
                 <th>{t("rentals.start")}</th>
@@ -325,6 +353,7 @@ function OrderedServices({ lines, loading }: { lines: ServiceLine[]; loading: bo
                     </Link>
                     {line.equipment ? <span className="muted small"> · {line.equipment.public_id}</span> : null}
                   </td>
+                  <TextCell text={orderClient.get(line.order_id)} />
                   <TextCell text={placeName.get(line.location_id ?? "")} />
                   {/* The actual start and end when there are ones; else those of the booked period. */}
                   <TextCell
@@ -423,13 +452,8 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
   const rentals = useRentals(can("rental.view"));
   const vehicles = useVehicles();
   const locations = useLocations();
-  const clients = useApi<{ clients: Client[] }>(
-    ["clients", company.public_id, ""],
-    `/c/${company.public_id}/clients?q=`,
-    can("client.list"),
-  );
   const vehicleName = new Map((vehicles.data?.vehicles ?? []).map((v) => [v.id, v.name]));
-  const clientNames = new Map((clients.data?.clients ?? []).map((c) => [c.id, clientName(c)]));
+  const clientNames = useClientNames();
   const zones = new Map((locations.data?.locations ?? []).map((l) => [l.id, l.timezone ?? "UTC"]));
   const places = new Map((locations.data?.locations ?? []).map((l) => [l.id, l.name]));
   // § 14.3.7, decision В7: exceptions recorded after the transfer wait for a decision.
@@ -502,10 +526,12 @@ function RentalsList({ lines }: { lines: ServiceLine[] }) {
                   and when; the order it belongs to stands before its amount. */}
               <NumberHead f={f} />
               <th style={{ width: "20%" }}>{t("rentals.vehicle")}</th>
-              <th>{t("rentals.client")}</th>
-              <PlaceHead f={f} column="issue" label={t("rentals.issue_location")} names={[...places.values()]} />
+              {/* The client wider, the two locations narrower and named shortly (customer's remark
+                  of 12.12.2026). */}
+              <th style={{ width: "20%" }}>{t("rentals.client")}</th>
+              <PlaceHead f={f} column="issue" narrow label={t("rentals.issue_column")} names={[...places.values()]} />
               <th>{t("rentals.start")}</th>
-              <PlaceHead f={f} column="back" label={t("rentals.return_location")} names={[...places.values()]} />
+              <PlaceHead f={f} column="back" narrow label={t("rentals.return_column")} names={[...places.values()]} />
               <th>{t("rentals.end")}</th>
               <th style={{ width: 84 }}>{t("orders.order")}</th>
               <th>{t("rentals.amount")}</th>

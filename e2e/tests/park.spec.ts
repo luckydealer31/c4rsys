@@ -941,9 +941,9 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
     new RegExp(t("rentals.number_column")),
     t("rentals.vehicle"),
     t("rentals.client"),
-    t("rentals.issue_location"),
+    t("rentals.issue_column"),
     t("rentals.start"),
-    t("rentals.return_location"),
+    t("rentals.return_column"),
     t("rentals.end"),
     t("orders.order"),
     t("rentals.amount"),
@@ -970,7 +970,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(statusDot).toHaveAttribute("aria-label", /.+/);
   await statusDot.hover();
   const everything = await listed.count();
-  await page.locator("thead").getByRole("button", { name: t("rentals.issue_location"), exact: true }).click();
+  await page.locator("thead").getByRole("button", { name: t("rentals.issue_column"), exact: true }).click();
   const placePop = page.locator(".head-pop");
   await expect(placePop.getByRole("button", { name: t("vehicles.filter_reset"), exact: true })).toHaveAttribute("aria-pressed", "true");
   await placePop.getByRole("checkbox", { name: "Пхукет", exact: true }).check();
@@ -979,7 +979,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await placePop.getByRole("checkbox", { name: "Чалонг", exact: true }).check();
   expect(atFirst + (await listed.count())).toBe(everything);
   // With nothing found the headings stay, and «Show all» takes the choice off.
-  await expect(page.locator("thead").getByRole("button", { name: t("rentals.return_location"), exact: true })).toBeVisible();
+  await expect(page.locator("thead").getByRole("button", { name: t("rentals.return_column"), exact: true })).toBeVisible();
   await placePop.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
   await expect(listed).toHaveCount(everything);
   await page.keyboard.press("Escape");
@@ -989,7 +989,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await sectionSearch.fill("нет такого");
   await sectionSearch.press("Enter");
   await expect(listed).toHaveCount(0);
-  await page.locator("thead").getByRole("button", { name: t("rentals.issue_location"), exact: true }).click();
+  await page.locator("thead").getByRole("button", { name: t("rentals.issue_column"), exact: true }).click();
   await placePop.getByRole("checkbox", { name: "Чалонг", exact: true }).check();
   await placePop.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
   await page.keyboard.press("Escape");
