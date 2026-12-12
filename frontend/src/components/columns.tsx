@@ -9,8 +9,8 @@ import { useDismiss } from "./useDismiss";
  * them are shown, in what order they stand and how wide they are — personal, kept in the
  * profile, so they are the same on every device. The list names its columns itself: `data-col`
  * on a heading is the name of the column, `data-lock` keeps it from being hidden, `data-fixed`
- * keeps it where it stands, `data-rigid` keeps its width; a heading without a name is left as
- * it is.
+ * keeps it where it stands, `data-rigid` keeps its width — the attribute says how wide it is,
+ * in px; a heading without a name is left as it is.
  *
  * The list itself is not written anew for that: after each drawing the cells of every row are
  * put in the order of the headings, and the cells of a hidden or a widened column are marked.
@@ -19,9 +19,10 @@ import { useDismiss } from "./useDismiss";
  * was on the test server on 12.12.2026. A class and a property of the cell are let in. */
 type Kept = { hidden: string[]; shown: string[]; widths: Record<string, number>; order: string[] };
 /** `locked` — always shown (`data-lock`); `fixed` — keeps its place (`data-fixed`); `rigid` — as
- * wide as the list has made it, not dragged (`data-rigid`: a dot, a picture); `off` — a column
- * the list has for whoever wants it, not shown until its user puts it on (`data-off`). */
-type Column = { col: string; label: string; place: number; locked: boolean; fixed: boolean; rigid: boolean; off: boolean };
+ * wide as the list says, in px, not dragged (`data-rigid`: a dot, a picture), `null` for a
+ * column whose width its user sets; `off` — a column the list has for whoever wants it, not
+ * shown until its user puts it on (`data-off`). */
+type Column = { col: string; label: string; place: number; locked: boolean; fixed: boolean; rigid: number | null; off: boolean };
 
 const NONE: Kept = { hidden: [], shown: [], widths: {}, order: [] };
 
@@ -31,10 +32,45 @@ function isHidden(column: Column, kept: Kept): boolean {
 }
 const NARROWEST = 48;
 const EDGE = 8;
+/** A phone draws a list its own way: the widths of a wide screen are not laid on it. */
+const NARROW = "(max-width: 760px)";
+
+/** How wide every shown column is drawn, in px. The widths its user has set are shares of the
+ * room the table has, not pixels (customer's remark of 12.12.2026: a column put on after the
+ * widths were set went out of the screen): the columns whose width may change divide among
+ * themselves what the columns of a set width leave, in the proportion of the widths kept — so
+ * the table is as wide as what holds it, whatever is put on or off and however wide the window
+ * is. A column with no width kept among columns that have one takes their mean. While nothing
+ * is kept, only the columns of a set width are sized and the list lays out the rest itself. */
+function widthsOf(table: HTMLTableElement, columns: Column[], kept: Kept): Record<string, number> {
+  const widths: Record<string, number> = {};
+  if (window.matchMedia(NARROW).matches) return widths;
+  const shown = columns.filter((column) => !isHidden(column, kept));
+  for (const column of shown) if (column.rigid) widths[column.col] = column.rigid;
+  const set = kept.widths ?? {};
+  const free = shown.filter((column) => column.rigid === null);
+  const sized = free.filter((column) => set[column.col]);
+  const head = table.tHead?.rows[0];
+  const box = table.parentElement;
+  if (!sized.length || !head || !box) return widths;
+  const style = getComputedStyle(box);
+  let room = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  for (const column of shown) room -= column.rigid ?? 0;
+  // A heading without a name is as wide as the list draws it.
+  for (const th of head.children) if (!(th as HTMLElement).dataset.col) room -= th.getBoundingClientRect().width;
+  if (room <= 0) return widths;
+  const mean = sized.reduce((sum, column) => sum + (set[column.col] ?? 0), 0) / sized.length;
+  const share = (column: Column) => set[column.col] || mean;
+  const total = free.reduce((sum, column) => sum + share(column), 0);
+  // Rounded down, so the columns together are never wider than their room.
+  for (const column of free) widths[column.col] = Math.floor((share(column) * room * 100) / total) / 100;
+  return widths;
+}
 
 /** Marks the cells of every row: `cols-off` — of a hidden column; `cols-sized` with the width
  * in `--cols-w` — of a column its user has made wider or narrower. */
 function mark(table: HTMLTableElement, columns: Column[], kept: Kept) {
+  const widths = widthsOf(table, columns, kept);
   const count = table.tHead?.rows[0]?.children.length ?? 0;
   const rows = table.querySelectorAll<HTMLElement>(":scope > thead > tr, :scope > colgroup, :scope > tbody > tr, :scope > tfoot > tr");
   for (const row of rows) {
@@ -43,7 +79,7 @@ function mark(table: HTMLTableElement, columns: Column[], kept: Kept) {
       const cell = row.children[column.place - 1] as HTMLElement | undefined;
       if (!cell) continue;
       const hidden = isHidden(column, kept);
-      const width = hidden || column.rigid ? undefined : (kept.widths ?? {})[column.col];
+      const width = hidden ? undefined : widths[column.col];
       if (cell.classList.contains("cols-off") !== hidden) cell.classList.toggle("cols-off", hidden);
       if (cell.classList.contains("cols-sized") !== Boolean(width)) cell.classList.toggle("cols-sized", Boolean(width));
       const value = width ? `${width}px` : "";
@@ -130,7 +166,7 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
         place: th.cellIndex + 1,
         locked: th.dataset.lock !== undefined,
         fixed: th.dataset.fixed !== undefined,
-        rigid: th.dataset.rigid !== undefined,
+        rigid: th.dataset.rigid === undefined ? null : Number(th.dataset.rigid) || 0,
         off: th.dataset.off !== undefined,
       }));
     // Set only when the headings have changed, so the drawing does not go round.
@@ -152,7 +188,13 @@ export function useColumns(list: string): { ref: (table: HTMLTableElement | null
     const watcher = new MutationObserver(() => settle.current());
     // The classes too: the list may write the class of a cell anew and take the mark off.
     watcher.observe(table, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
-    return () => watcher.disconnect();
+    // The widths are shares of the room: they are counted anew when the room changes.
+    const sizes = new ResizeObserver(() => settle.current());
+    if (table.parentElement) sizes.observe(table.parentElement);
+    return () => {
+      watcher.disconnect();
+      sizes.disconnect();
+    };
   }, [table]);
 
 

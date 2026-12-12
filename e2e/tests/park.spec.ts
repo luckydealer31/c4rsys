@@ -177,6 +177,52 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(parkMenu.locator("label").nth(0)).toHaveText(bodyWord);
   await expect(parkMenu.locator("label").nth(1)).toHaveText(heads[0]);
   await expect(parkMenu.getByLabel(heads[0], { exact: true })).toBeDisabled();
+  // The widths its user has set are shares of the room the table has, not pixels (customer's
+  // remark of 12.12.2026: the location went out of the screen). Whatever is put on or off
+  // afterwards and however wide the window is, the table is as wide as its card, its last
+  // column ends inside it, and the dot and the picture keep their width.
+  // Asked again for a moment: the widths are counted anew at the next drawing of the page.
+  const fits = () =>
+    expect(async () => {
+      const [tableAt, cardAt, lastAt] = [
+        await boxOf(page.locator("table").first()),
+        await boxOf(page.locator(".table-scroll").first()),
+        await boxOf(page.locator("thead th:visible").last()),
+      ];
+      expect(Math.abs(tableAt.width - cardAt.width)).toBeLessThan(2);
+      expect(lastAt.x + lastAt.width).toBeLessThan(cardAt.x + cardAt.width + 2);
+      expect(Math.abs((await headWidth(".dot-head")) - dotWas)).toBeLessThan(1.5);
+      expect(Math.abs((await headWidth(".body-head")) - bodyWas)).toBeLessThan(1.5);
+    }).toPass({ timeout: 5000 });
+  await fits();
+  // A column put on after the widths were set.
+  parkSaved = parkKept();
+  await parkMenu.getByLabel(t("ownership.owner"), { exact: true }).check();
+  await parkSaved;
+  await expect(page.locator("table thead th:visible")).toHaveCount(9);
+  await fits();
+  // A column put off.
+  parkSaved = parkKept();
+  await parkMenu.getByLabel(heads[2], { exact: true }).uncheck();
+  await parkSaved;
+  await expect(page.locator("table thead th:visible")).toHaveCount(8);
+  await fits();
+  // A narrower window.
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await fits();
+  // A phone draws the list its own way: the widths of a wide screen are not laid on it.
+  await page.setViewportSize({ width: 600, height: 720 });
+  await expect(page.locator("table .cols-sized")).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await fits();
+  parkSaved = parkKept();
+  await parkMenu.getByLabel(t("ownership.owner"), { exact: true }).uncheck();
+  await parkSaved;
+  parkSaved = parkKept();
+  await parkMenu.getByLabel(heads[2], { exact: true }).check();
+  await parkSaved;
+  await expect(page.locator("table thead th:visible")).toHaveText(parkHeads);
+  await fits();
   parkSaved = parkKept();
   await parkMenu.getByLabel(bodyWord, { exact: true }).uncheck();
   await parkSaved;

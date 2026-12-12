@@ -337,8 +337,8 @@ export function FleetHeads({
     <thead>
       <tr>
         {/* No word over the dots: the name of the column is read out, not shown. */}
-        {dot ? <th className="dot-head" data-col="state" data-lock="" data-fixed="" data-rigid="" aria-label={t("vehicles.status_column")} /> : null}
-        <th className="search-head menu-head body-head" data-col="body" data-label={body} data-rigid="">
+        {dot ? <th className="dot-head" data-col="state" data-lock="" data-fixed="" data-rigid="18" aria-label={t("vehicles.status_column")} /> : null}
+        <th className="search-head menu-head body-head" data-col="body" data-label={body} data-rigid="80">
           <HeadPick label={body} narrowed={look.bodies.length > 0}>
             <Ticks
               values={bodies}

@@ -992,9 +992,8 @@ td.blank { text-align: center; color: var(--muted); }
 .fleet-table tr.limited > td.dot-cell { opacity: 1; }
 /* The dot, the picture of the body and the name are three columns (customer's remark of
    12.12.2026). The dot has no word over it and stands at the very left edge of the table, with
-   no room around it; the dot and the picture are as wide as they are, not dragged. */
-.fleet-table .col-dot { width: 18px; }
-.fleet-table .col-body { width: 80px; }
+   no room around it; the dot and the picture are as wide as their headings say (`data-rigid`,
+   components/columns.tsx), not dragged. */
 .fleet-table th.dot-head, .fleet-table td.dot-cell { padding-left: 0; padding-right: 0; }
 .fleet-table td.dot-cell, .fleet-table td.body-cell, .fleet-table td.name-cell { vertical-align: middle; }
 /* A block, so the dot stands in the middle of the height of its row whatever the line is. */
