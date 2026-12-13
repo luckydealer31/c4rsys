@@ -36,9 +36,11 @@ export function useStoredDates(key: string): [string, string, (from: string, to:
 /** The days of a list in one compact control of the filter line (customer's decisions of
  * 20.11.2026). With no date it is the calendar alone and the list shows everything. The calendar
  * opens our calendar with today chosen: «OK» is today, another date or a period of any length
- * may be pressed, «Cancel» leaves things as they are and the small «Reset» takes the dates away.
- * A chosen date or period is shown beside the calendar, with arrows that turn it back and
- * forward by its own length. `from` and `to` are days («2026-11-20»); empty — all. */
+ * may be pressed, a click outside the window leaves things as they are and the small «Reset»
+ * takes the dates away. A chosen date or period is shown beside the calendar. One day has arrows
+ * that turn it day by day; a period has none — it is only shown (customer's decision of
+ * 13.12.2026, in place of the one of 20.11.2026). `from` and `to` are days («2026-11-20»);
+ * empty — all. */
 export function PeriodControl({
   from,
   to,
@@ -59,17 +61,15 @@ export function PeriodControl({
   const short = (value: string) =>
     new Intl.DateTimeFormat(i18n.language, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(utc(value));
   const dates = from ? (last !== from ? `${short(from)} – ${short(last)}` : short(from)) : "";
-  const turn = (direction: number) => {
-    const length = utc(last) - utc(from) + DAY;
-    onDates(iso(utc(from) + direction * length), iso(utc(last) + direction * length));
-  };
+  const oneDay = from !== "" && last === from;
+  const turn = (direction: number) => onDates(iso(utc(from) + direction * DAY), iso(utc(from) + direction * DAY));
   const pick = (a: string, b: string) => {
     onDates(a, b);
     close();
   };
   return (
     <div className={`period-control${from ? "" : " empty"}`} ref={root} role="group" aria-label={t("period.title")}>
-      {from ? (
+      {oneDay ? (
         <button type="button" aria-label={t("period.back")} onClick={() => turn(-1)}>
           ←
         </button>
@@ -87,7 +87,7 @@ export function PeriodControl({
         <Icon name="calendar" size={18} />
         {dates ? <span>{dates}</span> : null}
       </button>
-      {from ? (
+      {oneDay ? (
         <button type="button" aria-label={t("period.forward")} onClick={() => turn(1)}>
           →
         </button>
@@ -95,7 +95,7 @@ export function PeriodControl({
       {open ? (
         <div className="popup period-pop" role="dialog" aria-label={t("period.choose")}>
           {/* The calendar offers today whatever is chosen now: «OK» is today at once. */}
-          <Calendar from={today} to={today} today={today} onOk={pick} onCancel={close} onReset={() => pick("", "")} />
+          <Calendar from={today} to={today} today={today} onOk={pick} onReset={() => pick("", "")} />
         </div>
       ) : null}
     </div>

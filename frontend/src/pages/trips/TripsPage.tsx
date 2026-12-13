@@ -120,8 +120,10 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
     const day = dayOf(d.planned_start);
     return day !== "" && (!from || day >= from) && (!to || day <= to);
   });
+  // No wrapper of its own: the line of the filter stands beside the buttons of the section, as
+  // in the other lists (customer's remark of 13.12.2026).
   return (
-    <div>
+    <>
       {actions ? (
         <div className="actions" style={{ marginBottom: 16, marginTop: 0 }}>
           {can("delivery.create") ? (
@@ -165,7 +167,7 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
           </Card>
         </>
       ) : null}
-    </div>
+    </>
   );
 }
 

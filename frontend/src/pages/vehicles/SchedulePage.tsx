@@ -157,9 +157,7 @@ export function ScheduleView({
   };
   // The arrows turn a day, a week of seven days or a calendar month.
   const shift = (direction: number) => {
-    // A period of its own is turned by its own length.
-    if (own) setOwn({ from: addDays(own.from, direction * days), to: addDays(own.to, direction * days) });
-    else setDay(span === "month" ? new Date(day.getFullYear(), day.getMonth() + direction, 1) : addDays(day, direction * SPANS[span]));
+    setDay(span === "month" ? new Date(day.getFullYear(), day.getMonth() + direction, 1) : addDays(day, direction * SPANS[span]));
   };
   const now = Date.now();
   // The relation and the location of a row come from the list of the garage.
@@ -213,9 +211,13 @@ export function ScheduleView({
               ))}
             </div>
           <div className="actions schedule-nav">
-            <button type="button" className="secondary" aria-label={t("schedule.back")} onClick={() => shift(-1)}>
-              ←
-            </button>
+            {/* A period of its own is only shown: the arrows turn a day, a week or a month
+                (customer's decision of 13.12.2026). */}
+            {own ? null : (
+              <button type="button" className="secondary" aria-label={t("schedule.back")} onClick={() => shift(-1)}>
+                ←
+              </button>
+            )}
             {/* One calendar for every span: a date is the day itself, the middle of the week or
                 its month; two dates are a period of its own. */}
             <div className="schedule-picker" ref={picker}>
@@ -236,7 +238,6 @@ export function ScheduleView({
                     from={local(own ? own.from : day)}
                     to={own ? local(addDays(own.to, -1)) : ""}
                     today={local(new Date())}
-                    onCancel={closePicker}
                     onOk={(a, b) => {
                       const first = dayStart(new Date(`${a}T00:00`));
                       if (a === b) {
@@ -251,9 +252,11 @@ export function ScheduleView({
                 </div>
               ) : null}
             </div>
-            <button type="button" className="secondary" aria-label={t("schedule.forward")} onClick={() => shift(1)}>
-              →
-            </button>
+            {own ? null : (
+              <button type="button" className="secondary" aria-label={t("schedule.forward")} onClick={() => shift(1)}>
+                →
+              </button>
+            )}
           </div>
           </div>
           {/* The colours are explained in the line of the calendar, at its right — over the days

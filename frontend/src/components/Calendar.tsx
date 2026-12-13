@@ -16,7 +16,6 @@ export function Calendar({
   to,
   today,
   onOk,
-  onCancel,
   onReset,
   single = false,
 }: {
@@ -25,7 +24,6 @@ export function Calendar({
   /** The day that is today for the reader, marked in the grid. */
   today: string;
   onOk: (from: string, to: string) => void;
-  onCancel: () => void;
   /** «Reset» in small letters: no dates at all. Not offered without it. */
   onReset?: () => void;
   /** Only one date may be chosen. */
@@ -143,9 +141,6 @@ export function Calendar({
           <span />
         )}
         <span className="calendar-buttons">
-          <button type="button" className="secondary" onClick={onCancel}>
-            {t("common.cancel")}
-          </button>
           <button type="button" disabled={!first} onClick={() => onOk(first, last || first)}>
             {t("calendar.ok")}
           </button>

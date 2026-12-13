@@ -779,11 +779,11 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // The park has no period (customer's decision of 20.11.2026): the occupancy is of now.
   await expect(page.getByRole("button", { name: t("period.choose"), exact: true })).toHaveCount(0);
 
-  // The days of a list (customer's decisions of 20.11.2026): the calendar alone while everything
-  // is shown; its window is our calendar with today chosen — «OK» is today, a date and «OK» is
-  // one day, a date, another one and «OK» a period, «Cancel» leaves things as they are, the
-  // small «Reset» takes the dates away; the chosen dates stand beside the calendar with the
-  // arrows that turn them by their own length, and are remembered for the next visit. There
+  // The days of a list (customer's decisions of 20.11.2026 and 13.12.2026): the calendar alone
+  // while everything is shown; its window is our calendar with today chosen — «OK» is today, a
+  // date and «OK» is one day, a date, another one and «OK» a period, a click outside leaves
+  // things as they are, the small «Reset» takes the dates away; the chosen dates stand beside
+  // the calendar — one day with the arrows that turn it — and are remembered for the next visit. There
   // are no ready periods. The booking of Honda Civic begins in two days.
   await page.goto(`${s.base}/rentals?tab=rentals`);
   const list = page.locator("table tbody tr");
@@ -812,7 +812,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // by day.
   await calendar.click();
   await expect(window.locator(`[data-date="${date(0)}"]`)).toHaveAttribute("aria-pressed", "true");
-  await expect(window.getByRole("button")).toHaveCount((await window.locator(".calendar-day").count()) + 7);
+  await expect(window.getByRole("button")).toHaveCount((await window.locator(".calendar-day").count()) + 6);
   await okay(window).click();
   await expect(window).toHaveCount(0);
   await expect(calendar).toHaveAttribute("data-from", date(0));
@@ -840,7 +840,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await okay(window).click();
   await expect(window).toHaveCount(0);
   await expect(list).toHaveCount(0);
-  // A period: from tomorrow to the day the booking begins; the arrows turn it by two days.
+  // A period: from tomorrow to the day the booking begins. It is only shown — a period has no
+  // arrows (customer's decision of 13.12.2026, in place of the one of 20.11.2026).
   await calendar.click();
   await press(window, date(1));
   await press(window, date(2));
@@ -848,16 +849,17 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await okay(window).click();
   await expect(booking).toHaveCount(1);
   expect(await searchAt()).toBe(still);
-  await arrow("forward").click();
-  await expect(calendar).toHaveAttribute("data-from", date(3));
-  await expect(calendar).toHaveAttribute("data-to", date(4));
-  await expect(booking).toHaveCount(0);
-  await arrow("back").click();
-  // «Cancel» changes nothing, though the calendar offered today again.
+  await expect(calendar).toHaveAttribute("data-from", date(1));
+  await expect(calendar).toHaveAttribute("data-to", date(2));
+  await expect(arrow("forward")).toHaveCount(0);
+  await expect(arrow("back")).toHaveCount(0);
+  // There is no «Cancel»: a click outside the window changes nothing, though the calendar
+  // offered today again (customer's decision of 13.12.2026).
   await calendar.click();
   await expect(window.locator(`[data-date="${date(0)}"]`)).toHaveAttribute("aria-pressed", "true");
   await press(window, date(5));
-  await window.getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  await expect(window.getByRole("button", { name: t("common.cancel"), exact: true })).toHaveCount(0);
+  await page.mouse.click(300, 600);
   await expect(window).toHaveCount(0);
   await expect(calendar).toHaveAttribute("data-from", date(1));
   // The choice is remembered: the next visit begins with it.
@@ -969,7 +971,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(choice).toHaveCount(0);
 
   // The calendar of the schedule: one date is the day; two dates are a period of its own, of
-  // any length — more than a month is scrolled sideways, and the arrows turn it by its length.
+  // any length — more than a month is scrolled sideways. A period is only shown: it has no
+  // arrows (customer's decision of 13.12.2026).
   const picker = page.getByRole("dialog", { name: t("schedule.go_to") });
   await go.click();
   await press(picker, plus(2));
@@ -992,8 +995,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // The strip is wider than its frame and is scrolled.
   const strip = page.locator(".card", { has: page.getByRole("link", { name: "Honda Civic" }) }).last();
   await expect.poll(() => strip.evaluate((e) => e.scrollWidth > e.clientWidth + 100)).toBe(true);
-  await turn("forward").click();
-  await expect(go).toHaveAttribute("data-from", plus(1, far));
+  await expect(turn("forward")).toHaveCount(0);
+  await expect(turn("back")).toHaveCount(0);
   // A span takes the period away and keeps the chosen day; pressed again, it brings today back.
   await span("week").click();
   await expect(span("week")).toHaveAttribute("aria-pressed", "true");
@@ -1018,6 +1021,12 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(page.locator("section.card")).toHaveCount(1);
   await expect(page.locator(".section-actions").getByRole("link", { name: t("trips.new") })).toBeVisible();
   await expect(page.locator(".section-actions").getByRole("link", { name: t("trips.catalog") })).toBeVisible();
+  // The calendar of the list stands in the line of the buttons, at their left, as on the other
+  // tabs of the section (customer's remark of 13.12.2026).
+  const tripDays = (await page.getByRole("button", { name: t("period.choose"), exact: true }).boundingBox())!;
+  const tripButtons = (await page.locator(".section-actions").boundingBox())!;
+  expect(tripDays.x + tripDays.width).toBeLessThanOrEqual(tripButtons.x);
+  expect(Math.abs(tripDays.y + tripDays.height / 2 - (tripButtons.y + tripButtons.height / 2))).toBeLessThan(12);
   // Nobody drives it yet: it is free and not mine.
   await which("mine").click();
   await expect(trips).toHaveCount(0);
