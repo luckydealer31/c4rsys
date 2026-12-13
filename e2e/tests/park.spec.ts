@@ -875,6 +875,9 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(list).toHaveCount(2);
   // The ordered services are filtered by the same control.
   await page.goto(`${s.base}/rentals?tab=services`);
+  // «New service», «Booking» (customer's decision of 14.12.2026): a service is sold here, it
+  // is created on «Tariffs and services».
+  await expect(page.locator(".section-actions").getByRole("link")).toHaveText([t("rentals.side_service"), t("rentals.side_booking")]);
   await expect(page.getByRole("button", { name: t("period.choose"), exact: true })).toBeVisible();
 
   // The schedule (customer's decisions of 20.11.2026): one calendar for every span — a day
@@ -953,7 +956,15 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(go).toHaveText(new RegExp(`${shown(plus(4))} – ${shown(plus(10))}$`.replaceAll(".", "\\.")));
   await span("week").click();
   await expect(go).toHaveAttribute("data-from", today);
+  // The colours keep their place whatever the date shows — a week, a day, a month or a period
+  // (customer's decisions of 14.12.2026), while the frame of the date is as wide as its text: a
+  // day is narrower than a week.
+  const coloursAt = async () => Math.round((await colours.boundingBox())!.x);
+  const coloursKept = await coloursAt();
+  const weekFrame = (await page.locator(".schedule-nav").boundingBox())!.width;
   await span("day").click();
+  expect(await coloursAt()).toBe(coloursKept);
+  expect((await page.locator(".schedule-nav").boundingBox())!.width).toBeLessThan(weekFrame - 60);
   await turn("forward").click();
   await expect(go).toHaveAttribute("data-from", plus(1));
   await turn("back").click();
@@ -967,6 +978,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   next.setUTCDate(1);
   next.setUTCMonth(next.getUTCMonth() + 1);
   await expect(go).toHaveAttribute("data-from", next.toISOString().slice(0, 10));
+  expect(await coloursAt()).toBe(coloursKept);
   // A month is named, not dated (customer's decision of 14.12.2026).
   const monthName = new Intl.DateTimeFormat("ru", { month: "long", timeZone: "UTC" }).format(next);
   await expect(go).toHaveText(new RegExp(`^\\s*${monthName[0].toUpperCase()}${monthName.slice(1)} ${next.getUTCFullYear()}$`));
@@ -1041,6 +1053,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect.poll(() => strip.evaluate((e) => e.scrollWidth > e.clientWidth + 100)).toBe(true);
   await expect(turn("forward")).toHaveCount(0);
   await expect(turn("back")).toHaveCount(0);
+  expect(await coloursAt()).toBe(coloursKept);
   // A span takes the period away and keeps the chosen day; pressed again, it brings today back.
   await span("week").click();
   await expect(span("week")).toHaveAttribute("aria-pressed", "true");

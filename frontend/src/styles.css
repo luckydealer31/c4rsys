@@ -711,7 +711,7 @@ tr.markable { cursor: pointer; }
    two lines of 11.12.2026). */
 /* Right after the date, close to it (customer's decision of 14.12.2026, in place of the middle). */
 .schedule-bar .schedule-legend { margin: 0 auto 0 8px; align-self: center; display: flex; flex-wrap: nowrap;
-  gap: 4px 20px; font-size: 1rem; color: var(--text); }
+  gap: 4px 16px; font-size: 1rem; color: var(--text); }
 .schedule-bar .schedule-mark { width: 15px; height: 15px; margin-right: 8px; border-radius: 4px; vertical-align: -2px; }
 /* A narrower screen (customer's decision of 14.12.2026): the span and the date keep one line,
    the colours go under them, and the buttons of the section stand one under the other. */
@@ -741,6 +741,12 @@ tr.markable { cursor: pointer; }
 .schedule-bar .schedule-nav > button:last-child { border-radius: 0 7px 7px 0; }
 .schedule-bar .schedule-nav > * + * { border-left: 1px solid var(--border); }
 .schedule-bar .schedule-nav .schedule-date svg { color: var(--accent); }
+/* The frame of the date is as wide as its text — a day is short, a period is long. It stands
+   in a place wide enough for the longest one, so the colours after it keep one distance from
+   the span whatever the date shows (customer's decision of 14.12.2026). */
+.schedule-slot { flex: none; display: flex; align-items: stretch; width: 316px; }
+.schedule-bar .schedule-nav > button { width: 40px; padding-left: 0; padding-right: 0; justify-content: center; }
+@media (max-width: 1260px) { .schedule-slot { width: auto; } }
 .schedule-legend > span { white-space: nowrap; }
 /* A joined pair where what is chosen is outlined, not filled; both chosen stand in one outline. */
 .schedule-bar .segmented.outlined { border-color: transparent; padding: 0; }

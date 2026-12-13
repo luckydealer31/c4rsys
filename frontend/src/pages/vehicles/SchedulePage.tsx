@@ -217,6 +217,9 @@ export function ScheduleView({
                 </button>
               ))}
             </div>
+          {/* The date is as wide as its text; it stands in a place of one width, so the colours
+              after it keep their distance from the span (customer's decision of 14.12.2026). */}
+          <div className="schedule-slot">
           <div className="actions schedule-nav">
             {/* A period of its own is only shown: the arrows turn a day, a week or a month
                 (customer's decision of 13.12.2026). */}
@@ -281,9 +284,9 @@ export function ScheduleView({
             )}
           </div>
           </div>
-          {/* The colours are explained in the line of the calendar, at its right — over the days
-              of the strip, in two lines; the span and the date stand at the left (customer's
-              decisions of 11.12.2026, in place of the one of 20.11.2026 — beside the buttons). */}
+          </div>
+          {/* The colours are explained in the line of the calendar, right after the place of the
+              date, in one line (customer's decisions of 14.12.2026). */}
           <ScheduleLegend />
         </div>
       {schedule.isLoading ? <Loading /> : null}

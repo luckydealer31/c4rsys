@@ -241,8 +241,11 @@ export function RentalsPage() {
           []
       : tab === "services"
         ? [
-            [can("order.create"), "/rentals/services/order?mode=now", t("rentals.action_service_now")],
-            [can("order.create"), "/rentals/services/order", t("rentals.action_service")],
+            // «New service», «Booking» (customer's decision of 14.12.2026): a service is sold
+            // here from the catalogue, not created — that is done on «Tariffs and services»;
+            // the booking is named as the one of a rental, the tab says it is of a service.
+            [can("order.create"), "/rentals/services/order?mode=now", t("rentals.side_service")],
+            [can("order.create"), "/rentals/services/order", t("rentals.side_booking")],
           ]
         : [
             [can("tariff.create"), "/rentals/tariffs/new", t("rentals.action_tariff")],
