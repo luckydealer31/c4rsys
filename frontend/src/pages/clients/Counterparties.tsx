@@ -51,7 +51,7 @@ const EMPTY: Draft = {
 
 /** Counterparties — suppliers of the company (§ 6.1.4), a list of its own apart from clients
  * (§ 6.1.7). The minimal list of the warehouse stage (customer's decision of 25.10.2026). */
-export function CounterpartiesList({ list: of = "counterparty" }: { list?: PartyList }) {
+export function CounterpartiesList({ list: of = "counterparty", q: query = "" }: { list?: PartyList; q?: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -59,7 +59,6 @@ export function CounterpartiesList({ list: of = "counterparty" }: { list?: Party
   // categories are of the suppliers and are not offered there.
   const api = apiList(of);
   const investors = of === "investor";
-  const [query, setQuery] = useState("");
   const [archived, setArchived] = useState(false);
   // The list is filtered by tags; the category of a counterparty is a tag now (customer's
   // decisions of 28.11.2026).
@@ -77,15 +76,6 @@ export function CounterpartiesList({ list: of = "counterparty" }: { list?: Party
       {can(`${of}.view`) ? (
         <Card>
           <div className="list-bar">
-            <input
-              type="search"
-              className="list-search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("counterparties.search")}
-              aria-label={t("counterparties.search")}
-              data-testid={`${api}-search`}
-            />
             <label>
               <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
               {t("counterparties.show_archived")}

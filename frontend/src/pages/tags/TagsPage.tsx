@@ -12,6 +12,7 @@ import { CompanyTabs } from "../../layout/CompanyTabs";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
 import { hitDetail, hitPath, hitTitle, type SearchHit } from "../search/SearchPage";
 import { TagChip, TagForm, useTags, type Tag, type TagGroup, type TagList, type TagLook } from "./Tags";
+import { SectionSearch } from "../search/SearchPage";
 
 type Editing = { tag?: Tag };
 /** What the window of a tile is opened for: a group — by its id, or «new» —, the tags of no
@@ -31,7 +32,10 @@ export function TagsPage() {
   const [archived, setArchived] = useState(false);
   const data = list.data;
   const every = data?.tags ?? [];
-  const shown = every.filter((tag) => archived || !tag.archived);
+  // The search of the section (customer's decision of 13.12.2026): by the name of a tag.
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const shown = every.filter((tag) => (archived || !tag.archived) && (!needle || tag.name.toLowerCase().includes(needle)));
   const hasArchived = every.some((tag) => tag.archived);
 
   const rows = (tags: Tag[]) => (
@@ -58,7 +62,14 @@ export function TagsPage() {
   return (
     <div className="page full">
       <h1 className="sr-only">{t("tags.title")}</h1>
-      <CompanyTabs current="tags" />
+      <CompanyTabs
+        current="tags"
+        end={
+          <div className="section-end">
+            <SectionSearch compact value={q} onSearch={setQ} />
+          </div>
+        }
+      />
       <div className="split">
         <div>
           {list.isLoading ? <Loading /> : null}

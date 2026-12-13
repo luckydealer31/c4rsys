@@ -277,10 +277,19 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const garageSide = page.getByTestId("garage-side");
   const archiveTab = page.getByRole("tab", { name: t("vehicles.archive_switch"), exact: true });
   await expect(page.getByRole("switch")).toHaveCount(0);
-  await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
-  // The company is not such a section: its header keeps the search of the whole company
-  // (customer's decision of 12.12.2026).
-  await expect(page.locator(".topbar-search")).toHaveCount(1);
+  // Every section searches itself (customer's decision of 13.12.2026): the garage has the
+  // search of the section in the line of the tabs of «Company» and nothing else to search by
+  // on the page; the header has no search of the whole company.
+  await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(1);
+  const garageSearch = page.locator(".tabs-bar").first().getByRole("searchbox", { name: t("search.section_placeholder"), exact: true });
+  await expect(garageSearch).toBeVisible();
+  await expect(page.locator(".topbar-search")).toHaveCount(0);
+  const garageRowsAll = await page.locator("table tbody tr").count();
+  await garageSearch.fill("нет такого т/с");
+  await garageSearch.press("Enter");
+  await expect(page.locator("table tbody tr")).toHaveCount(0);
+  await garageSearch.fill("");
+  await expect(page.locator("table tbody tr")).toHaveCount(garageRowsAll);
   await expect(page.locator(".row-menu-button")).toHaveCount(0);
   await expect(page.locator(".side-actions")).toHaveCount(0);
   const [tabAt, pairAt, newAt, archiveAt, tableAt, pageAt] = [
@@ -404,7 +413,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await showAll.click();
   await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(3);
-  await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
+  await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(1);
   await page.goto(`${s.base}/rentals?tab=park`);
   await expect(rows).toHaveCount(3);
   const row = (name: string) => rows.filter({ hasText: name });

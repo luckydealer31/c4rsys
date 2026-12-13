@@ -75,9 +75,9 @@ export function useCompanyTabs(): StripTab[] {
   return tabs;
 }
 
-export function CompanyTabs({ current }: { current: CompanyTab }) {
+export function CompanyTabs({ current, end }: { current: CompanyTab; end?: ReactNode }) {
   const { t } = useTranslation();
-  return <Strip section="company" label={t("nav.company")} tabs={useCompanyTabs()} current={current} />;
+  return <Strip section="company" label={t("nav.company")} tabs={useCompanyTabs()} current={current} end={end} />;
 }
 
 /** «Productivity» (decisions of 14.11.2026 and 16.11.2026): what is going on and what is to be done — the dashboards
@@ -93,9 +93,9 @@ export function useProductivityTabs(): StripTab[] {
   return tabs;
 }
 
-export function ProductivityTabs({ current }: { current: "dashboards" | "tasks" }) {
+export function ProductivityTabs({ current, end }: { current: "dashboards" | "tasks"; end?: ReactNode }) {
   const { t } = useTranslation();
-  return <Strip section="productivity" label={t("nav.productivity")} tabs={useProductivityTabs()} current={current} />;
+  return <Strip section="productivity" label={t("nav.productivity")} tabs={useProductivityTabs()} current={current} end={end} />;
 }
 
 export type FinanceTab = "money" | "orders" | "settlements" | "accounts" | "articles" | "drafts";

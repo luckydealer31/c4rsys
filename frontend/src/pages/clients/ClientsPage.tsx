@@ -32,6 +32,8 @@ import {
 } from "./CardExtras";
 import { ClientBalanceCard, ClientInteractionsCard, DocumentsCard, Facts, MainCard, PersonHead } from "./CardParts";
 import { ContactsEditor, contactLabel, contactsOf, phoneAndEmail, type ContactRow } from "./ContactsEditor";
+import { SectionSearch } from "../search/SearchPage";
+import { RowSearch } from "../../components/RowSearch";
 
 export function clientName(client: Pick<Client, "kind" | "first_name" | "last_name" | "company_name">) {
   return client.kind === "company" ? client.company_name : `${client.first_name} ${client.last_name}`.trim();
@@ -139,6 +141,8 @@ export function ClientsPage() {
   const [params, setParams] = useSearchParams();
   const tabs = peopleTabs(can);
   const [inviting, setInviting] = useState(false);
+  // One search for the section, in the line of its tabs (customer's decision of 13.12.2026).
+  const [q, setQ] = useState("");
   const firstTab = useFirstTab("contacts");
   const wanted = params.get("tab") as PeopleTab | null;
   const tab = wanted && tabs.includes(wanted) ? wanted : firstTab(tabs);
@@ -166,7 +170,14 @@ export function ClientsPage() {
   return (
     <div className="page full">
       <h1 className="sr-only">{t("nav.clients")}</h1>
-      <CompanyTabs current="contacts" />
+      <CompanyTabs
+        current="contacts"
+        end={
+          <div className="section-end">
+            <SectionSearch compact value={q} onSearch={setQ} />
+          </div>
+        }
+      />
       <div className={allowed.length ? "split" : ""}>
         <div>
       <SectionTabs
@@ -175,10 +186,14 @@ export function ClientsPage() {
         tabs={tabs.map((key) => ({ key, text: t(`clients.tab_${key}`) }))}
         onSelect={(key) => setParams({ tab: key })}
       />
-      {tab === "clients" ? <ClientsList /> : null}
-      {tab === "counterparties" ? <CounterpartiesList /> : null}
-      {tab === "investors" ? <CounterpartiesList list="investor" /> : null}
-      {tab === "employees" ? <EmployeesList /> : null}
+      {tab === "clients" ? <ClientsList q={q} /> : null}
+      {tab === "counterparties" ? <CounterpartiesList q={q} /> : null}
+      {tab === "investors" ? <CounterpartiesList list="investor" q={q} /> : null}
+      {tab === "employees" ? (
+        <RowSearch q={q}>
+          <EmployeesList />
+        </RowSearch>
+      ) : null}
         </div>
         {allowed.length ? (
           <aside className="side-actions" aria-label={t("vehicles.actions_title")}>
@@ -205,11 +220,10 @@ export function ClientsPage() {
   );
 }
 
-function ClientsList() {
+function ClientsList({ q: query }: { q: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
-  const [query, setQuery] = useState("");
   const [archived, setArchived] = useState(false);
   // The list is filtered by tags, and the tags stand in its rows (decisions of 28.11.2026).
   const [tags, setTags] = useState<string[]>([]);
@@ -225,14 +239,6 @@ function ClientsList() {
       {can("client.list") ? (
         <Card>
           <div className="list-bar">
-            <input
-              type="search"
-              className="list-search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("clients.search")}
-              aria-label={t("clients.search")}
-            />
             {/* § 6.6.4: archived cards are found with the «Archive» filter. */}
             <label>
               <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}

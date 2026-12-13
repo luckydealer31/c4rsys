@@ -12,6 +12,8 @@ import { CompanyTabs } from "../../layout/CompanyTabs";
 import { CompanyProfileForm } from "../settings/CompanyProfilePage";
 import { CreateLocationForm, LocationsEditor } from "../settings/LocationsPage";
 import { zoneShort } from "../../time";
+import { SectionSearch } from "../search/SearchPage";
+import { RowSearch } from "../../components/RowSearch";
 
 /** Tab «About» of the company (decisions of 24.10.2026 and 14.11.2026): the company's card to
  * read on the left half — name, logo and the filled profile data only (§ 3.1.5), with small
@@ -49,11 +51,21 @@ export function CompanyPage() {
   ];
   // Only what is filled: no dashes for empty fields (decision of 14.11.2026).
   const filled = facts.filter(([, value]) => value);
+  // The search of the section (customer's decision of 13.12.2026): by what a row shows.
+  const [q, setQ] = useState("");
   const mayAdd = can("location.create");
   const mayLinks = can("company.link.answer");
   return (
     <div className="page full">
-      <CompanyTabs current="about" />
+      <CompanyTabs
+        current="about"
+        end={
+          <div className="section-end">
+            <SectionSearch compact value={q} onSearch={setQ} />
+          </div>
+        }
+      />
+      <RowSearch q={q}>
       {company.setup_completed_at === null && can("company.settings") ? (
         <div className="alert warn">
           {t("company.setup_not_completed")}{" "}
@@ -157,6 +169,7 @@ export function CompanyPage() {
           <CreateLocationForm bare onDone={() => setAdding(false)} />
         </Modal>
       ) : null}
+      </RowSearch>
     </div>
   );
 }

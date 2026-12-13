@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 /** The search of a section laid over a list that has no search of its own (customer's decision
- * of 13.12.2026: the search of the section works on every tab): a row of a table stays when
+ * of 13.12.2026: the search of the section works on every tab): a row of a table or of a list stays when
  * what it shows has the text asked for. The rows are not drawn anew — a row that does not fit
  * is hidden, and is looked at again whenever the list changes. */
 export function RowSearch({ q, children }: { q: string; children: ReactNode }) {
@@ -14,7 +14,7 @@ export function RowSearch({ q, children }: { q: string; children: ReactNode }) {
     if (!root) return;
     const needle = q.trim().toLowerCase();
     const look = () => {
-      const rows = [...root.querySelectorAll<HTMLElement>("tbody > tr")];
+      const rows = [...root.querySelectorAll<HTMLElement>("tbody > tr, .list-link")];
       let left = 0;
       for (const row of rows) {
         const fits = !needle || (row.textContent ?? "").toLowerCase().includes(needle);

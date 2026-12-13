@@ -222,7 +222,8 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   // The client vehicles have no kinds; in the column at the right of the list — a new vehicle
   // (customer's decisions of 07.12.2026); the archive is a tab beside them.
   await expect(page.getByTestId("garage-bar")).toHaveCount(0);
-  await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(0);
+  // The only field to search by is the search of the section (customer's decision of 13.12.2026).
+  await expect(page.locator(".page").getByRole("searchbox")).toHaveCount(1);
   const garageSide = page.getByTestId("garage-side");
   await expect(garageSide.getByRole("link", { name: t("vehicles.create_button") })).toBeVisible();
   await page.getByRole("tab", { name: t("vehicles.archive_switch"), exact: true }).click();

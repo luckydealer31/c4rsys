@@ -13,6 +13,7 @@ import { ProductivityTabs } from "../../layout/CompanyTabs";
 import { deviceTimeZone, formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { ChecklistCard, DependenciesCard, GroupsTagsAdmin, GroupTagsCard, SeriesCard, TaskTagChip, useGroups, useTags, WEEKDAYS } from "./Extensions";
+import { SectionSearch } from "../search/SearchPage";
 
 type Result = { task: WorkTask };
 export type TaskTarget = { objectType: string; objectId: string };
@@ -121,7 +122,14 @@ export function TasksPage() {
     .join("&");
   return (
     <div className="page full">
-      <ProductivityTabs current="tasks" />
+      <ProductivityTabs
+        current="tasks"
+        end={
+          <div className="section-end">
+            <SectionSearch compact value={search} onSearch={setSearch} />
+          </div>
+        }
+      />
       <h1>{t("nav.tasks")}</h1>
       <div className="actions" style={{ marginTop: 0, marginBottom: 12 }}>
         {visible.map(([key]) => (
@@ -157,9 +165,6 @@ export function TasksPage() {
               </option>
             ))}
           </select>
-        </Field>
-        <Field label={t("tasks.search")}>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} />
         </Field>
       </div>
       <Card>

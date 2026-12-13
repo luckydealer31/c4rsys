@@ -10,6 +10,8 @@ import { AVAILABLE_CONTEXTS } from "../../contexts";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
 import { useLocations } from "../settings/LocationsPage";
+import { SectionSearch } from "../search/SearchPage";
+import { RowSearch } from "../../components/RowSearch";
 
 const ICONS: Record<ContextType, IconName> = {
   rental: "rentals",
@@ -27,11 +29,22 @@ const UPCOMING = ["tyre_fitting", "car_wash", "parking", "shop"] as const;
  * work — rental, service, warehouse — are applications the company switches on itself. */
 export function AppsPage() {
   const { t } = useTranslation();
+  // The search of the section (customer's decision of 13.12.2026): by what a row shows.
+  const [q, setQ] = useState("");
   return (
     <div className="page full">
-      <CompanyTabs current="apps" />
+      <CompanyTabs
+        current="apps"
+        end={
+          <div className="section-end">
+            <SectionSearch compact value={q} onSearch={setQ} />
+          </div>
+        }
+      />
       <p className="muted">{t("apps.intro")}</p>
-      <AppsEditor upcoming />
+      <RowSearch q={q}>
+        <AppsEditor upcoming />
+      </RowSearch>
     </div>
   );
 }

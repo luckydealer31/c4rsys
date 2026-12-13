@@ -166,7 +166,7 @@ export function CompanyShell({ user }: { user: User }) {
   // (customer's decision of 12.12.2026): there one searches in the section, and the other
   // field is in the way. So far the rental and the service; the productivity, the company
   // and the settings keep it.
-  const ownSearch = ["/rentals", "/service", "/finance", "/orders", "/warehouse", "/settings"].some((part) => rest === part || rest.startsWith(`${part}/`));
+  const ownSearch = ["/rentals", "/service", "/finance", "/orders", "/warehouse", "/settings", "/company", "/vehicles", "/clients", "/documents", "/dashboards", "/tasks"].some((part) => rest === part || rest.startsWith(`${part}/`));
   const sidebar = data ? (
     // The menu knows the rights and the tabs of the sections, as the pages do.
     <CompanyContext.Provider value={company.data ?? null}>

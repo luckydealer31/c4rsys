@@ -55,6 +55,7 @@ import {
   ReversalCard,
   SaleOfferCard,
 } from "./VehicleLifecycle";
+import { SectionSearch } from "../search/SearchPage";
 
 // Only operational contexts are switched for a vehicle — rental now (decision of 24.10.2026):
 // service is implied, the warehouse is reached by a transfer of an own vehicle (§ 8.1.5).
@@ -175,6 +176,8 @@ export function VehiclesPage() {
   // its warehouse (customer's words of 07.12.2026); the park of the rental does not show it.
   const placeOf = (v: Vehicle) =>
     places.find((l) => l.id === (v.storage?.location_id ?? v.location_id))?.name ?? t("vehicles.no_location");
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
   const scoped = (vehicles.data?.vehicles ?? []).filter(
     // The archive holds every archived card, whatever it was and wherever it was left.
     (v) =>
@@ -182,6 +185,14 @@ export function VehiclesPage() {
         ? v.state === "archived"
         : (only ? v.storage === null : shown.has(v.relation as Relation) && (view === "list" || v.storage === null)) &&
           v.state !== "archived",
+  ).filter(
+    // The search of the section (customer's decision of 13.12.2026); what it looks through is
+    // the agent's choice, as in the park.
+    (v) =>
+      !needle ||
+      [v.name, v.vehicle_id, v.characteristics.plate, v.characteristics.vin, v.owner?.name].some((word) =>
+        (word ?? "").toLowerCase().includes(needle),
+      ),
   );
   // The tags are a column of the garage, after the odometer; its heading offers the tags the
   // vehicles of the list carry, and the list shows the rows that carry every marked one
@@ -216,7 +227,14 @@ export function VehiclesPage() {
   return (
     <div className="page full">
       <h1 className="sr-only">{t("nav.garage")}</h1>
-      <CompanyTabs current="garage" />
+      <CompanyTabs
+        current="garage"
+        end={
+          <div className="section-end">
+            <SectionSearch compact value={q} onSearch={setQ} />
+          </div>
+        }
+      />
       {/* The fleet and the client vehicles are two lists that never mix: tabs under the tabs of
           the section, put in order by the same button (customer's decision of 24.11.2026). The
           switches of one list — «own», «managed», «archive» — stay switches. */}

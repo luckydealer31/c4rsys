@@ -47,7 +47,14 @@ export function DocumentsPage() {
   const query = [filter, q ? `q=${encodeURIComponent(q)}` : ""].filter(Boolean).join("&");
   return (
     <div className="page full">
-      <CompanyTabs current="documents" />
+      <CompanyTabs
+        current="documents"
+        end={
+          <div className="section-end">
+            <SectionSearch compact value={q} onSearch={setQ} />
+          </div>
+        }
+      />
       <h1>{t("nav.documents")}</h1>
       <div className="actions" style={{ marginBottom: 12, marginTop: 0 }}>
         <Link className="button secondary" to={companyPath(company, "/documents/templates")}>
@@ -63,7 +70,6 @@ export function DocumentsPage() {
           </select>
         </Field>
       </div>
-      <SectionSearch value={q} onSearch={setQ} />
       <DocumentList query={query} />
       {can("documents.upload") ? <UploadDocument /> : null}
     </div>
