@@ -5,10 +5,12 @@ import { Link, useSearchParams } from "react-router";
 import { useApi } from "../../api/queries";
 import type { WarehouseItem } from "../../api/types";
 import { Icon } from "../../components/icons";
-import { Card, Field, Loading } from "../../components/ui";
+import { RowSearch } from "../../components/RowSearch";
+import { Card, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { useFirstTab } from "../../layout/tabOrder";
+import { SectionSearch } from "../search/SearchPage";
 import { useCategoryLabel } from "./Categories";
 import { InventoriesList } from "./Inventory";
 import { OFFERED_KINDS, OperationsList, RIGHT, WarehouseSettingsCard } from "./Operations";
@@ -53,46 +55,56 @@ export function WarehousePage() {
               ? [[can("warehouse.purchase"), "/warehouse/purchases/new", t("purchases.create")]]
               : [];
   const allowed = can("warehouse.view") || tab === "purchases" ? actions.filter(([may]) => may) : [];
+  // One search for the section: what is typed stays when another tab is opened.
+  const [q, setQ] = useState("");
   return (
     <div className="page full">
       <h1 className="sr-only">{t("nav.warehouse")}</h1>
-      <div className={allowed.length ? "split" : ""}>
-        <div>
+      {/* Nothing but the search of the section stands in the line of the tabs, on every tab; the
+          buttons of the open tab stand below it (customer's decisions of 13.12.2026). */}
+      <div className="under-tabs">
           <SectionTabs
             section="warehouse"
             current={tab}
             tabs={TABS.map((key) => ({ key, text: t(`warehouse.tab_${key}`) }))}
             onSelect={(key) => setParams({ tab: key })}
+            end={
+              <div className="section-end">
+                <SectionSearch compact value={q} onSearch={setQ} />
+              </div>
+            }
           />
-          {tab === "stock" ? <StockList /> : null}
-          {tab === "items" ? <Items /> : null}
-          {tab === "receipts" ? <ReceiptsList /> : null}
-          {tab === "operations" ? <OperationsList /> : null}
-          {tab === "reserves" ? <ReservesList /> : null}
-          {tab === "inventory" ? <InventoriesList /> : null}
-          {tab === "purchases" ? <PurchasesList /> : null}
-          {tab === "storages" ? <Storages /> : null}
-        </div>
-        {allowed.length ? (
-          <aside className="side-actions" aria-label={t("vehicles.actions_title")}>
-            {allowed.map(([, path, label]) => (
-              <Link key={path} className="button secondary" to={companyPath(company, path)}>
-                <Icon name="plus" size={16} /> {label}
-              </Link>
-            ))}
-          </aside>
-        ) : null}
+          {allowed.length ? (
+            <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+              {allowed.map(([, path, label]) => (
+                <Link key={path} className="button secondary" to={companyPath(company, path)}>
+                  <Icon name="plus" size={16} /> {label}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+          {tab === "stock" ? <StockList q={q} /> : null}
+          {tab === "items" ? <Items q={q} /> : null}
+          {tab !== "stock" && tab !== "items" ? (
+            <RowSearch q={q}>
+              {tab === "receipts" ? <ReceiptsList /> : null}
+              {tab === "operations" ? <OperationsList /> : null}
+              {tab === "reserves" ? <ReservesList /> : null}
+              {tab === "inventory" ? <InventoriesList /> : null}
+              {tab === "purchases" ? <PurchasesList /> : null}
+              {tab === "storages" ? <Storages /> : null}
+            </RowSearch>
+          ) : null}
       </div>
     </div>
   );
 }
 
-function Items() {
+function Items({ q: query }: { q: string }) {
   const { t } = useTranslation();
   const categoryLabel = useCategoryLabel();
   const company = useCompany();
   const can = useCan();
-  const [query, setQuery] = useState("");
   const [archived, setArchived] = useState(false);
   const items = useApi<{ items: WarehouseItem[] }>(
     ["warehouse-items", company.public_id, query, archived],
@@ -104,9 +116,6 @@ function Items() {
     <>
       <Card>
         <div className="row">
-          <Field label={t("warehouse.search")}>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} />
-          </Field>
           <label style={{ alignSelf: "end" }}>
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
             {t("warehouse.show_archived")}

@@ -56,12 +56,11 @@ function storedView(): View {
   }
 }
 
-export function StockList() {
+export function StockList({ q: query = "" }: { q?: string }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const quantity = useQuantity();
-  const [query, setQuery] = useState("");
   // The warehouses chosen; none — all of them.
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [more, setMore] = useState(false);
@@ -302,13 +301,6 @@ export function StockList() {
               count={(n) => t("stock.warehouses_count", { count: n })}
             />
           ) : null}
-          <input
-            className="list-search at-end"
-            value={query}
-            placeholder={t("warehouse.search")}
-            aria-label={t("warehouse.search")}
-            onChange={(e) => setQuery(e.target.value)}
-          />
         </div>
         {rows.isLoading ? <Loading /> : null}
         {view === "items" || places.length < 2 ? (

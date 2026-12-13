@@ -4249,7 +4249,8 @@
     "close_job": "Close",
     "job_editing": "Open for editing",
     "blocker_service_job_editing": "A work is open for editing: close it to finish the service and close the order.",
-    "tab_work": "Service work"
+    "tab_work": "Service operations",
+    "tab_zones": "Repair zones"
   },
   "trips": {
     "new": "New trip",

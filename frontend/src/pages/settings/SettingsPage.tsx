@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { ProfileHistoryCard, PublicFieldsCard, SearchCardPreview } from "./CompanyProfilePage";
 
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
+import { SectionSearch } from "../search/SearchPage";
 
 // The rights that open the employee cards and the structure (the server checks the same).
 const EMPLOYEE_VIEW = [
@@ -86,9 +88,20 @@ export function SettingsPage() {
   ];
   const tabs = groups.filter((g) => g.shown || g.rows.some(([, , visible]) => visible));
   const current = tabs.find((g) => g.key === params.get("tab")) ?? tabs[0];
+  // The search of the section, in the line of its tabs (customer's decision of 13.12.2026). What
+  // it looks through is the agent's choice: the names and the hints of the settings of every tab.
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const found = tabs
+    .flatMap((g) => g.rows)
+    .filter(
+      ([key, , visible]) =>
+        visible && [t(`settings.${key}`), t(`settings.${key}_hint`)].some((text) => text.toLowerCase().includes(needle)),
+    );
   return (
     <div className="page full">
       <h1 className="sr-only">{t("nav.settings")}</h1>
+      <div className="tabs-bar">
       <div className="tabs left" role="tablist" aria-label={t("nav.settings")}>
         {tabs.map((g) => (
           <button
@@ -103,14 +116,21 @@ export function SettingsPage() {
           </button>
         ))}
       </div>
-      {current?.key === "company" ? (
+        <div className="tabs-end">
+          <div className="section-end">
+            <SectionSearch compact value={q} onSearch={setQ} />
+          </div>
+        </div>
+      </div>
+      {needle && found.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
+      {!needle && current?.key === "company" ? (
         <>
           {top || full ? <PublicFieldsCard key={company.version} /> : null}
           {profile ? <SearchCardPreview /> : null}
           {profile ? <ProfileHistoryCard /> : null}
         </>
       ) : null}
-      {(current?.rows ?? [])
+      {(needle ? found : (current?.rows ?? []))
         .filter(([, , visible]) => visible)
         .map(([key, path]) => (
           <Link key={key} className="list-link" to={companyPath(company, path)}>

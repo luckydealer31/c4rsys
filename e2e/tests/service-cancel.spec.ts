@@ -105,6 +105,29 @@ test("a completed service is cancelled in its order", async ({ page }) => {
     })
   ).operation as { id: string };
 
+  // «Service» has tabs of its own (customer's decision of 13.12.2026): the service operations,
+  // the repair zones — the posts and the general zone of every service location — and the
+  // catalog of works; the search of the section stands in the line of the tabs.
+  await page.goto(`${s.base}/service`);
+  const serviceTabs = page.locator(".tabs-bar").first();
+  await expect(serviceTabs.getByRole("tab")).toHaveText([t("service.tab_work"), t("service.tab_zones"), t("service.catalog")]);
+  await expect(serviceTabs.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true })).toBeVisible();
+  await expect(page.locator(".topbar-search")).toHaveCount(0);
+  await expect(page.locator("table tbody tr", { hasText: "Плановое обслуживание" })).toHaveCount(1);
+  await expect(page.getByText(t("service.general_zone"))).toHaveCount(0);
+  await serviceTabs.getByRole("tab", { name: t("service.tab_zones"), exact: true }).click();
+  await expect(page.getByText(t("service.general_zone")).first()).toBeVisible();
+  await expect(page.getByText(t("service.show_finished"))).toHaveCount(0);
+  await serviceTabs.getByRole("tab", { name: t("service.catalog"), exact: true }).click();
+  await expect(page.locator(".list-link", { hasText: "Замена фильтра" })).toBeVisible();
+  const serviceSearch = serviceTabs.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true });
+  await serviceSearch.fill("нет такой работы");
+  await serviceSearch.press("Enter");
+  await expect(page.locator(".list-link", { hasText: "Замена фильтра" })).toHaveCount(0);
+  // The old address of the catalog opens the tab.
+  await page.goto(`${s.base}/service/works`);
+  await expect(page).toHaveURL(/\/service\?tab=catalog$/);
+
   await page.goto(`${s.base}/warehouse/stock/${item}`);
   await page.getByRole("checkbox", { name: t("stock.mark_all"), exact: true }).check();
   await page.locator(".units-bar").getByRole("button", { name: t("send.to_service"), exact: true }).click();

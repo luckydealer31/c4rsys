@@ -4249,7 +4249,8 @@
     "close_job": "ปิด",
     "job_editing": "เปิดเพื่อแก้ไข",
     "blocker_service_job_editing": "งานเปิดเพื่อแก้ไขอยู่ ปิดงานก่อน",
-    "tab_work": "งานบริการ"
+    "tab_work": "งานบริการ",
+    "tab_zones": "พื้นที่ซ่อม"
   },
   "trips": {
     "new": "การเดินทางใหม่",

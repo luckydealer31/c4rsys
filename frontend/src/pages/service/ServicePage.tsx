@@ -16,6 +16,7 @@ import { formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { mayTrips, TripsView } from "../trips/TripsPage";
 import { ScheduleTab } from "../vehicles/SchedulePage";
+import { ServiceCatalog } from "./Catalog";
 import { dueText } from "./VehicleService";
 import {
   FINAL_STATES,
@@ -30,7 +31,7 @@ import {
 
 /** The «Service» section by service location: posts, the general zone and planned operations
  * (§ 16.3), the queue of free works for a mechanic (§ 23.2.4; decision С-7), all operations. */
-type ServiceTab = "work" | "schedule" | "trips";
+type ServiceTab = "work" | "zones" | "catalog" | "schedule" | "trips";
 
 /** A company without rental has the schedule and the trips here (decision of 14.11.2026): with
  * rental they are tabs of «Rental». */
@@ -39,9 +40,13 @@ export function ServicePage() {
   const company = useCompany();
   const can = useCan();
   const [params, setParams] = useSearchParams();
+  // The tabs of the section (customer's decision of 13.12.2026): the service operations, the
+  // repair zones — the posts and the general zone of every service location — and the catalog
+  // of works.
+  const own: ServiceTab[] = ["work", "zones", ...(can("service.view") || can("service.catalog") ? (["catalog"] as ServiceTab[]) : [])];
   const tabs: ServiceTab[] = company.context_types.includes("rental")
-    ? ["work"]
-    : ["work", "schedule", ...(mayTrips(can) ? (["trips"] as ServiceTab[]) : [])];
+    ? own
+    : [...own, "schedule", ...(mayTrips(can) ? (["trips"] as ServiceTab[]) : [])];
   const firstTab = useFirstTab("service");
   const tab = tabs.find((key) => key === params.get("tab")) ?? firstTab(tabs) ?? "work";
   // One search for the section, in the line of its tabs, on every tab (customer's decision of
@@ -53,7 +58,10 @@ export function ServicePage() {
       <SectionTabs
         section="service"
         current={tab}
-        tabs={tabs.map((key) => ({ key, text: t(key === "work" ? "service.tab_work" : `vehicles.view_${key}`) }))}
+        tabs={tabs.map((key) => ({
+          key,
+          text: t(key === "catalog" ? "service.catalog" : key === "work" || key === "zones" ? `service.tab_${key}` : `vehicles.view_${key}`),
+        }))}
         onSelect={(key) => setParams({ tab: key })}
         end={
           <div className="section-end">
@@ -61,14 +69,16 @@ export function ServicePage() {
           </div>
         }
       />
-      {tab === "work" ? <ServiceWork q={q} /> : null}
+      {tab === "work" || tab === "zones" ? <ServiceWork q={q} zones={tab === "zones"} /> : null}
+      {tab === "catalog" ? <ServiceCatalog q={q} /> : null}
       {tab === "schedule" ? <ScheduleTab q={q} /> : null}
       {tab === "trips" ? <TripsView q={q} /> : null}
     </div>
   );
 }
 
-function ServiceWork({ q }: { q: string }) {
+/** The service operations, or — `zones` — the repair zones: where the vehicles in service stand. */
+function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -95,27 +105,25 @@ function ServiceWork({ q }: { q: string }) {
             {t("service.new_operation")}
           </Link>
         ) : null}
-        {can("service.view") || can("service.catalog") ? (
-          <Link className="button secondary" to={companyPath(company, "/service/works")}>
-            {t("service.catalog")}
-          </Link>
-        ) : null}
       </div>
       {locations.isLoading || operations.isLoading ? <Loading /> : null}
       {places.length === 0 && locations.data ? <p className="muted">{t("service.no_locations")}</p> : null}
-      {can("vehicle.view") ? <MaintenanceDue /> : null}
-      {can("service.work") ? <Queue /> : null}
-      {places.map((l) => (
-        <Board key={l.id} locationId={l.id} name={l.name} operations={operations.data?.operations ?? []} />
-      ))}
-      <Card title={t("service.operations")}>
-        <div className="list-bar">
-          <label className="small">
-            <input type="checkbox" checked={all} onChange={() => setAll(!all)} /> {t("service.show_finished")}
-          </label>
-        </div>
-        <OperationTable items={found} />
-      </Card>
+      {zones ? (
+        places.map((l) => <Board key={l.id} locationId={l.id} name={l.name} operations={found} />)
+      ) : (
+        <>
+          {can("vehicle.view") ? <MaintenanceDue /> : null}
+          {can("service.work") ? <Queue /> : null}
+          <Card>
+            <div className="list-bar">
+              <label className="small">
+                <input type="checkbox" checked={all} onChange={() => setAll(!all)} /> {t("service.show_finished")}
+              </label>
+            </div>
+            <OperationTable items={found} />
+          </Card>
+        </>
+      )}
     </>
   );
 }

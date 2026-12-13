@@ -468,6 +468,11 @@ label.check { display: inline-flex; gap: 6px; align-items: center; margin-right:
 .tabs-bar:has(> .tabs-end) { flex-wrap: wrap; row-gap: 6px; }
 .section-end { display: flex; align-items: center; gap: 20px; padding-bottom: 6px; }
 .section-end .section-search.compact { margin-left: 0; }
+/* In the line of the tabs the field keeps its width while it is used: widened, it would fall
+   under a long line of tabs. */
+@media (min-width: 901px) {
+  .section-end .section-search.compact input:focus, .section-end .section-search.compact input:not(:placeholder-shown) { width: 190px; }
+}
 /* Nothing but the search stands in the line of the tabs (customer's decision of 13.12.2026);
    the buttons that begin a record stand below: in a row at the right, beside the line of the
    filters where there is one, in a line of their own where there is none (agent's choice until

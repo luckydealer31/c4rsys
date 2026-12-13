@@ -53,9 +53,15 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   // of 20.11.2026).
   await page.getByRole("button", { name: t("stock.more_columns"), exact: true }).click();
   await expect(rows).toContainText("Стеллаж 1");
-  await page.getByLabel(t("warehouse.search")).fill("стеллаж 1");
+  // The search is the one of the section, in the line of its tabs (customer's decision of
+  // 13.12.2026); the header has no search of the whole company there.
+  const sectionSearch = page.locator(".tabs-bar").first().getByRole("searchbox", { name: t("search.section_placeholder"), exact: true });
+  await expect(page.locator(".topbar-search")).toHaveCount(0);
+  await sectionSearch.fill("стеллаж 1");
+  await sectionSearch.press("Enter");
   await expect(rows).toHaveCount(1);
-  await page.getByLabel(t("warehouse.search")).fill("стеллаж 9");
+  await sectionSearch.fill("стеллаж 9");
+  await sectionSearch.press("Enter");
   await expect(page.getByText(t("stock.empty"))).toBeVisible();
 
   // The places of a unit are chosen, not written: a new one is typed by whoever may make it.
@@ -345,7 +351,21 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   // The section is laid out as the others are (customer's remarks of 20.11.2026): no heading
   // on the screen, the tabs at the left, the buttons of the open tab in a column at the right.
   await page.goto(`${s.base}/warehouse?tab=stock`);
-  const side = page.locator(".side-actions");
+  // The settings search themselves too: the names of the settings of every tab (customer's
+  // decision of 13.12.2026).
+  await page.goto(`${s.base}/settings`);
+  const settingsSearch = page.locator(".tabs-bar").first().getByRole("searchbox", { name: t("search.section_placeholder"), exact: true });
+  await expect(page.locator(".topbar-search")).toHaveCount(0);
+  await settingsSearch.fill(t("settings.export"));
+  await settingsSearch.press("Enter");
+  await expect(page.locator(".list-link")).toHaveCount(1);
+  await expect(page.locator(".list-link")).toContainText(t("settings.export"));
+  await page.goto(`${s.base}/warehouse?tab=stock`);
+  const tabsLine = (await page.locator(".tabs-bar").first().boundingBox())!;
+  const fieldAt = (await page.locator(".tabs-bar").first().getByRole("searchbox").boundingBox())!;
+  expect(fieldAt.y + fieldAt.height).toBeLessThanOrEqual(tabsLine.y + tabsLine.height + 1);
+  expect(tabsLine.height).toBeLessThan(60);
+  const side = page.locator(".section-actions");
   await expect(side.getByRole("link", { name: t("receipts.create") })).toBeVisible();
   await expect(side.getByRole("link", { name: t("sales.sell") })).toBeVisible();
   await expect(page.locator("main").getByRole("link", { name: t("receipts.create") })).toHaveCount(1);
@@ -429,7 +449,7 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await expect(block("Чалонг")).toContainText(t("stock.empty_here"));
   await expect(head("stock.warehouses")).toHaveCount(0);
   // The search stands at the right end of the line.
-  const search = page.getByRole("textbox", { name: t("warehouse.search") });
+  const search = page.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true });
   expect((await search.boundingBox())!.x).toBeGreaterThan((await where.boundingBox())!.x + 300);
   // Both warehouses chosen one by one are «all» again; one — its own block without the column.
   await where.click();

@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Navigate } from "react-router";
 
 import type { Location, ServicePost, ServiceRate, ServiceWork } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
@@ -20,25 +20,31 @@ import {
 
 /** Catalog of service works, hourly rates and posts (§ 16.1.1–16.1.5, § 16.3; decisions С-1,
  * С-2). */
+/** The old address of the catalog: it is a tab of «Service» now (customer's decision of
+ * 13.12.2026). */
 export function ServiceCatalogPage() {
+  const company = useCompany();
+  return <Navigate to={companyPath(company, "/service?tab=catalog")} replace />;
+}
+
+/** The tab «Catalog of works» of «Service»; `q` — the search of the section, by the name. */
+export function ServiceCatalog({ q = "" }: { q?: string }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language.slice(0, 2);
-  const company = useCompany();
   const can = useCan();
   const works = useServiceWorks();
   const locations = useLocations();
   const [editing, setEditing] = useState<ServiceWork | null>(null);
   const places = serviceLocations(locations.data?.locations);
+  const needle = q.trim().toLowerCase();
+  const listed = (works.data?.works ?? []).filter((work) => !needle || work.name.toLowerCase().includes(needle));
   return (
-    <div className="page">
-      <p>
-        <Link to={companyPath(company, "/service?tab=work")}>← {t("nav.service")}</Link>
-      </p>
-      <h1>{t("service.catalog")}</h1>
+    <>
       <Card>
         {works.isLoading ? <Loading /> : null}
         {works.data?.works.length === 0 ? <p className="muted">{t("service.no_works")}</p> : null}
-        {(works.data?.works ?? []).map((work) => (
+        {works.data?.works.length && listed.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
+        {listed.map((work) => (
           <div key={work.id} className="list-link">
             <strong>{work.name}</strong>{" "}
             {work.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
@@ -58,7 +64,7 @@ export function ServiceCatalogPage() {
       {can("service.catalog") ? <Rates places={places} /> : null}
       {can("service.policy.manage") ? <Posts places={places} /> : null}
       {can("service.policy.manage") ? <ServiceActCard /> : null}
-    </div>
+    </>
   );
 }
 
