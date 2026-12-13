@@ -20,6 +20,7 @@ import { Avatar } from "../../components/images";
 import { NodeSelect, nodeName, parseNode, positionLabel, useOrg, usePositions } from "./OrgPage";
 import { CodeConfirm } from "../ownership/common";
 import { cleanRights, permissionName, RightsEditor, setName } from "./RightsEditor";
+import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
 
 // The one-time code of the director granting especially broad rights (§ 2.1.1, § 23.3.5).
 export const BROAD_ACTION = "grant_broad_rights";
@@ -55,6 +56,9 @@ export function positionName(position: Employee["position"], t: (key: string) =>
  * 24.10.2026). */
 /** `links` — the links to the structure, the positions and the sets of rights over the list;
  * the page of the contacts shows them as buttons at the side instead. */
+/** The states of an employee, in the order they are offered in. */
+const STATES = ["active", "invited", "blocked", "terminated"];
+
 export function EmployeesList({ links = true }: { links?: boolean }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -63,9 +67,15 @@ export function EmployeesList({ links = true }: { links?: boolean }) {
   // An employee carries tags as the other contacts do (customer's decision of 02.12.2026).
   const tagsOf = useTagsOf("employee");
   const [tags, setTags] = useState<string[]>([]);
-  const shown = (employees.data?.employees ?? []).filter((employee) => {
+  // The states are chosen from the heading of their column, as a column of the park is narrowed
+  // (customer's decision of 13.12.2026): the dismissed are seen in the list itself, so the
+  // employees need no archive. None chosen — everybody is shown.
+  const [states, setStates] = useState<string[]>([]);
+  const everybody = employees.data?.employees ?? [];
+  const offered = STATES.filter((state) => everybody.some((employee) => employee.state === state));
+  const shown = everybody.filter((employee) => {
     const own = tagsOf(employee.id).map((tag) => tag.id);
-    return tags.every((id) => own.includes(id));
+    return tags.every((id) => own.includes(id)) && (!states.length || states.includes(employee.state));
   });
   return (
     <>
@@ -85,7 +95,13 @@ export function EmployeesList({ links = true }: { links?: boolean }) {
             <tr>
               <th>{t("employees.name")}</th>
               <th>{t("employees.position")}</th>
-              <th>{t("employees.state")}</th>
+              {offered.length > 1 ? (
+                <HeadMenu label={t("employees.state")} sorted={null} narrowed={states.length > 0}>
+                  <Ticks values={offered} chosen={states} onChange={setStates} labelOf={(state) => t(`employees.state_${state}`)} />
+                </HeadMenu>
+              ) : (
+                <th>{t("employees.state")}</th>
+              )}
               <th>{t("employees.rights")}</th>
               <th>
                 <TagsHead kind="employee" chosen={tags} onChange={setTags} />

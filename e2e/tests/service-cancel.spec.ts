@@ -115,6 +115,16 @@ test("a completed service is cancelled in its order", async ({ page }) => {
   await expect(page.locator(".topbar-search")).toHaveCount(0);
   await expect(page.locator("table tbody tr", { hasText: "Плановое обслуживание" })).toHaveCount(1);
   await expect(page.getByText(t("service.general_zone"))).toHaveCount(0);
+  // No heading on the screen; the button that begins an operation stands at the right, under
+  // the search of the section; the operations are a table with headings and the columns of its
+  // user (customer's decisions of 13.12.2026).
+  expect((await page.getByRole("heading", { level: 1 }).boundingBox())!.width).toBeLessThan(3);
+  const newOperation = (await page.locator(".section-actions").getByRole("link", { name: t("service.new_operation"), exact: true }).boundingBox())!;
+  const serviceLine = (await serviceTabs.boundingBox())!;
+  expect(newOperation.y).toBeGreaterThanOrEqual(serviceLine.y + serviceLine.height - 1);
+  expect(Math.abs(newOperation.x + newOperation.width - (serviceLine.x + serviceLine.width))).toBeLessThan(2);
+  await expect(page.locator("table[data-cols=service_operations] thead th").first()).toHaveText(t("rentals.number_column"));
+  await expect(page.locator(".card > .cols-menu")).toBeVisible();
   await serviceTabs.getByRole("tab", { name: t("service.tab_zones"), exact: true }).click();
   await expect(page.getByText(t("service.general_zone")).first()).toBeVisible();
   await expect(page.getByText(t("service.show_finished"))).toHaveCount(0);

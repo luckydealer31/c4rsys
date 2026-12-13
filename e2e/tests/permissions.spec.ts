@@ -33,6 +33,16 @@ test("an employee without the right to issue is refused by the server", async ({
       ],
     })
   ).invitation as { id: string };
+  // The states of the employees are chosen from the heading of their column (customer's
+  // decision of 13.12.2026): everybody at first, then only the invited one.
+  await page.goto(`${s.base}/clients?tab=employees`);
+  const people = page.locator("table tbody tr");
+  await expect(people).toHaveCount(2);
+  await page.locator("thead").getByRole("button", { name: t("employees.state"), exact: true }).click();
+  await page.getByRole("checkbox", { name: t("employees.state_invited"), exact: true }).check();
+  await expect(people).toHaveCount(1);
+  await expect(people).toContainText(t("employees.state_invited"));
+  await page.keyboard.press("Escape");
   await ok(staff, "POST", `/invitations/${invitation.id}/accept`);
 
   // The list of rentals is open; the issue is not offered.

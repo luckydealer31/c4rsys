@@ -8,6 +8,7 @@ import type { MaintenanceRule, QueueJob, ServiceOperation } from "../../api/type
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
+import { useColumns } from "../../components/columns";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { SectionSearch } from "../search/SearchPage";
 import { useTagMatch } from "../tags/Tags";
@@ -54,7 +55,8 @@ export function ServicePage() {
   const [q, setQ] = useState("");
   return (
     <div className="page full">
-      <h1>{t("nav.service")}</h1>
+      {/* No heading on the screen: the menu says where one is (customer's decision of 13.12.2026). */}
+      <h1 className="sr-only">{t("nav.service")}</h1>
       <SectionTabs
         section="service"
         current={tab}
@@ -99,13 +101,16 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
   const places = serviceLocations(locations.data?.locations);
   return (
     <>
-      <div className="actions" style={{ marginBottom: 16, marginTop: 0 }}>
-        {can("service.create") ? (
-          <Link className="button" to={companyPath(company, "/service/operations/new")}>
+      {/* The button that begins an operation stands at the right, under the search of the
+          section, as the buttons of the other sections do (customer's decision of 13.12.2026). */}
+      {can("service.create") ? (
+        <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+          <Link className="button secondary" to={companyPath(company, "/service/operations/new")}>
             {t("service.new_operation")}
           </Link>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
+      <div className="after-actions" />
       {locations.isLoading || operations.isLoading ? <Loading /> : null}
       {places.length === 0 && locations.data ? <p className="muted">{t("service.no_locations")}</p> : null}
       {zones ? (
@@ -120,7 +125,7 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
                 <input type="checkbox" checked={all} onChange={() => setAll(!all)} /> {t("service.show_finished")}
               </label>
             </div>
-            <OperationTable items={found} />
+            <OperationTable items={found} heads />
           </Card>
         </>
       )}
@@ -179,13 +184,32 @@ function OperationLink({ op }: { op: ServiceOperation }) {
   );
 }
 
-function OperationTable({ items }: { items: ServiceOperation[] }) {
+/** `heads` — the list of the section: a table with headings whose columns are its user's own
+ * (customer's decision of 13.12.2026); the short list of a repair zone has none. */
+function OperationTable({ items, heads = false }: { items: ServiceOperation[]; heads?: boolean }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const locations = useLocations();
+  const cols = useColumns("service_operations");
   if (items.length === 0) return <p className="muted">{t("service.no_operations")}</p>;
   return (
-    <table>
+    <>
+    {heads ? cols.button : null}
+    <table ref={heads ? cols.ref : undefined}>
+      {heads ? (
+        <thead>
+          <tr>
+            <th data-col="number" data-lock="" data-fixed="">
+              {t("rentals.number_column")}
+            </th>
+            <th data-col="vehicle">{t("service.vehicle")}</th>
+            <th data-col="reason">{t("service.reason")}</th>
+            <th data-col="start">{t("trips.planned_start")}</th>
+            <th data-col="state">{t("orders.state")}</th>
+            <th data-col="order">{t("orders.order")}</th>
+          </tr>
+        </thead>
+      ) : null}
       <tbody>
         {items.map((op) => {
           const location = locations.data?.locations.find((l) => l.id === op.location_id);
@@ -214,6 +238,7 @@ function OperationTable({ items }: { items: ServiceOperation[] }) {
         })}
       </tbody>
     </table>
+    </>
   );
 }
 
