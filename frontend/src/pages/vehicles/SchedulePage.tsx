@@ -238,6 +238,13 @@ export function ScheduleView({
                     from={local(own ? own.from : day)}
                     to={own ? local(addDays(own.to, -1)) : ""}
                     today={local(new Date())}
+                    // «Reset» brings today back and takes a period of its own away; the span
+                    // stays (customer's remark of 13.12.2026).
+                    onReset={() => {
+                      setOwn(null);
+                      setDay(dayStart(new Date()));
+                      closePicker();
+                    }}
                     onOk={(a, b) => {
                       const first = dayStart(new Date(`${a}T00:00`));
                       if (a === b) {

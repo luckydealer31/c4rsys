@@ -1003,6 +1003,16 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(go).toHaveAttribute("data-from", plus(2));
   await span("week").click();
   await expect(go).toHaveAttribute("data-from", today);
+  // «Reset» of the calendar brings today back from any day (customer's remark of 13.12.2026).
+  await go.click();
+  await press(picker, plus(2));
+  await okay(picker).click();
+  await expect(go).toHaveAttribute("data-from", plus(2));
+  await go.click();
+  await picker.getByRole("button", { name: t("calendar.reset"), exact: true }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(go).toHaveAttribute("data-from", today);
+  await expect(span("week")).toHaveAttribute("aria-pressed", "true");
 
   // The trips (customer's decision of 20.11.2026): one list — all, mine or the free ones are a
   // choice over it; the finished ones are switched on apart; the buttons of the trips stand at
