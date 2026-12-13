@@ -540,6 +540,7 @@
     "terminated_at": "Access terminated {{at}}",
     "terminated_note": "The history of the employee's actions stays in the company.",
     "journal_export": "Export the journal (CSV)",
+    "directories": "Directories of the employees",
     "new_button": "New employee"
   },
   "errors": {
@@ -6394,6 +6395,11 @@
     "password_submit": "Set the password"
   },
   "cards": {
+    "archive_empty": "The archive is empty.",
+    "column_role": "Who",
+    "role_client": "Client",
+    "role_counterparty": "Counterparty",
+    "role_investor": "Investor",
     "show_archived": "Archive",
     "state_active": "Active",
     "state_archived": "Archived",

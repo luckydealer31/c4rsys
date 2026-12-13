@@ -53,7 +53,9 @@ export function positionName(position: Employee["position"], t: (key: string) =>
 /** Employees: list, invitation by ID or email with position and rights (§ 5.1, § 23.1). */
 /** Employees of the company; shown as a tab of «Clients and counterparties» (decision of
  * 24.10.2026). */
-export function EmployeesList() {
+/** `links` — the links to the structure, the positions and the sets of rights over the list;
+ * the page of the contacts shows them as buttons at the side instead. */
+export function EmployeesList({ links = true }: { links?: boolean }) {
   const { t } = useTranslation();
   const company = useCompany();
   const employees = useEmployees();
@@ -67,13 +69,15 @@ export function EmployeesList() {
   });
   return (
     <>
-      <p className="small">
-        <Link to={companyPath(company, "/settings/org")}>{t("org.title")}</Link>
-        {" · "}
-        <Link to={companyPath(company, "/settings/positions")}>{t("positions_page.title")}</Link>
-        {" · "}
-        <Link to={companyPath(company, "/settings/permission-sets")}>{t("permission_sets.title")}</Link>
-      </p>
+      {links ? (
+        <p className="small">
+          <Link to={companyPath(company, "/settings/org")}>{t("org.title")}</Link>
+          {" · "}
+          <Link to={companyPath(company, "/settings/positions")}>{t("positions_page.title")}</Link>
+          {" · "}
+          <Link to={companyPath(company, "/settings/permission-sets")}>{t("permission_sets.title")}</Link>
+        </p>
+      ) : null}
       <Card>
         {employees.isLoading ? <Loading /> : null}
         <table>

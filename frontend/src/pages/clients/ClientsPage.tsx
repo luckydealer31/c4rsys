@@ -7,10 +7,9 @@ import { api } from "../../api/client";
 import { useApi } from "../../api/queries";
 import { CardSettings } from "./CardSettings";
 import { ClientGroupsCard } from "../orders/Discounts";
-import type { CardDuplicate, Client, ClientContact } from "../../api/types";
+import type { CardDuplicate, Client, ClientContact, Counterparty } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { useColumns } from "../../components/columns";
-import { Icon } from "../../components/icons";
 import { Card, ErrorMessage, Field, IconButton, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
@@ -116,7 +115,7 @@ function DuplicateBadge({ cardType, duplicates }: { cardType: CardType; duplicat
 }
 
 /** Clients: list with search when allowed (§ 6.2.2), creation with possible matches (§ 6.1.11). */
-type PeopleTab = "clients" | "counterparties" | "investors" | "employees";
+type PeopleTab = "clients" | "counterparties" | "investors" | "employees" | "archive";
 
 /** Tabs the employee may see (decision of 24.10.2026): each is shown only with its rights
  * (§ 23.8.2: clients and counterparties have rights of their own). */
@@ -129,6 +128,9 @@ export function peopleTabs(can: (permission: string) => boolean): PeopleTab[] {
   if (can("employee.invite") || can("employee.rights.manage") || can("employee.access.block")) {
     tabs.push("employees");
   }
+  // The archived cards of the three lists are kept on a tab of their own, after the employees
+  // (customer's decision of 13.12.2026), for whoever may see one of the lists.
+  if (can("client.list") || can("counterparty.view") || can("investor.view")) tabs.push("archive");
   return tabs;
 }
 
@@ -155,8 +157,9 @@ export function ClientsPage() {
       </div>
     );
   }
-  // The actions of the list stand in a column at the right edge, as in the garage (decision of
-  // 11.11.2026); the cards are created step by step on their own pages.
+  // The button that begins a card stands in the line of the tabs of the lists, at its right
+  // end, and carries no plus (customer's decision of 13.12.2026); the cards are created step by
+  // step on their own pages.
   const actions: [boolean, string, string][] =
     tab === "clients"
       ? [[can("client.create"), "/clients/new", t("clients.new_button")]]
@@ -164,8 +167,10 @@ export function ClientsPage() {
         ? [[can("counterparty.create"), "/clients/counterparties/new", t("counterparties.new_button")]]
         : tab === "investors"
           ? [[can("investor.create"), "/clients/investors/new", t("investors.new_button")]]
-          : // Not a path: the invitation opens in a window over the list.
-          [[can("employee.invite"), "invite", t("employees.new_button")]];
+          : tab === "employees"
+            ? // Not a path: the invitation opens in a window over the list.
+              [[can("employee.invite"), "invite", t("employees.new_button")]]
+            : [];
   const allowed = actions.filter(([may]) => may);
   return (
     <div className="page full">
@@ -178,39 +183,54 @@ export function ClientsPage() {
           </div>
         }
       />
-      <div className={allowed.length ? "split" : ""}>
-        <div>
       <SectionTabs
         section="contacts"
         current={tab}
-        tabs={tabs.map((key) => ({ key, text: t(`clients.tab_${key}`) }))}
+        tabs={tabs.map((key) => ({ key, text: t(key === "archive" ? "vehicles.archive_switch" : `clients.tab_${key}`) }))}
         onSelect={(key) => setParams({ tab: key })}
+        end={
+          allowed.length ? (
+            <div className="tab-actions" role="group" aria-label={t("vehicles.actions_title")}>
+              {allowed.map(([, path, label]) =>
+                path.startsWith("/") ? (
+                  <Link key={path} className="button secondary" to={companyPath(company, path)}>
+                    {label}
+                  </Link>
+                ) : (
+                  <button key={path} type="button" className="secondary" onClick={() => setInviting(true)}>
+                    {label}
+                  </button>
+                ),
+              )}
+            </div>
+          ) : null
+        }
       />
       {tab === "clients" ? <ClientsList q={q} /> : null}
       {tab === "counterparties" ? <CounterpartiesList q={q} /> : null}
       {tab === "investors" ? <CounterpartiesList list="investor" q={q} /> : null}
+      {tab === "archive" ? <ContactsArchive q={q} /> : null}
+      {/* Under the button of the employees — the structure, the positions and the sets of rights
+          (customer's decision of 13.12.2026): the list of the employees is not as wide as the
+          other lists. */}
       {tab === "employees" ? (
-        <RowSearch q={q}>
-          <EmployeesList />
-        </RowSearch>
-      ) : null}
-        </div>
-        {allowed.length ? (
-          <aside className="side-actions" aria-label={t("vehicles.actions_title")}>
-            {allowed.map(([, path, label]) =>
-              path.startsWith("/") ? (
-                <Link key={path} className="button secondary" to={companyPath(company, path)}>
-                  <Icon name="plus" size={16} /> {label}
-                </Link>
-              ) : (
-                <button key={path} type="button" className="secondary" onClick={() => setInviting(true)}>
-                  <Icon name="plus" size={16} /> {label}
-                </button>
-              ),
-            )}
+        <div className="split">
+          <RowSearch q={q}>
+            <EmployeesList links={false} />
+          </RowSearch>
+          <aside className="side-actions plain" aria-label={t("employees.directories")}>
+            <Link className="button secondary" to={companyPath(company, "/settings/org")}>
+              {t("org.title")}
+            </Link>
+            <Link className="button secondary" to={companyPath(company, "/settings/positions")}>
+              {t("positions_page.title")}
+            </Link>
+            <Link className="button secondary" to={companyPath(company, "/settings/permission-sets")}>
+              {t("permission_sets.title")}
+            </Link>
           </aside>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {inviting ? (
         <Modal wide title={t("employees.new_button")} onClose={() => setInviting(false)}>
           <InviteForm onClose={() => setInviting(false)} />
@@ -220,11 +240,90 @@ export function ClientsPage() {
   );
 }
 
-function ClientsList({ q: query }: { q: string }) {
+/** The archive of the contacts (customer's decisions of 13.12.2026): the archived cards of the
+ * clients, the counterparties and the investors in one list by the name; a row says who the
+ * card is and whether it is a person or a company. Only the lists its user may see are read. */
+function ContactsArchive({ q }: { q: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
-  const [archived, setArchived] = useState(false);
+  const address = (list: string) => `/c/${company.public_id}/${list}?q=${encodeURIComponent(q)}&state=archived&tags=`;
+  const clients = useApi<{ clients: Client[] }>(["clients", company.public_id, q, true, ""], address("clients"), can("client.list"));
+  const parties = useApi<{ counterparties: Counterparty[] }>(
+    ["counterparties", company.public_id, q, true, ""],
+    address("counterparties"),
+    can("counterparty.view"),
+  );
+  const investors = useApi<{ counterparties: Counterparty[] }>(
+    ["investors", company.public_id, q, true, ""],
+    address("investors"),
+    can("investor.view"),
+  );
+  const again = async () => void (await Promise.all([clients.refetch(), parties.refetch(), investors.refetch()]));
+  const rows = [
+    ...(clients.data?.clients ?? []).map((card) => ({
+      role: "client" as const,
+      card,
+      name: card.name || clientName(card),
+      path: `/clients/${card.id}`,
+    })),
+    ...(parties.data?.counterparties ?? []).map((card) => ({
+      role: "counterparty" as const,
+      card,
+      name: card.name,
+      path: `/clients/counterparties/${card.id}`,
+    })),
+    ...(investors.data?.counterparties ?? []).map((card) => ({
+      role: "investor" as const,
+      card,
+      name: card.name,
+      path: `/clients/investors/${card.id}`,
+    })),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+  const loading = clients.isLoading || parties.isLoading || investors.isLoading;
+  return (
+    <Card>
+      {loading ? <Loading /> : null}
+      {!loading && rows.length === 0 ? <p className="muted">{t("cards.archive_empty")}</p> : null}
+      {rows.length ? (
+        <table data-testid="contacts-archive">
+          <thead>
+            <tr>
+              <th>{t("cards.column_name")}</th>
+              <th>{t("cards.column_role")}</th>
+              <th>{t("cards.column_kind")}</th>
+              <th>{t("cards.column_contacts")}</th>
+              <th aria-label={t("cards.row_actions")} />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ role, card, name, path }) => (
+              <tr key={`${role}:${card.id}`}>
+                <td>
+                  <Link to={companyPath(company, path)}>{name}</Link>
+                </td>
+                <td>{t(`cards.role_${role}`)}</td>
+                <td>{t(`clients.kind_${card.kind}`)}</td>
+                <td className="small muted">
+                  <ContactsCell contacts={card.contacts} />
+                </td>
+                <td className="row-menu-cell">
+                  <RowActions cardType={role} card={card} onChanged={again} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+    </Card>
+  );
+}
+
+/** `archived` — the archived cards; the list is titled then. */
+function ClientsList({ q: query, archived = false }: { q: string; archived?: boolean }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
   // The list is filtered by tags, and the tags stand in its rows (decisions of 28.11.2026).
   const [tags, setTags] = useState<string[]>([]);
   const tagsOf = useTagsOf("client");
@@ -237,16 +336,11 @@ function ClientsList({ q: query }: { q: string }) {
   return (
     <>
       {can("client.list") ? (
-        <Card>
-          <div className="list-bar">
-            {/* § 6.6.4: archived cards are found with the «Archive» filter. */}
-            <label>
-              <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
-              {t("cards.show_archived")}
-            </label>
-          </div>
+        <Card title={archived ? t("clients.tab_clients") : undefined}>
+          {/* § 6.6.4: archived cards are found on the tab «Archive». */}
           {cols.button}
           {list.isLoading ? <Loading /> : null}
+          {archived && list.data?.clients.length === 0 ? <p className="muted">{t("cards.archive_empty")}</p> : null}
           {/* The tags are a column; its heading filters the list (remark of 03.12.2026). */}
           <table ref={cols.ref}>
             <thead>

@@ -514,7 +514,22 @@ test("base example from registration to closing survives a restart", async ({ pa
   await page.unroute("**/api/c/*/cards/recognize");
   await page.goto(`${base}/clients`);
   // Employees: the list only; the invitation opens in a window by the button «New employee».
+  // The button of a list stands in the line of its tabs, without a plus; the archived cards
+  // are a tab of their own after the employees, not a tick of a list (customer's decisions of
+  // 13.12.2026).
+  const listTabs = page.locator(".tabs-bar").nth(1);
+  await expect(listTabs.getByRole("link", { name: t("clients.new_button"), exact: true })).toBeVisible();
+  await expect(listTabs.locator(".tab-actions svg")).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: t("cards.show_archived") })).toHaveCount(0);
+  await expect(listTabs.getByRole("tab").last()).toHaveText(t("vehicles.archive_switch"));
+  await listTabs.getByRole("tab", { name: t("vehicles.archive_switch"), exact: true }).click();
+  // One list for every archived card, whoever it is; nothing is archived yet.
+  await expect(page.getByText(t("cards.archive_empty"), { exact: true })).toHaveCount(1);
+  await expect(listTabs.locator(".tab-actions")).toHaveCount(0);
   await page.getByRole("tab", { name: t("clients.tab_employees") }).click();
+  // Under the button of the employees — the structure, the positions and the sets of rights.
+  await expect(page.locator(".side-actions").getByRole("link")).toHaveText([t("org.title"), t("positions_page.title"), t("permission_sets.title")]);
+  await expect(listTabs.getByRole("button", { name: t("employees.new_button"), exact: true })).toBeVisible();
   await expect(page.getByLabel(t("employees.target"))).toHaveCount(0);
   await page.getByRole("button", { name: t("employees.new_button") }).click();
   await expect(page.getByRole("dialog").getByLabel(t("employees.target"))).toBeVisible();

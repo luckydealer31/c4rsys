@@ -540,6 +540,7 @@
     "terminated_at": "ยุติการเข้าถึงเมื่อ {{at}}",
     "terminated_note": "ประวัติการทำงานของพนักงานยังอยู่ในบริษัท",
     "journal_export": "ส่งออกบันทึก (CSV)",
+    "directories": "ข้อมูลอ้างอิงของพนักงาน",
     "new_button": "พนักงานใหม่"
   },
   "errors": {
@@ -6394,6 +6395,11 @@
     "password_submit": "ตั้งรหัสผ่าน"
   },
   "cards": {
+    "archive_empty": "ไม่มีรายการในคลังเก็บ",
+    "column_role": "บทบาท",
+    "role_client": "ลูกค้า",
+    "role_counterparty": "คู่ค้า",
+    "role_investor": "นักลงทุน",
     "show_archived": "ที่เก็บถาวร",
     "state_active": "ใช้งานอยู่",
     "state_archived": "เก็บถาวรแล้ว",

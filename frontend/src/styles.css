@@ -477,6 +477,13 @@ label.check { display: inline-flex; gap: 6px; align-items: center; margin-right:
    the buttons that begin a record stand below: in a row at the right, beside the line of the
    filters where there is one, in a line of their own where there is none (agent's choice until
    the customer says how they are laid out). */
+/* The button that begins a card, in the line of the tabs of the lists (customer's decision of
+   13.12.2026). */
+.tab-actions { display: flex; gap: 8px; padding-bottom: 6px; }
+.tab-actions .button, .tab-actions button { padding: 6px 12px; font-size: 0.9rem; white-space: nowrap; }
+/* A column of buttons beside a list that begins right under the tabs. */
+@media (min-width: 901px) { .side-actions.plain { margin-top: 0; } }
+.split > .side-actions.plain .button { justify-content: center; }
 .section-actions { display: flex; gap: 8px; }
 .section-actions .button, .section-actions button { padding: 6px 12px; font-size: 0.9rem; white-space: nowrap; }
 .section-actions button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 10%, transparent); }

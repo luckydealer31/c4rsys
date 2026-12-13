@@ -51,7 +51,16 @@ const EMPTY: Draft = {
 
 /** Counterparties — suppliers of the company (§ 6.1.4), a list of its own apart from clients
  * (§ 6.1.7). The minimal list of the warehouse stage (customer's decision of 25.10.2026). */
-export function CounterpartiesList({ list: of = "counterparty", q: query = "" }: { list?: PartyList; q?: string }) {
+export function CounterpartiesList({
+  list: of = "counterparty",
+  q: query = "",
+  archived = false,
+}: {
+  list?: PartyList;
+  q?: string;
+  /** The archived cards, on the tab «Archive»; the list is titled there. */
+  archived?: boolean;
+}) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -59,7 +68,6 @@ export function CounterpartiesList({ list: of = "counterparty", q: query = "" }:
   // categories are of the suppliers and are not offered there.
   const api = apiList(of);
   const investors = of === "investor";
-  const [archived, setArchived] = useState(false);
   // The list is filtered by tags; the category of a counterparty is a tag now (customer's
   // decisions of 28.11.2026).
   const [tags, setTags] = useState<string[]>([]);
@@ -74,16 +82,10 @@ export function CounterpartiesList({ list: of = "counterparty", q: query = "" }:
   return (
     <>
       {can(`${of}.view`) ? (
-        <Card>
-          <div className="list-bar">
-            <label>
-              <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
-              {t("counterparties.show_archived")}
-            </label>
-          </div>
+        <Card title={archived ? t(`clients.tab_${investors ? "investors" : "counterparties"}`) : undefined}>
           {cols.button}
           {list.isLoading ? <Loading /> : null}
-          {list.data?.counterparties.length === 0 ? <p className="muted">{t(`${api}.none`)}</p> : null}
+          {list.data?.counterparties.length === 0 ? <p className="muted">{t(archived ? "cards.archive_empty" : `${api}.none`)}</p> : null}
           <table ref={cols.ref}>
             <thead>
               <tr>

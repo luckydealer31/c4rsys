@@ -540,6 +540,7 @@
     "terminated_at": "Доступ отключён {{at}}",
     "terminated_note": "История действий сотрудника сохраняется в компании.",
     "journal_export": "Выгрузить журнал (CSV)",
+    "directories": "Справочники сотрудников",
     "new_button": "Новый сотрудник"
   },
   "errors": {
@@ -6394,6 +6395,11 @@
     "password_submit": "Установить пароль"
   },
   "cards": {
+    "archive_empty": "В архиве пусто.",
+    "column_role": "Кто",
+    "role_client": "Клиент",
+    "role_counterparty": "Контрагент",
+    "role_investor": "Инвестор",
     "show_archived": "Архив",
     "state_active": "Активна",
     "state_archived": "В архиве",
