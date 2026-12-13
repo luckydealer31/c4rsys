@@ -880,14 +880,13 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   expect(coloursBox.x).toBeGreaterThan(spanBox.x + spanBox.width + 100);
   const marks = await colours.locator("> span").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
   expect(new Set(marks).size).toBe(2);
-  await expect(page.locator(".side-actions").getByRole("note")).toHaveCount(0);
+  await expect(page.locator(".section-actions").getByRole("note")).toHaveCount(0);
   // The buttons at the side are short and carry no plus: «Rental», «Booking».
-  await expect(page.locator(".side-actions").getByRole("link")).toHaveText([t("rentals.side_rental"), t("rentals.side_booking")]);
-  await expect(page.locator(".side-actions svg")).toHaveCount(0);
-  // They stand in the line of the tabs of the section (customer's decision of 12.12.2026).
-  const [buttonsAt, tabsLine] = [(await page.locator(".side-actions").boundingBox())!, (await page.locator(".tabs-bar").first().boundingBox())!];
-  expect(buttonsAt.y).toBeGreaterThanOrEqual(tabsLine.y - 1);
-  expect(buttonsAt.y + buttonsAt.height).toBeLessThanOrEqual(tabsLine.y + tabsLine.height + 1);
+  await expect(page.locator(".section-actions").getByRole("link")).toHaveText([t("rentals.side_rental"), t("rentals.side_booking")]);
+  await expect(page.locator(".section-actions svg")).toHaveCount(0);
+  // They stand below the line of the tabs of the section (customer's decision of 13.12.2026).
+  const [buttonsAt, tabsLine] = [(await page.locator(".section-actions").boundingBox())!, (await page.locator(".tabs-bar").first().boundingBox())!];
+  expect(buttonsAt.y).toBeGreaterThanOrEqual(tabsLine.y + tabsLine.height - 1);
   await expect(page.locator(".schedule-bar ~ *")).toHaveCount(0);
   const span = (key: string) => page.getByRole("button", { name: t(`schedule.span_${key}`), exact: true });
   const turn = (key: string) => page.getByRole("button", { name: t(`schedule.${key}`), exact: true });
@@ -936,7 +935,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(page.locator(".schedule-bar").getByRole("button", { name: t("vehicles.tab_own"), exact: true })).toHaveCount(0);
   await expect(page.locator(".schedule-bar").getByRole("button", { name: t("vehicles.tab_managed"), exact: true })).toHaveCount(0);
   const wide = (await page.locator(".schedule-strip").boundingBox())!;
-  const side = (await page.locator(".side-actions").boundingBox())!;
+  const side = (await page.locator(".section-actions").boundingBox())!;
   expect(Math.abs(wide.x + wide.width - (side.x + side.width))).toBeLessThan(4);
   expect(wide.y).toBeGreaterThan(side.y + side.height);
   // One shape in the line: the span is as high as the date and the list of locations.
@@ -1008,8 +1007,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(which("all")).toHaveAttribute("aria-pressed", "true");
   await expect(trips).toHaveCount(1);
   await expect(page.locator("section.card")).toHaveCount(1);
-  await expect(page.locator(".side-actions").getByRole("link", { name: t("trips.new") })).toBeVisible();
-  await expect(page.locator(".side-actions").getByRole("link", { name: t("trips.catalog") })).toBeVisible();
+  await expect(page.locator(".section-actions").getByRole("link", { name: t("trips.new") })).toBeVisible();
+  await expect(page.locator(".section-actions").getByRole("link", { name: t("trips.catalog") })).toBeVisible();
   // Nobody drives it yet: it is free and not mine.
   await which("mine").click();
   await expect(trips).toHaveCount(0);
@@ -1164,8 +1163,24 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(listed.first()).toBeVisible();
   await expect(shownHeads.nth(1)).toHaveText(t("rentals.amount"));
   await expect(shownHeads.nth(3)).toHaveText(t("rentals.start"));
-  // The button stands beside the search of the list, not at the table.
-  await expect(page.locator(".bar-end").getByRole("button", { name: t("columns.title"), exact: true })).toBeVisible();
+  // The gear belongs to the table: it stands in the right top corner of the block the table is
+  // drawn in, not in the line of the filters (customer's decision of 13.12.2026).
+  await expect(page.locator(".tabs-bar").getByRole("button", { name: t("columns.title"), exact: true })).toHaveCount(0);
+  const gearBox = (await page.locator(".card > .cols-menu").boundingBox())!;
+  const gearCard = (await page.locator(".card:has(> .cols-menu)").boundingBox())!;
+  const gearHead = (await page.locator(".card:has(> .cols-menu) thead").boundingBox())!;
+  expect(gearCard.x + gearCard.width - (gearBox.x + gearBox.width)).toBeLessThan(6);
+  expect(gearBox.y - gearCard.y).toBeLessThan(6);
+  expect(gearBox.y + gearBox.height).toBeLessThanOrEqual(gearHead.y + 1);
+  // The search of the section stands on every tab of the section, in the same place
+  // (customer's decision of 13.12.2026).
+  for (const tabKey of ["park", "schedule", "services", "catalog"]) {
+    await page.goto(`${s.base}/rentals?tab=${tabKey}`);
+    await expect(page.locator(".tabs-bar").first().getByRole("searchbox", { name: t("search.section_placeholder") })).toBeVisible();
+    if (tabKey === "park") await expect(page.locator(".card > .cols-menu")).toBeVisible();
+  }
+  await page.goto(`${s.base}/rentals?tab=rentals`);
+  await expect(listed.first()).toBeVisible();
   await columnsButton.click();
   keptNow = settingsKept();
   await columnsMenu.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();

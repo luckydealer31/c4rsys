@@ -44,6 +44,9 @@ export function ServicePage() {
     : ["work", "schedule", ...(mayTrips(can) ? (["trips"] as ServiceTab[]) : [])];
   const firstTab = useFirstTab("service");
   const tab = tabs.find((key) => key === params.get("tab")) ?? firstTab(tabs) ?? "work";
+  // One search for the section, in the line of its tabs, on every tab (customer's decision of
+  // 13.12.2026).
+  const [q, setQ] = useState("");
   return (
     <div className="page full">
       <h1>{t("nav.service")}</h1>
@@ -52,23 +55,27 @@ export function ServicePage() {
         current={tab}
         tabs={tabs.map((key) => ({ key, text: t(key === "work" ? "service.tab_work" : `vehicles.view_${key}`) }))}
         onSelect={(key) => setParams({ tab: key })}
+        end={
+          <div className="section-end">
+            <SectionSearch compact value={q} onSearch={setQ} />
+          </div>
+        }
       />
-      {tab === "work" ? <ServiceWork /> : null}
-      {tab === "schedule" ? <ScheduleTab /> : null}
-      {tab === "trips" ? <TripsView /> : null}
+      {tab === "work" ? <ServiceWork q={q} /> : null}
+      {tab === "schedule" ? <ScheduleTab q={q} /> : null}
+      {tab === "trips" ? <TripsView q={q} /> : null}
     </div>
   );
 }
 
-function ServiceWork() {
+function ServiceWork({ q }: { q: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const locations = useLocations();
   const [all, setAll] = useState(false);
   const operations = useServiceOperations(all ? "" : "active=1");
-  // The search of the list (customer's decision of 17.11.2026): by what a row shows and by a tag.
-  const [q, setQ] = useState("");
+  // The search of the section (customer's decision of 17.11.2026): by what a row shows and by a tag.
   const tagged = useTagMatch("service_operation");
   const needle = q.trim().toLowerCase();
   const found = (operations.data?.operations ?? []).filter(
@@ -106,7 +113,6 @@ function ServiceWork() {
           <label className="small">
             <input type="checkbox" checked={all} onChange={() => setAll(!all)} /> {t("service.show_finished")}
           </label>
-          <SectionSearch compact value={q} onSearch={setQ} />
         </div>
         <OperationTable items={found} />
       </Card>

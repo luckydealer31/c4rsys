@@ -247,7 +247,6 @@ export function VehiclesPage() {
         }
         end={
           <div className="garage-end" role="group" aria-label={t("vehicles.actions_title")} data-testid="garage-side">
-            {view === "list" ? cols.button : null}
             {allowed.map(([, path, label]) => (
               <Link key={path} className="button secondary" to={companyPath(company, path)}>
                 <Icon name="plus" size={16} /> {label}
@@ -273,6 +272,7 @@ export function VehiclesPage() {
       ) : null}
       {vehicles.data && scoped.length ? (
         <Card>
+          {view === "list" ? cols.button : null}
           <div className="table-scroll">
             <table className="fleet-table flat" ref={cols.ref}>
               <colgroup>

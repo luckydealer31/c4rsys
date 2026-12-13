@@ -90,8 +90,8 @@ export function CounterpartiesList({ list: of = "counterparty" }: { list?: Party
               <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
               {t("counterparties.show_archived")}
             </label>
-            {cols.button}
           </div>
+          {cols.button}
           {list.isLoading ? <Loading /> : null}
           {list.data?.counterparties.length === 0 ? <p className="muted">{t(`${api}.none`)}</p> : null}
           <table ref={cols.ref}>

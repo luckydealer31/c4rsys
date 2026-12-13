@@ -28,7 +28,7 @@ type Draft = {
  * desk or account and the article, and records the expense by the date of the receipt. An
  * authorized employee — who may pay out — sees the drafts of the others too. A draft changes no
  * money. */
-export function ExpenseDrafts({ accounts }: { accounts: CashAccount[] }) {
+export function ExpenseDrafts({ accounts, q = "" }: { accounts: CashAccount[]; q?: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const drafts = useApi<{ drafts: Draft[] }>(
@@ -83,7 +83,13 @@ export function ExpenseDrafts({ accounts }: { accounts: CashAccount[] }) {
       <p className="small muted">
         {drafts.data.drafts.length ? t("drafts.own") : t("drafts.empty")} <Info text={t("drafts.hint")} />
       </p>
-      {drafts.data.drafts.map((draft) => (
+      {drafts.data.drafts
+        .filter((draft) => {
+          // The search of the section: by the seller, the purpose and the author (agent's choice).
+          const needle = q.trim().toLowerCase();
+          return !needle || [draft.seller, draft.purpose, draft.author].some((word) => (word ?? "").toLowerCase().includes(needle));
+        })
+        .map((draft) => (
         <DraftCard key={draft.id} draft={draft} accounts={accounts.filter((a) => a.state === "active")} />
       ))}
     </>

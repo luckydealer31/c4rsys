@@ -183,7 +183,14 @@ export function OrdersPage() {
 
   return (
     <div className="page full">
-      <FinanceTabs current="orders" />
+      <FinanceTabs
+        current="orders"
+        end={
+          <div className="section-end">
+            <SectionSearch compact value={q} onSearch={(text) => apply({ q: text })} />
+          </div>
+        }
+      />
       {/* No heading over the list — the tab names the page; the filters stand at the top and
           «New order» opposite them, at the right (customer's remarks of 10.12.2026). The filter
           of the debt is tabs under the tabs, as in the park, and the search is the one of the
@@ -206,13 +213,12 @@ export function OrdersPage() {
           </Switch>
         </div>
         <div className="bar-end">
-          <SectionSearch compact value={q} onSearch={(text) => apply({ q: text })} />
-          {cols.button}
           {can("order.create") ? <NewOrder /> : null}
         </div>
       </div>
       {emptyOnly ? <CancelEmpty orders={listed} /> : null}
       <Card>
+        {cols.button}
         {orders.isLoading ? <Loading /> : null}
         <ErrorMessage error={orders.error as ApiError} />
         {orders.data?.orders.length === 0 ? <p className="muted">{t("orders.none")}</p> : null}

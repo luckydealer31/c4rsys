@@ -396,7 +396,7 @@ function ColumnsButton({
           setOpen(!open);
         }}
       >
-<Icon name="settings" size={18} />
+<Icon name="settings" size={16} />
       </button>
       {open ? (
         <div className="popup head-pop cols-pop" role="group" aria-label={t("columns.title")} style={at}>

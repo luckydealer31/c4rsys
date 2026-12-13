@@ -80,10 +80,10 @@ export function ScheduleLegend() {
 /** The vehicles of the schedule of the rental: the own and the managed ones, together. */
 const RENTED_OUT = new Set(["own", "managed"]);
 
-export function ScheduleTab() {
+export function ScheduleTab({ q = "" }: { q?: string }) {
   // The schedule is not divided into the own and the managed vehicles, as the park is not: the
   // owner must not weigh on what is given out (customer's decision of 11.12.2026).
-  return <ScheduleView relations={RENTED_OUT} />;
+  return <ScheduleView relations={RENTED_OUT} q={q} />;
 }
 
 /** The schedule of vehicles (decisions Б3, В-4): a row per vehicle with its bookings, rentals,
@@ -92,9 +92,12 @@ export function ScheduleTab() {
 export function ScheduleView({
   relations,
   filters,
+  q = "",
 }: {
   relations: Set<string>;
   filters?: ReactNode;
+  /** The search of the section: the rows are narrowed to the vehicles it finds. */
+  q?: string;
 }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
@@ -164,7 +167,12 @@ export function ScheduleView({
   const info = new Map((cards.data?.vehicles ?? []).map((v) => [v.id, v]));
   const rows = (schedule.data?.vehicles ?? []).filter((v) => {
     const card = info.get(v.id);
-    return card ? relations.has(card.relation) : true;
+    // What the search of the section looks through is the agent's choice, not confirmed.
+    const needle = q.trim().toLowerCase();
+    const found =
+      !needle ||
+      [v.name, card?.characteristics.plate, card?.vehicle_id].some((word) => (word ?? "").toLowerCase().includes(needle));
+    return found && (card ? relations.has(card.relation) : true);
   });
   const known = locations.data?.locations ?? [];
   const groups = [

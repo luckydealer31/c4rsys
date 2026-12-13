@@ -468,21 +468,19 @@ label.check { display: inline-flex; gap: 6px; align-items: center; margin-right:
 .tabs-bar:has(> .tabs-end) { flex-wrap: wrap; row-gap: 6px; }
 .section-end { display: flex; align-items: center; gap: 20px; padding-bottom: 6px; }
 .section-end .section-search.compact { margin-left: 0; }
-/* The buttons are as they were at the side — the same size, one under the other — only a line
-   higher (customer's remark of 12.12.2026): the first stands in the line of the tabs of the
-   section, the second under it, beside the line of the filters. The line of the tabs is not
-   made higher by them: the second button hangs below it, and what stands under the tabs
-   makes room — a line of filters ends before the buttons, anything else begins below them. */
-.section-end .side-actions { position: static; margin-top: 0; width: var(--side, 110px); }
-/* As wide as the column at the side was: 110px for «Rental» and «Booking», 200px for longer names. */
-.under-buttons { --side: 110px; }
-.under-buttons.long { --side: 200px; }
-.section-end .side-actions .button { justify-content: center; white-space: nowrap; }
+/* Nothing but the search stands in the line of the tabs (customer's decision of 13.12.2026);
+   the buttons that begin a record stand below: in a row at the right, beside the line of the
+   filters where there is one, in a line of their own where there is none (agent's choice until
+   the customer says how they are laid out). */
+.section-actions { display: flex; gap: 8px; }
+.section-actions .button, .section-actions button { padding: 6px 12px; font-size: 0.9rem; white-space: nowrap; }
+.section-actions button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 @media (min-width: 901px) {
-  .section-end .side-actions { height: 34px; }
-  .under-buttons:has(.section-end .side-actions > :nth-child(2)) > .tabs-bar:first-child + :is(.tabs-bar, .list-bar) { margin-right: calc(var(--side) + 20px); }
-  .under-buttons:has(.section-end .side-actions > :nth-child(2)) > .tabs-bar:first-child + :not(.tabs-bar, .list-bar) { margin-top: 48px; }
+  .section-actions { float: right; margin: 0 0 var(--gap) 20px; }
+  .section-actions + :not(.tabs-bar, .list-bar) { clear: both; }
 }
+@media (max-width: 900px) { .section-actions { flex-wrap: wrap; margin-bottom: var(--gap); } }
+.under-tabs::after { content: ""; display: block; clear: both; }
 @media (max-width: 900px) { .tabs-end:has(> .section-end) { width: 100%; margin-left: 0; } .section-end { flex-wrap: wrap; width: 100%; } }
 /* In the line of the tabs, right after them; on a narrow screen the line wraps. */
 .tabs-after { flex: none; display: flex; align-items: center; align-self: center; margin-left: 12px; }
@@ -900,10 +898,13 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 /* The button of the columns: a gear beside the search of the list; its list hangs from it over
    everything. No transform here: the list is placed from the window. */
 .cols-menu { position: relative; display: inline-flex; flex: none; }
-.list-bar > .cols-menu { margin-left: auto; }
-.cols-button { display: inline-flex; align-items: center; padding: 6px 9px; background: var(--surface); color: var(--accent);
-  border: 1px solid var(--border); border-radius: 8px; }
-.cols-button:hover, .cols-button[aria-expanded="true"], .cols-button.active { border-color: var(--accent); }
+/* The gear belongs to the table: it stands in the right top corner of the block the table is
+   drawn in, in its margin, over no heading (customer's decision of 13.12.2026). */
+.card:has(> .cols-menu) { position: relative; }
+.card > .cols-menu { position: absolute; top: 1px; right: 1px; z-index: 2; }
+.cols-button { display: inline-flex; align-items: center; padding: 2px; background: none; color: var(--muted);
+  border: 0; border-radius: 6px; }
+.cols-button:hover, .cols-button[aria-expanded="true"], .cols-button.active { color: var(--accent); }
 .popup.cols-pop { position: fixed; left: auto; width: max-content; min-width: 210px; max-width: 300px; z-index: 60;
   text-align: left; white-space: normal; }
 .cols-item { display: flex; align-items: center; gap: 8px; }

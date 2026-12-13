@@ -1,5 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+
+import { useColumns } from "../../components/columns";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -77,7 +79,7 @@ type TripKind = "all" | "mine" | "free";
  * — those without a driver — are a choice over the same list, not blocks of their own; the
  * finished ones are switched on apart; the days of the planned start are chosen in the calendar.
  * `actions` — the buttons of the trips above the list; a page that has them elsewhere says no. */
-export function TripsView({ actions = true }: { actions?: boolean }) {
+export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -100,7 +102,20 @@ export function TripsView({ actions = true }: { actions?: boolean }) {
   const today = toLocalInput(new Date(), zone).slice(0, 10);
   const dayOf = (moment: string | null) =>
     moment ? new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(moment)) : "";
+  const locations = useLocations();
+  // What the search of the section looks through is the agent's choice, not confirmed.
+  const needle = q.trim().toLowerCase();
+  const found = (d: Delivery) =>
+    !needle ||
+    [
+      String(d.number),
+      d.vehicle_name,
+      d.driver_name,
+      pointText(d.from, locations.data?.locations),
+      pointText(d.to, locations.data?.locations),
+    ].some((word) => (word ?? "").toLowerCase().includes(needle));
   const shown = (list.data?.deliveries ?? []).filter((d) => {
+    if (!found(d)) return false;
     if (!from && !to) return true;
     const day = dayOf(d.planned_start);
     return day !== "" && (!from || day >= from) && (!to || day <= to);
@@ -159,10 +174,28 @@ function TripTable({ items, loading }: { items: Delivery[]; loading: boolean }) 
   const company = useCompany();
   const locations = useLocations();
   const zone = company.timezone ?? deviceTimeZone();
+  // The columns of the list are its user's, as in the other lists (customer's decision of
+  // 13.12.2026); for that the list has headings.
+  const cols = useColumns("trips");
   if (loading) return <Loading />;
   if (items.length === 0) return <p className="muted">{t("trips.none")}</p>;
   return (
-    <table>
+    <>
+    {cols.button}
+    <div className="table-scroll">
+    <table ref={cols.ref}>
+      <thead>
+        <tr>
+          <th data-col="number" data-lock="" data-fixed="">
+            {t("rentals.number_column")}
+          </th>
+          <th data-col="vehicle">{t("trips.vehicle")}</th>
+          <th data-col="route">{t("trips.route")}</th>
+          <th data-col="start">{t("trips.planned_start")}</th>
+          <th data-col="driver">{t("trips.driver")}</th>
+          <th data-col="state">{t("orders.state")}</th>
+        </tr>
+      </thead>
       <tbody>
         {items.map((d) => (
           <tr key={d.id}>
@@ -182,6 +215,8 @@ function TripTable({ items, loading }: { items: Delivery[]; loading: boolean }) 
         ))}
       </tbody>
     </table>
+    </div>
+    </>
   );
 }
 

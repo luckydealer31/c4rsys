@@ -91,7 +91,7 @@ function byNumber<T extends { id: string; number: number | null }>(rows: T[], de
   });
 }
 
-function ListBar({ f, main, columns }: { f: ListFilters; main: string; columns: ReactNode }) {
+function ListBar({ f, main }: { f: ListFilters; main: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const today = toLocalInput(new Date(), company.timezone ?? "UTC").slice(0, 10);
@@ -116,7 +116,6 @@ function ListBar({ f, main, columns }: { f: ListFilters; main: string; columns: 
           of the section (customer's decision of 12.12.2026). */}
       <div className="bar-end">
         <PeriodControl from={f.from} to={f.to} today={today} onDates={f.setDates} />
-        {columns}
       </div>
     </div>
   );
@@ -253,7 +252,6 @@ export function RentalsPage() {
   // One search for the section: what is typed stays when another tab is opened, and each tab
   // narrows its own list by it. The tabs that have nothing to search yet show no field.
   const [q, setQ] = useState("");
-  const searched = tab === "rentals" || tab === "services" || tab === "park";
   return (
     <div className="page full">
       <h1 className="sr-only">{t("nav.rentals")}</h1>
@@ -262,35 +260,36 @@ export function RentalsPage() {
           is of the whole section, not of one tab, and with the buttons up there the list takes
           the whole width of the page. */}
       <div>
-        <div className={allowed.length ? `under-buttons${tab === "rentals" || tab === "schedule" ? "" : " long"}` : undefined}>
+        <div className="under-tabs">
           <SectionTabs
             section="rentals"
             current={tab}
             tabs={TABS.map((key) => ({ key, text: t(`rentals.tab_${key}`) }))}
             onSelect={(key) => setParams({ tab: key })}
             end={
-              searched || allowed.length ? (
                 <div className="section-end">
-                  {searched ? <SectionSearch compact value={q} onSearch={setQ} /> : null}
-                  {allowed.length ? (
-                    <div className="side-actions" role="group" aria-label={t("vehicles.actions_title")}>
-                      {allowed.map(([, path, label]) => (
-                        <Link key={path} className="button secondary" to={companyPath(company, path)}>
-                          {label}
-                        </Link>
-                      ))}
-                    </div>
-                  ) : null}
+                  <SectionSearch compact value={q} onSearch={setQ} />
                 </div>
-              ) : null
             }
           />
-          {tab === "schedule" ? <ScheduleTab /> : null}
-          {tab === "trips" ? <TripsView actions={false} /> : null}
+          {/* Nothing but the search stands in the line of the tabs; the buttons that begin a
+              record stand below it (customer's decision of 13.12.2026). How they are laid out
+              is not decided yet: for now they stand in a row at the right, beside the filters. */}
+          {allowed.length ? (
+            <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+              {allowed.map(([, path, label]) => (
+                <Link key={path} className="button secondary" to={companyPath(company, path)}>
+                  {label}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+          {tab === "schedule" ? <ScheduleTab q={q} /> : null}
+          {tab === "trips" ? <TripsView actions={false} q={q} /> : null}
           {tab === "rentals" ? <RentalsList lines={lines.data?.lines ?? []} q={q} /> : null}
           {tab === "services" ? <OrderedServices lines={lines.data?.lines ?? []} loading={lines.isLoading} q={q} /> : null}
           {tab === "park" ? <Park q={q} /> : null}
-          {tab === "catalog" ? <Catalog /> : null}
+          {tab === "catalog" ? <Catalog q={q} /> : null}
         </div>
       </div>
     </div>
@@ -340,8 +339,9 @@ function OrderedServices({ lines, loading, q }: { lines: ServiceLine[]; loading:
   );
   return (
     <>
-      <ListBar f={f} main={t("rentals.filter_services")} columns={cols.button} />
+      <ListBar f={f} main={t("rentals.filter_services")} />
     <Card>
+      {cols.button}
       {loading ? <Loading /> : null}
       {!loading && all.length === 0 ? <p className="muted">{t("services.no_lines")}</p> : null}
       {all.length > 0 && lines.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
@@ -429,7 +429,7 @@ function OrderedServices({ lines, loading, q }: { lines: ServiceLine[]; loading:
 
 /** Tariffs and the catalog of extra services: each opens its own page, where it is changed;
  * new ones are created from the buttons of the column. */
-function Catalog() {
+function Catalog({ q }: { q: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const tariffs = useTariffs();
@@ -442,8 +442,9 @@ function Catalog() {
   const [archived, setArchived] = useState(false);
   const allTariffs = tariffs.data?.tariffs ?? [];
   const allServices = services.data?.services ?? [];
-  const shownTariffs = allTariffs.filter((x) => archived || x.state !== "archived");
-  const shownServices = allServices.filter((x) => archived || x.state !== "archived");
+  // The search of the section looks through the names (agent's choice, not confirmed).
+  const shownTariffs = allTariffs.filter((x) => (archived || x.state !== "archived") && hasText(q, [x.name]));
+  const shownServices = allServices.filter((x) => (archived || x.state !== "archived") && hasText(q, [x.name]));
   const hasArchived = [...allTariffs, ...allServices].some((x) => x.state === "archived");
   return (
     <>
@@ -457,7 +458,7 @@ function Catalog() {
       <Card title={t("settings.tariffs")}>
         {tariffs.isLoading ? <Loading /> : null}
         {tariffs.data && allTariffs.length === 0 ? <p className="muted">{t("tariffs.none")}</p> : null}
-        {allTariffs.length > 0 && shownTariffs.length === 0 ? <p className="muted">{t("rentals.catalog_no_active_tariffs")}</p> : null}
+        {allTariffs.length > 0 && shownTariffs.length === 0 ? <p className="muted">{t(q.trim() ? "rentals.none_found" : "rentals.catalog_no_active_tariffs")}</p> : null}
         {shownTariffs.map((tariff) => (
           <Link key={tariff.id} className="list-link" to={companyPath(company, `/rentals/tariffs/${tariff.id}`)}>
             <strong>{tariff.name}</strong>{" "}
@@ -471,7 +472,7 @@ function Catalog() {
       <Card title={t("services.catalog")}>
         {services.isLoading ? <Loading /> : null}
         {services.data && allServices.length === 0 ? <p className="muted">{t("services.none")}</p> : null}
-        {allServices.length > 0 && shownServices.length === 0 ? <p className="muted">{t("rentals.catalog_no_active_services")}</p> : null}
+        {allServices.length > 0 && shownServices.length === 0 ? <p className="muted">{t(q.trim() ? "rentals.none_found" : "rentals.catalog_no_active_services")}</p> : null}
         {shownServices.map((service) => (
           <Link key={service.id} className="list-link" to={companyPath(company, `/rentals/services/${service.id}`)}>
             <strong>{service.name}</strong>{" "}
@@ -549,8 +550,9 @@ function RentalsList({ lines, q }: { lines: ServiceLine[]; q: string }) {
   }
   return (
     <>
-      <ListBar f={f} main={t("rentals.filter_rentals")} columns={cols.button} />
+      <ListBar f={f} main={t("rentals.filter_rentals")} />
       <Card>
+        {cols.button}
         {pending.length || waiting ? (
           <label className="small">
             <input type="checkbox" checked={waiting} onChange={() => setWaiting(!waiting)} />{" "}

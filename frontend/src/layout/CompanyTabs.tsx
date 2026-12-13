@@ -1,6 +1,7 @@
 /** The directories of the company stand inside «Company» (customer's decision of 14.11.2026):
  * its card with the locations, the garage and the contacts are tabs of one section, not items
  * of the side menu. The addresses of the garage and of the contacts stay as they were. */
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 
@@ -23,11 +24,13 @@ function Strip({
   label,
   tabs,
   current,
+  end,
 }: {
   section: string;
   label: string;
   tabs: [key: string, text: string, path: string][];
   current: string;
+  end?: ReactNode;
 }) {
   const company = useCompany();
   const navigate = useNavigate();
@@ -38,6 +41,7 @@ function Strip({
       current={current}
       tabs={tabs.map(([key, text]) => ({ key, text }))}
       onSelect={(key) => navigate(companyPath(company, tabs.find(([other]) => other === key)?.[2] ?? ""))}
+      end={end}
     />
   );
 }
@@ -111,9 +115,10 @@ export function useFinanceTabs(): StripTab[] {
   return tabs;
 }
 
-export function FinanceTabs({ current }: { current: FinanceTab }) {
+/** `end` — what stands at the right end of the line of the tabs: the search of the section. */
+export function FinanceTabs({ current, end }: { current: FinanceTab; end?: ReactNode }) {
   const { t } = useTranslation();
-  return <Strip section="finance" label={t("nav.finance")} tabs={useFinanceTabs()} current={current} />;
+  return <Strip section="finance" label={t("nav.finance")} tabs={useFinanceTabs()} current={current} end={end} />;
 }
 
 /** Where the schedule and the trips live: in «Rental», or in «Service» for a company without

@@ -138,7 +138,6 @@ export function Park({ q = "" }: { q?: string }) {
           value={status}
           onChange={setStatus}
         />
-        <div className="bar-end">{cols.button}</div>
       </div>
       {vehicles.isLoading ? <Loading /> : null}
       {vehicles.data && fleet.length === 0 ? (
@@ -148,6 +147,7 @@ export function Park({ q = "" }: { q?: string }) {
       ) : null}
       {vehicles.data && fleet.length ? (
         <Card>
+          {cols.button}
           <div className="table-scroll">
             <table className="fleet-table flat dotted" ref={cols.ref}>
               <colgroup>

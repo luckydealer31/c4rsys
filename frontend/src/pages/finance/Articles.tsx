@@ -26,11 +26,14 @@ export function useArticleName(): (article: FinanceArticle) => string {
 /** Income and expense articles of the company (§ 17.2.8), by their kind. An article is only
  * shown; it is changed after «Edit» and saved or cancelled. A new one is added by the button of
  * the column on the right: its kind and its name (customer's decision of 11.11.2026). */
-export function Articles({ adding = false, onAdded }: { adding?: boolean; onAdded?: () => void }) {
+export function Articles({ adding = false, onAdded, q = "" }: { adding?: boolean; onAdded?: () => void; q?: string }) {
   const { t } = useTranslation();
   const can = useCan();
   const articles = useArticles();
   const editable = can("finance.article.manage");
+  // The search of the section: by the name (agent's choice, not confirmed).
+  const nameOf = useArticleName();
+  const needle = q.trim().toLowerCase();
   return (
     <>
       {editable && adding ? (
@@ -50,7 +53,7 @@ export function Articles({ adding = false, onAdded }: { adding?: boolean; onAdde
             </thead>
             <tbody>
               {(articles.data?.articles ?? [])
-                .filter((a) => a.kind === kind)
+                .filter((a) => a.kind === kind && (!needle || nameOf(a).toLowerCase().includes(needle)))
                 .map((article) => (
                   <ArticleRow key={article.id} article={article} editable={editable} />
                 ))}

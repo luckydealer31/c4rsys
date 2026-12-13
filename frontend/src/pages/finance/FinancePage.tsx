@@ -64,12 +64,49 @@ export function FinancePage() {
           ? [[can("finance.article.manage"), "article", t("finance_articles.add")]]
           : [];
   const allowed = actions.filter(([may]) => may);
+  // The search of the section stands in the line of its tabs, on every tab, and nothing else
+  // stands there; the buttons stand below (customer's decisions of 13.12.2026).
+  const q = params.get("q") ?? "";
+  const search = (text: string) => {
+    const next = new URLSearchParams(params);
+    if (text) next.set("q", text);
+    else next.delete("q");
+    setParams(next);
+  };
   return (
     <div className="page full">
       <h1 className="sr-only">{t("nav.finance")}</h1>
-      <div className={allowed.length ? "split" : ""}>
+      <div className="under-tabs">
         <div>
-      <FinanceTabs current={tab} />
+      <FinanceTabs
+        current={tab}
+        end={
+          <div className="section-end">
+            <SectionSearch compact value={q} onSearch={search} />
+          </div>
+        }
+      />
+      {allowed.length ? (
+        <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+          {allowed.map(([, action, label]) =>
+            action.startsWith("/") ? (
+              <Link key={action} className="button secondary" to={companyPath(company, action)}>
+                <Icon name="plus" size={16} /> {label}
+              </Link>
+            ) : (
+              <button
+                key={action}
+                type="button"
+                className="secondary"
+                aria-pressed={doing === action}
+                onClick={() => open(doing === action ? "" : action)}
+              >
+                <Icon name="plus" size={16} /> {label}
+              </button>
+            ),
+          )}
+        </div>
+      ) : null}
       {tab === "money" ? (
         <>
           {doing === "receive" && can("finance.payment.receive") ? <Receipt /> : null}
@@ -78,32 +115,11 @@ export function FinancePage() {
           <PaymentsList />
         </>
       ) : null}
-      {tab === "accounts" ? <CashAccountsEditor creation={false} /> : null}
-      {tab === "settlements" ? <Settlements /> : null}
-      {tab === "drafts" ? <ExpenseDrafts accounts={accounts.data?.cash_accounts ?? []} /> : null}
-      {tab === "articles" ? <Articles adding={doing === "article"} onAdded={() => open("")} /> : null}
+      {tab === "accounts" ? <CashAccountsEditor creation={false} q={q} /> : null}
+      {tab === "settlements" ? <Settlements q={q} /> : null}
+      {tab === "drafts" ? <ExpenseDrafts accounts={accounts.data?.cash_accounts ?? []} q={q} /> : null}
+      {tab === "articles" ? <Articles adding={doing === "article"} onAdded={() => open("")} q={q} /> : null}
         </div>
-        {allowed.length ? (
-          <aside className="side-actions" aria-label={t("vehicles.actions_title")}>
-            {allowed.map(([, action, label]) =>
-              action.startsWith("/") ? (
-                <Link key={action} className="button secondary" to={companyPath(company, action)}>
-                  <Icon name="plus" size={16} /> {label}
-                </Link>
-              ) : (
-                <button
-                  key={action}
-                  type="button"
-                  className="secondary"
-                  aria-pressed={doing === action}
-                  onClick={() => open(doing === action ? "" : action)}
-                >
-                  <Icon name="plus" size={16} /> {label}
-                </button>
-              ),
-            )}
-          </aside>
-        ) : null}
       </div>
     </div>
   );
@@ -162,7 +178,7 @@ function Receipt() {
 function PaymentsList() {
   const { t, i18n } = useTranslation();
   const company = useCompany();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const q = params.get("q") ?? "";
   const payments = usePayments(q);
   const accounts = useCashAccounts();
@@ -189,12 +205,6 @@ function PaymentsList() {
       (!account || p.cash_account_id === account) &&
       (!article || p.article_id === article),
   );
-  const search = (text: string) => {
-    const next = new URLSearchParams(params);
-    if (text) next.set("q", text);
-    else next.delete("q");
-    setParams(next);
-  };
   return (
     <Card title={t("payments.title")}>
       <div className="list-bar">
@@ -222,7 +232,6 @@ function PaymentsList() {
             </option>
           ))}
         </select>
-        <SectionSearch compact value={q} onSearch={search} />
       </div>
       {payments.isLoading ? <Loading /> : null}
       {!payments.isLoading && items.length === 0 ? <p className="muted">{t("payments.none")}</p> : null}
@@ -283,12 +292,14 @@ function PaymentsList() {
 
 /** `creation` keeps the form of a new account under the list — the setup wizard uses it; in
  * «Finance» an account is created step by step from the button of the column. */
-export function CashAccountsEditor({ creation = true }: { creation?: boolean }) {
+export function CashAccountsEditor({ creation = true, q = "" }: { creation?: boolean; q?: string }) {
   const { t } = useTranslation();
   const can = useCan();
   const accounts = useCashAccounts();
   const [opened, setOpened] = useState<string | null>(null);
-  const list = accounts.data?.cash_accounts ?? [];
+  // The search of the section: by the name (agent's choice, not confirmed).
+  const needle = q.trim().toLowerCase();
+  const list = (accounts.data?.cash_accounts ?? []).filter((a) => !needle || a.name.toLowerCase().includes(needle));
   const withBalance = list.some((a) => a.balance !== undefined);
   const openedAccount = list.find((a) => a.id === opened);
   return (

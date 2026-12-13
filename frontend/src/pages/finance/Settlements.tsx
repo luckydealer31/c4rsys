@@ -100,13 +100,16 @@ function useRefreshSettlements() {
 
 /** Settlements with parties (§ 17.2.3): who owes the company and whom the company owes, with
  * the client's and the supplier's cards. */
-export function Settlements() {
+export function Settlements({ q = "" }: { q?: string }) {
   const { t } = useTranslation();
   const can = useCan();
   const company = useCompany();
   const lists = useApi<Lists>(["settlements", company.public_id], `/c/${company.public_id}/settlements`);
   const [client, setClient] = useState<{ id: string; name: string } | null>(null);
   const [supplier, setSupplier] = useState<{ id: string; name: string } | null>(null);
+  // The search of the section: by the name (agent's choice, not confirmed).
+  const needle = q.trim().toLowerCase();
+  const named = (row: { name: string }) => !needle || row.name.toLowerCase().includes(needle);
 
   return (
     <>
@@ -124,7 +127,7 @@ export function Settlements() {
               </tr>
             </thead>
             <tbody>
-              {lists.data.clients.map((row) => (
+              {lists.data.clients.filter(named).map((row) => (
                 <tr key={row.id}>
                   <td>
                     <button type="button" className="link" onClick={() => setClient(row)}>
@@ -155,7 +158,7 @@ export function Settlements() {
               </tr>
             </thead>
             <tbody>
-              {lists.data.counterparties.map((row) => (
+              {lists.data.counterparties.filter(named).map((row) => (
                 <tr key={row.id}>
                   <td>
                     <button type="button" className="link" onClick={() => setSupplier(row)}>

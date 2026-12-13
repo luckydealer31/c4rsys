@@ -238,8 +238,8 @@ function ClientsList() {
               <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
               {t("cards.show_archived")}
             </label>
-            {cols.button}
           </div>
+          {cols.button}
           {list.isLoading ? <Loading /> : null}
           {/* The tags are a column; its heading filters the list (remark of 03.12.2026). */}
           <table ref={cols.ref}>

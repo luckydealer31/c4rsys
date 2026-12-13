@@ -69,33 +69,25 @@ test("an order is cancelled with its only booking, or stays when the offer is sw
   await expect(rows.last()).toContainText("№ 1");
   await cancelledSwitch.click();
   await expect(rows).toHaveCount(1);
-  // The search of the section and the buttons that begin a record stand in the line of the
-  // tabs of the section, at its right end (customer's decision of 12.12.2026); the line of the
-  // filters has no search, and the list takes the whole width of the page.
+  // Nothing but the search of the section stands in the line of the tabs of the section, at
+  // its right end; the buttons that begin a record stand below that line (customer's decision
+  // of 13.12.2026). The line of the filters has no search, and the list takes the whole width.
   const sectionTabs = (await page.locator(".tabs-bar").first().boundingBox())!;
   const filterLine = (await page.locator(".tabs-bar").nth(1).boundingBox())!;
-  const sideAt = (await page.locator(".side-actions").boundingBox())!;
+  const sideAt = (await page.locator(".section-actions").boundingBox())!;
   const searchAt = (await page.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true }).boundingBox())!;
-  for (const at of [sideAt, searchAt]) {
-    expect(at.y).toBeGreaterThanOrEqual(sectionTabs.y - 1);
-    expect(at.y + at.height).toBeLessThanOrEqual(sectionTabs.y + sectionTabs.height + 1);
-  }
-  expect(searchAt.x + searchAt.width).toBeLessThan(sideAt.x);
+  expect(searchAt.y).toBeGreaterThanOrEqual(sectionTabs.y - 1);
+  expect(searchAt.y + searchAt.height).toBeLessThanOrEqual(sectionTabs.y + sectionTabs.height + 1);
+  expect(Math.abs(searchAt.x + searchAt.width - (sectionTabs.x + sectionTabs.width))).toBeLessThan(2);
+  await expect(page.locator(".tabs-bar").first().getByRole("link")).toHaveCount(0);
+  expect(sideAt.y).toBeGreaterThanOrEqual(sectionTabs.y + sectionTabs.height - 1);
   expect(Math.abs(sideAt.x + sideAt.width - (sectionTabs.x + sectionTabs.width))).toBeLessThan(2);
   await expect(page.locator(".tabs-bar").nth(1).getByRole("searchbox")).toHaveCount(0);
-  // The buttons stand one under the other: «Rental» above, «Booking» below (customer's remark
-  // of 12.12.2026).
-  const [rentalAt, bookingAt] = [
-    (await page.locator(".side-actions").getByRole("link").nth(0).boundingBox())!,
-    (await page.locator(".side-actions").getByRole("link").nth(1).boundingBox())!,
-  ];
-  expect(bookingAt.y).toBeGreaterThanOrEqual(rentalAt.y + rentalAt.height);
-  expect(Math.abs(bookingAt.x - rentalAt.x)).toBeLessThan(2);
   // In a section that searches itself the header has no search of the whole company
   // (customer's decision of 12.12.2026).
   await expect(page.locator(".topbar-search")).toHaveCount(0);
   expect(Math.abs((await page.locator("table").first().boundingBox())!.width - sectionTabs.width)).toBeLessThan(60);
-  // The line of the filters ends before the buttons: the second one stands beside it.
+  // The buttons stand beside the line of the filters, which ends before them.
   expect(filterLine.x + filterLine.width).toBeLessThan(sideAt.x);
   // There is no list of locations in the line of the filters: a column of locations is narrowed
   // from its heading (park.spec.ts); with one location there is nothing to choose from.
@@ -132,6 +124,18 @@ test("an order is cancelled with its only booking, or stays when the offer is sw
   expect(add.x).toBeGreaterThan(bar.x + 400);
   expect(add.y).toBeGreaterThanOrEqual(bar.y - 2);
   expect(add.y + add.height).toBeLessThanOrEqual(bar.y + bar.height + 2);
+  // The search of the section stands in the line of the tabs of the section, at its right end,
+  // and the header has no search of the whole company (customer's decision of 13.12.2026).
+  const financeTabs = page.locator(".tabs-bar").first();
+  await expect(financeTabs.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true })).toBeVisible();
+  await expect(page.getByTestId("orders-bar").getByRole("searchbox")).toHaveCount(0);
+  await expect(page.locator(".topbar-search")).toHaveCount(0);
+  await page.goto(`${s.base}/finance`);
+  await expect(page.locator(".tabs-bar").first().getByRole("searchbox", { name: t("search.section_placeholder"), exact: true })).toBeVisible();
+  await expect(page.locator(".tabs-bar").first().getByRole("button", { name: t("payments.receive_title") })).toHaveCount(0);
+  await expect(page.locator(".section-actions").getByRole("button", { name: t("payments.receive_title") })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("orders-bar")).toBeVisible();
   // The filter of the debt is tabs under the tabs, as in the park: «All» first (customer's
   // decision of 11.12.2026).
   const debtTabs = page.getByTestId("orders-bar").getByRole("group", { name: t("orders.filter_debt") }).getByRole("button");
