@@ -888,9 +888,10 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const colours = page.locator(".schedule-bar").getByRole("note", { name: t("schedule.legend") });
   await expect(colours).toContainText(t("schedule.kind_booking"));
   const [coloursBox, spanBox] = [(await colours.boundingBox())!, (await page.getByRole("group", { name: t("schedule.span") }).boundingBox())!];
-  expect(coloursBox.x).toBeGreaterThan(spanBox.x + spanBox.width + 100);
+  expect(coloursBox.x).toBeGreaterThan(spanBox.x + spanBox.width + 60);
   const marks = await colours.locator("> span").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
-  expect(new Set(marks).size).toBe(2);
+  // In one line (customer's decision of 14.12.2026, in place of the two lines of 11.12.2026).
+  expect(new Set(marks).size).toBe(1);
   await expect(page.locator(".section-actions").getByRole("note")).toHaveCount(0);
   // The buttons at the side are short and carry no plus: «Rental», «Booking».
   await expect(page.locator(".section-actions").getByRole("link")).toHaveText([t("rentals.side_rental"), t("rentals.side_booking")]);
@@ -898,7 +899,17 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // They stand below the line of the tabs of the section (customer's decision of 13.12.2026).
   const [buttonsAt, tabsLine] = [(await page.locator(".section-actions").boundingBox())!, (await page.locator(".tabs-bar").first().boundingBox())!];
   expect(buttonsAt.y).toBeGreaterThanOrEqual(tabsLine.y + tabsLine.height - 1);
-  await expect(page.locator(".schedule-bar ~ *")).toHaveCount(0);
+  // The span, the date and the colours stand in no block of their own, in the line of the
+  // buttons of the section: the colours in the middle, the buttons at the right (customer's
+  // decision of 14.12.2026).
+  await expect(page.locator(".card .schedule-bar")).toHaveCount(0);
+  const scheduleBarAt = (await page.locator(".schedule-bar").boundingBox())!;
+  expect(scheduleBarAt.x + scheduleBarAt.width).toBeLessThanOrEqual(buttonsAt.x);
+  expect(Math.abs(scheduleBarAt.y + scheduleBarAt.height / 2 - (buttonsAt.y + buttonsAt.height / 2))).toBeLessThan(12);
+  const scheduleDateAt = (await go.boundingBox())!;
+  const gapBefore = coloursBox.x - (scheduleDateAt.x + scheduleDateAt.width + 40);
+  const gapAfter = buttonsAt.x - (coloursBox.x + coloursBox.width);
+  expect(Math.abs(gapBefore - gapAfter)).toBeLessThan(90);
   const span = (key: string) => page.getByRole("button", { name: t(`schedule.span_${key}`), exact: true });
   const turn = (key: string) => page.getByRole("button", { name: t(`schedule.${key}`), exact: true });
   await expect(span("week")).toHaveAttribute("aria-pressed", "true");
@@ -908,8 +919,13 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
     moved.setUTCDate(moved.getUTCDate() + days);
     return moved.toISOString().slice(0, 10);
   };
+  // A week is shown whole, from and to: the chosen day stands in its middle — three days
+  // before it and three after it (customer's decision of 14.12.2026).
+  const shown = (value: string) => `${value.slice(8)}.${value.slice(5, 7)}.${value.slice(0, 4)}`;
+  await expect(go).toHaveText(new RegExp(`^\\s*${shown(plus(-3))} – ${shown(plus(3))}$`.replaceAll(".", "\\.")));
   await turn("forward").click();
   await expect(go).toHaveAttribute("data-from", plus(7));
+  await expect(go).toHaveText(new RegExp(`${shown(plus(4))} – ${shown(plus(10))}$`.replaceAll(".", "\\.")));
   await span("week").click();
   await expect(go).toHaveAttribute("data-from", today);
   await span("day").click();
@@ -926,6 +942,9 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   next.setUTCDate(1);
   next.setUTCMonth(next.getUTCMonth() + 1);
   await expect(go).toHaveAttribute("data-from", next.toISOString().slice(0, 10));
+  // A month is named, not dated (customer's decision of 14.12.2026).
+  const monthName = new Intl.DateTimeFormat("ru", { month: "long", timeZone: "UTC" }).format(next);
+  await expect(go).toHaveText(new RegExp(`^\\s*${monthName[0].toUpperCase()}${monthName.slice(1)} ${next.getUTCFullYear()}$`));
   await span("month").click();
   await expect(go).toHaveAttribute("data-from", today);
 

@@ -2039,7 +2039,7 @@
   },
   "rentals": {
     "number_column": "№",
-    "side_rental": "Аренда",
+    "side_rental": "Новая аренда",
     "side_booking": "Бронь",
     "park_menu_rental": "Аренда",
     "park_menu_booking": "Бронь",

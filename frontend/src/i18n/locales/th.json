@@ -2039,7 +2039,7 @@
   },
   "rentals": {
     "number_column": "№",
-    "side_rental": "การเช่า",
+    "side_rental": "การเช่าใหม่",
     "side_booking": "การจอง",
     "park_menu_rental": "เช่า",
     "park_menu_booking": "จอง",

@@ -6,7 +6,7 @@ import { Link, Navigate } from "react-router";
 import { useApi } from "../../api/queries";
 import { Calendar } from "../../components/Calendar";
 import { Icon } from "../../components/icons";
-import { Card, ErrorMessage, Loading } from "../../components/ui";
+import { ErrorMessage, Loading } from "../../components/ui";
 import { useDismiss } from "../../components/useDismiss";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
 import { workHome } from "../../layout/CompanyTabs";
@@ -137,6 +137,11 @@ export function ScheduleView({
     `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
   const dayText = (value: Date) =>
     new Intl.DateTimeFormat(i18n.language, { day: "2-digit", month: "2-digit", year: "numeric" }).format(value);
+  // A month is named, not dated: «Декабрь 2026» (customer's decision of 14.12.2026).
+  const monthText = (value: Date) => {
+    const named = new Intl.DateTimeFormat(i18n.language, { month: "long" }).format(value);
+    return `${named.charAt(0).toUpperCase()}${named.slice(1)} ${value.getFullYear()}`;
+  };
   const query = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
   const schedule = useApi<{ vehicles: { id: string; name: string }[]; items: Item[] }>(
     ["schedule", company.public_id, query],
@@ -186,10 +191,10 @@ export function ScheduleView({
   ].filter((group) => group.rows.length > 0);
   return (
     <>
-      <Card>
-        {/* One line (customer's remarks of 20.11.2026): the span and the date with its arrows,
-            at the left. The locations are chosen in the strip itself, over the names of the
-            vehicles (customer's decision of 11.12.2026). */}
+        {/* One line with the buttons of the section, in no block of its own (customer's decision
+            of 14.12.2026): the span and the date with its arrows at the left, the colours in the
+            middle, the buttons at the right. The locations are chosen in the strip itself, over
+            the names of the vehicles (customer's decision of 11.12.2026). */}
         <div className="schedule-bar">
           {filters ? <div className="schedule-filters">{filters}</div> : null}
           <div className="schedule-right">
@@ -230,7 +235,15 @@ export function ScheduleView({
                 data-to={local(own ? addDays(own.to, -1) : day)}
                 onClick={() => setPicking(!picking)}
               >
-                <Icon name="calendar" size={18} /> {own ? `${dayText(own.from)} – ${dayText(addDays(own.to, -1))}` : dayText(day)}
+                <Icon name="calendar" size={18} /> {own
+                  ? `${dayText(own.from)} – ${dayText(addDays(own.to, -1))}`
+                  : span === "month"
+                    ? monthText(day)
+                    : span === "week"
+                      ? // A week is shown whole: three days before the chosen one and three after
+                        // it (customer's decision of 14.12.2026).
+                        `${dayText(addDays(day, -3))} – ${dayText(addDays(day, 3))}`
+                      : dayText(day)}
               </button>
               {picking ? (
                 <div className="popup schedule-pop" role="dialog" aria-label={t("schedule.go_to")}>
@@ -271,8 +284,6 @@ export function ScheduleView({
               decisions of 11.12.2026, in place of the one of 20.11.2026 — beside the buttons). */}
           <ScheduleLegend />
         </div>
-        {/* The dates are read from the strip itself. */}
-      </Card>
       {schedule.isLoading ? <Loading /> : null}
       <ErrorMessage error={schedule.error as never} />
       {schedule.data ? (

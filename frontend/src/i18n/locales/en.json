@@ -2039,7 +2039,7 @@
   },
   "rentals": {
     "number_column": "№",
-    "side_rental": "Rental",
+    "side_rental": "New rental",
     "side_booking": "Booking",
     "park_menu_rental": "Rental",
     "park_menu_booking": "Booking",
