@@ -900,16 +900,41 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const [buttonsAt, tabsLine] = [(await page.locator(".section-actions").boundingBox())!, (await page.locator(".tabs-bar").first().boundingBox())!];
   expect(buttonsAt.y).toBeGreaterThanOrEqual(tabsLine.y + tabsLine.height - 1);
   // The span, the date and the colours stand in no block of their own, in the line of the
-  // buttons of the section: the colours in the middle, the buttons at the right (customer's
+  // buttons of the section: the colours after the date, the buttons at the right (customer's
   // decision of 14.12.2026).
   await expect(page.locator(".card .schedule-bar")).toHaveCount(0);
   const scheduleBarAt = (await page.locator(".schedule-bar").boundingBox())!;
   expect(scheduleBarAt.x + scheduleBarAt.width).toBeLessThanOrEqual(buttonsAt.x);
   expect(Math.abs(scheduleBarAt.y + scheduleBarAt.height / 2 - (buttonsAt.y + buttonsAt.height / 2))).toBeLessThan(12);
   const scheduleDateAt = (await go.boundingBox())!;
-  const gapBefore = coloursBox.x - (scheduleDateAt.x + scheduleDateAt.width + 40);
-  const gapAfter = buttonsAt.x - (coloursBox.x + coloursBox.width);
-  expect(Math.abs(gapBefore - gapAfter)).toBeLessThan(90);
+  // The colours stand right after the date, close to it, in the order: a rental, a booking, a
+  // service operation, a movement (customer's decisions of 14.12.2026).
+  expect(coloursBox.x - (scheduleDateAt.x + scheduleDateAt.width + 40)).toBeLessThan(40);
+  await expect(colours.locator("> span")).toHaveText(["rental", "booking", "service", "delivery"].map((k) => t(`schedule.kind_${k}`)));
+  // A narrower screen (customer's decision of 14.12.2026): the span and the date keep one
+  // line, the colours go under them, the buttons stand one under the other — «New rental» first.
+  const fullScreen = page.viewportSize()!;
+  await page.setViewportSize({ width: 1100, height: fullScreen.height });
+  const narrowDate = (await go.boundingBox())!;
+  const narrowSpan = (await page.getByRole("group", { name: t("schedule.span") }).boundingBox())!;
+  expect(Math.abs(narrowDate.y + narrowDate.height / 2 - (narrowSpan.y + narrowSpan.height / 2))).toBeLessThan(8);
+  expect((await colours.boundingBox())!.y).toBeGreaterThanOrEqual(narrowDate.y + narrowDate.height);
+  // The first mark begins where the word of the first span does, not at the line of its frame
+  // (customer's remark of 14.12.2026).
+  const firstWord = await page.getByRole("button", { name: t("schedule.span_day"), exact: true }).evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect().left;
+  });
+  expect(Math.abs((await colours.locator(".schedule-mark").first().boundingBox())!.x - firstWord)).toBeLessThan(3);
+  const [upper, lower] = await page.locator(".section-actions").getByRole("link").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+  expect(lower.y).toBeGreaterThanOrEqual(upper.y + upper.height);
+  expect(Math.abs(lower.x - upper.x)).toBeLessThan(2);
+  // The strip takes the whole width under them.
+  const narrowStrip = (await page.locator(".schedule-strip").boundingBox())!;
+  expect(narrowStrip.y).toBeGreaterThanOrEqual(lower.y + lower.height);
+  expect(Math.abs(narrowStrip.x + narrowStrip.width - (upper.x + upper.width))).toBeLessThan(2);
+  await page.setViewportSize(fullScreen);
   const span = (key: string) => page.getByRole("button", { name: t(`schedule.span_${key}`), exact: true });
   const turn = (key: string) => page.getByRole("button", { name: t(`schedule.${key}`), exact: true });
   await expect(span("week")).toHaveAttribute("aria-pressed", "true");

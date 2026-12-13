@@ -709,10 +709,21 @@ tr.markable { cursor: pointer; }
 /* In the line of the calendar, at its left. */
 /* One line, in larger letters and marks (customer's decision of 14.12.2026, in place of the
    two lines of 11.12.2026). */
-.schedule-bar .schedule-legend { margin: 0 auto; align-self: center; display: flex; flex-wrap: nowrap;
+/* Right after the date, close to it (customer's decision of 14.12.2026, in place of the middle). */
+.schedule-bar .schedule-legend { margin: 0 auto 0 8px; align-self: center; display: flex; flex-wrap: nowrap;
   gap: 4px 20px; font-size: 1rem; color: var(--text); }
 .schedule-bar .schedule-mark { width: 15px; height: 15px; margin-right: 8px; border-radius: 4px; vertical-align: -2px; }
-@media (max-width: 1100px) { .schedule-bar .schedule-legend { flex-wrap: wrap; } }
+/* A narrower screen (customer's decision of 14.12.2026): the span and the date keep one line,
+   the colours go under them, and the buttons of the section stand one under the other. */
+/* Under the span, the first mark begins where the word of the first span does — inside its
+   frame, not at its outer line (customer's remark of 14.12.2026). */
+@media (max-width: 1260px) { .schedule-bar .schedule-legend { flex-wrap: wrap; flex-basis: 100%; margin: 0 0 0 18px; } }
+/* The strip takes the whole width, also under a column of buttons. */
+.schedule-strip { clear: both; }
+@media (min-width: 901px) and (max-width: 1260px) {
+  .section-actions:has(+ .schedule-bar) { flex-direction: column; align-items: stretch; }
+  .section-actions:has(+ .schedule-bar) .button { justify-content: center; text-align: center; }
+}
 /* The span and the date stand at the left, in quiet frames (agent's choice of 11.12.2026, the
    customer asked for a neater look): the span is a soft switch — the chosen one is tinted, not
    filled; the arrows and the date are one frame with thin lines between them. */

@@ -28,8 +28,10 @@ type Item = {
 const SPANS = { day: 1, week: 7, month: 30 } as const;
 type Span = keyof typeof SPANS;
 const COLORS: Record<Item["kind"], string> = {
-  booking: "#6c8ef5",
+  // The order the colours are explained in: a rental, a booking, a service operation, a
+  // movement (customer's decision of 14.12.2026).
   rental: "#2f6fed",
+  booking: "#6c8ef5",
   service: "#e39b2d",
   delivery: "#3aa676",
 };
@@ -192,8 +194,8 @@ export function ScheduleView({
   return (
     <>
         {/* One line with the buttons of the section, in no block of its own (customer's decision
-            of 14.12.2026): the span and the date with its arrows at the left, the colours in the
-            middle, the buttons at the right. The locations are chosen in the strip itself, over
+            of 14.12.2026): the span and the date with its arrows at the left, the colours right
+            after them, the buttons at the right. The locations are chosen in the strip itself, over
             the names of the vehicles (customer's decision of 11.12.2026). */}
         <div className="schedule-bar">
           {filters ? <div className="schedule-filters">{filters}</div> : null}
