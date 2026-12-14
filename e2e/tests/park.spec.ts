@@ -1089,7 +1089,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(trips).toHaveCount(1);
   await expect(page.locator("section.card")).toHaveCount(1);
   await expect(page.locator(".section-actions").getByRole("link", { name: t("trips.new") })).toBeVisible();
-  await expect(page.locator(".section-actions").getByRole("link", { name: t("trips.catalog") })).toBeVisible();
+  // The delivery services are kept in «Tariffs and services» (customer's decision of 14.12.2026).
+  await expect(page.locator(".section-actions").getByRole("link")).toHaveCount(1);
   // The calendar of the list stands in the line of the buttons, at their left, as on the other
   // tabs of the section (customer's remark of 13.12.2026).
   const tripDays = (await page.getByRole("button", { name: t("period.choose"), exact: true }).boundingBox())!;

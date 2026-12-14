@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Navigate } from "react-router";
 
 import { useApi } from "../../api/queries";
 import type { Delivery, DeliveryService } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
+import { Card, ErrorMessage, Field, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { useArticleName, useArticles } from "../finance/Articles";
 import { useCashAccounts } from "../finance/FinancePage";
@@ -194,87 +194,68 @@ export function TripExpenses({ d }: { d: Delivery }) {
   );
 }
 
-/** The catalog of delivery services: a name and a base price (§ 15.2.6). */
+/** The catalog of delivery services lives in «Tariffs and services» of the rental, on a tab of
+ * its own (customer's decision of 14.12.2026); the old address leads there. */
 export function DeliveryServicesPage() {
+  const company = useCompany();
+  return <Navigate to={companyPath(company, "/rentals?tab=catalog&list=delivery")} replace />;
+}
+
+/** A delivery service in a window: its name and base price (§ 15.2.6); a new one, or an existing
+ * one — changed, sent to the archive or brought back. Read only without the right. */
+export function DeliveryServiceWindow({ service, onClose }: { service: DeliveryService | null; onClose: () => void }) {
   const { t } = useTranslation();
   const company = useCompany();
-  const can = useCan();
+  const may = useCan()("delivery.catalog");
   const queryClient = useQueryClient();
-  const services = useDeliveryServices();
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
+  const [name, setName] = useState(service?.name ?? "");
+  const [price, setPrice] = useState(service ? String(Number(service.price)) : "");
   const create = useCommand<Record<string, unknown>, { service: DeliveryService }>(`/c/${company.public_id}/delivery-services`);
-  async function refresh() {
+  const change = useCommand<Record<string, unknown>, { service: DeliveryService }>(
+    `/c/${company.public_id}/delivery-services/${service?.id ?? ""}`,
+    "PATCH",
+  );
+  const archived = service?.state === "archived";
+  const amount = price.trim().replace(",", ".");
+  async function done(result: unknown) {
+    if (!result) return;
     await queryClient.invalidateQueries({ queryKey: ["delivery-services"] });
+    onClose();
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const result = await create.run({ name, price: price.trim().replace(",", ".") });
-    if (result) {
-      setName("");
-      setPrice("");
-      await refresh();
-    }
+    if (!service) return done(await create.run({ name, price: amount }));
+    await done(await change.run({ name, price: amount, expected_version: service.version }));
   }
+  const pending = create.pending || change.pending;
   return (
-    <div className="page">
-      <p>
-        <Link to={companyPath(company, "/trips")}>← {t("nav.trips")}</Link>
-      </p>
-      <h1>{t("trips.catalog")}</h1>
-      <Card>
-        {services.isLoading ? <Loading /> : null}
-        {services.data?.services.length === 0 ? <p className="muted">{t("trips.no_services")}</p> : null}
-        {(services.data?.services ?? []).map((x) => (
-          <ServiceRow key={x.id} service={x} onChange={refresh} />
-        ))}
-      </Card>
-      {can("delivery.catalog") ? (
-        <Card title={t("trips.new_service")}>
-          <form className="row" onSubmit={submit}>
-            <Field label={t("tariffs.name")}>
-              <input value={name} onChange={(e) => setName(e.target.value)} />
-            </Field>
-            <Field label={`${t("trips.price")}, ${company.main_currency ?? ""}`}>
-              <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
-            </Field>
-            <div className="actions">
-              <button type="submit" disabled={create.pending || !name.trim() || !price.trim()}>
-                {t("trips.add_service")}
+    <Modal title={service ? service.name : t("trips.new_service")} onClose={onClose} centered>
+      <form className="stack" onSubmit={submit}>
+        <Field label={t("tariffs.name")}>
+          <input value={name} disabled={!may} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label={`${t("trips.price")}, ${service?.currency ?? company.main_currency ?? ""}`}>
+          <input inputMode="decimal" value={price} disabled={!may} onChange={(e) => setPrice(e.target.value)} />
+        </Field>
+        <ErrorMessage error={create.error ?? change.error} />
+        {may ? (
+          <div className="actions">
+            <button type="submit" disabled={pending || !name.trim() || !amount}>
+              {service ? t("common.save") : t("trips.add_service")}
+            </button>
+            {service ? (
+              <button
+                type="button"
+                className="secondary"
+                disabled={pending}
+                onClick={() => void change.run({ archived: !archived, expected_version: service.version }).then(done)}
+              >
+                {archived ? t("service.restore") : t("service.archive")}
               </button>
-            </div>
-            <ErrorMessage error={create.error} />
-          </form>
-        </Card>
-      ) : null}
-    </div>
-  );
-}
-
-function ServiceRow({ service, onChange }: { service: DeliveryService; onChange: () => Promise<void> }) {
-  const { t } = useTranslation();
-  const company = useCompany();
-  const can = useCan();
-  const change = useCommand<Record<string, unknown>, { service: DeliveryService }>(
-    `/c/${company.public_id}/delivery-services/${service.id}`,
-    "PATCH",
-  );
-  const archived = service.state === "archived";
-  return (
-    <div className="list-link">
-      <strong>{service.name}</strong> · {Number(service.price)} {service.currency}{" "}
-      {archived ? <span className="badge">{t("tariffs.archived")}</span> : null}
-      {can("delivery.catalog") ? (
-        <button
-          type="button"
-          className="secondary small"
-          disabled={change.pending}
-          onClick={() => void change.run({ archived: !archived, expected_version: service.version }).then((r) => (r ? onChange() : undefined))}
-        >
-          {archived ? t("service.restore") : t("service.archive")}
-        </button>
-      ) : null}
-      <ErrorMessage error={change.error} />
-    </div>
+            ) : null}
+          </div>
+        ) : null}
+      </form>
+    </Modal>
   );
 }

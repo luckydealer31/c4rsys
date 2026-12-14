@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
-import type { Booking, Client, ExtraService, ServiceLine } from "../../api/types";
+import type { Booking, Client, ExtraService, ServiceLine, DeliveryService } from "../../api/types";
 import { useApi } from "../../api/queries";
 import { Card, FilterTabs, Loading, SortArrow, Switch } from "../../components/ui";
 import { HeadMenu, StateDot, Ticks, type StateTone } from "../vehicles/fleetColumns";
@@ -41,6 +41,7 @@ import { Park } from "./Park";
 import { mayTrips, TripsView } from "../trips/TripsPage";
 import { ScheduleTab } from "../vehicles/SchedulePage";
 import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
+import { DeliveryServiceWindow, useDeliveryServices } from "../trips/DeliveryMoney";
 
 // The lists of the section — rentals with bookings, and the ordered services — are filtered the
 // same way (decisions of 16–17.11.2026): both kinds, the main one or the bookings alone; the
@@ -233,7 +234,6 @@ export function RentalsPage() {
         ? [
             // The buttons of the trips stand with those of the other tabs, at the right.
             [can("delivery.create"), "/trips/new", t("trips.new")],
-            [can("delivery.catalog") || can("delivery.view"), "/trips/services", t("trips.catalog")],
           ]
       : tab === "park"
         ? // A new vehicle is begun from the line of the park itself (customer's decision of 07.12.2026).
@@ -246,10 +246,14 @@ export function RentalsPage() {
             [can("order.create"), "/rentals/services/order?mode=now", t("rentals.side_service")],
             [can("order.create"), "/rentals/services/order", t("rentals.side_booking")],
           ]
-        : [
-            [can("tariff.create"), "/rentals/tariffs/new", t("rentals.action_tariff")],
-            [can("tariff.create"), "/rentals/services/new", t("rentals.action_catalog_service")],
-          ];
+        : params.get("list") === "delivery"
+          ? // The delivery services are a list of «Tariffs and services» (customer's decision of
+            // 14.12.2026); a new one is filled in a window.
+            [[can("delivery.catalog"), "/rentals?tab=catalog&list=delivery&new=1", t("trips.new_service")]]
+          : [
+              [can("tariff.create"), "/rentals/tariffs/new", t("rentals.action_tariff")],
+              [can("tariff.create"), "/rentals/services/new", t("rentals.action_catalog_service")],
+            ];
   const allowed = actions.filter(([may]) => may);
   // One search for the section: what is typed stays when another tab is opened, and each tab
   // narrows its own list by it. The tabs that have nothing to search yet show no field.
@@ -431,6 +435,8 @@ function OrderedServices({ lines, loading, q }: { lines: ServiceLine[]; loading:
 
 /** Tariffs and the catalog of extra services: each opens its own page, where it is changed;
  * new ones are created from the buttons of the column. */
+type CatalogList = "tariffs" | "services" | "delivery";
+
 function Catalog({ q }: { q: string }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -444,7 +450,18 @@ function Catalog({ q }: { q: string }) {
   const [archived, setArchived] = useState(false);
   // Two lists under tabs of their own: the tariffs and the services — «services», not «extra
   // services»: they are sold by themselves too (customer's decision of 14.12.2026).
-  const [list, setList] = useState<"tariffs" | "services">("tariffs");
+  // The delivery services — a name and a base price for a client's order (§ 15.2.6) — are the
+  // third list (customer's decision of 14.12.2026). The list is kept in the address, so the
+  // buttons of the section know it.
+  const can = useCan();
+  const [params, setParams] = useSearchParams();
+  const mayDelivery = can("delivery.catalog") || can("delivery.view") || can("delivery.create");
+  const wanted = params.get("list");
+  const list: CatalogList = wanted === "services" || (wanted === "delivery" && mayDelivery) ? wanted : "tariffs";
+  const setList = (key: CatalogList) => setParams({ tab: "catalog", ...(key === "tariffs" ? {} : { list: key }) });
+  const delivery = useDeliveryServices(mayDelivery);
+  const [opened, setOpened] = useState<DeliveryService | null>(null);
+  const creating = list === "delivery" && params.get("new") === "1";
   // The last created stands first; the archived ones stand after the others, in the same order
   // (customer's decision of 14.12.2026). The server lists them from the first created one.
   const newestFirst = <T extends { state: string }>(items: T[]) => {
@@ -453,13 +470,19 @@ function Catalog({ q }: { q: string }) {
   };
   const allTariffs = newestFirst(tariffs.data?.tariffs ?? []);
   const allServices = newestFirst(services.data?.services ?? []);
-  const all: { state: string }[] = list === "tariffs" ? allTariffs : allServices;
+  // The delivery services come by the name; the archived ones stand after the others.
+  const byName = delivery.data?.services ?? [];
+  const allDelivery = [...byName.filter((x) => x.state !== "archived"), ...byName.filter((x) => x.state === "archived")];
+  const all: { state: string }[] = list === "tariffs" ? allTariffs : list === "services" ? allServices : allDelivery;
   // The search of the section looks through the names (agent's choice, not confirmed).
   const shownTariffs = allTariffs.filter((x) => (archived || x.state !== "archived") && hasText(q, [x.name]));
   const shownServices = allServices.filter((x) => (archived || x.state !== "archived") && hasText(q, [x.name]));
-  const shown = list === "tariffs" ? shownTariffs.length : shownServices.length;
-  const loading = list === "tariffs" ? tariffs.isLoading : services.isLoading;
-  const loaded = list === "tariffs" ? tariffs.data : services.data;
+  const shownDelivery = allDelivery.filter((x) => (archived || x.state !== "archived") && hasText(q, [x.name]));
+  const shown = list === "tariffs" ? shownTariffs.length : list === "services" ? shownServices.length : shownDelivery.length;
+  const loading = list === "tariffs" ? tariffs.isLoading : list === "services" ? services.isLoading : delivery.isLoading;
+  const loaded = list === "tariffs" ? tariffs.data : list === "services" ? services.data : delivery.data;
+  const none = { tariffs: "tariffs.none", services: "services.none", delivery: "trips.no_services" }[list];
+  const noActive = { tariffs: "rentals.catalog_no_active_tariffs", services: "rentals.catalog_no_active_services", delivery: "trips.no_services" }[list];
   return (
     <>
       <div className="tabs-bar">
@@ -468,6 +491,7 @@ function Catalog({ q }: { q: string }) {
           items={[
             ["tariffs", t("settings.tariffs")],
             ["services", t("rentals.tab_services")],
+            ...(mayDelivery ? ([["delivery", t("rentals.catalog_delivery")]] as [CatalogList, string][]) : []),
           ]}
           value={list}
           onChange={setList}
@@ -481,16 +505,23 @@ function Catalog({ q }: { q: string }) {
         ) : null}
       </div>
       {loading ? <Loading /> : null}
-      {loaded && all.length === 0 ? <p className="muted">{t(list === "tariffs" ? "tariffs.none" : "services.none")}</p> : null}
-      {all.length > 0 && shown === 0 ? (
-        <p className="muted">
-          {t(q.trim() ? "rentals.none_found" : list === "tariffs" ? "rentals.catalog_no_active_tariffs" : "rentals.catalog_no_active_services")}
-        </p>
-      ) : null}
+      {loaded && all.length === 0 ? <p className="muted">{t(none)}</p> : null}
+      {all.length > 0 && shown === 0 ? <p className="muted">{t(q.trim() ? "rentals.none_found" : noActive)}</p> : null}
       {/* Blocks, several in a line, with the name and the way of charging only — the prices are
           on the page of the tariff or the service (customer's decision of 14.12.2026). */}
       <div className="catalog-tiles" data-testid={`catalog-${list}`}>
-        {list === "tariffs"
+        {list === "delivery"
+          ? shownDelivery.map((service) => (
+              <button key={service.id} type="button" className="catalog-tile" onClick={() => setOpened(service)}>
+                <strong>{service.name}</strong>
+                {/* The price is shown in the block (customer's decision of 14.12.2026). */}
+                <span className="muted small">
+                  {Number(service.price)} {service.currency}
+                </span>
+                {service.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
+              </button>
+            ))
+          : list === "tariffs"
           ? shownTariffs.map((tariff) => (
               <Link key={tariff.id} className="catalog-tile" to={companyPath(company, `/rentals/tariffs/${tariff.id}`)}>
                 <strong>{tariff.name}</strong>
@@ -506,6 +537,8 @@ function Catalog({ q }: { q: string }) {
               </Link>
             ))}
       </div>
+      {opened ? <DeliveryServiceWindow key={opened.id} service={opened} onClose={() => setOpened(null)} /> : null}
+      {creating ? <DeliveryServiceWindow service={null} onClose={() => setList("delivery")} /> : null}
     </>
   );
 }

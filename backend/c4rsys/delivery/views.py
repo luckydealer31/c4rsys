@@ -295,7 +295,7 @@ def delivery_list(request: HttpRequest, cmp: str) -> JsonResponse:
     new = _new(data)
     price = _price(data)
     card = fleet.get_card(context.company.id, new.vehicle_card_id)
-    source = services.source_location(card, new.from_point)
+    source = services.source_location(card, new.from_point, planned=True)
     _require(actor, "delivery.create", source)
     _require_price(actor, source, price, context.company.id)
     if new.driver_id is not None:

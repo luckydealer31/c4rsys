@@ -251,10 +251,16 @@ def _employee(company_id: UUID, employment_id: UUID | None) -> UUID | None:
     return employment_id
 
 
-def source_location(card: VehicleCard, point: Point | None) -> UUID:
+def source_location(card: VehicleCard, point: Point | None, *, planned: bool = False) -> UUID:
     """The start is where the vehicle is bound now (§ 15.1.5): its location or «A / Other» of
-    it. A vehicle without a location (a client's) starts from the location given."""
+    it. A vehicle without a location (a client's) starts from the location given.
+
+    A planned move may name another location of the company: the vehicle is expected there by
+    its start, and the start is refused until it is bound to that location (customer's decision
+    of 14.12.2026). A move that already happened starts where the vehicle is."""
     if card.accounting_location_id is not None:
+        if planned and point is not None and point.location_id is not None:
+            return point.location_id
         if point is not None and point.location_id not in (None, card.accounting_location_id):
             raise errors.business_rule(
                 "VEHICLE_LOCATION_MISMATCH",
@@ -284,9 +290,25 @@ def _apply_point(d: Delivery, side: str, point: Point, location_id: UUID) -> Non
     setattr(d, f"{side}_lng", point.lng if other else None)
 
 
+def _kept_from(d: Delivery) -> Point | None:
+    """The start a planned move already has: a change that names none keeps it."""
+    if d.from_location_id is None:
+        return None
+    return Point(
+        kind=d.from_kind,
+        location_id=d.from_location_id,
+        name=d.from_name,
+        address=d.from_address,
+        comment=d.from_comment,
+        lat=d.from_lat,
+        lng=d.from_lng,
+    )
+
+
 def _apply_route(d: Delivery, card: VehicleCard, data: NewDelivery) -> None:
-    source = source_location(card, data.from_point)
-    from_point = data.from_point or Point(kind=Kind.LOCATION, location_id=source)
+    given = data.from_point or _kept_from(d)
+    source = source_location(card, given, planned=True)
+    from_point = given or Point(kind=Kind.LOCATION, location_id=source)
     _apply_point(d, "from", from_point, source)
     to = data.to
     if to.kind == Kind.OTHER:

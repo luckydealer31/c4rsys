@@ -13,7 +13,8 @@ test("archived tariffs are listed only when switched on", async ({ page }) => {
   // The tariffs and the services stand under tabs of their own, as blocks with the name and the
   // way of charging only — no prices (customer's decision of 14.12.2026).
   const lists = page.getByRole("group", { name: t("rentals.tab_catalog"), exact: true }).getByRole("button");
-  await expect(lists).toHaveText([t("settings.tariffs"), t("rentals.tab_services")]);
+  // The third list is the delivery services (customer's decision of 14.12.2026).
+  await expect(lists).toHaveText([t("settings.tariffs"), t("rentals.tab_services"), t("rentals.catalog_delivery")]);
   await expect(lists.first()).toHaveAttribute("aria-pressed", "true");
   const tariffs = page.getByTestId("catalog-tariffs");
   await expect(tariffs.locator("a.catalog-tile")).toHaveText([/Сутки/]);

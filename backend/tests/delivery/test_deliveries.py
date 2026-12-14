@@ -207,3 +207,36 @@ def test_attach_to_a_client_order(owner: Client, s: Scenario, patong: str) -> No
     order = post(owner, f"/api/c/{s.cmp}/orders", {"client_id": s.client}, key()).json()["order"]
     d = _ok(_do(owner, s, d, "attach", order_id=order["id"]))
     assert d["order_id"] == order["id"] and not d["is_internal"]
+
+
+def test_a_move_is_planned_from_a_location_the_vehicle_is_expected_in(
+    owner: Client, s: Scenario, patong: str
+) -> None:
+    """Customer's decision of 14.12.2026 (§ 15.1.5): a planned move may start from another
+    location of the company — the vehicle is expected there; it does not start until the vehicle
+    is bound to that location."""
+    me = owner.get(f"/api/c/{s.cmp}/deliveries/drivers").json()["drivers"][0]["id"]
+    back = {"kind": "location", "location_id": s.location}
+    start = {"from": {"kind": "location", "location_id": patong}}
+    ahead = _create(owner, s, back, driver_id=me, **start)
+    d = _ok(ahead, 201)
+    assert d["from"]["location"] == patong and d["to"]["location"] == s.location
+    # The vehicle is still bound to A.
+    assert _location(s.vehicle) == s.location
+    assert _code(_do(owner, s, d, "start", actual_start=_at(-1))) == "VEHICLE_LOCATION_MISMATCH"
+    # The same location at both ends is refused as before.
+    same = _create(owner, s, back, **{"from": {"kind": "location", "location_id": s.location}})
+    assert _code(same) == "MOVE_SAME_LOCATION"
+    # A move that already happened starts where the vehicle is: it arrives in B.
+    body = {
+        "vehicle_card_id": s.vehicle,
+        "to": {"kind": "location", "location_id": patong},
+        "driver_id": me,
+        "actual_start": _at(-3),
+        "actual_end": _at(-2),
+        "result": "accepted_in_location",
+    }
+    _ok(post(owner, f"/api/c/{s.cmp}/deliveries/record", body, key()), 201)
+    assert _location(s.vehicle) == patong
+    d = _ok(_do(owner, s, d, "start", actual_start=_at(-1)))
+    assert d["state"] == "in_transit"

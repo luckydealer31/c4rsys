@@ -135,11 +135,6 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
               {t("trips.new")}
             </Link>
           ) : null}
-          {can("delivery.catalog") || can("delivery.view") ? (
-            <Link className="button secondary" to={companyPath(company, "/trips/services")}>
-              {t("trips.catalog")}
-            </Link>
-          ) : null}
         </div>
       ) : null}
       {kinds.length ? (
@@ -304,7 +299,7 @@ export function NewTripPage() {
 /** The form of a new trip: on its page, and in a window of the order it is added to (customer's
  * remark of 09.12.2026 — the order is not left). */
 export function NewTripForm({
-  orderId,
+  orderId: givenOrder,
   vehicle: initialVehicle = "",
   onCreated,
 }: {
@@ -320,7 +315,16 @@ export function NewTripForm({
   const locations = useLocations();
   const drivers = useDrivers(can("delivery.assign"));
   const [vehicleId, setVehicleId] = useState(initialVehicle);
-  const [kind, setKind] = useState<"location" | "other">(orderId ? "other" : "location");
+  // Whether the trip goes to an order of a client is chosen in the form itself (customer's
+  // decision of 14.12.2026); opened from an order, the trip is in that order.
+  const orders = useOrders();
+  const clientOrders = (orders.data?.orders ?? []).filter((o) => !o.is_internal && o.client_id && (o.state === "open" || o.state === "ready_to_close"));
+  const [chosenOrder, setChosenOrder] = useState("");
+  const orderId = givenOrder ?? (chosenOrder || null);
+  // Where the trip starts: the location of the vehicle, or another one it is expected in by the
+  // start (customer's decision of 14.12.2026). Empty — the location of the vehicle.
+  const [fromId, setFromId] = useState("");
+  const [kind, setKind] = useState<"location" | "other">(givenOrder ? "other" : "location");
   const [locationId, setLocationId] = useState("");
   const [address, setAddress] = useState("");
   const [comment, setComment] = useState("");
@@ -333,12 +337,17 @@ export function NewTripForm({
   const [end, setEnd] = useState(toLocalInput(new Date(Date.now() + 2 * 3600_000), zone));
   const create = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries`);
   const vehicle = vehicles.data?.vehicles.find((v) => v.id === vehicleId);
-  const places = (locations.data?.locations ?? []).filter((l) => l.state !== "deactivated" && l.id !== vehicle?.location_id);
+  const usable = (locations.data?.locations ?? []).filter((l) => l.state !== "deactivated");
+  const sourceId = fromId || vehicle?.location_id || "";
+  const places = usable.filter((l) => l.id !== sourceId);
+  const placeName = (id: string | null | undefined) => locations.data?.locations.find((l) => l.id === id)?.name ?? "—";
+  const ahead = Boolean(vehicle?.location_id && sourceId && sourceId !== vehicle.location_id);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const result = await create.run({
       vehicle_card_id: vehicleId,
+      ...(sourceId && sourceId !== vehicle?.location_id ? { from: { kind: "location", location_id: sourceId } } : {}),
       to: kind === "location" ? { kind, location_id: locationId } : { kind, address, comment },
       planned_start: fromLocalInput(start, zone),
       planned_end: fromLocalInput(end, zone),
@@ -355,9 +364,27 @@ export function NewTripForm({
 
   return (
         <form className="stack" onSubmit={submit}>
-          {orderId ? null : <p className="muted small">{t("trips.internal_hint")}</p>}
+          {givenOrder || !can("order.edit") ? null : (
+            <Field label={t("trips.order")} hint={chosenOrder ? undefined : t("trips.internal_hint")}>
+              <select value={chosenOrder} onChange={(e) => setChosenOrder(e.target.value)}>
+                <option value="">{t("trips.no_order")}</option>
+                {clientOrders.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    № {o.number}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {givenOrder || can("order.edit") ? null : <p className="muted small">{t("trips.internal_hint")}</p>}
           <Field label={t("trips.vehicle")}>
-            <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
+            <select
+              value={vehicleId}
+              onChange={(e) => {
+                setVehicleId(e.target.value);
+                setFromId("");
+              }}
+            >
               <option value="">—</option>
               {(vehicles.data?.vehicles ?? [])
                 .filter((v) => v.state === "active" && !v.storage)
@@ -369,9 +396,25 @@ export function NewTripForm({
             </select>
           </Field>
           {vehicle ? (
-            <p className="muted small">
-              {t("trips.from", { place: locations.data?.locations.find((l) => l.id === vehicle.location_id)?.name ?? "—" })}
-            </p>
+            <Field
+              label={t("trips.from_place")}
+              hint={ahead ? t("trips.from_ahead", { now: placeName(vehicle.location_id), place: placeName(sourceId) }) : undefined}
+            >
+              <select
+                value={sourceId}
+                onChange={(e) => {
+                  setFromId(e.target.value);
+                  if (e.target.value === locationId) setLocationId("");
+                }}
+              >
+                {vehicle.location_id ? null : <option value="">—</option>}
+                {usable.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.id === vehicle.location_id ? t("trips.from_here", { place: l.name }) : l.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
           ) : null}
           <PointFields
             kind={kind}
