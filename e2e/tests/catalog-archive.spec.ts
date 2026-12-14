@@ -35,8 +35,22 @@ test("archived tariffs are listed only when switched on", async ({ page }) => {
   await expect(tariffs.locator("a.catalog-tile")).toHaveText([/Сутки/]);
   const archived = page.getByRole("switch", { name: t("rentals.catalog_archived") });
   await expect(archived).not.toBeChecked();
+  // The last created tariff stands first; the archived one — after the others, though it is
+  // newer than «Сутки» (customer's decision of 14.12.2026).
+  await ok(page, "POST", `/c/${s.cmp}/tariffs`, { name: "Новый", ranges: [{ from: 1, to: null }] });
+  await page.reload();
+  await expect(tariffs.locator("a.catalog-tile")).toHaveText([/Новый/, /Сутки/]);
   await archived.check();
-  await expect(tariffs.locator("a.catalog-tile")).toHaveCount(2);
+  await expect(tariffs.locator("a.catalog-tile")).toHaveText([/Новый/, /Сутки/, /Старый/]);
+  const extra = (await ok(page, "GET", `/c/${s.cmp}/tariffs`)).tariffs as { id: string; version: number; name: string }[];
+  const fresh = extra.find((x) => x.name === "Новый")!;
+  await ok(page, "POST", `/c/${s.cmp}/tariffs/${fresh.id}/archive`, { expected_version: fresh.version });
+  await page.reload();
+  await archived.check();
+  await expect(tariffs.locator("a.catalog-tile")).toHaveText([/Сутки/, /Новый/, /Старый/]);
+  await archived.uncheck();
+  await archived.check();
+  await expect(tariffs.locator("a.catalog-tile")).toHaveCount(3);
   // Several blocks stand in one line.
   const [one, two] = await tariffs.locator("a.catalog-tile").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
   expect(one).toBe(two);

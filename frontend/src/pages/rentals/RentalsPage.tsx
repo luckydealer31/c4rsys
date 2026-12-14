@@ -445,8 +445,14 @@ function Catalog({ q }: { q: string }) {
   // Two lists under tabs of their own: the tariffs and the services — «services», not «extra
   // services»: they are sold by themselves too (customer's decision of 14.12.2026).
   const [list, setList] = useState<"tariffs" | "services">("tariffs");
-  const allTariffs = tariffs.data?.tariffs ?? [];
-  const allServices = services.data?.services ?? [];
+  // The last created stands first; the archived ones stand after the others, in the same order
+  // (customer's decision of 14.12.2026). The server lists them from the first created one.
+  const newestFirst = <T extends { state: string }>(items: T[]) => {
+    const back = [...items].reverse();
+    return [...back.filter((x) => x.state !== "archived"), ...back.filter((x) => x.state === "archived")];
+  };
+  const allTariffs = newestFirst(tariffs.data?.tariffs ?? []);
+  const allServices = newestFirst(services.data?.services ?? []);
   const all: { state: string }[] = list === "tariffs" ? allTariffs : allServices;
   // The search of the section looks through the names (agent's choice, not confirmed).
   const shownTariffs = allTariffs.filter((x) => (archived || x.state !== "archived") && hasText(q, [x.name]));
