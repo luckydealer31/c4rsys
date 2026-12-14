@@ -3,9 +3,10 @@ import { request } from "node:http";
 // The Docker Engine API through the mounted socket: no Docker CLI in the browser image.
 const project = process.env.COMPOSE_PROJECT ?? "c4rsys-e2e";
 
-function call(method: string, path: string): Promise<Buffer> {
+function call(method: string, path: string, body?: unknown): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const req = request({ socketPath: "/var/run/docker.sock", path, method }, (res) => {
+    const headers = body === undefined ? undefined : { "Content-Type": "application/json" };
+    const req = request({ socketPath: "/var/run/docker.sock", path, method, headers }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk: Buffer) => chunks.push(chunk));
       res.on("end", () => {
@@ -15,7 +16,7 @@ function call(method: string, path: string): Promise<Buffer> {
       });
     });
     req.on("error", reject);
-    req.end();
+    req.end(body === undefined ? undefined : JSON.stringify(body));
   });
 }
 
@@ -48,4 +49,24 @@ export async function mailCode(email: string, after = ""): Promise<string> {
 
 export async function restart(service: string): Promise<void> {
   await call("POST", `/containers/${await containerId(service)}/restart?t=10`);
+}
+
+/** Forgets how many codes were asked for from the address of the scenarios, in the database of
+ * the e2e stand only. The server allows 30 an hour from one address, and the scenarios — all
+ * from one address — register more users than that in a run; the limit of the server itself is
+ * not touched. */
+export async function forgetRequestCounts(): Promise<void> {
+  const id = await containerId("db");
+  const sql = 'psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DELETE FROM ip_request_count"';
+  const exec = JSON.parse((await call("POST", `/containers/${id}/exec`, { Cmd: ["sh", "-c", sql] })).toString()) as { Id: string };
+  await call("POST", `/exec/${exec.Id}/start`, { Detach: true });
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const state = JSON.parse((await call("GET", `/exec/${exec.Id}/json`)).toString()) as { Running: boolean; ExitCode: number | null };
+    if (!state.Running) {
+      if (state.ExitCode) throw new Error(`The request counts were not cleared: exit code ${state.ExitCode}`);
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("The request counts were not cleared in time");
 }

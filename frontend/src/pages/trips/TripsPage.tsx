@@ -3,14 +3,14 @@ import { useState, type FormEvent } from "react";
 
 import { useColumns } from "../../components/columns";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useParams, useSearchParams } from "react-router";
 
 import { ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { Delivery, DeliveryPoint, Location } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
-import { Card, ErrorMessage, Field, FilterTabs, Loading } from "../../components/ui";
+import { Card, ErrorMessage, Field, FilterTabs, Loading, Modal } from "../../components/ui";
 import { OrderLeft, OrderOffer, useOrderOffer } from "../orders/CancelWith";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { workHome } from "../../layout/CompanyTabs";
@@ -101,6 +101,11 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
   // switch «Finished» is not kept (customer's decision of 14.12.2026). None chosen — every trip.
   const [states, setStates] = useState<string[]>([]);
   const [drivers, setDrivers] = useState<string[]>([]);
+  // A new trip is filled in a window over the list; created, the list stays (customer's decision
+  // of 14.12.2026).
+  const [params, setParams] = useSearchParams();
+  const creating = params.get("new") === "1" && can("delivery.create");
+  const closeNew = () => setParams({ tab: "trips" }, { replace: true });
   const list = useTrips(kind === "mine" ? "mine=1" : "", kinds.length > 0);
   const free = useTrips("free=1", !seesAll && takes);
   const zone = company.timezone ?? "UTC";
@@ -148,11 +153,16 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
       {actions ? (
         <div className="actions" style={{ marginBottom: 16, marginTop: 0 }}>
           {can("delivery.create") ? (
-            <Link className="button" to={companyPath(company, "/trips/new")}>
+            <button type="button" onClick={() => setParams({ tab: "trips", new: "1" })}>
               {t("trips.new")}
-            </Link>
+            </button>
           ) : null}
         </div>
+      ) : null}
+      {creating ? (
+        <Modal roomy title={t("trips.new")} onClose={closeNew}>
+          <NewTripForm orderId={params.get("order")} vehicle={params.get("vehicle") ?? ""} onCreated={closeNew} />
+        </Modal>
       ) : null}
       {kinds.length ? (
         <>
@@ -276,7 +286,10 @@ function TripTable({
   );
 }
 
+/** A point of the route: a location of the company or another address — the choice, and beside
+ * it the location or the line of the address. */
 function PointFields({
+  label,
   kind,
   setKind,
   locationId,
@@ -284,7 +297,10 @@ function PointFields({
   address,
   setAddress,
   places,
+  placeLabel,
+  empty = true,
 }: {
+  label: string;
   kind: "location" | "other";
   setKind: (v: "location" | "other") => void;
   locationId: string;
@@ -292,11 +308,15 @@ function PointFields({
   address: string;
   setAddress: (v: string) => void;
   places: Location[];
+  /** The words of a location in the list, when they differ from its name. */
+  placeLabel?: (place: Location) => string;
+  /** Whether «—» is offered: not where a location is always chosen. */
+  empty?: boolean;
 }) {
   const { t } = useTranslation();
   return (
-    <div className="row">
-      <Field label={t("trips.to")}>
+    <div className="row trip-point">
+      <Field label={label}>
         <select value={kind} onChange={(e) => setKind(e.target.value as "location" | "other")}>
           <option value="location">{t("trips.to_location")}</option>
           <option value="other">{t("trips.to_other")}</option>
@@ -305,16 +325,16 @@ function PointFields({
       {kind === "location" ? (
         <Field label={t("trips.location")}>
           <select value={locationId} onChange={(e) => setLocationId(e.target.value)}>
-            <option value="">—</option>
+            {empty ? <option value="">—</option> : null}
             {places.map((l) => (
               <option key={l.id} value={l.id}>
-                {l.name}
+                {placeLabel ? placeLabel(l) : l.name}
               </option>
             ))}
           </select>
         </Field>
       ) : (
-        <Field label={t("trips.address")} hint={t("trips.other_hint")}>
+        <Field label={t("trips.address")} info={t("trips.other_hint")}>
           <input value={address} onChange={(e) => setAddress(e.target.value)} />
         </Field>
       )}
@@ -325,34 +345,20 @@ function PointFields({
 /** A planned delivery or move: the vehicle, where to, the planned time; the driver may come later
  * (§ 15.1.3). From an order, the delivery is in that order; otherwise in an internal one. */
 export function NewTripPage() {
-  const { t } = useTranslation();
   const company = useCompany();
-  const navigate = useNavigate();
   const [params] = useSearchParams();
-  const orderId = params.get("order");
-  return (
-    <div className="page">
-      <p>
-        {orderId ? (
-          <Link to={companyPath(company, `/orders/${orderId}`)}>← {t("trips.in_order")}</Link>
-        ) : (
-          <Link to={companyPath(company, "/trips")}>← {t("nav.trips")}</Link>
-        )}
-      </p>
-      <h1>{t("trips.new")}</h1>
-      <Card>
-        <NewTripForm
-          orderId={orderId}
-          vehicle={params.get("vehicle") ?? ""}
-          onCreated={(id) => navigate(companyPath(company, `/trips/${id}`))}
-        />
-      </Card>
-    </div>
-  );
+  // A new trip is filled in a window over the list (customer's decision of 14.12.2026); the old
+  // address opens it there.
+  const query = new URLSearchParams({ tab: "trips", new: "1" });
+  for (const key of ["order", "vehicle"]) {
+    const value = params.get(key);
+    if (value) query.set(key, value);
+  }
+  return <Navigate to={companyPath(company, `${workHome(company)}?${query}`)} replace />;
 }
 
-/** The form of a new trip: on its page, and in a window of the order it is added to (customer's
- * remark of 09.12.2026 — the order is not left). */
+/** The form of a new trip, always in a window: over the list of trips, and over the order it is
+ * added to (customer's remarks of 09.12.2026 and 14.12.2026 — nothing is left). */
 export function NewTripForm({
   orderId: givenOrder,
   vehicle: initialVehicle = "",
@@ -379,6 +385,9 @@ export function NewTripForm({
   // Where the trip starts: the location of the vehicle, or another one it is expected in by the
   // start (customer's decision of 14.12.2026). Empty — the location of the vehicle.
   const [fromId, setFromId] = useState("");
+  // …or another address, in the context of the vehicle's location (§ 15.1.7).
+  const [fromKind, setFromKind] = useState<"location" | "other">("location");
+  const [fromAddress, setFromAddress] = useState("");
   const [kind, setKind] = useState<"location" | "other">(givenOrder ? "other" : "location");
   const [locationId, setLocationId] = useState("");
   const [address, setAddress] = useState("");
@@ -393,16 +402,23 @@ export function NewTripForm({
   const create = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries`);
   const vehicle = vehicles.data?.vehicles.find((v) => v.id === vehicleId);
   const usable = (locations.data?.locations ?? []).filter((l) => l.state !== "deactivated");
-  const sourceId = fromId || vehicle?.location_id || "";
-  const places = usable.filter((l) => l.id !== sourceId);
+  const sourceId = fromKind === "other" ? (vehicle?.location_id ?? "") : fromId || vehicle?.location_id || "";
+  // From an address, the vehicle may come back to its own location.
+  const places = usable.filter((l) => fromKind === "other" || l.id !== sourceId);
   const placeName = (id: string | null | undefined) => locations.data?.locations.find((l) => l.id === id)?.name ?? "—";
-  const ahead = Boolean(vehicle?.location_id && sourceId && sourceId !== vehicle.location_id);
+  const ahead = Boolean(fromKind === "location" && vehicle?.location_id && sourceId && sourceId !== vehicle.location_id);
+  const fromGiven = fromKind === "other" ? Boolean(fromAddress.trim()) : Boolean(sourceId);
+  const toGiven = kind === "location" ? Boolean(locationId) : Boolean(address.trim());
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const result = await create.run({
       vehicle_card_id: vehicleId,
-      ...(sourceId && sourceId !== vehicle?.location_id ? { from: { kind: "location", location_id: sourceId } } : {}),
+      ...(fromKind === "other"
+        ? { from: { kind: "other", address: fromAddress } }
+        : sourceId && sourceId !== vehicle?.location_id
+          ? { from: { kind: "location", location_id: sourceId } }
+          : {}),
       to: kind === "location" ? { kind, location_id: locationId } : { kind, address, comment },
       planned_start: fromLocalInput(start, zone),
       planned_end: fromLocalInput(end, zone),
@@ -418,82 +434,42 @@ export function NewTripForm({
   }
 
   return (
-        <form className="stack" onSubmit={submit}>
-          {givenOrder || !can("order.edit") ? null : (
-            <Field label={t("trips.order")} hint={chosenOrder ? undefined : t("trips.internal_hint")}>
-              <select value={chosenOrder} onChange={(e) => setChosenOrder(e.target.value)}>
-                <option value="">{t("trips.no_order")}</option>
-                {clientOrders.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    № {o.number}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-          {givenOrder || can("order.edit") ? null : <p className="muted small">{t("trips.internal_hint")}</p>}
-          <Field label={t("trips.vehicle")}>
-            <select
-              value={vehicleId}
-              onChange={(e) => {
-                setVehicleId(e.target.value);
-                setFromId("");
-              }}
-            >
-              <option value="">—</option>
-              {(vehicles.data?.vehicles ?? [])
-                .filter((v) => v.state === "active" && !v.storage)
-                .map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))}
-            </select>
-          </Field>
-          {vehicle ? (
-            <Field
-              label={t("trips.from_place")}
-              hint={ahead ? t("trips.from_ahead", { now: placeName(vehicle.location_id), place: placeName(sourceId) }) : undefined}
-            >
+        <form className="stack trip-form" onSubmit={submit}>
+          {/* Short fields, several in a line (customer's remark of 14.12.2026): the order, the
+              vehicle and the driver; where from; where to; the plan. */}
+          <div className="row">
+            {givenOrder || !can("order.edit") ? null : (
+              <Field label={t("trips.order")} info={t("trips.internal_hint")}>
+                <select value={chosenOrder} onChange={(e) => setChosenOrder(e.target.value)}>
+                  <option value="">{t("trips.no_order")}</option>
+                  {clientOrders.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      № {o.number}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            <Field label={t("trips.vehicle")}>
               <select
-                value={sourceId}
+                value={vehicleId}
                 onChange={(e) => {
-                  setFromId(e.target.value);
-                  if (e.target.value === locationId) setLocationId("");
+                  setVehicleId(e.target.value);
+                  setFromId("");
                 }}
               >
-                {vehicle.location_id ? null : <option value="">—</option>}
-                {usable.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.id === vehicle.location_id ? t("trips.from_here", { place: l.name }) : l.name}
-                  </option>
-                ))}
+                <option value="">—</option>
+                {(vehicles.data?.vehicles ?? [])
+                  .filter((v) => v.state === "active" && !v.storage)
+                  .map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name}
+                    </option>
+                  ))}
               </select>
             </Field>
-          ) : null}
-          <PointFields
-            kind={kind}
-            setKind={setKind}
-            locationId={locationId}
-            setLocationId={setLocationId}
-            address={address}
-            setAddress={setAddress}
-            places={places}
-          />
-          {kind === "other" ? (
-            <Field label={t("trips.comment")}>
-              <input value={comment} onChange={(e) => setComment(e.target.value)} />
-            </Field>
-          ) : null}
-          <div className="row">
-            <Field label={t("trips.planned_start")} hint={zoneShort(zone)} hintTitle={zone}>
-              <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
-            </Field>
-            <Field label={t("trips.planned_end")} hint={zoneShort(zone)} hintTitle={zone}>
-              <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
-            </Field>
             {can("delivery.assign") ? (
-              <Field label={t("trips.driver")} hint={t("trips.driver_later")}>
+              <Field label={t("trips.driver")} info={t("trips.driver_later")}>
                 <select value={driverId} onChange={(e) => setDriverId(e.target.value)}>
                   <option value="">—</option>
                   {(drivers.data?.drivers ?? []).map((d) => (
@@ -505,6 +481,47 @@ export function NewTripForm({
               </Field>
             ) : null}
           </div>
+          <PointFields
+            label={t("trips.from_place")}
+            kind={fromKind}
+            setKind={setFromKind}
+            locationId={sourceId}
+            setLocationId={(id) => {
+              setFromId(id);
+              if (id === locationId) setLocationId("");
+            }}
+            address={fromAddress}
+            setAddress={setFromAddress}
+            places={usable}
+            placeLabel={(l) => (l.id === vehicle?.location_id ? t("trips.from_here", { place: l.name }) : l.name)}
+            empty={!vehicle?.location_id}
+          />
+          {ahead && vehicle ? (
+            <p className="muted small trip-note">{t("trips.from_ahead", { now: placeName(vehicle.location_id), place: placeName(sourceId) })}</p>
+          ) : null}
+          <PointFields
+            label={t("trips.to")}
+            kind={kind}
+            setKind={setKind}
+            locationId={locationId}
+            setLocationId={setLocationId}
+            address={address}
+            setAddress={setAddress}
+            places={places}
+          />
+          <div className="row">
+            <Field label={t("trips.planned_start")} hint={zoneShort(zone)} hintTitle={zone}>
+              <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+            </Field>
+            <Field label={t("trips.planned_end")} hint={zoneShort(zone)} hintTitle={zone}>
+              <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+            </Field>
+          </div>
+          {kind === "other" || fromKind === "other" ? (
+            <Field label={t("trips.comment")}>
+              <input value={comment} onChange={(e) => setComment(e.target.value)} />
+            </Field>
+          ) : null}
           {orderId ? (
             <PriceFields
               services={services.data?.services ?? []}
@@ -516,7 +533,7 @@ export function NewTripForm({
           ) : null}
           <ErrorMessage error={create.error} />
           <div className="actions">
-            <button type="submit" disabled={create.pending || !vehicleId || (kind === "location" ? !locationId : !address.trim())}>
+            <button type="submit" disabled={create.pending || !vehicleId || !fromGiven || !toGiven}>
               {t("trips.create")}
             </button>
           </div>

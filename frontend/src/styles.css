@@ -256,6 +256,10 @@ button.company-tile { cursor: pointer; }
   color: var(--text); text-decoration: none; margin-bottom: 8px; background: var(--surface); }
 .list-link:hover { border-color: var(--accent); }
 /* The tariffs and the services of the rental: blocks, several in a line. */
+/* A new trip: the choice of a point is narrow, the location or the address beside it takes the
+   rest; the note of a point stands close under it. */
+.trip-form .trip-point > :first-child { flex: 0 1 200px; }
+.trip-form .trip-note { margin: 0; }
 .catalog-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; clear: both; }
 .catalog-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; min-height: 84px;
   border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); text-decoration: none; }

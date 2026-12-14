@@ -233,7 +233,7 @@ export function RentalsPage() {
       : tab === "trips"
         ? [
             // The buttons of the trips stand with those of the other tabs, at the right.
-            [can("delivery.create"), "/trips/new", t("trips.new")],
+            [can("delivery.create"), "/rentals?tab=trips&new=1", t("trips.new")],
           ]
       : tab === "park"
         ? // A new vehicle is begun from the line of the park itself (customer's decision of 07.12.2026).

@@ -56,43 +56,63 @@ test("a trip is planned to an order and from another location", async ({ page, b
   await page.goto(`${s.base}/trips/services`);
   await expect(tiles).toHaveText(["Аэропорт900 THB"]);
 
-  // A new trip: the order is chosen in the form — none (the internal order of the company) or an
-  // open order of a client.
+  // A new trip is filled in a window over the list of trips (customer's decision of
+  // 14.12.2026); the old address of its page opens the window too.
   await page.goto(`${s.base}/trips/new`);
-  const field = (label: string) => page.locator("label.field").filter({ has: page.locator(":scope > span", { hasText: label }) });
+  const form = page.getByRole("dialog");
+  await expect(form).toHaveAttribute("aria-label", t("trips.new"));
+  await page.keyboard.press("Escape");
+  await expect(form).toHaveCount(0);
+  await page.locator(".section-actions").getByRole("link", { name: t("trips.new"), exact: true }).click();
+  await expect(form).toBeVisible();
+  // The order is chosen in the form — none (the internal order of the company) or an open order
+  // of a client.
+  const field = (label: string) => form.locator("label.field").filter({ has: page.locator(":scope > span", { hasText: label }) });
   const orderField = field(t("trips.order"));
   await expect(orderField.locator("option")).toHaveText([t("trips.no_order"), `№ ${order.number}`]);
-  await expect(orderField).toContainText(t("trips.internal_hint"));
   await expect(field(t("trips.service"))).toHaveCount(0);
   await orderField.locator("select").selectOption({ label: `№ ${order.number}` });
   // In an order of a client the delivery service and the price are asked.
   await expect(field(t("trips.service")).locator("option")).toHaveText([t("trips.price_by_hand"), /Аэропорт/]);
-  await expect(orderField).not.toContainText(t("trips.internal_hint"));
   await orderField.locator("select").selectOption({ label: t("trips.no_order") });
   await expect(field(t("trips.service"))).toHaveCount(0);
+  // Short fields: the order, the vehicle and the driver stand in one line.
+  const tops = await Promise.all([t("trips.order"), t("trips.vehicle"), t("trips.driver")].map(async (label) => Math.round((await field(label).boundingBox())!.y)));
+  expect(new Set(tops).size, tops.join(",")).toBe(1);
 
-  // Where from: the location of the vehicle, or another one it is expected in by the start.
-  await expect(field(t("trips.from_place"))).toHaveCount(0);
+  // Where from and where to: a location of the company or another address, and beside the
+  // choice — the location or the line of the address.
+  const [fromRow, toRow] = [form.locator(".trip-point").nth(0), form.locator(".trip-point").nth(1)];
   await field(t("trips.vehicle")).locator("select").selectOption(s.vehicle);
-  const fromField = field(t("trips.from_place"));
-  await expect(fromField.locator("select")).toHaveValue(s.location);
-  await expect(fromField.locator("option")).toHaveText([t("trips.from_here", { place: "Пхукет" }), "Чалонг"]);
-  await expect(fromField.locator("small")).toHaveCount(0);
-  const toField = field(t("trips.location"));
-  await expect(toField.locator("option")).toHaveText(["—", "Чалонг"]);
-  await fromField.locator("select").selectOption(chalong);
-  await expect(fromField.locator("small")).toHaveText(t("trips.from_ahead", { now: "Пхукет", place: "Чалонг" }));
-  await expect(toField.locator("option")).toHaveText(["—", "Пхукет"]);
-  await toField.locator("select").selectOption(s.location);
+  const fromPlace = fromRow.locator("select").nth(1);
+  const toPlace = toRow.locator("select").nth(1);
+  await expect(fromPlace).toHaveValue(s.location);
+  await expect(fromPlace.locator("option")).toHaveText([t("trips.from_here", { place: "Пхукет" }), "Чалонг"]);
+  await expect(form.locator(".trip-note")).toHaveCount(0);
+  await expect(toPlace.locator("option")).toHaveText(["—", "Чалонг"]);
+  // Another address: a line instead of the list; the vehicle may come back to its location.
+  await fromRow.locator("select").first().selectOption("other");
+  await expect(fromRow.getByRole("textbox")).toBeVisible();
+  await expect(fromRow.locator("select")).toHaveCount(1);
+  await expect(toPlace.locator("option")).toHaveText(["—", "Пхукет", "Чалонг"]);
+  await expect(page.getByRole("button", { name: t("trips.create"), exact: true })).toBeDisabled();
+  await fromRow.locator("select").first().selectOption("location");
+  // Another location: the vehicle is expected there by the start.
+  await fromPlace.selectOption(chalong);
+  await expect(form.locator(".trip-note")).toHaveText(t("trips.from_ahead", { now: "Пхукет", place: "Чалонг" }));
+  await expect(toPlace.locator("option")).toHaveText(["—", "Пхукет"]);
+  await toPlace.selectOption(s.location);
   await page.getByRole("button", { name: t("trips.create"), exact: true }).click();
-  await expect(page.getByRole("main")).toContainText("Чалонг → Пхукет");
+  // Created, the window is closed and the list stays, with the trip in it.
+  await expect(form).toHaveCount(0);
+  await expect(page.locator("table tbody tr")).toContainText(["Чалонг → Пхукет"]);
   // The vehicle is still in «Пхукет»: the trip does not start until it is bound to «Чалонг».
   const made = ((await ok(page, "GET", `/c/${s.cmp}/deliveries`)).deliveries as { id: string; version: number; is_internal: boolean }[])[0]!;
   expect(made.is_internal).toBe(true);
   const me = ((await ok(page, "GET", `/c/${s.cmp}/deliveries/drivers`)).drivers as { id: string }[])[0]!.id;
   const assigned = (await ok(page, "POST", `/c/${s.cmp}/deliveries/${made.id}/assign`, { expected_version: made.version, driver_id: me }))
     .delivery as { version: number };
-  await page.reload();
+  await page.goto(`${s.base}/trips/${made.id}`);
   await page.getByRole("button", { name: t("trips.start_button"), exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText(t("errors.vehicle_location_mismatch"));
   expect(assigned.version).toBeGreaterThan(made.version);

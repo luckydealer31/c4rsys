@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { mailCode } from "./docker";
+import { forgetRequestCounts, mailCode } from "./docker";
 
 // Preparation through the API (audit item 41): what a test does not check is created by the
 // same requests the interface sends, from inside the page, so the cookies and the CSRF token
@@ -58,6 +58,7 @@ export function newPassword(): string {
 /** Registers a named user in the page's browser context and leaves it signed in. */
 export async function registerUser(page: Page, email: string, first: string, last: string): Promise<void> {
   await page.goto("/login");
+  await forgetRequestCounts();
   const started = await ok(page, "POST", "/auth/register/start", { email });
   const flow = started.flow as string;
   await ok(page, "POST", "/auth/register/verify", { flow, code: await mailCode(email) });
