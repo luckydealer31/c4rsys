@@ -122,6 +122,8 @@ export function TripExpenses({ d }: { d: Delivery }) {
   const [articleId, setArticleId] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  // The fields of a new expense appear by the button (customer's remark of 14.12.2026).
+  const [adding, setAdding] = useState(false);
   const add = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries/${d.id}/expenses`);
   const account = (accounts.data?.cash_accounts ?? []).find((a) => a.id === accountId);
   const names = new Map((articles.data?.articles ?? []).map((a) => [a.id, articleName(a)]));
@@ -137,6 +139,7 @@ export function TripExpenses({ d }: { d: Delivery }) {
     if (result) {
       setAmount("");
       setNote("");
+      setAdding(false);
       for (const key of refreshKeys()) await queryClient.invalidateQueries({ queryKey: [key] });
     }
   }
@@ -150,8 +153,15 @@ export function TripExpenses({ d }: { d: Delivery }) {
           {e.note ? ` · ${e.note}` : ""}
         </div>
       ))}
-      {can("finance.payout") && d.state !== "cancelled" ? (
-        <form className="row" onSubmit={submit} style={{ marginTop: 8 }}>
+      {can("finance.payout") && d.state !== "cancelled" && !adding ? (
+        <div className="actions">
+          <button type="button" className="secondary small" onClick={() => setAdding(true)}>
+            {t("common.add")}
+          </button>
+        </div>
+      ) : null}
+      {can("finance.payout") && d.state !== "cancelled" && adding ? (
+        <form className="row trip-expense" onSubmit={submit}>
           <Field label={t("trips.account")}>
             <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
               <option value="">—</option>
@@ -185,6 +195,9 @@ export function TripExpenses({ d }: { d: Delivery }) {
           <div className="actions">
             <button type="submit" className="secondary" disabled={add.pending || !accountId || !articleId || !amount.trim()}>
               {t("trips.add_expense")}
+            </button>
+            <button type="button" className="secondary" onClick={() => setAdding(false)}>
+              {t("trips.edit_back")}
             </button>
           </div>
           <ErrorMessage error={add.error} />

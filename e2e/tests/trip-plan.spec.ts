@@ -84,23 +84,23 @@ test("a trip is planned to an order and from another location", async ({ page, b
   // choice — the location or the line of the address.
   const [fromRow, toRow] = [form.locator(".trip-point").nth(0), form.locator(".trip-point").nth(1)];
   await field(t("trips.vehicle")).locator("select").selectOption(s.vehicle);
-  const fromPlace = fromRow.locator("select").nth(1);
-  const toPlace = toRow.locator("select").nth(1);
+  const fromPlace = fromRow.locator("select");
+  const toPlace = toRow.locator("select");
   await expect(fromPlace).toHaveValue(s.location);
-  await expect(fromPlace.locator("option")).toHaveText([t("trips.from_here", { place: "Пхукет" }), "Чалонг"]);
+  await expect(fromPlace.locator("option")).toHaveText([t("trips.from_here", { place: "Пхукет" }), "Чалонг", t("trips.to_other")]);
   await expect(form.locator(".trip-note")).toHaveCount(0);
-  await expect(toPlace.locator("option")).toHaveText(["—", "Чалонг"]);
+  await expect(toPlace.locator("option")).toHaveText(["—", "Чалонг", t("trips.to_other"), t("trips.to_round")]);
   // Another address: a line instead of the list; the vehicle may come back to its location.
-  await fromRow.locator("select").first().selectOption("other");
+  await fromPlace.selectOption("other");
   await expect(fromRow.getByRole("textbox")).toBeVisible();
   await expect(fromRow.locator("select")).toHaveCount(1);
-  await expect(toPlace.locator("option")).toHaveText(["—", "Пхукет", "Чалонг"]);
+  await expect(toPlace.locator("option")).toHaveText(["—", "Пхукет", "Чалонг", t("trips.to_other")]);
   await expect(page.getByRole("button", { name: t("trips.create"), exact: true })).toBeDisabled();
-  await fromRow.locator("select").first().selectOption("location");
+  await fromPlace.selectOption(s.location);
   // Another location: the vehicle is expected there by the start.
   await fromPlace.selectOption(chalong);
   await expect(form.locator(".trip-note")).toHaveText(t("trips.from_ahead", { now: "Пхукет", place: "Чалонг" }));
-  await expect(toPlace.locator("option")).toHaveText(["—", "Пхукет"]);
+  await expect(toPlace.locator("option")).toHaveText(["—", "Пхукет", t("trips.to_other"), t("trips.to_round")]);
   await toPlace.selectOption(s.location);
   await page.getByRole("button", { name: t("trips.create"), exact: true }).click();
   // Created, the window is closed and the list stays, with the trip in it.
@@ -111,6 +111,37 @@ test("a trip is planned to an order and from another location", async ({ page, b
   const card = page.getByRole("dialog");
   await expect(card).toContainText("Чалонг → Пхукет");
   await expect(card).toContainText(t("trips.state_planned"));
+  // No documents by a template and no tasks in a trip (customer's decision of 14.12.2026).
+  await expect(card).not.toContainText(t("tasks.title"));
+  // The expenses and the cancellation are buttons: their fields appear when pressed; one who
+  // assigns drivers is offered first in the list and has no «Take» (customer's remarks of
+  // 14.12.2026).
+  await expect(card.getByRole("button", { name: t("trips.add_expense"), exact: true })).toHaveCount(0);
+  await card.getByRole("button", { name: t("common.add"), exact: true }).click();
+  await expect(card.getByRole("button", { name: t("trips.add_expense"), exact: true })).toBeVisible();
+  await card.getByRole("button", { name: t("trips.edit_back"), exact: true }).click();
+  await expect(card.getByRole("button", { name: t("trips.add_expense"), exact: true })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: t("trips.take"), exact: true })).toHaveCount(0);
+  await expect(card.locator("label.field", { hasText: t("trips.driver") }).locator("option").nth(1)).toHaveText(t("trips.driver_me", { name: "Анна Петрова" }));
+  await expect(card.getByRole("button", { name: t("common.confirm"), exact: true })).toHaveCount(0);
+  await card.getByRole("button", { name: t("trips.cancel_trip"), exact: true }).click();
+  await expect(card.getByRole("button", { name: t("common.confirm"), exact: true })).toBeDisabled();
+  await card.getByRole("button", { name: t("trips.edit_back"), exact: true }).click();
+  // A planned trip is changed in the same window: its route and plan.
+  await card.getByRole("button", { name: t("common.edit"), exact: true }).click();
+  const editTo = card.locator(".trip-point").nth(1);
+  await expect(card.locator(".trip-point").nth(0).locator("select")).toHaveValue(chalong);
+  await expect(editTo.locator("select")).toHaveValue(s.location);
+  await editTo.locator("select").selectOption("other");
+  await editTo.getByRole("textbox").fill("Раваи");
+  await card.getByRole("button", { name: t("common.save"), exact: true }).click();
+  await expect(card).toContainText("Чалонг → Чалонг / Раваи");
+  // …and back, so that the rest of the scenario goes on with the same trip.
+  await card.getByRole("button", { name: t("common.edit"), exact: true }).click();
+  await editTo.locator("select").selectOption(s.location);
+
+  await card.getByRole("button", { name: t("common.save"), exact: true }).click();
+  await expect(card).toContainText("Чалонг → Пхукет");
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
   await expect(page.locator("table tbody tr")).toHaveCount(1);
@@ -128,15 +159,15 @@ test("a trip is planned to an order and from another location", async ({ page, b
   // it in one trip; where — a line that may stay empty.
   await page.goto(`${s.base}/rentals?tab=trips&new=1`);
   await field(t("trips.vehicle")).locator("select").selectOption(s.vehicle);
-  await toRow.locator("select").first().selectOption("round");
+  await toPlace.selectOption("round");
   await expect(toRow.locator("select")).toHaveCount(1);
   await expect(page.getByRole("button", { name: t("trips.create"), exact: true })).toBeEnabled();
   await toRow.getByRole("textbox").fill("На склад");
   // From an address there is nothing to return to: the choice is not offered.
-  await fromRow.locator("select").first().selectOption("other");
-  await expect(toRow.locator("select").first().locator("option")).toHaveCount(2);
-  await fromRow.locator("select").first().selectOption("location");
-  await toRow.locator("select").first().selectOption("round");
+  await fromPlace.selectOption("other");
+  await expect(toPlace.locator("option")).toHaveCount(4);
+  await fromPlace.selectOption(s.location);
+  await toPlace.selectOption("round");
   await toRow.getByRole("textbox").fill("На склад");
   await page.getByRole("button", { name: t("trips.create"), exact: true }).click();
   await expect(form).toHaveCount(0);

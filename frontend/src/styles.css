@@ -258,14 +258,23 @@ button.company-tile { cursor: pointer; }
 /* The tariffs and the services of the rental: blocks, several in a line. */
 /* A new trip: the choice of a point is narrow, the location or the address beside it takes the
    rest; the note of a point stands close under it. */
-.trip-form .trip-point > :first-child { flex: 0 1 200px; }
+.trip-form .row > * { flex: 0 1 205px; }
+.trip-form .trip-point > :first-child { flex: 0 1 290px; }
+.trip-form .trip-point > :nth-child(2) { flex: 1 1 240px; max-width: 420px; }
+.trip-form .trip-point > .trip-address { align-self: flex-end; margin: 0 0 10px; }
+.trip-form > .field { max-width: 672px; }
+.danger-text { color: var(--danger); border-color: var(--danger); }
+.trip-expense { margin-top: 8px; }
 .trip-form .trip-note { margin: 0; }
 /* The catcher of links to trips takes no place of its own. */
 .trip-windows { display: contents; }
-/* A trip in a window: the blocks of the page without their frames, one under another. */
-.trip-window .trip-state { margin: 0 0 8px; }
-.trip-window > .card { border: 0; border-radius: 0; padding: 0; margin: 0 0 16px; background: transparent; box-shadow: none; }
-.trip-window > .card + .card, .trip-window > .actions { border-top: 1px solid var(--border); padding-top: 14px; }
+/* A trip in a window: the blocks of the page without their frames, in two columns where the
+   window is wide — more is seen without scrolling (customer's remark of 14.12.2026). */
+.trip-state { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+.trip-window { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 32px; align-items: start; }
+.trip-window > .card { border: 0; border-radius: 0; padding: 0; margin: 0; background: transparent; box-shadow: none; }
+.trip-window > .actions { margin: 0; }
+@media (max-width: 800px) { .trip-window { grid-template-columns: minmax(0, 1fr); } }
 .catalog-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; clear: both; }
 .catalog-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; min-height: 84px;
   border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); text-decoration: none; }
