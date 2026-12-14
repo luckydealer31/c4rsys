@@ -1084,8 +1084,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const trips = page.locator("table tbody tr");
   const which = (key: string) => page.getByRole("button", { name: t(`trips.kind_${key}`), exact: true });
   await expect(which("all")).toHaveAttribute("aria-pressed", "true");
-  // «All», «Free», «Mine» (customer's decision of 14.12.2026).
-  await expect(page.getByRole("group", { name: t("trips.kinds"), exact: true }).getByRole("button")).toHaveText(["all", "free", "mine"].map((k) => t(`trips.kind_${k}`)));
+  // «All» and «Mine»; no «Free» (customer's decisions of 14.12.2026).
+  await expect(page.getByRole("group", { name: t("trips.kinds"), exact: true }).getByRole("button")).toHaveText(["all", "mine"].map((k) => t(`trips.kind_${k}`)));
   await expect(trips).toHaveCount(1);
   await expect(page.locator("section.card")).toHaveCount(1);
   await expect(page.locator(".section-actions").getByRole("link", { name: t("trips.new") })).toBeVisible();
@@ -1100,11 +1100,51 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // Nobody drives it yet: it is free and not mine.
   await which("mine").click();
   await expect(trips).toHaveCount(0);
-  await which("free").click();
-  await expect(trips).toHaveCount(1);
-  await expect(page.getByRole("switch", { name: t("trips.finished") })).toHaveCount(0);
   await which("all").click();
-  await expect(page.getByRole("switch", { name: t("trips.finished") })).toBeVisible();
+  // No tab «Free»: the trips without a driver are chosen from the heading of the column
+  // «Driver». Nobody drives anything yet — there is nothing to choose from.
+  await expect(page.locator("th[data-col=driver]").getByRole("button")).toHaveCount(0);
+  // No switch «Finished»: the states are chosen from the heading of their column, and every
+  // trip is shown until one is chosen (customer's decision of 14.12.2026).
+  await expect(page.getByRole("switch")).toHaveCount(0);
+  const dropped = (
+    await ok(page, "POST", `/c/${s.cmp}/deliveries`, {
+      vehicle_card_id: closed.id,
+      to: { kind: "location", location_id: other },
+      planned_start: bangkokIso(3, "10:00"),
+      planned_end: bangkokIso(3, "12:00"),
+    })
+  ).delivery as { id: string; version: number };
+  await ok(page, "POST", `/c/${s.cmp}/deliveries/${dropped.id}/cancel`, { expected_version: dropped.version, reason: "не нужна" });
+  await page.reload();
+  await expect(trips).toHaveCount(2);
+  await page.locator("th[data-col=state]").getByRole("button").click();
+  const tripStates = page.locator(".head-pop");
+  await expect(tripStates.getByRole("checkbox")).toHaveCount(2);
+  // The menu of the last column stays on the screen.
+  const popAt = (await tripStates.boundingBox())!;
+  expect(popAt.x + popAt.width).toBeLessThanOrEqual(1280);
+  await tripStates.getByRole("checkbox", { name: t("trips.state_cancelled"), exact: true }).check();
+  await expect(trips).toHaveCount(1);
+  await expect(trips.first()).toContainText(t("trips.state_cancelled"));
+  await tripStates.getByRole("checkbox", { name: t("trips.state_cancelled"), exact: true }).uncheck();
+  await expect(trips).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  // A trip got a driver: the heading of «Driver» offers «No driver» and the driver.
+  const planned = ((await ok(page, "GET", `/c/${s.cmp}/deliveries`)).deliveries as { id: string; version: number; state: string }[]).find((d) => d.state === "planned")!;
+  const myself = ((await ok(page, "GET", `/c/${s.cmp}/deliveries/drivers`)).drivers as { id: string; name: string }[])[0]!;
+  await ok(page, "POST", `/c/${s.cmp}/deliveries/${planned.id}/assign`, { expected_version: planned.version, driver_id: myself.id });
+  await page.reload();
+  await page.locator("th[data-col=driver]").getByRole("button").click();
+  const tripDrivers = page.locator(".head-pop");
+  await expect(tripDrivers.getByRole("checkbox")).toHaveCount(2);
+  await tripDrivers.getByRole("checkbox", { name: t("trips.no_driver"), exact: true }).check();
+  await expect(trips).toHaveCount(1);
+  await expect(trips.first()).toContainText(t("trips.no_driver"));
+  await page.keyboard.press("Escape");
+  await which("mine").click();
+  await expect(trips).toHaveCount(1);
+  await expect(trips.first()).toContainText(myself.name);
   // The inspections and the rentals of a vehicle: a list at the left, the chosen one at the
   // right, and no second title of the tab (customer's remark of 24.11.2026).
   await page.goto(`${s.base}/vehicles/${s.vehicle}?tab=inspections`);

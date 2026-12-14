@@ -6,7 +6,7 @@ import { t } from "../lib/i18n";
 // Customer's decisions of 14.12.2026: the delivery services are a list of «Tariffs and services»;
 // the form of a new trip asks whether it goes to an order of a client; a trip may be planned
 // from a location the vehicle is expected in by its start.
-test("a trip is planned to an order and from another location", async ({ page }) => {
+test("a trip is planned to an order and from another location", async ({ page, browser, baseURL }) => {
   await waitForServer(page);
   await registerUser(page, uniqueEmail("trip"), "Анна", "Петрова");
   const s = await createCompany(page);
@@ -96,4 +96,42 @@ test("a trip is planned to an order and from another location", async ({ page })
   await page.getByRole("button", { name: t("trips.start_button"), exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText(t("errors.vehicle_location_mismatch"));
   expect(assigned.version).toBeGreaterThan(made.version);
+
+  // A driver who may not look at every trip (customer's decision of 14.12.2026, on trial): one
+  // list without tabs — the own trips and the ones without a driver; the trips of the others
+  // are not shown.
+  await ok(page, "POST", `/c/${s.cmp}/deliveries`, {
+    vehicle_card_id: s.vehicle,
+    to: { kind: "other", address: "Ката" },
+    planned_start: bangkokIso(2, "10:00"),
+    planned_end: bangkokIso(2, "12:00"),
+  });
+  const own = await browser.newContext({ baseURL, locale: "ru-RU", timezoneId: "Asia/Bangkok", ignoreHTTPSErrors: true });
+  const staff = await own.newPage();
+  await registerUser(staff, uniqueEmail("driver"), "Олег", "Смирнов");
+  const him = (await ok(staff, "GET", "/me")).user as { public_id: string };
+  const invitation = (
+    await ok(page, "POST", `/c/${s.cmp}/employees/invitations`, {
+      target: him.public_id,
+      position_name: "Водитель",
+      rights: [
+        { type: "set", set: "driver" },
+        { type: "grant", permission: "delivery.take" },
+      ],
+    })
+  ).invitation as { id: string };
+  await ok(staff, "POST", `/invitations/${invitation.id}/accept`);
+  await staff.goto(`${s.base}/rentals?tab=trips`);
+  const rows = staff.locator("table tbody tr");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(t("trips.no_driver"));
+  await expect(rows.first()).toContainText("Ката");
+  await expect(staff.getByRole("group", { name: t("trips.kinds"), exact: true })).toHaveCount(0);
+  // Taken, the trip stays in the list as the driver's own.
+  await rows.first().getByRole("link").click();
+  await staff.getByRole("button", { name: t("trips.take"), exact: true }).click();
+  await staff.goto(`${s.base}/rentals?tab=trips`);
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Смирнов");
+  await own.close();
 });

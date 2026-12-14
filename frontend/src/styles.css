@@ -262,6 +262,10 @@ button.company-tile { cursor: pointer; }
 .catalog-tile:hover { border-color: var(--accent); }
 button.catalog-tile { font: inherit; text-align: left; cursor: pointer; }
 .catalog-tile strong { overflow-wrap: anywhere; }
+.catalog-tile { position: relative; }
+.catalog-tile .badge { position: absolute; top: 10px; right: 10px; }
+.catalog-tile.archived { background: var(--bg); color: var(--muted); }
+.catalog-tile.archived strong { padding-right: 76px; font-weight: 500; }
 .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.1rem;
   letter-spacing: 0.08em; }
 @media print { .topbar, .sidebar, .actions { display: none; } }
@@ -925,6 +929,8 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .head-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .head-pop { left: 0; top: calc(100% + 4px); width: 250px; font-weight: 400; font-size: 0.9rem; color: var(--text); }
 .head-pop { max-height: 320px; overflow-y: auto; }
+/* The menu of the last column opens to the left: it does not leave the screen. */
+th:last-child .head-pop { left: auto; right: 0; }
 /* The arrow of the order of a list, one everywhere: up or down; pale while the list is not
    ordered by its column. */
 .sort-arrow { vertical-align: -2px; flex: none; }

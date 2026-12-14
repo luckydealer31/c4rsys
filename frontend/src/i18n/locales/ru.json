@@ -2132,7 +2132,7 @@
     "missing_damage_estimate_missing": "У нового повреждения нет оценки или начисления",
     "tab_rentals": "Аренды и брони",
     "tab_services": "Услуги",
-    "tab_catalog": "Тарифы и услуги",
+    "tab_catalog": "Тарифы, услуги и доставка",
     "filter_bookings": "Брони",
     "filter_rentals": "Аренды",
     "filter_cancelled": "Отменённые",
@@ -4334,9 +4334,7 @@
     "annul_button": "Аннулировать поездку",
     "kinds": "Какие поездки",
     "kind_all": "Все",
-    "kind_mine": "Мои",
-    "kind_free": "Свободные",
-    "finished": "Завершённые"
+    "kind_mine": "Мои"
   },
   "documents": {
     "show": "Показать",

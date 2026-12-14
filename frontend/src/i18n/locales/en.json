@@ -2132,7 +2132,7 @@
     "missing_damage_estimate_missing": "A new damage has no estimate or no charge",
     "tab_rentals": "Bookings and rentals",
     "tab_services": "Services",
-    "tab_catalog": "Tariffs and services",
+    "tab_catalog": "Tariffs, services and delivery",
     "filter_bookings": "Bookings",
     "filter_rentals": "Rentals",
     "filter_cancelled": "Cancelled",
@@ -4334,9 +4334,7 @@
     "annul_button": "Annul the trip",
     "kinds": "Which trips",
     "kind_all": "All",
-    "kind_mine": "Mine",
-    "kind_free": "Free",
-    "finished": "Finished"
+    "kind_mine": "Mine"
   },
   "documents": {
     "show": "Show",

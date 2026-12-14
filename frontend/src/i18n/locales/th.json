@@ -2132,7 +2132,7 @@
     "missing_damage_estimate_missing": "ความเสียหายใหม่ยังไม่มีการประเมินหรือการเรียกเก็บ",
     "tab_rentals": "การจองและการเช่า",
     "tab_services": "บริการ",
-    "tab_catalog": "อัตราและบริการ",
+    "tab_catalog": "อัตรา บริการ และการจัดส่ง",
     "filter_bookings": "การจอง",
     "filter_rentals": "การเช่า",
     "filter_cancelled": "ยกเลิกแล้ว",
@@ -4334,9 +4334,7 @@
     "annul_button": "ยกเลิกการเดินทางเป็นโมฆะ",
     "kinds": "การเดินทางใด",
     "kind_all": "ทั้งหมด",
-    "kind_mine": "ของฉัน",
-    "kind_free": "ว่าง",
-    "finished": "เสร็จสิ้นแล้ว"
+    "kind_mine": "ของฉัน"
   },
   "documents": {
     "show": "แสดง",

@@ -10,7 +10,7 @@ import { useApi } from "../../api/queries";
 import type { Delivery, DeliveryPoint, Location } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
-import { Card, ErrorMessage, Field, FilterTabs, Loading, Switch } from "../../components/ui";
+import { Card, ErrorMessage, Field, FilterTabs, Loading } from "../../components/ui";
 import { OrderLeft, OrderOffer, useOrderOffer } from "../orders/CancelWith";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { workHome } from "../../layout/CompanyTabs";
@@ -21,8 +21,10 @@ import { LinkedTasks } from "../tasks/TasksPage";
 import { LinkedDocuments } from "../documents/DocumentsPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { PriceFields, TripExpenses, TripPrice, useDeliveryServices } from "./DeliveryMoney";
+import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
 
 const FINAL: Delivery["state"][] = ["completed", "cancelled", "terminated", "annulled"];
+const TRIP_STATES: string[] = ["planned", "in_transit", "completed", "terminated", "cancelled", "annulled"];
 const RESULTS = ["handed_to_client", "taken_from_client", "accepted_in_location", "not_handed", "other"] as const;
 type Result = { delivery: Delivery };
 
@@ -73,7 +75,9 @@ export function mayTrips(can: (permission: string) => boolean): boolean {
   return TRIP_RIGHTS.some(can);
 }
 
-type TripKind = "all" | "mine" | "free";
+type TripKind = "all" | "mine";
+/** The trips without a driver in the choice of drivers. */
+const NO_DRIVER = "none";
 
 /** The trips in one list (customer's decision of 20.11.2026): all of them, mine or the free ones
  * — those without a driver — are a choice over the same list, not blocks of their own; the
@@ -83,24 +87,22 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
-  // What the employee may look at: every trip, the own ones, the ones waiting for a driver.
-  const kinds: TripKind[] = [
-    ...(can("delivery.view") ? (["all"] as TripKind[]) : []),
-    // «All», «Free», «Mine» (customer's decision of 14.12.2026).
-    ...(can("delivery.take") ? (["free"] as TripKind[]) : []),
-    ...(can("delivery.drive") || can("delivery.take") ? (["mine"] as TripKind[]) : []),
-  ];
+  // No tab «Free» (customer's decision of 14.12.2026, on trial): the trips without a driver are
+  // chosen from the heading of the column «Driver». One who may look at every trip has «All» and
+  // «Mine»; one who may not sees one list — the own trips and, with the right to take, the ones
+  // without a driver — and nothing else.
+  const seesAll = can("delivery.view");
+  const drives = can("delivery.drive") || can("delivery.take");
+  const takes = can("delivery.take");
+  const kinds: TripKind[] = seesAll ? ["all", ...(drives ? (["mine"] as TripKind[]) : [])] : drives ? ["mine"] : [];
   const [chosen, setChosen] = useState<TripKind | null>(null);
-  // Opened first, as before the order changed: every trip; for one who sees only the own
-  // ones — «Mine».
-  const first = (["all", "mine", "free"] as TripKind[]).find((key) => kinds.includes(key)) ?? "all";
-  const kind = chosen && kinds.includes(chosen) ? chosen : first;
-  const [finished, setFinished] = useState(false);
-  // A free trip is a planned one: there are no finished ones among them.
-  const query = [kind === "mine" ? "mine=1" : kind === "free" ? "free=1" : "", finished || kind === "free" ? "" : "active=1"]
-    .filter(Boolean)
-    .join("&");
-  const list = useTrips(query, kinds.length > 0);
+  const kind = chosen && kinds.includes(chosen) ? chosen : (kinds[0] ?? "all");
+  // The states are chosen from the heading of their column, as in the list of employees; the
+  // switch «Finished» is not kept (customer's decision of 14.12.2026). None chosen — every trip.
+  const [states, setStates] = useState<string[]>([]);
+  const [drivers, setDrivers] = useState<string[]>([]);
+  const list = useTrips(kind === "mine" ? "mine=1" : "", kinds.length > 0);
+  const free = useTrips("free=1", !seesAll && takes);
   const zone = company.timezone ?? "UTC";
   const [from, to, setDates] = useStoredDates(`c4r.dates.${company.public_id}.trips`);
   const today = toLocalInput(new Date(), zone).slice(0, 10);
@@ -118,7 +120,22 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
       pointText(d.from, locations.data?.locations),
       pointText(d.to, locations.data?.locations),
     ].some((word) => (word ?? "").toLowerCase().includes(needle));
-  const shown = (list.data?.deliveries ?? []).filter((d) => {
+  const own = list.data?.deliveries ?? [];
+  const everything = seesAll
+    ? own
+    : [...own, ...(free.data?.deliveries ?? []).filter((d) => !own.some((o) => o.id === d.id))].sort((a, b) => b.number - a.number);
+  // The drivers of the list, the trips without one first.
+  const names = new Map<string, string>();
+  for (const d of everything) names.set(d.driver_id ?? NO_DRIVER, d.driver_name ?? "");
+  const driversOffered = [...names.keys()].sort((a, b) =>
+    a === NO_DRIVER ? -1 : b === NO_DRIVER ? 1 : (names.get(a) ?? "").localeCompare(names.get(b) ?? ""),
+  );
+  const pickedDrivers = drivers.filter((id) => driversOffered.includes(id));
+  const offered = TRIP_STATES.filter((state) => everything.some((d) => d.state === state));
+  const picked = states.filter((state) => offered.includes(state));
+  const shown = everything.filter((d) => {
+    if (picked.length && !picked.includes(d.state)) return false;
+    if (pickedDrivers.length && !pickedDrivers.includes(d.driver_id ?? NO_DRIVER)) return false;
     if (!found(d)) return false;
     if (!from && !to) return true;
     const day = dayOf(d.planned_start);
@@ -150,19 +167,19 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
                 onChange={setChosen}
               />
             ) : null}
-            {kind === "free" ? null : (
-              <div className="tabs-after">
-                <Switch name={t("trips.finished")} checked={finished} onChange={setFinished}>
-                  {t("trips.finished")}
-                </Switch>
-              </div>
-            )}
             <div className="bar-end">
               <PeriodControl from={from} to={to} today={today} onDates={setDates} />
             </div>
           </div>
           <Card>
-            <TripTable items={shown} loading={list.isLoading} />
+            <TripTable
+              items={shown}
+              loading={list.isLoading || free.isLoading}
+              offered={offered}
+              states={picked}
+              onStates={setStates}
+              drivers={{ offered: driversOffered, chosen: pickedDrivers, onChange: setDrivers, nameOf: (id) => names.get(id) ?? "" }}
+            />
           </Card>
         </>
       ) : null}
@@ -170,7 +187,23 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
   );
 }
 
-function TripTable({ items, loading }: { items: Delivery[]; loading: boolean }) {
+function TripTable({
+  items,
+  loading,
+  offered,
+  states,
+  onStates,
+  drivers,
+}: {
+  items: Delivery[];
+  loading: boolean;
+  /** The states the trips of the list are in: the heading offers only them. */
+  offered: string[];
+  states: string[];
+  onStates: (states: string[]) => void;
+  /** The drivers of the list and the chosen ones; `NO_DRIVER` — the trips without a driver. */
+  drivers: { offered: string[]; chosen: string[]; onChange: (chosen: string[]) => void; nameOf: (id: string) => string };
+}) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const locations = useLocations();
@@ -179,7 +212,8 @@ function TripTable({ items, loading }: { items: Delivery[]; loading: boolean }) 
   // 13.12.2026); for that the list has headings.
   const cols = useColumns("trips");
   if (loading) return <Loading />;
-  if (items.length === 0) return <p className="muted">{t("trips.none")}</p>;
+  // Narrowed to nothing, the list keeps its headings: the choice is taken back from them.
+  if (items.length === 0 && states.length === 0 && drivers.chosen.length === 0) return <p className="muted">{t("trips.none")}</p>;
   return (
     <>
     {cols.button}
@@ -193,8 +227,29 @@ function TripTable({ items, loading }: { items: Delivery[]; loading: boolean }) 
           <th data-col="vehicle">{t("trips.vehicle")}</th>
           <th data-col="route">{t("trips.route")}</th>
           <th data-col="start">{t("trips.planned_start")}</th>
-          <th data-col="driver">{t("trips.driver")}</th>
-          <th data-col="state">{t("orders.state")}</th>
+          <th data-col="driver">
+            {drivers.offered.length > 1 ? (
+              <HeadMenu label={t("trips.driver")} sorted={null} narrowed={drivers.chosen.length > 0}>
+                <Ticks
+                  values={drivers.offered}
+                  chosen={drivers.chosen}
+                  onChange={drivers.onChange}
+                  labelOf={(id) => (id === NO_DRIVER ? t("trips.no_driver") : drivers.nameOf(id))}
+                />
+              </HeadMenu>
+            ) : (
+              t("trips.driver")
+            )}
+          </th>
+          <th data-col="state">
+            {offered.length > 1 ? (
+              <HeadMenu label={t("orders.state")} sorted={null} narrowed={states.length > 0}>
+                <Ticks values={offered} chosen={states} onChange={onStates} labelOf={(state) => t(`trips.state_${state}`)} />
+              </HeadMenu>
+            ) : (
+              t("orders.state")
+            )}
+          </th>
         </tr>
       </thead>
       <tbody>

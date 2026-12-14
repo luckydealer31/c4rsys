@@ -105,8 +105,12 @@ def test_take_once_and_the_driver_sees_own_trips(owner: Client, s: Scenario, pat
     d = _ok(_create(owner, s, {"kind": "location", "location_id": patong}), 201)
     free = taker.get(f"/api/c/{s.cmp}/deliveries?free=1").json()["deliveries"]
     assert [x["id"] for x in free] == [d["id"]]
+    # One who may take a free trip opens its card; taken by another, it is not theirs to see.
+    card = f"/api/c/{s.cmp}/deliveries/{d['id']}"
+    assert other.get(card).status_code == 200
     d = _ok(_do(taker, s, d, "take"))
     assert d["driver_id"] == taker_id
+    assert other.get(card).status_code == 404
     # § 15.5.1: the second one is told the move is already taken.
     assert _code(_do(other, s, d, "take")) == "DELIVERY_TAKEN"
     # The driver set sees only trips assigned to them (§ 23.2.5).

@@ -436,6 +436,9 @@ function OrderedServices({ lines, loading, q }: { lines: ServiceLine[]; loading:
 /** Tariffs and the catalog of extra services: each opens its own page, where it is changed;
  * new ones are created from the buttons of the column. */
 type CatalogList = "tariffs" | "services" | "delivery";
+/** An archived block is grey, and its mark stands in the corner: the block is of the same size
+ * with it and without (customer's remark of 14.12.2026). */
+const tileClass = (state: string) => `catalog-tile${state === "archived" ? " archived" : ""}`;
 
 function Catalog({ q }: { q: string }) {
   const { t } = useTranslation();
@@ -512,7 +515,7 @@ function Catalog({ q }: { q: string }) {
       <div className="catalog-tiles" data-testid={`catalog-${list}`}>
         {list === "delivery"
           ? shownDelivery.map((service) => (
-              <button key={service.id} type="button" className="catalog-tile" onClick={() => setOpened(service)}>
+              <button key={service.id} type="button" className={tileClass(service.state)} onClick={() => setOpened(service)}>
                 <strong>{service.name}</strong>
                 {/* The price is shown in the block (customer's decision of 14.12.2026). */}
                 <span className="muted small">
@@ -523,14 +526,14 @@ function Catalog({ q }: { q: string }) {
             ))
           : list === "tariffs"
           ? shownTariffs.map((tariff) => (
-              <Link key={tariff.id} className="catalog-tile" to={companyPath(company, `/rentals/tariffs/${tariff.id}`)}>
+              <Link key={tariff.id} className={tileClass(tariff.state)} to={companyPath(company, `/rentals/tariffs/${tariff.id}`)}>
                 <strong>{tariff.name}</strong>
                 <span className="muted small">{unitText(tariff, t)}</span>
                 {tariff.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
               </Link>
             ))
           : shownServices.map((service) => (
-              <Link key={service.id} className="catalog-tile" to={companyPath(company, `/rentals/services/${service.id}`)}>
+              <Link key={service.id} className={tileClass(service.state)} to={companyPath(company, `/rentals/services/${service.id}`)}>
                 <strong>{service.name}</strong>
                 <span className="muted small">{t(`services.pricing_${service.pricing}`)}</span>
                 {service.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}

@@ -56,6 +56,11 @@ test("archived tariffs are listed only when switched on", async ({ page }) => {
   const [one, two] = await tariffs.locator("a.catalog-tile").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
   expect(one).toBe(two);
   await expect(tariffs.locator("a.catalog-tile", { hasText: "Старый" })).toContainText(t("tariffs.archived"));
+  // An archived block is of the size of the others — its mark stands in the corner — and is
+  // grey (customer's remark of 14.12.2026).
+  const sizes = await tariffs.locator("a.catalog-tile").evaluateAll((els) => els.map((el) => `${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`));
+  expect(new Set(sizes).size, sizes.join(",")).toBe(1);
+  await expect(tariffs.locator("a.catalog-tile.archived")).toHaveCount(2);
   await archived.uncheck();
   await expect(tariffs.locator("a.catalog-tile")).toHaveCount(1);
 

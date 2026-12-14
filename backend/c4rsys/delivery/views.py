@@ -54,6 +54,16 @@ def _own(actor: Actor, d: Delivery) -> bool:
     )
 
 
+def _free_to_take(actor: Actor, d: Delivery) -> bool:
+    """A planned trip without a driver, for one who may take it: it is seen in the list of free
+    trips, so its card opens too — otherwise it could not be taken (§ 15.2.4)."""
+    return (
+        d.state == Delivery.State.PLANNED
+        and d.driver_id is None
+        and _can(actor, "delivery.take", d.from_location_id)
+    )
+
+
 def _visible(actor: Actor, d: Delivery) -> bool:
     return (
         _can(actor, "delivery.view", d.from_location_id)
@@ -358,7 +368,7 @@ def delivery_record(request: HttpRequest, cmp: str) -> JsonResponse:
 
 def _delivery_for(context: companies.CompanyContext, actor: Actor, delivery_id: UUID) -> Delivery:
     d = services.get(context.company.id, delivery_id)
-    if not _visible(actor, d):
+    if not (_visible(actor, d) or _free_to_take(actor, d)):
         raise errors.not_found()
     return d
 
