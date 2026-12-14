@@ -55,6 +55,9 @@ class Delivery(models.Model):
     to_name = models.CharField(max_length=200, blank=True, default="")
     to_address = models.CharField(max_length=500, blank=True, default="")
     to_comment = models.CharField(max_length=1000, blank=True, default="")
+    # A trip there and back: the vehicle leaves its location and returns to it (customer's
+    # decision of 14.12.2026); `to_comment` says where it went.
+    round_trip = models.BooleanField(default=False)
     to_lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     to_lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     planned_start = models.DateTimeField(null=True, blank=True)
@@ -134,8 +137,9 @@ class Delivery(models.Model):
             ),
             models.CheckConstraint(
                 condition=~Q(from_kind="location", to_kind="location")
-                | ~Q(from_location=F("to_location")),
-                name="delivery_locations_differ",
+                | ~Q(from_location=F("to_location"))
+                | Q(round_trip=True),
+                name="delivery_locations_differ_or_round",
             ),
             models.CheckConstraint(
                 condition=~Q(from_kind="other")

@@ -244,3 +244,25 @@ def test_a_move_is_planned_from_a_location_the_vehicle_is_expected_in(
     assert _location(s.vehicle) == patong
     d = _ok(_do(owner, s, d, "start", actual_start=_at(-1)))
     assert d["state"] == "in_transit"
+
+
+def test_a_trip_there_and_back_keeps_the_vehicle_in_its_location(
+    owner: Client, s: Scenario, patong: str
+) -> None:
+    """Customer's decision of 14.12.2026: an errand — the vehicle leaves its location and returns
+    to it in one trip; it stays bound to the location."""
+    me = owner.get(f"/api/c/{s.cmp}/deliveries/drivers").json()["drivers"][0]["id"]
+    # Without the mark the same location at both ends is refused, as before.
+    same = _create(owner, s, {"kind": "location", "location_id": s.location})
+    assert _code(same) == "MOVE_SAME_LOCATION"
+    to = {"kind": "location", "comment": "На склад за запчастями"}
+    d = _ok(_create(owner, s, to, round_trip=True, driver_id=me), 201)
+    assert d["round_trip"] and d["from"]["location"] == d["to"]["location"] == s.location
+    assert d["to"]["kind"] == "location" and d["to"]["comment"] == "На склад за запчастями"
+    # From an address there is nothing to return to by this mark.
+    start = {"from": {"kind": "other", "address": "Kata"}}
+    assert _code(_create(owner, s, to, round_trip=True, **start)) == "ROUND_TRIP_FROM_LOCATION"
+    d = _ok(_do(owner, s, d, "start", actual_start=_at(-2)))
+    d = _ok(_do(owner, s, d, "finish", actual_end=_at(-1), result="accepted_in_location"))
+    assert d["state"] == "completed"
+    assert _location(s.vehicle) == s.location

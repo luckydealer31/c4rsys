@@ -2244,6 +2244,8 @@ export type Delivery = {
   vehicle_name: string | null;
   from: DeliveryPoint;
   to: DeliveryPoint;
+  /** There and back: the vehicle returns to the location it leaves; `to.comment` — where. */
+  round_trip?: boolean;
   planned_start: string | null;
   planned_end: string | null;
   driver_id: string | null;

@@ -223,6 +223,7 @@ def _delivery_payload(
         "vehicle_name": fleet.card_names(d.company_id, {d.vehicle_card_id}).get(d.vehicle_card_id),
         "from": services._point(d, "from"),
         "to": services._point(d, "to"),
+        "round_trip": d.round_trip,
         "planned_start": _iso(d.planned_start),
         "planned_end": _iso(d.planned_end),
         "driver_id": str(d.driver_id) if d.driver_id else None,
@@ -272,10 +273,11 @@ def _new(data: dict[str, Any]) -> services.NewDelivery:
         planned_end=_moment(data, "planned_end", required=False),
         driver_id=_uuid(data, "driver_id"),
         order_id=_uuid(data, "order_id"),
+        round_trip=data.get("round_trip") is True,
     )
 
 
-ROUTE_KEYS = ("vehicle_card_id", "from", "to", "planned_start", "planned_end")
+ROUTE_KEYS = ("vehicle_card_id", "from", "to", "round_trip", "planned_start", "planned_end")
 
 
 @require_http_methods(["GET", "POST"])

@@ -74,6 +74,7 @@ def snapshot(d: Delivery) -> dict[str, Any]:
         "vehicle": str(d.vehicle_card_id),
         "from": _point(d, "from"),
         "to": _point(d, "to"),
+        "round_trip": d.round_trip,
         "planned_start": d.planned_start,
         "planned_end": d.planned_end,
         "driver": str(d.driver_id) if d.driver_id else None,
@@ -230,6 +231,7 @@ class NewDelivery:
     planned_end: datetime | None
     driver_id: UUID | None = None
     order_id: UUID | None = None  # a client order; empty — a new internal order
+    round_trip: bool = False  # there and back to the start location; `to.comment` — where
     extra: dict[str, Any] = field(default_factory=dict)
 
 
@@ -311,7 +313,16 @@ def _apply_route(d: Delivery, card: VehicleCard, data: NewDelivery) -> None:
     from_point = given or Point(kind=Kind.LOCATION, location_id=source)
     _apply_point(d, "from", from_point, source)
     to = data.to
-    if to.kind == Kind.OTHER:
+    d.round_trip = False
+    if data.round_trip:
+        # There and back (customer's decision of 14.12.2026): the vehicle returns to the location
+        # it leaves, and stays bound to it.
+        if from_point.kind != Kind.LOCATION:
+            raise errors.validation_error("round_trip", code="ROUND_TRIP_FROM_LOCATION")
+        _apply_point(d, "to", Point(kind=Kind.LOCATION, location_id=source), source)
+        d.to_comment = to.comment
+        d.round_trip = True
+    elif to.kind == Kind.OTHER:
         # § 15.1.7, § 15.1.8: «Other» belongs to the location the vehicle is bound to; a delivery
         # from A cannot bind the vehicle to B by itself.
         if to.location_id not in (None, source):

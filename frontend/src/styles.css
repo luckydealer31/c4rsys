@@ -260,6 +260,12 @@ button.company-tile { cursor: pointer; }
    rest; the note of a point stands close under it. */
 .trip-form .trip-point > :first-child { flex: 0 1 200px; }
 .trip-form .trip-note { margin: 0; }
+/* The catcher of links to trips takes no place of its own. */
+.trip-windows { display: contents; }
+/* A trip in a window: the blocks of the page without their frames, one under another. */
+.trip-window .trip-state { margin: 0 0 8px; }
+.trip-window > .card { border: 0; border-radius: 0; padding: 0; margin: 0 0 16px; background: transparent; box-shadow: none; }
+.trip-window > .card + .card, .trip-window > .actions { border-top: 1px solid var(--border); padding-top: 14px; }
 .catalog-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; clear: both; }
 .catalog-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; min-height: 84px;
   border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); text-decoration: none; }

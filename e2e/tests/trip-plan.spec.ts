@@ -69,9 +69,9 @@ test("a trip is planned to an order and from another location", async ({ page, b
   // of a client.
   const field = (label: string) => form.locator("label.field").filter({ has: page.locator(":scope > span", { hasText: label }) });
   const orderField = field(t("trips.order"));
-  await expect(orderField.locator("option")).toHaveText([t("trips.no_order"), `№ ${order.number}`]);
+  await expect(orderField.locator("option")).toHaveText([t("trips.no_order"), `№ ${order.number} · Иван Петров`]);
   await expect(field(t("trips.service"))).toHaveCount(0);
-  await orderField.locator("select").selectOption({ label: `№ ${order.number}` });
+  await orderField.locator("select").selectOption({ label: `№ ${order.number} · Иван Петров` });
   // In an order of a client the delivery service and the price are asked.
   await expect(field(t("trips.service")).locator("option")).toHaveText([t("trips.price_by_hand"), /Аэропорт/]);
   await orderField.locator("select").selectOption({ label: t("trips.no_order") });
@@ -106,8 +106,45 @@ test("a trip is planned to an order and from another location", async ({ page, b
   // Created, the window is closed and the list stays, with the trip in it.
   await expect(form).toHaveCount(0);
   await expect(page.locator("table tbody tr")).toContainText(["Чалонг → Пхукет"]);
+  // The trip opens in a window over the list too (customer's remark of 14.12.2026).
+  await page.locator("table tbody tr").getByRole("link").first().click();
+  const card = page.getByRole("dialog");
+  await expect(card).toContainText("Чалонг → Пхукет");
+  await expect(card).toContainText(t("trips.state_planned"));
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+  await expect(page.locator("table tbody tr")).toHaveCount(1);
+  // A link to the trip on another page — here the internal order — opens the same window over
+  // that page, and the page is not left (customer's decision of 14.12.2026).
+  const first = ((await ok(page, "GET", `/c/${s.cmp}/deliveries`)).deliveries as { order_id: string }[])[0]!;
+  await page.goto(`${s.base}/orders/${first.order_id}`);
+  await page.getByRole("main").getByRole("link", { name: t("orders.line_delivery"), exact: true }).first().click();
+  await expect(card).toContainText("Чалонг → Пхукет");
+  expect(page.url()).toContain(`/orders/${first.order_id}`);
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+
+  // There and back (customer's decision of 14.12.2026): an errand from the location and back to
+  // it in one trip; where — a line that may stay empty.
+  await page.goto(`${s.base}/rentals?tab=trips&new=1`);
+  await field(t("trips.vehicle")).locator("select").selectOption(s.vehicle);
+  await toRow.locator("select").first().selectOption("round");
+  await expect(toRow.locator("select")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: t("trips.create"), exact: true })).toBeEnabled();
+  await toRow.getByRole("textbox").fill("На склад");
+  // From an address there is nothing to return to: the choice is not offered.
+  await fromRow.locator("select").first().selectOption("other");
+  await expect(toRow.locator("select").first().locator("option")).toHaveCount(2);
+  await fromRow.locator("select").first().selectOption("location");
+  await toRow.locator("select").first().selectOption("round");
+  await toRow.getByRole("textbox").fill("На склад");
+  await page.getByRole("button", { name: t("trips.create"), exact: true }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.locator("table tbody tr").first()).toContainText(`Пхукет → ${t("trips.route_round")} (На склад)`);
+  const round = ((await ok(page, "GET", `/c/${s.cmp}/deliveries`)).deliveries as { id: string; version: number; round_trip: boolean }[]).find((d) => d.round_trip)!;
+  await ok(page, "POST", `/c/${s.cmp}/deliveries/${round.id}/cancel`, { expected_version: round.version, reason: "проверка" });
   // The vehicle is still in «Пхукет»: the trip does not start until it is bound to «Чалонг».
-  const made = ((await ok(page, "GET", `/c/${s.cmp}/deliveries`)).deliveries as { id: string; version: number; is_internal: boolean }[])[0]!;
+  const made = ((await ok(page, "GET", `/c/${s.cmp}/deliveries`)).deliveries as { id: string; version: number; is_internal: boolean; state: string }[]).find((d) => d.state === "planned")!;
   expect(made.is_internal).toBe(true);
   const me = ((await ok(page, "GET", `/c/${s.cmp}/deliveries/drivers`)).drivers as { id: string }[])[0]!.id;
   const assigned = (await ok(page, "POST", `/c/${s.cmp}/deliveries/${made.id}/assign`, { expected_version: made.version, driver_id: me }))
@@ -149,8 +186,8 @@ test("a trip is planned to an order and from another location", async ({ page, b
   await expect(staff.getByRole("group", { name: t("trips.kinds"), exact: true })).toHaveCount(0);
   // Taken, the trip stays in the list as the driver's own.
   await rows.first().getByRole("link").click();
-  await staff.getByRole("button", { name: t("trips.take"), exact: true }).click();
-  await staff.goto(`${s.base}/rentals?tab=trips`);
+  await staff.getByRole("dialog").getByRole("button", { name: t("trips.take"), exact: true }).click();
+  await staff.keyboard.press("Escape");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Смирнов");
   await own.close();

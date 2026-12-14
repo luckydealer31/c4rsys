@@ -34,7 +34,7 @@ export function useOrders() {
   return useApi<{ orders: Order[] }>(["orders", company.public_id], `/c/${company.public_id}/orders`, can("order.view"));
 }
 
-function useClientNames(enabled: boolean) {
+export function useClientNames(enabled: boolean) {
   const company = useCompany();
   const clients = useApi<{ clients: Client[] }>(
     ["clients", company.public_id, ""],
