@@ -74,3 +74,11 @@ http://127.0.0.1:8080 {
 		Cross-Origin-Opener-Policy same-origin
 	}
 }
+
+# Neighbour sites (decision of the owner, 2026-12-14): ports 80 and 443 of the server belong to
+# this web server, so another service of the same server gets its HTTPS address only through it.
+# Such a service is not a part of the product. Each *.caddy file of the folder is a site of its
+# own under its own address: nothing of the site above (pages, headers, limits) applies to it.
+# The image carries no such files; the folder comes from the server (docker-compose.prod.yml,
+# deploy/neighbour-sites/README.md). With no files the line does nothing.
+import /etc/caddy/sites/*.caddy

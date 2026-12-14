@@ -26,3 +26,5 @@ frontend/dist/
 *.tsbuildinfo
 # Versions put on the server by scripts/deploy.sh
 .deploy-history
+# Sites of other services of the same server (deploy/neighbour-sites/README.md)
+deploy/neighbour-sites/*.caddy

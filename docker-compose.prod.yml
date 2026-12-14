@@ -215,9 +215,15 @@ services:
     ports:
       - "${C4R_HTTP_BIND:-80}:80"
       - "${C4R_HTTPS_BIND:-443}:443"
+    # Neighbour sites (the last lines of frontend/Caddyfile): their *.caddy files are kept on the
+    # server in deploy/neighbour-sites and are never committed. A neighbour that runs on the server
+    # itself, outside Docker, is reached from Caddy as host.docker.internal.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - caddy_data:/data
       - caddy_config:/config
+      - ./deploy/neighbour-sites:/etc/caddy/sites:ro
     depends_on:
       backend:
         condition: service_healthy
