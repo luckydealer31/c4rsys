@@ -4274,6 +4274,8 @@
     "to": "Куда",
     "to_location": "Локация компании",
     "to_other": "Другой адрес",
+    "expense_cancel": "Отменить расход",
+    "expense_cancelled": "Отменён",
     "driver_me": "Я — {{name}}",
     "cancel_trip": "Отменить поездку",
     "edit_back": "Не менять",

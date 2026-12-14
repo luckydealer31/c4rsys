@@ -11,6 +11,7 @@ test("a trip is planned to an order and from another location", async ({ page, b
   await registerUser(page, uniqueEmail("trip"), "Анна", "Петрова");
   const s = await createCompany(page);
   const chalong = ((await ok(page, "POST", `/c/${s.cmp}/locations`, { name: "Чалонг" })).location as { id: string }).id;
+  await ok(page, "POST", `/c/${s.cmp}/cash-accounts`, { name: "Касса", type: "cash", currency: "THB" });
   const booked = (
     await ok(page, "POST", `/c/${s.cmp}/bookings`, {
       vehicle_card_id: s.vehicle,
@@ -121,6 +122,25 @@ test("a trip is planned to an order and from another location", async ({ page, b
   await expect(card.getByRole("button", { name: t("trips.add_expense"), exact: true })).toBeVisible();
   await card.getByRole("button", { name: t("trips.edit_back"), exact: true }).click();
   await expect(card.getByRole("button", { name: t("trips.add_expense"), exact: true })).toHaveCount(0);
+  // An expense is added and, entered by mistake, cancelled with a reason: it stays in the
+  // list, crossed out (customer's decision of 14.12.2026).
+  await card.getByRole("button", { name: t("common.add"), exact: true }).click();
+  const expense = card.locator("form.trip-expense");
+  await expense.locator("select").nth(0).selectOption({ index: 1 });
+  await expense.locator("select").nth(1).selectOption({ index: 1 });
+  await expense.getByRole("textbox").nth(0).fill("120");
+  await expense.getByRole("textbox").nth(1).fill("Мойка");
+  await card.getByRole("button", { name: t("trips.add_expense"), exact: true }).click();
+  const line = card.locator(".trip-expense-line");
+  await expect(line).toContainText("120 THB");
+  await expect(line).toContainText("Мойка");
+  await line.getByRole("button", { name: t("trips.expense_cancel"), exact: true }).click();
+  await expect(line.getByRole("button", { name: t("common.confirm"), exact: true })).toBeDisabled();
+  await line.getByRole("textbox").fill("Ошибка");
+  await line.getByRole("button", { name: t("common.confirm"), exact: true }).click();
+  await expect(line).toContainText(t("trips.expense_cancelled"));
+  await expect(line).toHaveClass(/reversed/);
+  await expect(line.getByRole("button")).toHaveCount(0);
   await expect(card.getByRole("button", { name: t("trips.take"), exact: true })).toHaveCount(0);
   await expect(card.locator("label.field", { hasText: t("trips.driver") }).locator("option").nth(1)).toHaveText(t("trips.driver_me", { name: "Анна Петрова" }));
   await expect(card.getByRole("button", { name: t("common.confirm"), exact: true })).toHaveCount(0);

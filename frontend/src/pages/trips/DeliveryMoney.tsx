@@ -108,6 +108,59 @@ export function TripPrice({ d }: { d: Delivery }) {
   );
 }
 
+type Expense = NonNullable<Delivery["expenses"]>[number];
+
+/** One expense of a trip; entered by mistake, it is cancelled here by the opposite record of the
+ * finance, with a reason (§ 17.2.11; customer's remark of 14.12.2026). */
+function ExpenseLine({ expense: e, article, onDone }: { expense: Expense; article: string; onDone: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
+  const reverse = useCommand<Record<string, string>, unknown>(`/c/${company.public_id}/money-records/${e.money_movement_id}/reverse`);
+  return (
+    <div className={`small trip-expense-line${e.reversed ? " reversed" : ""}`}>
+      <span>
+        № {e.number} · {Number(e.amount)} {e.currency} · {article}
+        {e.note ? ` · ${e.note}` : ""}
+      </span>
+      {e.reversed ? <span className="badge">{t("trips.expense_cancelled")}</span> : null}
+      {!e.reversed && !asking && can("finance.correct") ? (
+        <button type="button" className="link" onClick={() => setAsking(true)}>
+          {t("trips.expense_cancel")}
+        </button>
+      ) : null}
+      {asking ? (
+        <div className="row">
+          <Field label={t("trips.reason")}>
+            <input autoFocus value={reason} onChange={(event) => setReason(event.target.value)} />
+          </Field>
+          <div className="actions">
+            <button
+              type="button"
+              className="danger"
+              disabled={reverse.pending || !reason.trim()}
+              onClick={async () => {
+                if (await reverse.run({ reason })) {
+                  setAsking(false);
+                  await onDone();
+                }
+              }}
+            >
+              {t("common.confirm")}
+            </button>
+            <button type="button" className="secondary" onClick={() => setAsking(false)}>
+              {t("trips.edit_back")}
+            </button>
+          </div>
+          <ErrorMessage error={reverse.error} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** Actual expenses of the company on the trip: payouts with an expense article (§ 15.2.3;
  * decision Д-6). */
 export function TripExpenses({ d }: { d: Delivery }) {
@@ -148,10 +201,14 @@ export function TripExpenses({ d }: { d: Delivery }) {
     <Card title={t("trips.expenses")}>
       {items.length === 0 ? <p className="muted">{t("trips.no_expenses")}</p> : null}
       {items.map((e) => (
-        <div key={e.id} className="small">
-          № {e.number} · {Number(e.amount)} {e.currency} · {e.article_id ? (names.get(e.article_id) ?? "") : ""}
-          {e.note ? ` · ${e.note}` : ""}
-        </div>
+        <ExpenseLine
+          key={e.id}
+          expense={e}
+          article={e.article_id ? (names.get(e.article_id) ?? "") : ""}
+          onDone={async () => {
+            for (const key of refreshKeys()) await queryClient.invalidateQueries({ queryKey: [key] });
+          }}
+        />
       ))}
       {can("finance.payout") && d.state !== "cancelled" && !adding ? (
         <div className="actions">

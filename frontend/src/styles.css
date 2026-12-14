@@ -265,6 +265,9 @@ button.company-tile { cursor: pointer; }
 .trip-form > .field { max-width: 672px; }
 .danger-text { color: var(--danger); border-color: var(--danger); }
 .trip-expense { margin-top: 8px; }
+.trip-expense-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0; }
+.trip-expense-line.reversed > span:first-child { color: var(--muted); text-decoration: line-through; }
+.trip-expense-line > .row { flex-basis: 100%; }
 .trip-form .trip-note { margin: 0; }
 /* The catcher of links to trips takes no place of its own. */
 .trip-windows { display: contents; }

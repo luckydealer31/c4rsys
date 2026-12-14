@@ -4274,6 +4274,8 @@
     "to": "Where to",
     "to_location": "Location of the company",
     "to_other": "Other address",
+    "expense_cancel": "Cancel the expense",
+    "expense_cancelled": "Cancelled",
     "driver_me": "Me — {{name}}",
     "cancel_trip": "Cancel the trip",
     "edit_back": "Leave as it is",

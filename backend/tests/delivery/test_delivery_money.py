@@ -121,3 +121,12 @@ def test_expense_is_a_payout_linked_to_the_trip(owner: Client, s: Scenario) -> N
     assert [e["amount"] for e in d["expenses"]] == ["120"]
     # The expense does not change the client's price (§ 15.2.6).
     assert d["price"] is None
+    # An expense entered by mistake is cancelled by the opposite record; the trip shows it so.
+    assert d["expenses"][0]["reversed"] is False
+    movement = d["expenses"][0]["money_movement_id"]
+    undone = post(
+        owner, f"/api/c/{s.cmp}/money-records/{movement}/reverse", {"reason": "mistake"}, key()
+    )
+    assert undone.status_code == 201
+    d = owner.get(f"/api/c/{s.cmp}/deliveries/{d['id']}").json()["delivery"]
+    assert d["expenses"][0]["reversed"] is True

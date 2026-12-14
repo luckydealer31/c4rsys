@@ -278,9 +278,22 @@ def add_expense(ctx: CommandContext, d: Delivery, data: NewExpense) -> DeliveryE
 
 
 def expenses_of(d: Delivery) -> list[dict[str, Any]]:
+    expenses = list(
+        DeliveryExpense.objects.select_related("money_movement")
+        .filter(delivery=d)
+        .order_by("created_at")
+    )
+    # An expense entered by mistake is cancelled by the opposite record of the finance
+    # (§ 17.2.11); the trip shows it as cancelled (customer's remark of 14.12.2026).
+    reversed_ids = set(
+        MoneyMovement.objects.filter(
+            reverses_id__in=[e.money_movement_id for e in expenses]
+        ).values_list("reverses_id", flat=True)
+    )
     return [
         {
             "id": str(e.id),
+            "reversed": e.money_movement_id in reversed_ids,
             "money_movement_id": str(e.money_movement_id),
             "number": e.money_movement.number,
             "amount": amount_text(e.money_movement.amount),
@@ -291,7 +304,5 @@ def expenses_of(d: Delivery) -> list[dict[str, Any]]:
             if e.money_movement.posted_at
             else None,
         }
-        for e in DeliveryExpense.objects.select_related("money_movement")
-        .filter(delivery=d)
-        .order_by("created_at")
+        for e in expenses
     ]

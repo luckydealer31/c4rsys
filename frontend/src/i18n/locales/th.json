@@ -4274,6 +4274,8 @@
     "to": "ไปที่",
     "to_location": "สาขาของบริษัท",
     "to_other": "ที่อยู่อื่น",
+    "expense_cancel": "ยกเลิกรายจ่าย",
+    "expense_cancelled": "ยกเลิกแล้ว",
     "driver_me": "ฉัน — {{name}}",
     "cancel_trip": "ยกเลิกการเดินทาง",
     "edit_back": "ไม่เปลี่ยน",
