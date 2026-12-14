@@ -255,6 +255,12 @@ button.company-tile { cursor: pointer; }
 .list-link { display: block; padding: 12px; border: 1px solid var(--border); border-radius: 6px;
   color: var(--text); text-decoration: none; margin-bottom: 8px; background: var(--surface); }
 .list-link:hover { border-color: var(--accent); }
+/* The tariffs and the services of the rental: blocks, several in a line. */
+.catalog-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; clear: both; }
+.catalog-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; min-height: 84px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); text-decoration: none; }
+.catalog-tile:hover { border-color: var(--accent); }
+.catalog-tile strong { overflow-wrap: anywhere; }
 .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.1rem;
   letter-spacing: 0.08em; }
 @media print { .topbar, .sidebar, .actions { display: none; } }

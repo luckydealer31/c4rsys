@@ -36,9 +36,8 @@ import { useOrders } from "../orders/OrdersPage";
 import { SectionSearch } from "../search/SearchPage";
 import { useLocations } from "../settings/LocationsPage";
 import { useTagMatch } from "../tags/Tags";
-import { rangesText, unitText, useTariffs } from "../tariffs/TariffsPage";
+import { unitText, useTariffs } from "../tariffs/TariffsPage";
 import { Park } from "./Park";
-import { serviceTerms } from "./Services";
 import { mayTrips, TripsView } from "../trips/TripsPage";
 import { ScheduleTab } from "../vehicles/SchedulePage";
 import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
@@ -443,47 +442,64 @@ function Catalog({ q }: { q: string }) {
   // The archived tariffs and services are not listed until they are switched on (customer's
   // decision of 18.11.2026): with time there are many of them, and they are rarely needed.
   const [archived, setArchived] = useState(false);
+  // Two lists under tabs of their own: the tariffs and the services — «services», not «extra
+  // services»: they are sold by themselves too (customer's decision of 14.12.2026).
+  const [list, setList] = useState<"tariffs" | "services">("tariffs");
   const allTariffs = tariffs.data?.tariffs ?? [];
   const allServices = services.data?.services ?? [];
+  const all: { state: string }[] = list === "tariffs" ? allTariffs : allServices;
   // The search of the section looks through the names (agent's choice, not confirmed).
   const shownTariffs = allTariffs.filter((x) => (archived || x.state !== "archived") && hasText(q, [x.name]));
   const shownServices = allServices.filter((x) => (archived || x.state !== "archived") && hasText(q, [x.name]));
-  const hasArchived = [...allTariffs, ...allServices].some((x) => x.state === "archived");
+  const shown = list === "tariffs" ? shownTariffs.length : shownServices.length;
+  const loading = list === "tariffs" ? tariffs.isLoading : services.isLoading;
+  const loaded = list === "tariffs" ? tariffs.data : services.data;
   return (
     <>
-      {hasArchived ? (
-        <div className="list-bar">
-          <Switch name={t("rentals.catalog_archived")} checked={archived} onChange={setArchived}>
-            {t("rentals.catalog_archived")}
-          </Switch>
-        </div>
+      <div className="tabs-bar">
+        <FilterTabs
+          label={t("rentals.tab_catalog")}
+          items={[
+            ["tariffs", t("settings.tariffs")],
+            ["services", t("rentals.tab_services")],
+          ]}
+          value={list}
+          onChange={setList}
+        />
+        {all.some((x) => x.state === "archived") ? (
+          <div className="tabs-after">
+            <Switch name={t("rentals.catalog_archived")} checked={archived} onChange={setArchived}>
+              {t("rentals.catalog_archived")}
+            </Switch>
+          </div>
+        ) : null}
+      </div>
+      {loading ? <Loading /> : null}
+      {loaded && all.length === 0 ? <p className="muted">{t(list === "tariffs" ? "tariffs.none" : "services.none")}</p> : null}
+      {all.length > 0 && shown === 0 ? (
+        <p className="muted">
+          {t(q.trim() ? "rentals.none_found" : list === "tariffs" ? "rentals.catalog_no_active_tariffs" : "rentals.catalog_no_active_services")}
+        </p>
       ) : null}
-      <Card title={t("settings.tariffs")}>
-        {tariffs.isLoading ? <Loading /> : null}
-        {tariffs.data && allTariffs.length === 0 ? <p className="muted">{t("tariffs.none")}</p> : null}
-        {allTariffs.length > 0 && shownTariffs.length === 0 ? <p className="muted">{t(q.trim() ? "rentals.none_found" : "rentals.catalog_no_active_tariffs")}</p> : null}
-        {shownTariffs.map((tariff) => (
-          <Link key={tariff.id} className="list-link" to={companyPath(company, `/rentals/tariffs/${tariff.id}`)}>
-            <strong>{tariff.name}</strong>{" "}
-            {tariff.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
-            <div className="muted small">
-              {unitText(tariff, t)} · {tariff.currency} · {rangesText(tariff.ranges, t, tariff.unit)}
-            </div>
-          </Link>
-        ))}
-      </Card>
-      <Card title={t("services.catalog")}>
-        {services.isLoading ? <Loading /> : null}
-        {services.data && allServices.length === 0 ? <p className="muted">{t("services.none")}</p> : null}
-        {allServices.length > 0 && shownServices.length === 0 ? <p className="muted">{t(q.trim() ? "rentals.none_found" : "rentals.catalog_no_active_services")}</p> : null}
-        {shownServices.map((service) => (
-          <Link key={service.id} className="list-link" to={companyPath(company, `/rentals/services/${service.id}`)}>
-            <strong>{service.name}</strong>{" "}
-            {service.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
-            <div className="muted small">{serviceTerms(service, t)}</div>
-          </Link>
-        ))}
-      </Card>
+      {/* Blocks, several in a line, with the name and the way of charging only — the prices are
+          on the page of the tariff or the service (customer's decision of 14.12.2026). */}
+      <div className="catalog-tiles" data-testid={`catalog-${list}`}>
+        {list === "tariffs"
+          ? shownTariffs.map((tariff) => (
+              <Link key={tariff.id} className="catalog-tile" to={companyPath(company, `/rentals/tariffs/${tariff.id}`)}>
+                <strong>{tariff.name}</strong>
+                <span className="muted small">{unitText(tariff, t)}</span>
+                {tariff.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
+              </Link>
+            ))
+          : shownServices.map((service) => (
+              <Link key={service.id} className="catalog-tile" to={companyPath(company, `/rentals/services/${service.id}`)}>
+                <strong>{service.name}</strong>
+                <span className="muted small">{t(`services.pricing_${service.pricing}`)}</span>
+                {service.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
+              </Link>
+            ))}
+      </div>
     </>
   );
 }

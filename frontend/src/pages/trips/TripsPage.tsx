@@ -86,11 +86,15 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
   // What the employee may look at: every trip, the own ones, the ones waiting for a driver.
   const kinds: TripKind[] = [
     ...(can("delivery.view") ? (["all"] as TripKind[]) : []),
-    ...(can("delivery.drive") || can("delivery.take") ? (["mine"] as TripKind[]) : []),
+    // «All», «Free», «Mine» (customer's decision of 14.12.2026).
     ...(can("delivery.take") ? (["free"] as TripKind[]) : []),
+    ...(can("delivery.drive") || can("delivery.take") ? (["mine"] as TripKind[]) : []),
   ];
   const [chosen, setChosen] = useState<TripKind | null>(null);
-  const kind = chosen && kinds.includes(chosen) ? chosen : (kinds[0] ?? "all");
+  // Opened first, as before the order changed: every trip; for one who sees only the own
+  // ones — «Mine».
+  const first = (["all", "mine", "free"] as TripKind[]).find((key) => kinds.includes(key)) ?? "all";
+  const kind = chosen && kinds.includes(chosen) ? chosen : first;
   const [finished, setFinished] = useState(false);
   // A free trip is a planned one: there are no finished ones among them.
   const query = [kind === "mine" ? "mine=1" : kind === "free" ? "free=1" : "", finished || kind === "free" ? "" : "active=1"]

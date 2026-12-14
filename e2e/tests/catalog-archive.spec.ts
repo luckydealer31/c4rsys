@@ -10,8 +10,21 @@ test("archived tariffs are listed only when switched on", async ({ page }) => {
   await registerUser(page, uniqueEmail("catalog"), "Анна", "Петрова");
   const s = await createCompany(page);
   await page.goto(`${s.base}/rentals?tab=catalog`);
-  const tariffs = page.locator("section.card", { has: page.getByRole("heading", { name: t("settings.tariffs"), exact: true }) });
-  await expect(tariffs.locator("a.list-link")).toHaveText([/Сутки/]);
+  // The tariffs and the services stand under tabs of their own, as blocks with the name and the
+  // way of charging only — no prices (customer's decision of 14.12.2026).
+  const lists = page.getByRole("group", { name: t("rentals.tab_catalog"), exact: true }).getByRole("button");
+  await expect(lists).toHaveText([t("settings.tariffs"), t("rentals.tab_services")]);
+  await expect(lists.first()).toHaveAttribute("aria-pressed", "true");
+  const tariffs = page.getByTestId("catalog-tariffs");
+  await expect(tariffs.locator("a.catalog-tile")).toHaveText([/Сутки/]);
+  await expect(tariffs.locator("a.catalog-tile").first()).toContainText(t("tariffs.kind_from_issue"));
+  await expect(tariffs).not.toContainText("THB");
+  await lists.nth(1).click();
+  await expect(page.getByTestId("catalog-tariffs")).toHaveCount(0);
+  // The company has no services yet.
+  await expect(page.getByTestId("catalog-services").locator("a.catalog-tile")).toHaveCount(0);
+  await expect(page.getByText(t("services.none"), { exact: true })).toBeVisible();
+  await lists.first().click();
   // Nothing is archived: there is nothing to switch on.
   await expect(page.getByRole("switch", { name: t("rentals.catalog_archived") })).toHaveCount(0);
 
@@ -19,14 +32,17 @@ test("archived tariffs are listed only when switched on", async ({ page }) => {
     .tariff as { id: string; version: number };
   await ok(page, "POST", `/c/${s.cmp}/tariffs/${old.id}/archive`, { expected_version: old.version });
   await page.reload();
-  await expect(tariffs.locator("a.list-link")).toHaveText([/Сутки/]);
+  await expect(tariffs.locator("a.catalog-tile")).toHaveText([/Сутки/]);
   const archived = page.getByRole("switch", { name: t("rentals.catalog_archived") });
   await expect(archived).not.toBeChecked();
   await archived.check();
-  await expect(tariffs.locator("a.list-link")).toHaveCount(2);
-  await expect(tariffs.locator("a.list-link", { hasText: "Старый" })).toContainText(t("tariffs.archived"));
+  await expect(tariffs.locator("a.catalog-tile")).toHaveCount(2);
+  // Several blocks stand in one line.
+  const [one, two] = await tariffs.locator("a.catalog-tile").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  expect(one).toBe(two);
+  await expect(tariffs.locator("a.catalog-tile", { hasText: "Старый" })).toContainText(t("tariffs.archived"));
   await archived.uncheck();
-  await expect(tariffs.locator("a.list-link")).toHaveCount(1);
+  await expect(tariffs.locator("a.catalog-tile")).toHaveCount(1);
 
   // The wizard of a tariff asks what it is counted by: the minute, the hour, the day, the month;
   // the two ways of counting a day stand under «by the day» (customer's remark of 18.11.2026).

@@ -1084,6 +1084,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const trips = page.locator("table tbody tr");
   const which = (key: string) => page.getByRole("button", { name: t(`trips.kind_${key}`), exact: true });
   await expect(which("all")).toHaveAttribute("aria-pressed", "true");
+  // «All», «Free», «Mine» (customer's decision of 14.12.2026).
+  await expect(page.getByRole("group", { name: t("trips.kinds"), exact: true }).getByRole("button")).toHaveText(["all", "free", "mine"].map((k) => t(`trips.kind_${k}`)));
   await expect(trips).toHaveCount(1);
   await expect(page.locator("section.card")).toHaveCount(1);
   await expect(page.locator(".section-actions").getByRole("link", { name: t("trips.new") })).toBeVisible();
