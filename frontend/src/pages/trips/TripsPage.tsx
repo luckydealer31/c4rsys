@@ -288,8 +288,6 @@ function TripTable({
   );
 }
 
-type PointKind = "location" | "other" | "round";
-
 /** Whether the employee may enter a trip that already happened (as the server checks it). */
 export function useMayRecord() {
   const can = useCan();
@@ -307,72 +305,55 @@ export function routeText(d: Delivery, locations: Location[] | undefined, t: (ke
   return `${pointText(d.from, locations)} → ${pointText(d.to, locations)}`;
 }
 
-/** A point of the route in one list (customer's remark of 14.12.2026): the locations of the
- * company by their names, then «Another address» — and, for the end, «There and back». Beside
- * the list: the address of the chosen location, or the line to type the address in. */
+/** A point of the route in two fields (customer's decision of 15.12.2026): the location of the
+ * company, and the address — the one of the location, standing there by itself, or another one
+ * typed instead of it. */
 function PointFields({
   label,
-  kind,
-  setKind,
   locationId,
   setLocationId,
   address,
   setAddress,
   places,
-  placeLabel,
   empty = true,
-  round = false,
+  fixed = false,
+  locked = false,
 }: {
   label: string;
-  kind: PointKind;
-  setKind: (v: PointKind) => void;
   locationId: string;
   setLocationId: (v: string) => void;
-  address: string;
+  /** Typed by hand; `null` — the address of the location. */
+  address: string | null;
   setAddress: (v: string) => void;
   places: Location[];
-  /** The words of a location in the list, when they differ from its name. */
-  placeLabel?: (place: Location) => string;
   /** Whether «—» is offered: not where a location is always chosen. */
   empty?: boolean;
-  /** Whether «there and back» is offered: for the end of a trip from a location. */
-  round?: boolean;
+  /** The location is not chosen here. */
+  fixed?: boolean;
+  /** The address is the one of the location only. */
+  locked?: boolean;
 }) {
   const { t } = useTranslation();
-  const place = kind === "location" ? places.find((l) => l.id === locationId) : undefined;
+  const place = places.find((l) => l.id === locationId);
   return (
     <div className="row trip-point">
       <Field label={label}>
-        <select
-          value={kind === "location" ? locationId : kind}
-          onChange={(e) => {
-            const value = e.target.value;
-            if (value === "other" || value === "round") return setKind(value);
-            setKind("location");
-            setLocationId(value);
-          }}
-        >
+        <select value={locationId} disabled={fixed} onChange={(e) => setLocationId(e.target.value)}>
           {empty ? <option value="">—</option> : null}
           {places.map((l) => (
             <option key={l.id} value={l.id}>
-              {placeLabel ? placeLabel(l) : l.name}
+              {l.name}
             </option>
           ))}
-          <option value="other">{t("trips.to_other")}</option>
-          {round ? <option value="round">{t("trips.to_round")}</option> : null}
         </select>
       </Field>
-      {kind === "round" ? (
-        <Field label={t("trips.round_where")}>
-          <input value={address} onChange={(e) => setAddress(e.target.value)} />
-        </Field>
-      ) : kind === "other" ? (
-        <Field label={t("trips.address")} info={t("trips.other_hint")}>
-          <input value={address} onChange={(e) => setAddress(e.target.value)} />
-        </Field>
-      ) : place?.address ? (
-        <p className="muted small trip-address">{place.address}</p>
-      ) : null}
+      <Field label={t("trips.address")} info={locked ? undefined : t("trips.other_hint")}>
+        <input
+          value={locked ? (place?.address ?? "") : (address ?? place?.address ?? "")}
+          disabled={locked || !place}
+          onChange={(e) => setAddress(e.target.value)}
+        />
+      </Field>
     </div>
   );
 }
@@ -427,14 +408,13 @@ export function NewTripForm({
   const pickedOrder = givenOrder ?? (chosenOrder || null);
   // Where the trip starts: the location of the vehicle, or another one it is expected in by the
   // start (customer's decision of 14.12.2026). Empty — the location of the vehicle.
-  const [fromId, setFromId] = useState(trip?.from.kind === "location" ? trip.from.location : "");
-  // …or another address, in the context of the vehicle's location (§ 15.1.7).
-  const [fromKind, setFromKind] = useState<PointKind>(trip?.from.kind ?? "location");
-  const [fromAddress, setFromAddress] = useState(trip?.from.kind === "other" ? trip.from.address || trip.from.name : "");
-  const [toKind, setKind] = useState<PointKind>(trip ? (trip.round_trip ? "round" : trip.to.kind) : givenOrder ? "other" : "location");
-  const [locationId, setLocationId] = useState(trip && !trip.round_trip && trip.to.kind === "location" ? trip.to.location : "");
-  const [address, setAddress] = useState(trip ? (trip.round_trip ? trip.to.comment : trip.to.kind === "other" ? trip.to.address || trip.to.name : "") : "");
-  const [comment, setComment] = useState(trip && !trip.round_trip ? trip.to.comment : "");
+  const [fromId, setFromId] = useState(trip?.from.location ?? "");
+  // The address of a point: the one of its location, or another one typed instead of it —
+  // «A / Other», in the context of that location (§ 15.1.7).
+  const [fromAddress, setFromAddress] = useState<string | null>(trip?.from.kind === "other" ? trip.from.address || trip.from.name : null);
+  const [toId, setToId] = useState(trip?.to.location ?? "");
+  const [toAddress, setToAddress] = useState<string | null>(trip && !trip.round_trip && trip.to.kind === "other" ? trip.to.address || trip.to.name : null);
+  const [comment, setComment] = useState(trip?.to.comment ?? "");
   const mayPlan = can("delivery.create");
   const [driverId, setDriverId] = useState("");
   const [outcome, setOutcome] = useState("handed_to_client");
@@ -459,31 +439,34 @@ export function NewTripForm({
   const usable = (locations.data?.locations ?? []).filter((l) => l.state !== "deactivated");
   // A trip that happened is entered from the location of the vehicle, without an order of a client.
   const orderId = done ? null : pickedOrder;
-  const fromIs: PointKind = done ? "location" : fromKind;
-  // «There and back» is for a trip from a location: from an address the choice falls back.
-  const kind: PointKind = toKind === "round" && fromIs !== "location" ? "location" : toKind;
-  const sourceId = done || fromKind === "other" ? (vehicle?.location_id ?? "") : fromId || vehicle?.location_id || "";
+  const sourceId = done ? (vehicle?.location_id ?? "") : fromId || vehicle?.location_id || "";
+  // A delivery of an order goes from the location to an address of it, unless said otherwise.
+  const targetId = toId || (givenOrder ? sourceId : "");
+  const addressOf = (id: string) => usable.find((l) => l.id === id)?.address ?? "";
+  const typed = (text: string | null, id: string) => (text !== null && text.trim() && text.trim() !== addressOf(id).trim() ? text.trim() : "");
+  const fromOther = done ? "" : typed(fromAddress, sourceId);
+  // «Other» belongs to the location the trip leaves (§ 15.1.7, § 15.1.8): at another location
+  // the trip ends at the address of that location.
+  const toOther = targetId === sourceId ? typed(toAddress, targetId) : "";
+  // From a location and back to it — there and back (§ 15.1.3).
+  const round = Boolean(targetId) && targetId === sourceId && !fromOther && !toOther;
   const restricted = vehicle?.restriction?.state === "active" && vehicle.restriction.forbid_moves;
   const me = company.employment?.id;
-  // From an address, the vehicle may come back to its own location.
-  const places = usable.filter((l) => fromKind === "other" || l.id !== sourceId);
   const placeName = (id: string | null | undefined) => locations.data?.locations.find((l) => l.id === id)?.name ?? "—";
-  const ahead = Boolean(fromKind === "location" && vehicle?.location_id && sourceId && sourceId !== vehicle.location_id);
-  const fromGiven = fromKind === "other" ? Boolean(fromAddress.trim()) : Boolean(sourceId);
-  // There and back — from a location of the company only; nothing more is asked.
-  const round = kind === "round";
-  const toGiven = round || (kind === "location" ? Boolean(locationId) : kind === "other" && Boolean(address.trim()));
+  const ahead = Boolean(!done && vehicle?.location_id && sourceId && sourceId !== vehicle.location_id);
+  const fromGiven = Boolean(sourceId);
+  const toGiven = Boolean(targetId);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const route = {
-      ...(fromKind === "other"
-        ? { from: { kind: "other", address: fromAddress } }
+      ...(fromOther
+        ? { from: { kind: "other", location_id: sourceId, address: fromOther } }
         : sourceId && (trip || sourceId !== vehicle?.location_id)
           ? { from: { kind: "location", location_id: sourceId } }
           : {}),
       ...(round ? { round_trip: true } : {}),
-      to: round ? { kind: "location", comment: address } : kind === "location" ? { kind, location_id: locationId } : { kind, address, comment },
+      to: round ? { kind: "location", comment } : toOther ? { kind: "other", address: toOther, comment } : { kind: "location", location_id: targetId },
       planned_start: fromLocalInput(start, zone),
       planned_end: fromLocalInput(end, zone),
     };
@@ -495,7 +478,7 @@ export function NewTripForm({
         driver_id: driverId,
         actual_start: route.planned_start,
         actual_end: route.planned_end,
-        result: kind === "other" ? outcome : "accepted_in_location",
+        result: toOther ? outcome : "accepted_in_location",
         comment,
         ...(restricted && exception.trim() ? { restriction_exception_reason: exception } : {}),
       });
@@ -556,7 +539,8 @@ export function NewTripForm({
               >
                 <option value="">—</option>
                 {(vehicles.data?.vehicles ?? [])
-                  .filter((v) => v.state === "active" && !v.storage)
+                  // A vehicle of a client is not taken for a trip (customer's decision of 15.12.2026).
+                  .filter((v) => v.state === "active" && !v.storage && v.relation !== "client")
                   .map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.name}
@@ -580,45 +564,36 @@ export function NewTripForm({
             ) : null}
           </div>
           )}
-          {done ? (
-            <div className="row trip-point">
-              <Field label={t("trips.from_place")}>
-                <select value={sourceId} disabled>
-                  <option value={sourceId}>{vehicle ? placeName(sourceId) : "—"}</option>
-                </select>
-              </Field>
-            </div>
-          ) : (
           <PointFields
             label={t("trips.from_place")}
-            kind={fromKind}
-            setKind={setFromKind}
             locationId={sourceId}
             setLocationId={(id) => {
               setFromId(id);
-              if (id === locationId) setLocationId("");
+              setFromAddress(null);
             }}
             address={fromAddress}
             setAddress={setFromAddress}
             places={usable}
-            placeLabel={(l) => (l.id === vehicle?.location_id ? t("trips.from_here", { place: l.name }) : l.name)}
             empty={!vehicle?.location_id}
+            fixed={done}
+            locked={done}
           />
-          )}
-          {ahead && !done && vehicle ? (
+          {ahead && vehicle ? (
             <p className="muted small trip-note">{t("trips.from_ahead", { now: placeName(vehicle.location_id), place: placeName(sourceId) })}</p>
           ) : null}
           <PointFields
             label={t("trips.to")}
-            round={fromIs === "location"}
-            kind={kind}
-            setKind={setKind}
-            locationId={locationId}
-            setLocationId={setLocationId}
-            address={address}
-            setAddress={setAddress}
-            places={places}
+            locationId={targetId}
+            setLocationId={(id) => {
+              setToId(id);
+              setToAddress(null);
+            }}
+            address={toAddress}
+            setAddress={setToAddress}
+            places={usable}
+            locked={targetId !== sourceId}
           />
+          {round ? <p className="muted small trip-note">{t("trips.round_note")}</p> : null}
           <div className="row">
             <Field label={t(done ? "trips.actual_start" : "trips.planned_start")} hint={zoneShort(zone)} hintTitle={zone}>
               <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
@@ -626,7 +601,7 @@ export function NewTripForm({
             <Field label={t(done ? "trips.actual_end" : "trips.planned_end")} hint={zoneShort(zone)} hintTitle={zone}>
               <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
             </Field>
-            {done && kind === "other" ? (
+            {done && toOther ? (
               <Field label={t("trips.result")}>
                 <select value={outcome} onChange={(e) => setOutcome(e.target.value)}>
                   {RESULTS.filter((r) => r !== "accepted_in_location").map((r) => (
@@ -649,8 +624,8 @@ export function NewTripForm({
               ) : null}
             </div>
           ) : null}
-          {done || kind === "other" || (fromKind === "other" && kind !== "round") ? (
-            <Field label={t("trips.comment")}>
+          {done || toOther || round ? (
+            <Field label={t(round ? "trips.round_where" : "trips.comment")}>
               <input value={comment} onChange={(e) => setComment(e.target.value)} />
             </Field>
           ) : null}

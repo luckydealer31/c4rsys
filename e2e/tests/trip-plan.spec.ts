@@ -88,20 +88,21 @@ test("a trip is planned to an order and from another location", async ({ page, b
   const fromPlace = fromRow.locator("select");
   const toPlace = toRow.locator("select");
   await expect(fromPlace).toHaveValue(s.location);
-  await expect(fromPlace.locator("option")).toHaveText([t("trips.from_here", { place: "Пхукет" }), "Чалонг", t("trips.to_other")]);
+  // Two fields of a point (customer's decision of 15.12.2026): a location of the company, and
+  // the address — the one of the location or another one typed instead of it.
+  await expect(fromPlace.locator("option")).toHaveText(["Пхукет", "Чалонг"]);
   await expect(form.locator(".trip-note")).toHaveCount(0);
-  await expect(toPlace.locator("option")).toHaveText(["—", "Чалонг", t("trips.to_other"), t("trips.to_round")]);
-  // Another address: a line instead of the list; the vehicle may come back to its location.
-  await fromPlace.selectOption("other");
-  await expect(fromRow.getByRole("textbox")).toBeVisible();
-  await expect(fromRow.locator("select")).toHaveCount(1);
-  await expect(toPlace.locator("option")).toHaveText(["—", "Пхукет", "Чалонг", t("trips.to_other")]);
+  await expect(toPlace.locator("option")).toHaveText(["—", "Пхукет", "Чалонг"]);
+  await expect(fromRow.getByRole("textbox")).toBeEnabled();
+  await expect(toRow.getByRole("textbox")).toBeDisabled();
   await expect(page.getByRole("button", { name: t("trips.create"), exact: true })).toBeDisabled();
-  await fromPlace.selectOption(s.location);
+  // At another location the trip ends at the address of that location.
+  await toPlace.selectOption(chalong);
+  await expect(toRow.getByRole("textbox")).toBeDisabled();
+  await toPlace.selectOption("");
   // Another location: the vehicle is expected there by the start.
   await fromPlace.selectOption(chalong);
   await expect(form.locator(".trip-note")).toHaveText(t("trips.from_ahead", { now: "Пхукет", place: "Чалонг" }));
-  await expect(toPlace.locator("option")).toHaveText(["—", "Пхукет", t("trips.to_other"), t("trips.to_round")]);
   await toPlace.selectOption(s.location);
   await page.getByRole("button", { name: t("trips.create"), exact: true }).click();
   // Created, the window is closed and the list stays, with the trip in it.
@@ -152,7 +153,7 @@ test("a trip is planned to an order and from another location", async ({ page, b
   const editTo = card.locator(".trip-point").nth(1);
   await expect(card.locator(".trip-point").nth(0).locator("select")).toHaveValue(chalong);
   await expect(editTo.locator("select")).toHaveValue(s.location);
-  await editTo.locator("select").selectOption("other");
+  await editTo.locator("select").selectOption(chalong);
   await editTo.getByRole("textbox").fill("Раваи");
   await card.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(card).toContainText("Чалонг → Чалонг / Раваи");
@@ -179,16 +180,17 @@ test("a trip is planned to an order and from another location", async ({ page, b
   // it in one trip; where — a line that may stay empty.
   await page.goto(`${s.base}/rentals?tab=trips&new=1`);
   await field(t("trips.vehicle")).locator("select").selectOption(s.vehicle);
-  await toPlace.selectOption("round");
-  await expect(toRow.locator("select")).toHaveCount(1);
+  // From the location and to the same location, both at its address — there and back.
+  await expect(form.getByText(t("trips.round_note"), { exact: true })).toHaveCount(0);
+  await toPlace.selectOption(s.location);
+  await expect(form.getByText(t("trips.round_note"), { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: t("trips.create"), exact: true })).toBeEnabled();
-  await toRow.getByRole("textbox").fill("На склад");
-  // From an address there is nothing to return to: the choice is not offered.
-  await fromPlace.selectOption("other");
-  await expect(toPlace.locator("option")).toHaveCount(4);
-  await fromPlace.selectOption(s.location);
-  await toPlace.selectOption("round");
-  await toRow.getByRole("textbox").fill("На склад");
+  // Another address of the same location is not a return.
+  await toRow.getByRole("textbox").fill("Раваи");
+  await expect(form.getByText(t("trips.round_note"), { exact: true })).toHaveCount(0);
+  await toRow.getByRole("textbox").fill("");
+  await expect(form.getByText(t("trips.round_note"), { exact: true })).toBeVisible();
+  await field(t("trips.round_where")).getByRole("textbox").fill("На склад");
   await page.getByRole("button", { name: t("trips.create"), exact: true }).click();
   await expect(form).toHaveCount(0);
   await expect(page.locator("table tbody tr").first()).toContainText(`Пхукет → ${t("trips.route_round")} (На склад)`);

@@ -240,6 +240,9 @@ def _check_vehicle(card: VehicleCard) -> None:
         raise errors.business_rule("VEHICLE_ARCHIVED", field="vehicle_card_id")
     if card.storage_context_id is not None:
         raise errors.business_rule("VEHICLE_IN_WAREHOUSE", field="vehicle_card_id")
+    # A vehicle of a client is not taken for a trip (customer's decision of 15.12.2026).
+    if card.relation == VehicleCard.Relation.CLIENT:
+        raise errors.business_rule("VEHICLE_OF_CLIENT", field="vehicle_card_id")
 
 
 def _employee(company_id: UUID, employment_id: UUID | None) -> UUID | None:

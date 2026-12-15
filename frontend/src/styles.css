@@ -261,7 +261,6 @@ button.company-tile { cursor: pointer; }
 .trip-form .row > * { flex: 0 1 205px; }
 .trip-form .trip-point > :first-child { flex: 0 1 290px; }
 .trip-form .trip-point > :nth-child(2) { flex: 1 1 240px; max-width: 420px; }
-.trip-form .trip-point > .trip-address { align-self: flex-end; margin: 0 0 10px; }
 .trip-form > .field { max-width: 672px; }
 .danger-text { color: var(--danger); border-color: var(--danger); }
 .trip-expense { margin-top: 8px; }

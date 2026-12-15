@@ -145,6 +145,24 @@ def test_driver_runs_own_trip_and_overlaps_warn(owner: Client, s: Scenario, pato
     assert _location(s.vehicle) == patong
 
 
+def test_no_trip_for_a_vehicle_of_a_client(owner: Client, s: Scenario, patong: str) -> None:
+    """Customer's decision of 15.12.2026: a vehicle of a client is not taken for a trip."""
+    VehicleCard.objects.filter(pk=s.vehicle).update(relation="client")
+    to = {"kind": "location", "location_id": patong}
+    assert _code(_create(owner, s, to)) == "VEHICLE_OF_CLIENT"
+    me = owner.get(f"/api/c/{s.cmp}/deliveries/drivers").json()["drivers"][0]["id"]
+    body = {
+        "vehicle_card_id": s.vehicle,
+        "to": to,
+        "driver_id": me,
+        "actual_start": _at(-2),
+        "actual_end": _at(-1),
+        "result": "accepted_in_location",
+    }
+    recorded = post(owner, f"/api/c/{s.cmp}/deliveries/record", body, key())
+    assert _code(recorded) == "VEHICLE_OF_CLIENT"
+
+
 def test_record_a_move_that_happened(owner: Client, s: Scenario, patong: str) -> None:
     me = owner.get(f"/api/c/{s.cmp}/deliveries/drivers").json()["drivers"][0]["id"]
     body = {

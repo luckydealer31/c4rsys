@@ -57,8 +57,8 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await page.getByRole("button", { name: t("trips.new"), exact: true }).click();
   await setPast();
   await driver.selectOption({ index: 1 });
-  await points.nth(1).locator("select").selectOption("round");
-  await points.nth(1).getByRole("textbox").fill("Мойка");
+  await points.nth(1).locator("select").selectOption(chalong);
+  await expect(win.getByText(t("trips.round_note"), { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 
   // The trip opens in its window over the card, with its history by a button.
