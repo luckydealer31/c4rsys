@@ -76,9 +76,7 @@ def test_planned_internal_move(owner: Client, s: Scenario, patong: str) -> None:
 def test_delivery_to_a_client_address(owner: Client, s: Scenario, patong: str) -> None:
     other = {"kind": "other", "address": "Kata Beach Hotel"}
     order = post(owner, f"/api/c/{s.cmp}/orders", {"client_id": s.client}, key()).json()["order"]
-    # «Other» belongs to the location the vehicle is bound to (§ 15.1.7, § 15.1.8).
-    wrong = _create(owner, s, {**other, "location_id": patong}, order_id=order["id"])
-    assert _code(wrong) == "DELIVERY_OTHER_OF_SOURCE"
+    # «Other» without a location belongs to the location the vehicle is bound to (§ 15.1.7).
     d = _ok(_create(owner, s, other, order_id=order["id"], driver_id=None), 201)
     assert d["to"]["location"] == s.location and not d["is_internal"]
     me = owner.get(f"/api/c/{s.cmp}/deliveries/drivers").json()["drivers"][0]["id"]
@@ -89,6 +87,24 @@ def test_delivery_to_a_client_address(owner: Client, s: Scenario, patong: str) -
     assert d["result"] == "not_handed" and _location(s.vehicle) == s.location
     lines = owner.get(f"/api/c/{s.cmp}/orders/{order['id']}").json()["order"]["operations"]
     assert [op["type"] for op in lines] == ["delivery"]
+
+
+def test_other_address_of_another_location_binds_to_it(
+    owner: Client, s: Scenario, patong: str
+) -> None:
+    """§ 15.1.8 (customer's decision of 15.12.2026): a trip from A to «B / Other» completed, the
+    vehicle is bound to B; a terminated one leaves it in A."""
+    to = {"kind": "other", "location_id": patong, "address": "Kata Beach Hotel"}
+    me = owner.get(f"/api/c/{s.cmp}/deliveries/drivers").json()["drivers"][0]["id"]
+    d = _ok(_create(owner, s, to, driver_id=me), 201)
+    assert d["to"]["location"] == patong and d["to"]["kind"] == "other"
+    d = _ok(_do(owner, s, d, "start", actual_start=_at(-2)))
+    d = _ok(_do(owner, s, d, "terminate", actual_end=_at(-1.5), reason="поломка"))
+    assert _location(s.vehicle) == s.location
+    d = _ok(_create(owner, s, to, driver_id=me), 201)
+    d = _ok(_do(owner, s, d, "start", actual_start=_at(-1)))
+    d = _ok(_do(owner, s, d, "finish", actual_end=NOW.isoformat(), result="handed_to_client"))
+    assert _location(s.vehicle) == patong
 
 
 def test_take_once_and_the_driver_sees_own_trips(owner: Client, s: Scenario, patong: str) -> None:

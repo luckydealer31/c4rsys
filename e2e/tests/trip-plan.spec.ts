@@ -96,9 +96,9 @@ test("a trip is planned to an order and from another location", async ({ page, b
   await expect(fromRow.getByRole("textbox")).toBeEnabled();
   await expect(toRow.getByRole("textbox")).toBeDisabled();
   await expect(page.getByRole("button", { name: t("trips.create"), exact: true })).toBeDisabled();
-  // At another location the trip ends at the address of that location.
+  // Another location has another address too: «B / Other» (customer's decision of 15.12.2026).
   await toPlace.selectOption(chalong);
-  await expect(toRow.getByRole("textbox")).toBeDisabled();
+  await expect(toRow.getByRole("textbox")).toBeEnabled();
   await toPlace.selectOption("");
   // Another location: the vehicle is expected there by the start.
   await fromPlace.selectOption(chalong);

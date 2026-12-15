@@ -445,9 +445,9 @@ export function NewTripForm({
   const addressOf = (id: string) => usable.find((l) => l.id === id)?.address ?? "";
   const typed = (text: string | null, id: string) => (text !== null && text.trim() && text.trim() !== addressOf(id).trim() ? text.trim() : "");
   const fromOther = done ? "" : typed(fromAddress, sourceId);
-  // «Other» belongs to the location the trip leaves (§ 15.1.7, § 15.1.8): at another location
-  // the trip ends at the address of that location.
-  const toOther = targetId === sourceId ? typed(toAddress, targetId) : "";
+  // «B / Other» belongs to B: the trip completed, the vehicle is bound to B (§ 15.1.8,
+  // customer's decision of 15.12.2026).
+  const toOther = typed(toAddress, targetId);
   // From a location and back to it — there and back (§ 15.1.3).
   const round = Boolean(targetId) && targetId === sourceId && !fromOther && !toOther;
   const restricted = vehicle?.restriction?.state === "active" && vehicle.restriction.forbid_moves;
@@ -466,7 +466,7 @@ export function NewTripForm({
           ? { from: { kind: "location", location_id: sourceId } }
           : {}),
       ...(round ? { round_trip: true } : {}),
-      to: round ? { kind: "location", comment } : toOther ? { kind: "other", address: toOther, comment } : { kind: "location", location_id: targetId },
+      to: round ? { kind: "location", comment } : toOther ? { kind: "other", location_id: targetId, address: toOther, comment } : { kind: "location", location_id: targetId },
       planned_start: fromLocalInput(start, zone),
       planned_end: fromLocalInput(end, zone),
     };
@@ -591,7 +591,6 @@ export function NewTripForm({
             address={toAddress}
             setAddress={setToAddress}
             places={usable}
-            locked={targetId !== sourceId}
           />
           {round ? <p className="muted small trip-note">{t("trips.round_note")}</p> : null}
           <div className="row">

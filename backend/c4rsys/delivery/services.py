@@ -326,11 +326,10 @@ def _apply_route(d: Delivery, card: VehicleCard, data: NewDelivery) -> None:
         d.to_comment = to.comment
         d.round_trip = True
     elif to.kind == Kind.OTHER:
-        # § 15.1.7, § 15.1.8: «Other» belongs to the location the vehicle is bound to; a delivery
-        # from A cannot bind the vehicle to B by itself.
-        if to.location_id not in (None, source):
-            raise errors.validation_error("to.location_id", code="DELIVERY_OTHER_OF_SOURCE")
-        _apply_point(d, "to", to, source)
+        # § 15.1.7: «Other» without a location belongs to the location the trip leaves.
+        # § 15.1.8 (customer's decision of 15.12.2026): «B / Other», chosen so, belongs to B —
+        # the trip completed, the vehicle is bound to B.
+        _apply_point(d, "to", to, to.location_id or source)
     else:
         if to.location_id is None:
             raise errors.validation_error("to.location_id", code="FIELD_REQUIRED")
@@ -522,9 +521,10 @@ def finish(ctx: CommandContext, d: Delivery, at: datetime, result: str, comment:
     d.finished_by_user_id = ctx.actor.user_id
     d.finished_entered_at = timezone.now()
     _save(ctx, d, "delivery.completed", before)
-    if result == Result.ACCEPTED_IN_LOCATION:
+    bound = _bound_by(d)
+    if bound is not None:
         card = fleet.lock_card(d.company_id, d.vehicle_card_id)
-        fleet.move_to_location(ctx, card, d.to_location_id, f"delivery {d.number}")
+        fleet.move_to_location(ctx, card, bound, f"delivery {d.number}")
     for handler in _on_finished:
         handler(ctx, d)
     return d
@@ -811,8 +811,14 @@ def _require_correctable(d: Delivery) -> None:
 
 
 def _bound_by(d: Delivery) -> UUID | None:
-    """The location the move bound the vehicle to, if it did (decision Д-2)."""
-    if d.state == State.COMPLETED and d.result == Result.ACCEPTED_IN_LOCATION:
+    """The location the move bound the vehicle to, if it did: accepted in a location (decision
+    Д-2), or completed at «B / Other» of another location (§ 15.1.8, customer's decision of
+    15.12.2026)."""
+    if d.state != State.COMPLETED:
+        return None
+    if d.result == Result.ACCEPTED_IN_LOCATION:
+        return d.to_location_id
+    if d.to_kind == Kind.OTHER and d.to_location_id != d.from_location_id:
         return d.to_location_id
     return None
 
