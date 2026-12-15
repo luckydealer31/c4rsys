@@ -582,6 +582,8 @@ class Record:
     result: str
     comment: str = ""
     order_id: UUID | None = None
+    # There and back to the same location (§ 15.1.3; customer's decision of 14.12.2026).
+    round_trip: bool = False
     # § 8.8.7, § 23.5.6: a restricted vehicle moved to a service, with the reason.
     restriction_exception: str = ""
 
@@ -619,6 +621,7 @@ def record(ctx: CommandContext, company: Company, data: Record) -> Delivery:
             from_point=None,
             planned_start=None,
             planned_end=None,
+            round_trip=data.round_trip,
         ),
     )
     d.order = _order(ctx, company.id, data.order_id)

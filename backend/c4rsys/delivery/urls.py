@@ -7,6 +7,7 @@ urlpatterns = [
     path("c/<str:cmp>/deliveries/record", views.delivery_record),
     path("c/<str:cmp>/deliveries/drivers", views.drivers),
     path("c/<str:cmp>/deliveries/<uuid:delivery_id>", views.delivery_detail),
+    path("c/<str:cmp>/deliveries/<uuid:delivery_id>/history", views.delivery_history),
     path("c/<str:cmp>/deliveries/<uuid:delivery_id>/assign", views.delivery_assign),
     path("c/<str:cmp>/deliveries/<uuid:delivery_id>/take", views.delivery_take),
     path("c/<str:cmp>/deliveries/<uuid:delivery_id>/start", views.delivery_start),

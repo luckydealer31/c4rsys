@@ -7,7 +7,8 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-r
 
 import { ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
-import type { Delivery, DeliveryPoint, Location } from "../../api/types";
+import type { Delivery, DeliveryPoint, JournalEntry, Location } from "../../api/types";
+import { JournalTable } from "../settings/EmployeesPage";
 import { useCommand } from "../../api/useCommand";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
 import { Card, ErrorMessage, Field, FilterTabs, Loading, Modal } from "../../components/ui";
@@ -102,7 +103,8 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
   // A new trip is filled in a window over the list; created, the list stays (customer's decision
   // of 14.12.2026).
   const [params, setParams] = useSearchParams();
-  const creating = params.get("new") === "1" && can("delivery.create");
+  const mayRecord = useMayRecord();
+  const creating = params.get("new") === "1" && (can("delivery.create") || mayRecord);
   const closeNew = () => setParams({ tab: "trips" }, { replace: true });
   const opened = creating ? null : params.get("trip");
   const list = useTrips(kind === "mine" ? "mine=1" : "", kinds.length > 0);
@@ -151,7 +153,7 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
     <>
       {actions ? (
         <div className="actions" style={{ marginBottom: 16, marginTop: 0 }}>
-          {can("delivery.create") ? (
+          {can("delivery.create") || mayRecord ? (
             <button type="button" onClick={() => setParams({ tab: "trips", new: "1" })}>
               {t("trips.new")}
             </button>
@@ -236,7 +238,7 @@ function TripTable({
           </th>
           <th data-col="vehicle">{t("trips.vehicle")}</th>
           <th data-col="route">{t("trips.route")}</th>
-          <th data-col="start">{t("trips.planned_start")}</th>
+          <th data-col="start">{t("trips.start_column")}</th>
           <th data-col="driver">
             {drivers.offered.length > 1 ? (
               <HeadMenu label={t("trips.driver")} sorted={null} narrowed={drivers.chosen.length > 0}>
@@ -272,7 +274,7 @@ function TripTable({
             </td>
             <td>{d.vehicle_name ?? "—"}</td>
             <td className="small">{routeText(d, locations.data?.locations, t)}</td>
-            <td className="small">{d.planned_start ? formatMoment(d.planned_start, zone, i18n.language) : "—"}</td>
+            <td className="small">{tripStart(d) ? formatMoment(tripStart(d), zone, i18n.language) : "—"}</td>
             <td>{d.driver_name ?? t("trips.no_driver")}</td>
             <td>
               <span className={`badge ${FINAL.includes(d.state) ? "" : "warn"}`}>{t(`trips.state_${d.state}`)}</span>
@@ -287,6 +289,17 @@ function TripTable({
 }
 
 type PointKind = "location" | "other" | "round";
+
+/** Whether the employee may enter a trip that already happened (as the server checks it). */
+export function useMayRecord() {
+  const can = useCan();
+  return can("vehicle.move") || (can("delivery.create") && can("delivery.start") && can("delivery.finish"));
+}
+
+/** When the trip starts: by the plan or, entered afterwards, in fact. */
+export function tripStart(d: Delivery): string | null {
+  return d.planned_start ?? d.actual_start ?? null;
+}
 
 /** A trip there and back is told so: the vehicle returns to the location it leaves. */
 export function routeText(d: Delivery, locations: Location[] | undefined, t: (key: string) => string): string {
@@ -394,13 +407,15 @@ export function NewTripForm({
   trip?: Delivery;
   onCreated: (id: string) => void | Promise<void>;
 }) {
+
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const refresh = useRefresh();
   const vehicles = useVehicles();
   const locations = useLocations();
-  const drivers = useDrivers(can("delivery.assign"));
+  const mayRecord = useMayRecord();
+  const drivers = useDrivers(can("delivery.assign") || mayRecord);
   const [vehicleId, setVehicleId] = useState(trip?.vehicle_card_id ?? initialVehicle);
   // Whether the trip goes to an order of a client is chosen in the form itself (customer's
   // decision of 14.12.2026); opened from an order, the trip is in that order.
@@ -409,7 +424,7 @@ export function NewTripForm({
   const [chosenOrder, setChosenOrder] = useState("");
   // An order is told by its number and its client (customer's remark of 14.12.2026).
   const clientNames = useClientNames(!givenOrder && can("order.edit") && can("client.list"));
-  const orderId = givenOrder ?? (chosenOrder || null);
+  const pickedOrder = givenOrder ?? (chosenOrder || null);
   // Where the trip starts: the location of the vehicle, or another one it is expected in by the
   // start (customer's decision of 14.12.2026). Empty — the location of the vehicle.
   const [fromId, setFromId] = useState(trip?.from.kind === "location" ? trip.from.location : "");
@@ -417,13 +432,21 @@ export function NewTripForm({
   const [fromKind, setFromKind] = useState<PointKind>(trip?.from.kind ?? "location");
   const [fromAddress, setFromAddress] = useState(trip?.from.kind === "other" ? trip.from.address || trip.from.name : "");
   const [toKind, setKind] = useState<PointKind>(trip ? (trip.round_trip ? "round" : trip.to.kind) : givenOrder ? "other" : "location");
-  // «There and back» is for a trip from a location: from an address the choice falls back.
-  const kind: PointKind = toKind === "round" && fromKind !== "location" ? "location" : toKind;
   const [locationId, setLocationId] = useState(trip && !trip.round_trip && trip.to.kind === "location" ? trip.to.location : "");
   const [address, setAddress] = useState(trip ? (trip.round_trip ? trip.to.comment : trip.to.kind === "other" ? trip.to.address || trip.to.name : "") : "");
   const [comment, setComment] = useState(trip && !trip.round_trip ? trip.to.comment : "");
+  // A trip is planned or, having happened already, entered at once as completed — in the same
+  // window (customer's decision of 15.12.2026; decision Д-1).
+  const mayPlan = can("delivery.create");
+  const [mode, setMode] = useState<"plan" | "done">(mayPlan || trip ? "plan" : "done");
+  const done = mode === "done" && !trip;
   const [driverId, setDriverId] = useState("");
-  const services = useDeliveryServices(Boolean(orderId));
+  const [outcome, setOutcome] = useState("handed_to_client");
+  const [exception, setException] = useState("");
+  const [actualStart, setActualStart] = useState("");
+  const [actualEnd, setActualEnd] = useState<string | null>(null);
+  const record = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries/record`);
+  const services = useDeliveryServices(Boolean(!done && pickedOrder));
   const [serviceId, setServiceId] = useState("");
   const [price, setPrice] = useState("");
   const zone = company.timezone ?? deviceTimeZone();
@@ -433,7 +456,15 @@ export function NewTripForm({
   const create = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries`);
   const vehicle = vehicles.data?.vehicles.find((v) => v.id === vehicleId);
   const usable = (locations.data?.locations ?? []).filter((l) => l.state !== "deactivated");
-  const sourceId = fromKind === "other" ? (vehicle?.location_id ?? "") : fromId || vehicle?.location_id || "";
+  // A trip that happened is entered from the location of the vehicle, without an order of a client.
+  const orderId = done ? null : pickedOrder;
+  const fromIs: PointKind = done ? "location" : fromKind;
+  // «There and back» is for a trip from a location: from an address the choice falls back.
+  const kind: PointKind = toKind === "round" && fromIs !== "location" ? "location" : toKind;
+  const sourceId = done || fromKind === "other" ? (vehicle?.location_id ?? "") : fromId || vehicle?.location_id || "";
+  const restricted = vehicle?.restriction?.state === "active" && vehicle.restriction.forbid_moves;
+  const endValue = actualEnd ?? toLocalInput(new Date(), zone);
+  const me = company.employment?.id;
   // From an address, the vehicle may come back to its own location.
   const places = usable.filter((l) => fromKind === "other" || l.id !== sourceId);
   const placeName = (id: string | null | undefined) => locations.data?.locations.find((l) => l.id === id)?.name ?? "—";
@@ -456,6 +487,24 @@ export function NewTripForm({
       planned_start: fromLocalInput(start, zone),
       planned_end: fromLocalInput(end, zone),
     };
+    if (done) {
+      const recorded = await record.run({
+        vehicle_card_id: vehicleId,
+        ...(round ? { round_trip: true } : {}),
+        to: route.to,
+        driver_id: driverId,
+        actual_start: fromLocalInput(actualStart, zone),
+        actual_end: fromLocalInput(endValue, zone),
+        result: kind === "other" ? outcome : "accepted_in_location",
+        comment,
+        ...(restricted && exception.trim() ? { restriction_exception_reason: exception } : {}),
+      });
+      if (recorded) {
+        await refresh();
+        await onCreated(recorded.delivery.id);
+      }
+      return;
+    }
     if (trip) {
       const changed = await change.run({ expected_version: trip.version, ...route });
       if (changed) {
@@ -482,9 +531,19 @@ export function NewTripForm({
         <form className="stack trip-form" onSubmit={submit}>
           {/* Short fields, several in a line (customer's remark of 14.12.2026): the order, the
               vehicle and the driver; where from; where to; the plan. */}
+          {!trip && mayPlan && mayRecord ? (
+            <FilterTabs
+              items={[
+                ["plan", t("trips.mode_plan")],
+                ["done", t("trips.mode_done")],
+              ]}
+              value={mode}
+              onChange={setMode}
+            />
+          ) : null}
           {trip ? null : (
           <div className="row">
-            {givenOrder || !can("order.edit") ? null : (
+            {done || givenOrder || !can("order.edit") ? null : (
               <Field label={t("trips.order")} info={t("trips.internal_hint")}>
                 <select value={chosenOrder} onChange={(e) => setChosenOrder(e.target.value)}>
                   <option value="">{t("trips.no_order")}</option>
@@ -515,20 +574,31 @@ export function NewTripForm({
                   ))}
               </select>
             </Field>
-            {can("delivery.assign") ? (
-              <Field label={t("trips.driver")} info={t("trips.driver_later")}>
+            {done || can("delivery.assign") ? (
+              <Field label={t("trips.driver")} info={done ? undefined : t("trips.driver_later")}>
                 <select value={driverId} onChange={(e) => setDriverId(e.target.value)}>
                   <option value="">—</option>
-                  {(drivers.data?.drivers ?? []).map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
+                  {[...(drivers.data?.drivers ?? [])]
+                    .sort((x, y) => Number(y.id === me) - Number(x.id === me))
+                    .map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.id === me ? t("trips.driver_me", { name: d.name }) : d.name}
+                      </option>
+                    ))}
                 </select>
               </Field>
             ) : null}
           </div>
           )}
+          {done ? (
+            <div className="row trip-point">
+              <Field label={t("trips.from_place")}>
+                <select value={sourceId} disabled>
+                  <option value={sourceId}>{vehicle ? placeName(sourceId) : "—"}</option>
+                </select>
+              </Field>
+            </div>
+          ) : (
           <PointFields
             label={t("trips.from_place")}
             kind={fromKind}
@@ -544,12 +614,13 @@ export function NewTripForm({
             placeLabel={(l) => (l.id === vehicle?.location_id ? t("trips.from_here", { place: l.name }) : l.name)}
             empty={!vehicle?.location_id}
           />
-          {ahead && vehicle ? (
+          )}
+          {ahead && !done && vehicle ? (
             <p className="muted small trip-note">{t("trips.from_ahead", { now: placeName(vehicle.location_id), place: placeName(sourceId) })}</p>
           ) : null}
           <PointFields
             label={t("trips.to")}
-            round={fromKind === "location"}
+            round={fromIs === "location"}
             kind={kind}
             setKind={setKind}
             locationId={locationId}
@@ -558,6 +629,27 @@ export function NewTripForm({
             setAddress={setAddress}
             places={places}
           />
+          {done ? (
+            <div className="row">
+              <Field label={t("trips.actual_start")} hint={zoneShort(zone)} hintTitle={zone}>
+                <input type="datetime-local" value={actualStart} onChange={(e) => setActualStart(e.target.value)} />
+              </Field>
+              <Field label={t("trips.actual_end")} hint={zoneShort(zone)} hintTitle={zone}>
+                <input type="datetime-local" value={endValue} onChange={(e) => setActualEnd(e.target.value)} />
+              </Field>
+              {kind === "other" ? (
+                <Field label={t("trips.result")}>
+                  <select value={outcome} onChange={(e) => setOutcome(e.target.value)}>
+                    {RESULTS.filter((r) => r !== "accepted_in_location").map((r) => (
+                      <option key={r} value={r}>
+                        {t(`trips.result_${r}`)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              ) : null}
+            </div>
+          ) : (
           <div className="row">
             <Field label={t("trips.planned_start")} hint={zoneShort(zone)} hintTitle={zone}>
               <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
@@ -566,7 +658,18 @@ export function NewTripForm({
               <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
             </Field>
           </div>
-          {kind === "other" || (fromKind === "other" && kind !== "round") ? (
+          )}
+          {done && restricted ? (
+            <div className="row">
+              <div className="alert warn">{t("moves.restricted_hint")}</div>
+              {can("vehicle.move_restricted_to_service") ? (
+                <Field label={t("moves.restriction_exception")} hint={t("moves.restriction_exception_hint")}>
+                  <input value={exception} onChange={(e) => setException(e.target.value)} />
+                </Field>
+              ) : null}
+            </div>
+          ) : null}
+          {done || kind === "other" || (fromKind === "other" && kind !== "round") ? (
             <Field label={t("trips.comment")}>
               <input value={comment} onChange={(e) => setComment(e.target.value)} />
             </Field>
@@ -580,10 +683,15 @@ export function NewTripForm({
               setPrice={setPrice}
             />
           ) : null}
-          <ErrorMessage error={create.error ?? change.error} />
+          <ErrorMessage error={create.error ?? change.error ?? record.error} />
           <div className="actions">
-            <button type="submit" disabled={create.pending || change.pending || !vehicleId || !fromGiven || !toGiven}>
-              {trip ? t("common.save") : t("trips.create")}
+            <button
+              type="submit"
+              disabled={
+                create.pending || change.pending || record.pending || !vehicleId || !fromGiven || !toGiven || (done && (!driverId || !actualStart))
+              }
+            >
+              {trip ? t("common.save") : done ? t("trips.record") : t("trips.create")}
             </button>
           </div>
         </form>
@@ -627,6 +735,34 @@ export function TripWindows({ children }: { children: ReactNode }) {
     >
       {children}
       {shown ? <TripCard key={shown} id={shown} onClose={() => setTrip(null)} /> : null}
+    </div>
+  );
+}
+
+/** The journal of the trip, opened by its button: who created, started, finished and changed it
+ * and when — the same for a planned trip and for one entered afterwards (customer's decision of
+ * 15.12.2026). */
+function TripHistory({ id, zone }: { id: string; zone: string }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const [open, setOpen] = useState(false);
+  const history = useApi<{ history: JournalEntry[] }>(["delivery-history", company.public_id, id], `/c/${company.public_id}/deliveries/${id}/history`, open);
+  return (
+    <div className="trip-history">
+      <div className="actions">
+        <button type="button" className="secondary small" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {t("trips.history")}
+        </button>
+      </div>
+      {open ? (
+        <>
+          {history.isLoading ? <Loading /> : null}
+          <ErrorMessage error={history.error instanceof ApiError ? history.error : null} />
+          <div className="table-scroll">
+            <JournalTable entries={history.data?.history ?? []} timeZone={zone} />
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -738,6 +874,7 @@ function TripCard({ id, onClose }: { id: string | undefined; onClose: () => void
       {!d.is_internal && d.price !== undefined ? <TripPrice d={d} /> : null}
       {d.expenses !== undefined ? <TripExpenses d={d} /> : null}
       {d.state === "planned" ? <PlannedActions d={d} own={own} zone={zone} /> : null}
+      <TripHistory id={d.id} zone={zone} />
       {/* No documents by a template and no tasks in a trip (customer's decision of 14.12.2026;
           the tasks may come back later). */}
       {d.state === "in_transit" ? <RunningActions d={d} own={own} zone={zone} /> : null}

@@ -158,6 +158,15 @@ def test_record_a_move_that_happened(owner: Client, s: Scenario, patong: str) ->
     d = _ok(post(owner, f"/api/c/{s.cmp}/deliveries/record", body, key()), 201)
     assert d["state"] == "completed" and d["planned_start"] is None
     assert _location(s.vehicle) == patong
+    # The journal of the trip is the same as of a planned one (customer's decision of 15.12.2026).
+    journal = owner.get(f"/api/c/{s.cmp}/deliveries/{d['id']}/history").json()["history"]
+    assert {"delivery.created", "delivery.completed"} <= {e["action"] for e in journal}
+    # …and a trip there and back is entered afterwards too: the vehicle stays where it is.
+    body = {**body, "to": {"kind": "location", "comment": "Мойка"}, "round_trip": True}
+    body["actual_start"], body["actual_end"] = _at(-0.5), _at(-0.2)
+    back = _ok(post(owner, f"/api/c/{s.cmp}/deliveries/record", body, key()), 201)
+    assert back["round_trip"] and back["state"] == "completed"
+    assert _location(s.vehicle) == patong
 
 
 def test_cancel_terminate_and_order_cancel(owner: Client, s: Scenario, patong: str) -> None:

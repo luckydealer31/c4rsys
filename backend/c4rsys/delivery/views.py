@@ -15,7 +15,7 @@ from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from c4rsys.accounts.middleware import require_user
-from c4rsys.companies import access, staff
+from c4rsys.companies import access, history, staff
 from c4rsys.companies import services as companies
 from c4rsys.companies.views import run_and_respond
 from c4rsys.delivery import money, services
@@ -343,6 +343,7 @@ def delivery_record(request: HttpRequest, cmp: str) -> JsonResponse:
         actual_end=_required_moment(data, "actual_end"),
         result=get_str(data, "result", max_length=24),
         comment=_text(data, "comment"),
+        round_trip=data.get("round_trip") is True,
         restriction_exception=get_str(
             data, "restriction_exception_reason", max_length=1000, required=False
         ),
@@ -361,11 +362,28 @@ def delivery_record(request: HttpRequest, cmp: str) -> JsonResponse:
         return _result(services.record(ctx, context.company, new), 201, actor)
 
     payload = _payload(
-        data, "vehicle_card_id", "to", "driver_id", "actual_start", "actual_end", "result"
+        data,
+        "vehicle_card_id",
+        "to",
+        "round_trip",
+        "driver_id",
+        "actual_start",
+        "actual_end",
+        "result",
     )
     payload["comment"] = new.comment
     payload["restriction_exception"] = new.restriction_exception
     return run_and_respond(request, "delivery.record", actor, payload, handler)
+
+
+@require_http_methods(["GET"])
+def delivery_history(request: HttpRequest, cmp: str, delivery_id: UUID) -> JsonResponse:
+    """The journal of the trip: time, author, action, before / after (§ 23.10) — the same for a
+    planned trip and for one entered afterwards (customer's decision of 15.12.2026)."""
+    context, actor = _actor(request, cmp)
+    d = _delivery_for(context, actor, delivery_id)
+    events = history.object_history(context.company.id, [("delivery", str(d.id))])
+    return JsonResponse({"history": history.payload(events)})
 
 
 def _delivery_for(context: companies.CompanyContext, actor: Actor, delivery_id: UUID) -> Delivery:
