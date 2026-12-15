@@ -17,13 +17,22 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await expect(page.getByText(t("moves.none"), { exact: true })).toBeVisible();
   await page.getByRole("button", { name: t("trips.new"), exact: true }).click();
   const win = page.getByRole("dialog");
-  const modes = win.getByRole("group").getByRole("button");
-  await expect(modes).toHaveText([t("trips.mode_plan"), t("trips.mode_done")]);
-  await expect(modes.nth(0)).toHaveAttribute("aria-pressed", "true");
+  // No switch: whether the trip is planned or has happened is told by its dates.
+  await expect(win.getByText(t("trips.planned_start"), { exact: true })).toBeVisible();
+  await expect(win.getByText(t("trips.done_note"), { exact: true })).toHaveCount(0);
   await expect(win.locator("label.field").filter({ has: page.getByText(t("trips.vehicle"), { exact: true }) }).locator("select")).toHaveValue(s.vehicle);
-  // Already happened: the actual times instead of the plan, the driver is needed, the employee
-  // is the first in the list.
-  await modes.nth(1).click();
+  // The end in the past — it has happened: the actual times instead of the plan, the driver is
+  // needed, the employee is the first in the list.
+  const dates = win.locator('input[type="datetime-local"]');
+  const ago = (value: string, hours: number) => new Date(Date.parse(`${value}:00Z`) - hours * 3600_000).toISOString().slice(0, 16);
+  const planned = await dates.nth(0).inputValue();
+  const setPast = async () => {
+    await dates.nth(0).fill(ago(planned, 3));
+    await dates.nth(1).fill(ago(planned, 2));
+  };
+  await setPast();
+  await expect(win.getByText(t("trips.done_note"), { exact: true })).toBeVisible();
+  await expect(win.getByText(t("trips.actual_start"), { exact: true })).toBeVisible();
   await expect(win.getByText(t("trips.planned_start"), { exact: true })).toHaveCount(0);
   const submit = win.getByRole("button", { name: t("trips.record"), exact: true });
   await expect(submit).toBeDisabled();
@@ -33,9 +42,6 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   const points = win.locator(".trip-point");
   await expect(points.nth(0).locator("select")).toBeDisabled();
   await points.nth(1).locator("select").selectOption(chalong);
-  const start = win.locator('input[type="datetime-local"]').nth(0);
-  const end = await win.locator('input[type="datetime-local"]').nth(1).inputValue();
-  await start.fill(`${end.slice(0, 11)}00:01`);
   await submit.click();
   await expect(win).toHaveCount(0);
   // The trip stands in the table of the card, completed; the vehicle is in the new location.
@@ -49,7 +55,7 @@ test("a trip that already happened is entered in the window of a new trip", asyn
 
   // There and back, entered afterwards: the vehicle stays where it is.
   await page.getByRole("button", { name: t("trips.new"), exact: true }).click();
-  await modes.nth(1).click();
+  await setPast();
   await driver.selectOption({ index: 1 });
   await points.nth(1).locator("select").selectOption("round");
   await points.nth(1).getByRole("textbox").fill("Мойка");

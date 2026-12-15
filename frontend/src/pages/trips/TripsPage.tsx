@@ -435,23 +435,24 @@ export function NewTripForm({
   const [locationId, setLocationId] = useState(trip && !trip.round_trip && trip.to.kind === "location" ? trip.to.location : "");
   const [address, setAddress] = useState(trip ? (trip.round_trip ? trip.to.comment : trip.to.kind === "other" ? trip.to.address || trip.to.name : "") : "");
   const [comment, setComment] = useState(trip && !trip.round_trip ? trip.to.comment : "");
-  // A trip is planned or, having happened already, entered at once as completed — in the same
-  // window (customer's decision of 15.12.2026; decision Д-1).
   const mayPlan = can("delivery.create");
-  const [mode, setMode] = useState<"plan" | "done">(mayPlan || trip ? "plan" : "done");
-  const done = mode === "done" && !trip;
   const [driverId, setDriverId] = useState("");
   const [outcome, setOutcome] = useState("handed_to_client");
   const [exception, setException] = useState("");
-  const [actualStart, setActualStart] = useState("");
-  const [actualEnd, setActualEnd] = useState<string | null>(null);
   const record = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries/record`);
-  const services = useDeliveryServices(Boolean(!done && pickedOrder));
   const [serviceId, setServiceId] = useState("");
   const [price, setPrice] = useState("");
   const zone = company.timezone ?? deviceTimeZone();
-  const [start, setStart] = useState(toLocalInput(trip?.planned_start ? new Date(trip.planned_start) : new Date(Date.now() + 3600_000), zone));
-  const [end, setEnd] = useState(toLocalInput(trip?.planned_end ? new Date(trip.planned_end) : new Date(Date.now() + 2 * 3600_000), zone));
+  // One who may only enter a trip that happened starts from the hour that has just passed.
+  const shift = mayPlan || trip ? 3600_000 : -2 * 3600_000;
+  const [start, setStart] = useState(toLocalInput(trip?.planned_start ? new Date(trip.planned_start) : new Date(Date.now() + shift), zone));
+  const [end, setEnd] = useState(toLocalInput(trip?.planned_end ? new Date(trip.planned_end) : new Date(Date.now() + shift + 3600_000), zone));
+  // Whether the trip is planned or has happened is told by its dates, without a switch
+  // (customer's decision of 15.12.2026): the end in the past — it is entered at once as
+  // completed (decision Д-1); the start in the past with the end ahead — it is planned.
+  const past = Boolean(end) && end <= toLocalInput(new Date(), zone);
+  const done = !trip && mayRecord && (past || !mayPlan);
+  const services = useDeliveryServices(Boolean(!done && pickedOrder));
   const change = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries/${trip?.id ?? ""}`, "PATCH");
   const create = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries`);
   const vehicle = vehicles.data?.vehicles.find((v) => v.id === vehicleId);
@@ -463,7 +464,6 @@ export function NewTripForm({
   const kind: PointKind = toKind === "round" && fromIs !== "location" ? "location" : toKind;
   const sourceId = done || fromKind === "other" ? (vehicle?.location_id ?? "") : fromId || vehicle?.location_id || "";
   const restricted = vehicle?.restriction?.state === "active" && vehicle.restriction.forbid_moves;
-  const endValue = actualEnd ?? toLocalInput(new Date(), zone);
   const me = company.employment?.id;
   // From an address, the vehicle may come back to its own location.
   const places = usable.filter((l) => fromKind === "other" || l.id !== sourceId);
@@ -493,8 +493,8 @@ export function NewTripForm({
         ...(round ? { round_trip: true } : {}),
         to: route.to,
         driver_id: driverId,
-        actual_start: fromLocalInput(actualStart, zone),
-        actual_end: fromLocalInput(endValue, zone),
+        actual_start: route.planned_start,
+        actual_end: route.planned_end,
         result: kind === "other" ? outcome : "accepted_in_location",
         comment,
         ...(restricted && exception.trim() ? { restriction_exception_reason: exception } : {}),
@@ -531,16 +531,6 @@ export function NewTripForm({
         <form className="stack trip-form" onSubmit={submit}>
           {/* Short fields, several in a line (customer's remark of 14.12.2026): the order, the
               vehicle and the driver; where from; where to; the plan. */}
-          {!trip && mayPlan && mayRecord ? (
-            <FilterTabs
-              items={[
-                ["plan", t("trips.mode_plan")],
-                ["done", t("trips.mode_done")],
-              ]}
-              value={mode}
-              onChange={setMode}
-            />
-          ) : null}
           {trip ? null : (
           <div className="row">
             {done || givenOrder || !can("order.edit") ? null : (
@@ -629,36 +619,26 @@ export function NewTripForm({
             setAddress={setAddress}
             places={places}
           />
-          {done ? (
-            <div className="row">
-              <Field label={t("trips.actual_start")} hint={zoneShort(zone)} hintTitle={zone}>
-                <input type="datetime-local" value={actualStart} onChange={(e) => setActualStart(e.target.value)} />
-              </Field>
-              <Field label={t("trips.actual_end")} hint={zoneShort(zone)} hintTitle={zone}>
-                <input type="datetime-local" value={endValue} onChange={(e) => setActualEnd(e.target.value)} />
-              </Field>
-              {kind === "other" ? (
-                <Field label={t("trips.result")}>
-                  <select value={outcome} onChange={(e) => setOutcome(e.target.value)}>
-                    {RESULTS.filter((r) => r !== "accepted_in_location").map((r) => (
-                      <option key={r} value={r}>
-                        {t(`trips.result_${r}`)}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              ) : null}
-            </div>
-          ) : (
           <div className="row">
-            <Field label={t("trips.planned_start")} hint={zoneShort(zone)} hintTitle={zone}>
+            <Field label={t(done ? "trips.actual_start" : "trips.planned_start")} hint={zoneShort(zone)} hintTitle={zone}>
               <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
             </Field>
-            <Field label={t("trips.planned_end")} hint={zoneShort(zone)} hintTitle={zone}>
+            <Field label={t(done ? "trips.actual_end" : "trips.planned_end")} hint={zoneShort(zone)} hintTitle={zone}>
               <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
             </Field>
+            {done && kind === "other" ? (
+              <Field label={t("trips.result")}>
+                <select value={outcome} onChange={(e) => setOutcome(e.target.value)}>
+                  {RESULTS.filter((r) => r !== "accepted_in_location").map((r) => (
+                    <option key={r} value={r}>
+                      {t(`trips.result_${r}`)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : null}
           </div>
-          )}
+          {done && mayPlan ? <p className="muted small trip-note">{t("trips.done_note")}</p> : null}
           {done && restricted ? (
             <div className="row">
               <div className="alert warn">{t("moves.restricted_hint")}</div>
@@ -688,7 +668,7 @@ export function NewTripForm({
             <button
               type="submit"
               disabled={
-                create.pending || change.pending || record.pending || !vehicleId || !fromGiven || !toGiven || (done && (!driverId || !actualStart))
+                create.pending || change.pending || record.pending || !vehicleId || !fromGiven || !toGiven || (done && !driverId)
               }
             >
               {trip ? t("common.save") : done ? t("trips.record") : t("trips.create")}
