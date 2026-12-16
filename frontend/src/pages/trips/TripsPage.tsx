@@ -161,7 +161,7 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
         </div>
       ) : null}
       {creating ? (
-        <Modal roomy title={t("trips.new")} onClose={closeNew}>
+        <Modal wide title={t("trips.new")} onClose={closeNew}>
           <NewTripForm orderId={params.get("order")} vehicle={params.get("vehicle") ?? ""} onCreated={closeNew} />
         </Modal>
       ) : null}
@@ -316,6 +316,7 @@ function PointFields({
   setAddress,
   places,
   empty = true,
+  fallback = null,
   fixed = false,
   locked = false,
 }: {
@@ -328,6 +329,8 @@ function PointFields({
   places: Location[];
   /** Whether «—» is offered: not where a location is always chosen. */
   empty?: boolean;
+  /** The address shown while none is typed, instead of the one of the location. */
+  fallback?: string | null;
   /** The location is not chosen here. */
   fixed?: boolean;
   /** The address is the one of the location only. */
@@ -349,7 +352,7 @@ function PointFields({
       </Field>
       <Field label={t("trips.address")} info={locked ? undefined : t("trips.other_hint")}>
         <input
-          value={locked ? (place?.address ?? "") : (address ?? place?.address ?? "")}
+          value={locked ? (place?.address ?? "") : (address ?? fallback ?? place?.address ?? "")}
           disabled={locked || !place}
           onChange={(e) => setAddress(e.target.value)}
         />
@@ -436,6 +439,7 @@ export function NewTripForm({
   const change = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries/${trip?.id ?? ""}`, "PATCH");
   const create = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries`);
   const vehicle = vehicles.data?.vehicles.find((v) => v.id === vehicleId);
+  const earlier = useTrips(`vehicle_card_id=${vehicleId}`, Boolean(vehicleId && !trip));
   const usable = (locations.data?.locations ?? []).filter((l) => l.state !== "deactivated");
   // A trip that happened is entered from the location of the vehicle, without an order of a client.
   const orderId = done ? null : pickedOrder;
@@ -453,7 +457,16 @@ export function NewTripForm({
   const targetId = later ? sourceId : toId || (givenOrder ? sourceId : "");
   const addressOf = (id: string) => usable.find((l) => l.id === id)?.address ?? "";
   const typed = (text: string | null, id: string) => (text !== null && text.trim() && text.trim() !== addressOf(id).trim() ? text.trim() : "");
-  const fromOther = done ? "" : typed(fromAddress, sourceId);
+  // The vehicle left by its last trip at another address of its location is taken from that
+  // address, unless another one is typed (customer's remark of 16.12.2026).
+  const last = (earlier.data?.deliveries ?? [])
+    .filter((d) => d.state === "completed" && d.actual_end)
+    .sort((x, y) => (y.actual_end ?? "").localeCompare(x.actual_end ?? ""))[0];
+  const stayed =
+    !done && !trip && last && !last.round_trip && last.to.kind === "other" && last.to.location === sourceId && sourceId === vehicle?.location_id
+      ? last.to.address || last.to.name || null
+      : null;
+  const fromOther = done ? "" : typed(fromAddress ?? stayed, sourceId);
   // «B / Other» belongs to B: the trip completed, the vehicle is bound to B (§ 15.1.8,
   // customer's decision of 15.12.2026).
   const toOther = typed(toAddress, targetId);
@@ -523,21 +536,9 @@ export function NewTripForm({
         <form className="stack trip-form" onSubmit={submit}>
           {/* Short fields, several in a line (customer's remark of 14.12.2026): the order, the
               vehicle and the driver; where from; where to; the plan. */}
-          {trip ? null : (
           <div className="row">
-            {done || givenOrder || !can("order.edit") ? null : (
-              <Field label={t("trips.order")} info={t("trips.internal_hint")}>
-                <select value={chosenOrder} onChange={(e) => setChosenOrder(e.target.value)}>
-                  <option value="">{t("trips.no_order")}</option>
-                  {clientOrders.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      № {o.number}
-                      {o.client_id && clientNames.get(o.client_id) ? ` · ${clientNames.get(o.client_id)}` : ""}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
+            {trip ? null : (
+              <>
             <Field label={t("trips.vehicle")}>
               <select
                 value={vehicleId}
@@ -557,54 +558,8 @@ export function NewTripForm({
                   ))}
               </select>
             </Field>
-            {done || can("delivery.assign") ? (
-              <Field label={t("trips.driver")} info={done ? undefined : t("trips.driver_later")}>
-                <select value={driverId} onChange={(e) => setDriverId(e.target.value)}>
-                  <option value="">—</option>
-                  {[...(drivers.data?.drivers ?? [])]
-                    .sort((x, y) => Number(y.id === me) - Number(x.id === me))
-                    .map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.id === me ? t("trips.driver_me", { name: d.name }) : d.name}
-                      </option>
-                    ))}
-                </select>
-              </Field>
-            ) : null}
-          </div>
-          )}
-          <PointFields
-            label={t("trips.from_place")}
-            locationId={sourceId}
-            setLocationId={(id) => {
-              setFromId(id);
-              setFromAddress(null);
-            }}
-            address={fromAddress}
-            setAddress={setFromAddress}
-            places={usable}
-            empty={!vehicle?.location_id}
-            fixed={done}
-            locked={done}
-          />
-          {ahead && vehicle ? (
-            <p className="muted small trip-note">{t("trips.from_ahead", { now: placeName(vehicle.location_id), place: placeName(sourceId) })}</p>
-          ) : null}
-          <PointFields
-            label={t("trips.to")}
-            locationId={targetId}
-            setLocationId={(id) => {
-              setToId(id);
-              setToAddress(null);
-            }}
-            address={toAddress}
-            setAddress={setToAddress}
-            places={usable}
-            fixed={later}
-          />
-          {later ? <p className="muted small trip-note">{t("trips.later_note")}</p> : null}
-          {round ? <p className="muted small trip-note">{t("trips.round_note")}</p> : null}
-          <div className="row">
+              </>
+            )}
             <Field label={t(done ? "trips.actual_start" : "trips.planned_start")} hint={zoneShort(zone)} hintTitle={zone}>
               <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
             </Field>
@@ -623,6 +578,40 @@ export function NewTripForm({
               </Field>
             ) : null}
           </div>
+          <div className="trip-route">
+          <PointFields
+            label={t("trips.from_place")}
+            locationId={sourceId}
+            setLocationId={(id) => {
+              setFromId(id);
+              setFromAddress(null);
+            }}
+            address={fromAddress}
+            setAddress={setFromAddress}
+            places={usable}
+            empty={!vehicle?.location_id}
+            fallback={stayed}
+            fixed={done}
+            locked={done}
+          />
+          <PointFields
+            label={t("trips.to")}
+            locationId={targetId}
+            setLocationId={(id) => {
+              setToId(id);
+              setToAddress(null);
+            }}
+            address={toAddress}
+            setAddress={setToAddress}
+            places={usable}
+            fixed={later}
+          />
+          </div>
+          {ahead && vehicle ? (
+            <p className="muted small trip-note">{t("trips.from_ahead", { now: placeName(vehicle.location_id), place: placeName(sourceId) })}</p>
+          ) : null}
+          {later ? <p className="muted small trip-note">{t("trips.later_note")}</p> : null}
+          {round ? <p className="muted small trip-note">{t("trips.round_note")}</p> : null}
           {done && mayPlan ? <p className="muted small trip-note">{t("trips.done_note")}</p> : null}
           {done && restricted ? (
             <div className="row">
@@ -639,6 +628,37 @@ export function NewTripForm({
               <input value={comment} onChange={(e) => setComment(e.target.value)} />
             </Field>
           ) : null}
+          {trip ? null : (
+            <div className="row">
+            {done || givenOrder || !can("order.edit") ? null : (
+              <Field label={t("trips.order")} info={t("trips.internal_hint")}>
+                <select value={chosenOrder} onChange={(e) => setChosenOrder(e.target.value)}>
+                  <option value="">{t("trips.no_order")}</option>
+                  {clientOrders.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      № {o.number}
+                      {o.client_id && clientNames.get(o.client_id) ? ` · ${clientNames.get(o.client_id)}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            {done || can("delivery.assign") ? (
+              <Field label={t("trips.driver")} info={done ? undefined : t("trips.driver_later")}>
+                <select value={driverId} onChange={(e) => setDriverId(e.target.value)}>
+                  <option value="">—</option>
+                  {[...(drivers.data?.drivers ?? [])]
+                    .sort((x, y) => Number(y.id === me) - Number(x.id === me))
+                    .map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.id === me ? t("trips.driver_me", { name: d.name }) : d.name}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+            ) : null}
+            </div>
+          )}
           {orderId && !trip ? (
             <PriceFields
               services={services.data?.services ?? []}

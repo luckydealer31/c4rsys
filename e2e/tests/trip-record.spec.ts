@@ -87,8 +87,25 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/vehicles/);
 
+  // Customer's remark of 16.12.2026: left by its last trip at another address of its location,
+  // the vehicle is taken from that address in the next trip.
+  const me = ((await ok(page, "GET", `/c/${s.cmp}/deliveries/drivers`)).drivers as { id: string }[])[0].id;
+  const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+  await ok(page, "POST", `/c/${s.cmp}/deliveries/record`, {
+    vehicle_card_id: s.vehicle,
+    to: { kind: "other", address: "Раваи, вилла 5" },
+    driver_id: me,
+    actual_start: minutesAgo(30),
+    actual_end: minutesAgo(10),
+    result: "handed_to_client",
+  });
+  await page.reload();
+  await page.getByRole("button", { name: t("trips.new"), exact: true }).click();
+  await expect(points.nth(0).locator("input")).toHaveValue("Раваи, вилла 5");
+  await page.keyboard.press("Escape");
+
   // The same window in the section of trips; the start of an entered trip is its actual one.
   await page.goto(`${s.base}/rentals?tab=trips`);
-  await expect(page.locator("table tbody tr")).toHaveCount(2);
+  await expect(page.locator("table tbody tr")).toHaveCount(3);
   await expect(page.locator("table tbody tr").first()).not.toContainText("—");
 });

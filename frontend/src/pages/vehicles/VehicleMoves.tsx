@@ -93,7 +93,7 @@ export function VehicleMoves({ vehicle }: { vehicle: Vehicle }) {
         </div>
       ) : null}
       {adding ? (
-        <Modal roomy title={t("trips.new")} onClose={() => setAdding(false)}>
+        <Modal wide title={t("trips.new")} onClose={() => setAdding(false)}>
           <NewTripForm
             orderId={null}
             vehicle={vehicle.id}

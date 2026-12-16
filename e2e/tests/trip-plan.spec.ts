@@ -77,9 +77,20 @@ test("a trip is planned to an order and from another location", async ({ page, b
   await expect(field(t("trips.service")).locator("option")).toHaveText([t("trips.price_by_hand"), /Аэропорт/]);
   await orderField.locator("select").selectOption({ label: t("trips.no_order") });
   await expect(field(t("trips.service"))).toHaveCount(0);
-  // Short fields: the order, the vehicle and the driver stand in one line.
-  const tops = await Promise.all([t("trips.order"), t("trips.vehicle"), t("trips.driver")].map(async (label) => Math.round((await field(label).boundingBox())!.y)));
-  expect(new Set(tops).size, tops.join(",")).toBe(1);
+  // Customer's remark of 16.12.2026: the vehicle and the plan stand in the first line, where
+  // from and where to — in the second, the order and the driver — in the third.
+  const inLine = async (labels: string[]) => {
+    const tops = await Promise.all(labels.map(async (label) => Math.round((await field(label).first().boundingBox())!.y)));
+    expect(new Set(tops).size, tops.join(",")).toBe(1);
+    return tops[0];
+  };
+  const lines = [
+    await inLine([t("trips.vehicle"), t("trips.planned_start"), t("trips.planned_end")]),
+    await inLine([t("trips.from_place"), t("trips.to")]),
+    await inLine([t("trips.order"), t("trips.driver")]),
+  ];
+  expect(lines[0]).toBeLessThan(lines[1]);
+  expect(lines[1]).toBeLessThan(lines[2]);
 
   // Where from and where to: a location of the company or another address, and beside the
   // choice — the location or the line of the address.

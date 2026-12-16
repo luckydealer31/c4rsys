@@ -606,7 +606,7 @@ export function OrderPage() {
         </Modal>
       ) : null}
       {shown === "delivery" ? (
-        <Modal roomy title={`${t("orders.add_delivery")}: ${t("orders.order")} № ${current.number}`} onClose={() => setWindow(null)}>
+        <Modal wide title={`${t("orders.add_delivery")}: ${t("orders.order")} № ${current.number}`} onClose={() => setWindow(null)}>
           <NewTripForm
             orderId={current.id}
             onCreated={async () => {

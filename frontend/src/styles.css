@@ -259,8 +259,12 @@ button.company-tile { cursor: pointer; }
 /* A new trip: the choice of a point is narrow, the location or the address beside it takes the
    rest; the note of a point stands close under it. */
 .trip-form .row > * { flex: 0 1 205px; }
-.trip-form .trip-point > :first-child { flex: 0 1 290px; }
-.trip-form .trip-point > :nth-child(2) { flex: 1 1 240px; max-width: 420px; }
+/* Where from and where to stand in one line in the wide window (customer's remark of
+   16.12.2026): a narrow choice of the location, the address beside it takes the rest. */
+.trip-form .trip-route { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.trip-form .trip-route > .trip-point { flex: 1 1 380px; min-width: 0; margin: 0; flex-wrap: nowrap; }
+.trip-form .trip-point > :first-child { flex: 0 1 170px; }
+.trip-form .trip-point > :nth-child(2) { flex: 1 1 200px; min-width: 0; }
 .trip-form > .field { max-width: 672px; }
 .danger-text { color: var(--danger); border-color: var(--danger); }
 .trip-expense { margin-top: 8px; }
