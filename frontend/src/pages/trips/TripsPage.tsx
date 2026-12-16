@@ -320,7 +320,7 @@ function TripTable({
 }
 
 /** What the window of a trip opens with, when it is opened for an action. */
-type TripStart = "edit" | "cancel" | "finish";
+type TripStart = "edit" | "cancel" | "finish" | "annul";
 
 /** Opens the window of a trip over the page, at once on the action it is opened for. */
 const OpenTrip = createContext<(id: string, start?: TripStart) => void>(() => undefined);
@@ -350,8 +350,8 @@ function StateMenu({ d }: { d: Delivery }) {
   } else if (d.state === "in_transit") {
     if (own || can("delivery.finish")) items.push({ text: t("trips.finish_button"), start: "finish" });
   } else if (d.state === "completed" && can("delivery.correct")) {
-    // A completed trip is edited and annulled in the same place: its editing.
-    items.push({ text: t("trips.edit_button"), start: "edit" }, { text: t("trips.annul_button"), start: "edit" });
+    // The annulment is not the editing: it has a form of its own (customer's remark of 16.12.2026).
+    items.push({ text: t("trips.edit_button"), start: "edit" }, { text: t("trips.annul_button"), start: "annul" });
   }
   if (!items.length) return <span className={look}>{label}</span>;
   return (
@@ -1032,6 +1032,7 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
         {/* No documents by a template and no tasks in a trip (customer's decision of 14.12.2026;
             the tasks may come back later). */}
         {d.state === "in_transit" ? <RunningActions d={d} own={own} zone={zone} endNow={start === "finish"} /> : null}
+        {d.state === "completed" && can("delivery.correct") ? <CompletedActions d={d} annulNow={start === "annul"} /> : null}
       </>
     );
   }
@@ -1250,6 +1251,66 @@ function RunningActions({ d, own, zone, endNow }: { d: Delivery; own: boolean; z
 
 /** A finished move is corrected or annulled with a reason while nothing began after it; the
  * linked charge is shown for checking (§ 15.3.4–15.3.5; decision Д-11). */
+/** What began on the vehicle after a completed trip: it stands in the way of its correction and
+ * of its annulment (§ 15.3.4). */
+function LaterOperations({ d }: { d: Delivery }) {
+  const { t } = useTranslation();
+  const later = d.later_operations ?? [];
+  if (!later.length) return null;
+  return (
+    <p className="alert warn">
+      {t("trips.later_operations")}{" "}
+      {later.map((o) => (
+        <span key={o.id} style={{ marginRight: 8 }}>
+          {o.kind === "rental" ? t("orders.line_rental") : o.kind === "service" ? t("orders.line_service_work") : t("orders.line_delivery")}
+          {o.number ? ` № ${o.number}` : ""}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** A completed trip entered by mistake is annulled: a button under the trip, as the cancellation
+ * of a planned one — pressed, it asks for the reason and the confirmation. It is apart from the
+ * editing (customer's remark of 16.12.2026). */
+function CompletedActions({ d, annulNow }: { d: Delivery; annulNow: boolean }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const refresh = useRefresh();
+  const [asking, setAsking] = useState(annulNow);
+  const [reason, setReason] = useState("");
+  const annul = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries/${d.id}/annul`);
+  if (!asking) {
+    return (
+      <div className="actions trip-wide">
+        <button type="button" className="secondary danger-text" onClick={() => setAsking(true)}>
+          {t("trips.annul_button")}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="trip-wide">
+      <Card title={t("trips.annul")}>
+        <LaterOperations d={d} />
+        <div className="row">
+          <Field label={t("trips.reason")} info={t("trips.annul_hint")}>
+            <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+          <TickCross
+            confirm={t("common.confirm")}
+            cancel={t("common.cancel")}
+            disabled={annul.pending || !reason.trim()}
+            onConfirm={() => void annul.run({ expected_version: d.version, reason }).then((r) => (r ? refresh() : undefined))}
+            onCancel={() => setAsking(false)}
+          />
+        </div>
+        <ErrorMessage error={annul.error} />
+      </Card>
+    </div>
+  );
+}
+
 function Corrections({ d, zone, onDone }: { d: Delivery; zone: string; onDone: () => void }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -1261,13 +1322,11 @@ function Corrections({ d, zone, onDone }: { d: Delivery; zone: string; onDone: (
   const [reason, setReason] = useState("");
   const base = `/c/${company.public_id}/deliveries/${d.id}`;
   const correct = useCommand<Record<string, unknown>, Result>(`${base}/correct`);
-  const annul = useCommand<Record<string, unknown>, Result>(`${base}/annul`);
-  const later = d.later_operations ?? [];
   const run = (command: typeof correct, body: Record<string, unknown>) =>
     void command.run({ expected_version: d.version, reason, ...body }).then((r) => {
       if (r) {
         setReason("");
-        // Saved or annulled, the window is back on the trip.
+        // Saved, the window is back on the trip.
         onDone();
         return refresh();
       }
@@ -1275,17 +1334,7 @@ function Corrections({ d, zone, onDone }: { d: Delivery; zone: string; onDone: (
     });
   return (
     <Card>
-      {later.length ? (
-        <p className="alert warn">
-          {t("trips.later_operations")}{" "}
-          {later.map((o) => (
-            <span key={o.id} style={{ marginRight: 8 }}>
-              {o.kind === "rental" ? t("orders.line_rental") : o.kind === "service" ? t("orders.line_service_work") : t("orders.line_delivery")}
-              {o.number ? ` № ${o.number}` : ""}
-            </span>
-          ))}
-        </p>
-      ) : null}
+      <LaterOperations d={d} />
       {d.charged !== undefined && d.charged !== null ? <p className="small">{t("trips.charged", { amount: Number(d.charged), currency: d.currency ?? "" })}</p> : null}
       <div className="row">
         <Field label={t("trips.actual_start")} hint={zoneShort(zone)} hintTitle={zone}>
@@ -1308,7 +1357,8 @@ function Corrections({ d, zone, onDone }: { d: Delivery; zone: string; onDone: (
         </Field>
       </div>
       <div className="row">
-        <Field label={t("trips.reason")}>
+        {/* Named by what it is the reason of (customer's remark of 16.12.2026). */}
+        <Field label={t("trips.correction_reason")} info={t("trips.correction_reason_hint")}>
           <input value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
         <div className="actions">
@@ -1329,12 +1379,9 @@ function Corrections({ d, zone, onDone }: { d: Delivery; zone: string; onDone: (
           <button type="button" className="secondary" onClick={onDone}>
             {t("common.cancel")}
           </button>
-          <button type="button" className="danger" disabled={annul.pending || !reason.trim()} onClick={() => run(annul, {})}>
-            {t("trips.annul_button")}
-          </button>
         </div>
       </div>
-      <ErrorMessage error={correct.error ?? annul.error} />
+      <ErrorMessage error={correct.error} />
     </Card>
   );
 }

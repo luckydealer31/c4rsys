@@ -4348,6 +4348,10 @@
     "kind_all": "All",
     "kind_mine": "Mine",
     "tab_trip": "Trip",
+    "annul": "Annulling the trip",
+    "annul_hint": "For a trip entered by mistake. The record stays in the history; a vehicle the trip moved to another location goes back to the location it left.",
+    "correction_reason": "Reason for the change",
+    "correction_reason_hint": "The trip is already completed: the change is written to the history with its reason.",
     "tab_edit": "Editing",
     "edit_button": "Edit"
   },
