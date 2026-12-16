@@ -358,5 +358,5 @@ def test_history_of_an_inspection_and_its_files_state(owner: Client, s: Scenario
     history = owner.get(f"/api/c/{s.cmp}/inspections/{item['id']}/history").json()["history"]
 
     actions = [h["action"] for h in history]
-    assert actions[0] == "inspection.draft_created"
+    assert actions[-1] == "inspection.draft_created"
     assert "inspection.saved" in actions and "damage.created" in actions

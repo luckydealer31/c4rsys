@@ -879,6 +879,7 @@ def correct(ctx: CommandContext, d: Delivery, data: Correction) -> Delivery:
     _require_correctable(d)
     orders.ensure_open(d.company_id, d.order_id)
     before = snapshot(d)
+    said = d.result_comment
     bound = _bound_by(d)
     start_at = data.actual_start or d.actual_start
     end_at = data.actual_end or d.actual_end
@@ -897,17 +898,23 @@ def correct(ctx: CommandContext, d: Delivery, data: Correction) -> Delivery:
         d.result_comment = data.comment
     if d.result in EXPLAINED and not d.result_comment.strip():
         raise errors.validation_error("comment", code="FIELD_REQUIRED")
-    if before == snapshot(d) and data.comment is None:
+    # The comment of the result is corrected too: the history keeps its former words (§ 23.10).
+    reworded = d.result_comment != said
+    if before == snapshot(d) and not reworded:
         raise errors.business_rule("NOTHING_CHANGED")
     d.version += 1
     d.save()
     after = snapshot(d)
+    was = {k: v for k, v in before.items() if v != after[k]}
+    now = {k: v for k, v in after.items() if v != before[k]}
+    if reworded:
+        was["comment"], now["comment"] = said, d.result_comment
     ctx.audit(
         "delivery.corrected",
         object_type="delivery",
         object_id=d.id,
-        before={k: v for k, v in before.items() if v != after[k]},
-        after={k: v for k, v in after.items() if v != before[k]},
+        before=was,
+        after=now,
         reason=data.reason,
     )
     _rebind(ctx, d, bound, f"delivery {d.number} corrected")

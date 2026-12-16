@@ -44,6 +44,17 @@ def test_correct_result_moves_the_binding_back(owner: Client, s: Scenario, paton
     assert _location(s) == patong and d["actual_end"] == _at(-1)
 
 
+def test_corrected_comment_is_kept_in_the_history(owner: Client, s: Scenario, patong: str) -> None:
+    d = _moved(owner, s, {"kind": "location", "location_id": patong})
+    d = _ok(_do(owner, s, d, "correct", comment="Left at the gate", reason="Add a note"))
+    assert d["result_comment"] == "Left at the gate"
+    last = owner.get(f"/api/c/{s.cmp}/deliveries/{d['id']}/history").json()["history"][0]
+    assert last["before"] == {"comment": ""} and last["after"] == {"comment": "Left at the gate"}
+    # The same words once more change nothing: no empty record of a correction.
+    again = _do(owner, s, d, "correct", comment="Left at the gate", reason="Once more")
+    assert _code(again) == "NOTHING_CHANGED"
+
+
 def test_later_operation_blocks_the_correction(owner: Client, s: Scenario, patong: str) -> None:
     d = _moved(owner, s, {"kind": "location", "location_id": patong})
     issued = issue(owner, s, actual_start=NOW.isoformat(), issue_location_id=patong)

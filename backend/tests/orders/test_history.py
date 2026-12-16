@@ -126,8 +126,9 @@ def test_order_history_shows_the_whole_scenario_with_authors(
         "order.closed",
     ):
         assert expected in actions, expected
-    assert actions.index("rental.issued") < actions.index("rental.returned")
-    assert actions.index("payment.received") < actions.index("order.closed")
+    # From the last record to the first (customer's decision of 17.12.2026).
+    assert actions.index("rental.returned") < actions.index("rental.issued")
+    assert actions.index("order.closed") < actions.index("payment.received")
     closing = next(h for h in history if h["action"] == "order.closed")
     assert closing["actor"] == {
         "user_id": closing["actor"]["user_id"],

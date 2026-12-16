@@ -89,7 +89,8 @@ def test_queue_states_and_closing(owner: Client, s: Scenario) -> None:
     # § 19.2.1: a done task is not opened again.
     assert _code(_do(mechanic, s, t, "start")) == "TASK_CLOSED"
     history = [e["action"] for e in t["history"]]
-    assert history[:3] == ["task.created", "task.taken", "task.waiting"]
+    # The history goes from the last record to the first (customer's decision of 17.12.2026).
+    assert history[-3:] == ["task.waiting", "task.taken", "task.created"]
 
 
 def test_cancel_rules(owner: Client, s: Scenario) -> None:

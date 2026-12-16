@@ -929,6 +929,8 @@ function TripJournal({ id, zone }: { id: string; zone: string }) {
       {history.isLoading ? <Loading /> : null}
       <ErrorMessage error={history.error instanceof ApiError ? history.error : null} />
       <div className="table-scroll trip-journal">
+        {/* The last change stands first, the creation — at the bottom: the server gives every
+            history so (customer's decision of 17.12.2026). */}
         <JournalTable entries={history.data?.history ?? []} timeZone={zone} />
       </div>
     </>
@@ -1282,8 +1284,10 @@ function CompletedActions({ d, annulNow }: { d: Delivery; annulNow: boolean }) {
   const annul = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries/${d.id}/annul`);
   if (!asking) {
     return (
-      <div className="actions trip-wide">
-        <button type="button" className="secondary danger-text" onClick={() => setAsking(true)}>
+      // At the right, under the trip, and red: apart from what is done with the trip every day
+      // (customer's remark of 17.12.2026).
+      <div className="actions end trip-wide">
+        <button type="button" className="danger" onClick={() => setAsking(true)}>
           {t("trips.annul_button")}
         </button>
       </div>
@@ -1315,11 +1319,16 @@ function Corrections({ d, zone, onDone }: { d: Delivery; zone: string; onDone: (
   const { t } = useTranslation();
   const company = useCompany();
   const refresh = useRefresh();
-  const [start, setStart] = useState(d.actual_start ? toLocalInput(new Date(d.actual_start), zone) : "");
-  const [end, setEnd] = useState(d.actual_end ? toLocalInput(new Date(d.actual_end), zone) : "");
+  const startWas = d.actual_start ? toLocalInput(new Date(d.actual_start), zone) : "";
+  const endWas = d.actual_end ? toLocalInput(new Date(d.actual_end), zone) : "";
+  const [start, setStart] = useState(startWas);
+  const [end, setEnd] = useState(endWas);
   const [result, setResult] = useState(d.result ?? "");
   const [comment, setComment] = useState(d.result_comment);
   const [reason, setReason] = useState("");
+  // A field shows a time to the minute: a time that was not touched is sent as it was, or its
+  // seconds would be cut off and written to the history as a change.
+  const moment = (typed: string, was: string, kept: string | null) => (typed === was ? kept : typed ? fromLocalInput(typed, zone) : null);
   const base = `/c/${company.public_id}/deliveries/${d.id}`;
   const correct = useCommand<Record<string, unknown>, Result>(`${base}/correct`);
   const run = (command: typeof correct, body: Record<string, unknown>) =>
@@ -1367,8 +1376,8 @@ function Corrections({ d, zone, onDone }: { d: Delivery; zone: string; onDone: (
             disabled={correct.pending || !reason.trim()}
             onClick={() =>
               run(correct, {
-                actual_start: start ? fromLocalInput(start, zone) : null,
-                actual_end: end ? fromLocalInput(end, zone) : null,
+                actual_start: moment(start, startWas, d.actual_start),
+                actual_end: moment(end, endWas, d.actual_end),
                 result,
                 comment,
               })

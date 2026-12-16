@@ -24,13 +24,15 @@ def is_financial(action: str) -> bool:
 
 
 def object_history(company_id: UUID, objects: Iterable[tuple[str, str]]) -> QuerySet[AuditEvent]:
-    """Events of the given objects in the company, oldest first."""
+    """Events of the given objects in the company, newest first."""
     match = Q()
     for object_type, object_id in objects:
         match |= Q(object_type=object_type, object_id=str(object_id))
     if not match:
         return AuditEvent.objects.none()
-    return AuditEvent.objects.filter(match, company_id=company_id).order_by("occurred_at", "id")
+    # From the last record to the first, in every history (customer's decision of 17.12.2026);
+    # a long history is cut at its oldest records, not at the newest.
+    return AuditEvent.objects.filter(match, company_id=company_id).order_by("-occurred_at", "-id")
 
 
 def employee_journal(

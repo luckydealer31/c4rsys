@@ -170,7 +170,11 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await expect(tabNames).toHaveText([t("trips.tab_trip"), t("trips.history")]);
   await expect(run.locator("dl.facts")).toContainText("Сломалось у Каты");
   // The annulment is a button under the trip; pressed, it asks for the reason — and is left.
+  // It stands at the right, under the trip (customer's remark of 17.12.2026).
   const annulButton = run.getByRole("button", { name: t("trips.annul_button"), exact: true });
+  const annulBox = (await annulButton.boundingBox())!;
+  const windowBox = (await run.locator(".trip-window").boundingBox())!;
+  expect(windowBox.x + windowBox.width - (annulBox.x + annulBox.width)).toBeLessThan(4);
   await annulButton.click();
   await expect(run).toContainText(t("trips.annul"));
   await expect(run.locator(".tick-cross").getByRole("button", { name: t("common.confirm"), exact: true })).toBeDisabled();
@@ -179,6 +183,14 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await run.getByRole("button", { name: t("trips.history"), exact: true }).click();
   await expect(run).toContainText(t("actions.delivery_created"));
   await expect(run).toContainText(t("actions.delivery_completed"));
+  // The last change stands first; the creation of the trip is at the bottom.
+  await expect(run.locator(".trip-journal tbody tr").last()).toContainText(t("actions.delivery_created"));
+  await expect(run.locator(".trip-journal tbody tr").first()).not.toContainText(t("actions.delivery_created"));
+  // The corrected comment is in the history with its former words; a time that was not touched
+  // is not written as changed.
+  await expect(run.locator(".trip-journal tbody tr").first()).toContainText("Сломалось у Каты");
+  await expect(run.locator(".trip-journal tbody tr").first()).toContainText("Сломалось в пути");
+  await expect(run.locator(".trip-journal tbody tr").first()).not.toContainText("actual_start");
   await expect(annulButton).toHaveCount(0);
   await run.getByRole("button", { name: t("trips.tab_trip"), exact: true }).click();
   await expect(run.locator("dl.facts")).toBeVisible();
