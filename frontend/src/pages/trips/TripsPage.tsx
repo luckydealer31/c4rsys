@@ -320,7 +320,7 @@ function TripTable({
 }
 
 /** What the window of a trip opens with, when it is opened for an action. */
-type TripStart = "edit" | "cancel" | "finish" | "correction";
+type TripStart = "edit" | "cancel" | "finish";
 
 /** Opens the window of a trip over the page, at once on the action it is opened for. */
 const OpenTrip = createContext<(id: string, start?: TripStart) => void>(() => undefined);
@@ -350,7 +350,8 @@ function StateMenu({ d }: { d: Delivery }) {
   } else if (d.state === "in_transit") {
     if (own || can("delivery.finish")) items.push({ text: t("trips.finish_button"), start: "finish" });
   } else if (d.state === "completed" && can("delivery.correct")) {
-    items.push({ text: t("trips.correct_button"), start: "correction" }, { text: t("trips.annul_button"), start: "correction" });
+    // A completed trip is edited and annulled in the same place: its editing.
+    items.push({ text: t("trips.edit_button"), start: "edit" }, { text: t("trips.annul_button"), start: "edit" });
   }
   if (!items.length) return <span className={look}>{label}</span>;
   return (
@@ -934,7 +935,7 @@ function TripJournal({ id, zone }: { id: string; zone: string }) {
   );
 }
 
-type TripTab = "trip" | "correction" | "history";
+type TripTab = "trip" | "history";
 
 /** The trip in a window over the page it is opened on (customer's remarks of 14.12.2026). What
  * is not the daily work with it stands on tabs of the same window, shown in place of the trip:
@@ -953,12 +954,15 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
   // 14.12.2026): its route and plan (§ 23.6.6). A small button at the right of the state starts
   // it; while it goes on, the tab of the trip is the tab of the editing, and saving or
   // cancelling brings the trip back (customer's decision of 16.12.2026).
-  const mayEdit = Boolean(d && d.state === "planned" && can("delivery.edit"));
+  // A completed trip is edited the same way — what was its tab «Correction»: the actual times
+  // and the result, with a reason, and its annulment (customer's remark of 16.12.2026).
+  const mayPlan = Boolean(d && d.state === "planned" && can("delivery.edit"));
+  const mayCorrect = Boolean(d && d.state === "completed" && can("delivery.correct"));
+  const mayEdit = mayPlan || mayCorrect;
   const [wantsEdit, setWantsEdit] = useState(start === "edit");
   const editing = wantsEdit && mayEdit;
-  const [tab, setTab] = useState<TripTab>(start === "correction" ? "correction" : "trip");
+  const [tab, setTab] = useState<TripTab>("trip");
   const tabs: [TripTab, string][] = [["trip", editing ? t("trips.tab_edit") : t("trips.tab_trip")]];
-  if (d?.state === "completed" && can("delivery.correct")) tabs.push(["correction", t("trips.correction")]);
   if (can("history.view")) tabs.push(["history", t("trips.history")]);
   // A tab that is gone — the trip was annulled on it — leaves the trip itself.
   const shown = tabs.some(([key]) => key === tab) ? tab : "trip";
@@ -992,7 +996,13 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
         <>
           {/* The editing is named by its tab, even when it is the only one. */}
           {tabs.length > 1 || editing ? <FilterTabs items={tabs} value={shown} onChange={setTab} /> : null}
-          {shown === "trip" && editing ? (
+          {shown === "trip" && editing && mayCorrect ? (
+            <div className="trip-window">
+              <div className="trip-wide">
+                <Corrections key={d.version} d={d} zone={zone} onDone={() => setWantsEdit(false)} />
+              </div>
+            </div>
+          ) : shown === "trip" && editing ? (
             <NewTripForm
               key={d.version}
               orderId={d.is_internal ? null : d.order_id}
@@ -1002,12 +1012,6 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
             />
           ) : shown === "history" ? (
             <TripJournal id={d.id} zone={zone} />
-          ) : shown === "correction" ? (
-            <div className="trip-window">
-              <div className="trip-wide">
-                <Corrections d={d} zone={zone} />
-              </div>
-            </div>
           ) : (
             <div className="trip-window">{body(d)}</div>
           )}
@@ -1246,7 +1250,7 @@ function RunningActions({ d, own, zone, endNow }: { d: Delivery; own: boolean; z
 
 /** A finished move is corrected or annulled with a reason while nothing began after it; the
  * linked charge is shown for checking (§ 15.3.4–15.3.5; decision Д-11). */
-function Corrections({ d, zone }: { d: Delivery; zone: string }) {
+function Corrections({ d, zone, onDone }: { d: Delivery; zone: string; onDone: () => void }) {
   const { t } = useTranslation();
   const company = useCompany();
   const refresh = useRefresh();
@@ -1263,6 +1267,8 @@ function Corrections({ d, zone }: { d: Delivery; zone: string }) {
     void command.run({ expected_version: d.version, reason, ...body }).then((r) => {
       if (r) {
         setReason("");
+        // Saved or annulled, the window is back on the trip.
+        onDone();
         return refresh();
       }
       return undefined;
@@ -1308,7 +1314,6 @@ function Corrections({ d, zone }: { d: Delivery; zone: string }) {
         <div className="actions">
           <button
             type="button"
-            className="secondary"
             disabled={correct.pending || !reason.trim()}
             onClick={() =>
               run(correct, {
@@ -1319,7 +1324,10 @@ function Corrections({ d, zone }: { d: Delivery; zone: string }) {
               })
             }
           >
-            {t("trips.correct_button")}
+            {t("common.save")}
+          </button>
+          <button type="button" className="secondary" onClick={onDone}>
+            {t("common.cancel")}
           </button>
           <button type="button" className="danger" disabled={annul.pending || !reason.trim()} onClick={() => run(annul, {})}>
             {t("trips.annul_button")}
