@@ -167,4 +167,48 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await expect(page.getByRole("menuitem")).toHaveText([t("trips.correct_button"), t("trips.annul_button")]);
   await page.getByRole("menuitem", { name: t("trips.annul_button"), exact: true }).click();
   await expect(run.getByRole("button", { name: t("trips.annul_button"), exact: true })).toBeVisible();
+
+  // The list of trips (customer's remark of 16.12.2026): the names of its columns stand in one
+  // line, with a choice in them or without; the end of a trip and its order are columns; the
+  // vehicles are chosen from the heading of their column, as the drivers and the states.
+  await page.keyboard.press("Escape");
+  const forza = ((await ok(page, "POST", `/c/${s.cmp}/vehicles`, { name: "Honda Forza", location_id: s.location, odometer_unit: "km" })).vehicle as { id: string }).id;
+  await ok(page, "POST", `/c/${s.cmp}/deliveries`, {
+    vehicle_card_id: forza,
+    to: { kind: "other", address: "Ката" },
+    planned_start: soon(120),
+    planned_end: soon(180),
+  });
+  await page.goto(`${s.base}/rentals?tab=trips`);
+  const listed = page.locator("table tbody tr");
+  await expect(listed).toHaveCount(5);
+  const heads = page.locator("table thead th");
+  await expect(heads).toHaveText([
+    t("rentals.number_column"),
+    t("trips.vehicle"),
+    t("trips.route"),
+    t("trips.start_column"),
+    t("trips.end_column"),
+    t("trips.driver"),
+    t("trips.order"),
+    t("orders.state"),
+  ]);
+  const middles = await heads.evaluateAll((cells) =>
+    cells.map((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      const box = range.getBoundingClientRect();
+      return box.top + box.height / 2;
+    }),
+  );
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(3);
+  await expect(listed.first()).toContainText(t("trips.order_internal"));
+  // A state that is pressed looks as a state, not as a filled button.
+  const plain = listed.nth(1).locator(".badge-button");
+  await expect(plain).toHaveText(t("trips.state_completed"));
+  expect(await plain.evaluate((badge) => getComputedStyle(badge).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  await page.locator("table thead").getByRole("button", { name: t("trips.vehicle"), exact: true }).click();
+  await page.getByRole("checkbox", { name: "Honda Forza", exact: true }).check();
+  await expect(listed).toHaveCount(1);
+  await expect(listed).toContainText("Honda Forza");
 });

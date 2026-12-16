@@ -106,6 +106,8 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
   // switch «Finished» is not kept (customer's decision of 14.12.2026). None chosen — every trip.
   const [states, setStates] = useState<string[]>([]);
   const [drivers, setDrivers] = useState<string[]>([]);
+  // The vehicles are chosen from the heading of their column too (customer's remark of 16.12.2026).
+  const [vehicles, setVehicles] = useState<string[]>([]);
   // A new trip is filled in a window over the list; created, the list stays (customer's decision
   // of 14.12.2026).
   const [params, setParams] = useSearchParams();
@@ -143,11 +145,16 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
     a === NO_DRIVER ? -1 : b === NO_DRIVER ? 1 : (names.get(a) ?? "").localeCompare(names.get(b) ?? ""),
   );
   const pickedDrivers = drivers.filter((id) => driversOffered.includes(id));
+  const vehicleNames = new Map<string, string>();
+  for (const d of everything) vehicleNames.set(d.vehicle_card_id, d.vehicle_name ?? "");
+  const vehiclesOffered = [...vehicleNames.keys()].sort((a, b) => (vehicleNames.get(a) ?? "").localeCompare(vehicleNames.get(b) ?? ""));
+  const pickedVehicles = vehicles.filter((id) => vehiclesOffered.includes(id));
   const offered = TRIP_STATES.filter((state) => everything.some((d) => d.state === state));
   const picked = states.filter((state) => offered.includes(state));
   const shown = everything.filter((d) => {
     if (picked.length && !picked.includes(d.state)) return false;
     if (pickedDrivers.length && !pickedDrivers.includes(d.driver_id ?? NO_DRIVER)) return false;
+    if (pickedVehicles.length && !pickedVehicles.includes(d.vehicle_card_id)) return false;
     if (!found(d)) return false;
     if (!from && !to) return true;
     const day = dayOf(d.planned_start);
@@ -197,6 +204,7 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
               states={picked}
               onStates={setStates}
               drivers={{ offered: driversOffered, chosen: pickedDrivers, onChange: setDrivers, nameOf: (id) => names.get(id) ?? "" }}
+              vehicles={{ offered: vehiclesOffered, chosen: pickedVehicles, onChange: setVehicles, nameOf: (id) => vehicleNames.get(id) ?? "" }}
             />
           </Card>
         </>
@@ -212,7 +220,10 @@ function TripTable({
   states,
   onStates,
   drivers,
+  vehicles,
 }: {
+  /** The vehicles of the list and the chosen ones. */
+  vehicles: { offered: string[]; chosen: string[]; onChange: (chosen: string[]) => void; nameOf: (id: string) => string };
   items: Delivery[];
   loading: boolean;
   /** The states the trips of the list are in: the heading offers only them. */
@@ -224,6 +235,7 @@ function TripTable({
 }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
+  const can = useCan();
   const locations = useLocations();
   const zone = company.timezone ?? deviceTimeZone();
   // The columns of the list are its user's, as in the other lists (customer's decision of
@@ -231,7 +243,7 @@ function TripTable({
   const cols = useColumns("trips");
   if (loading) return <Loading />;
   // Narrowed to nothing, the list keeps its headings: the choice is taken back from them.
-  if (items.length === 0 && states.length === 0 && drivers.chosen.length === 0) return <p className="muted">{t("trips.none")}</p>;
+  if (items.length === 0 && states.length === 0 && drivers.chosen.length === 0 && vehicles.chosen.length === 0) return <p className="muted">{t("trips.none")}</p>;
   return (
     <>
     {cols.button}
@@ -242,32 +254,38 @@ function TripTable({
           <th data-col="number" data-lock="" data-fixed="">
             {t("rentals.number_column")}
           </th>
-          <th data-col="vehicle">{t("trips.vehicle")}</th>
+          {/* A heading with a choice is the cell of the heading itself, not a cell inside one: the
+              names of the columns stand in one line (customer's remark of 16.12.2026). */}
+          {vehicles.offered.length > 1 ? (
+            <HeadMenu label={t("trips.vehicle")} col="vehicle" sorted={null} narrowed={vehicles.chosen.length > 0}>
+              <Ticks values={vehicles.offered} chosen={vehicles.chosen} onChange={vehicles.onChange} labelOf={vehicles.nameOf} />
+            </HeadMenu>
+          ) : (
+            <th data-col="vehicle">{t("trips.vehicle")}</th>
+          )}
           <th data-col="route">{t("trips.route")}</th>
           <th data-col="start">{t("trips.start_column")}</th>
-          <th data-col="driver">
-            {drivers.offered.length > 1 ? (
-              <HeadMenu label={t("trips.driver")} sorted={null} narrowed={drivers.chosen.length > 0}>
-                <Ticks
-                  values={drivers.offered}
-                  chosen={drivers.chosen}
-                  onChange={drivers.onChange}
-                  labelOf={(id) => (id === NO_DRIVER ? t("trips.no_driver") : drivers.nameOf(id))}
-                />
-              </HeadMenu>
-            ) : (
-              t("trips.driver")
-            )}
-          </th>
-          <th data-col="state">
-            {offered.length > 1 ? (
-              <HeadMenu label={t("orders.state")} sorted={null} narrowed={states.length > 0}>
-                <Ticks values={offered} chosen={states} onChange={onStates} labelOf={(state) => t(`trips.state_${state}`)} />
-              </HeadMenu>
-            ) : (
-              t("orders.state")
-            )}
-          </th>
+          <th data-col="end">{t("trips.end_column")}</th>
+          {drivers.offered.length > 1 ? (
+            <HeadMenu label={t("trips.driver")} col="driver" sorted={null} narrowed={drivers.chosen.length > 0}>
+              <Ticks
+                values={drivers.offered}
+                chosen={drivers.chosen}
+                onChange={drivers.onChange}
+                labelOf={(id) => (id === NO_DRIVER ? t("trips.no_driver") : drivers.nameOf(id))}
+              />
+            </HeadMenu>
+          ) : (
+            <th data-col="driver">{t("trips.driver")}</th>
+          )}
+          {can("order.view") ? <th data-col="order">{t("trips.order")}</th> : null}
+          {offered.length > 1 ? (
+            <HeadMenu label={t("orders.state")} col="state" sorted={null} narrowed={states.length > 0}>
+              <Ticks values={offered} chosen={states} onChange={onStates} labelOf={(state) => t(`trips.state_${state}`)} />
+            </HeadMenu>
+          ) : (
+            <th data-col="state">{t("orders.state")}</th>
+          )}
         </tr>
       </thead>
       <tbody>
@@ -281,7 +299,14 @@ function TripTable({
             <td>{d.vehicle_name ?? "—"}</td>
             <td className="small">{routeText(d, locations.data?.locations, t)}</td>
             <td className="small">{tripStart(d) ? formatMoment(tripStart(d), zone, i18n.language) : "—"}</td>
+            <td className="small">{tripEnd(d) ? formatMoment(tripEnd(d), zone, i18n.language) : "—"}</td>
             <td>{d.driver_name ?? t("trips.no_driver")}</td>
+            {can("order.view") ? (
+              <td className="small">
+                <Link to={companyPath(company, `/orders/${d.order_id}`)}>№ {d.order_number}</Link>
+                {d.is_internal ? <span className="muted"> · {t("trips.order_internal")}</span> : null}
+              </td>
+            ) : null}
             <td>
               <StateMenu d={d} />
             </td>
@@ -375,6 +400,12 @@ export function useMayRecord() {
 /** When the trip starts: by the plan or, entered afterwards, in fact. */
 export function tripStart(d: Delivery): string | null {
   return d.planned_start ?? d.actual_start ?? null;
+}
+
+/** The end of a trip in the list, as its start: the planned one, or the actual one of a trip
+ * entered without a plan. */
+export function tripEnd(d: Delivery): string | null {
+  return d.planned_end ?? d.actual_end ?? null;
 }
 
 /** A trip there and back is told so: the vehicle returns to the location it leaves. */

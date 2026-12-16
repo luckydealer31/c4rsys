@@ -1069,6 +1069,8 @@ td.number-col .badge { display: block; margin-top: 4px; white-space: normal; }
   font-family: inherit; font-weight: inherit; }
 /* A button would take the white text of the buttons: the yellow badge keeps the text of the page. */
 .badge-button.warn { color: var(--text); }
+/* …and a plain one stays a plain badge, not a filled button. */
+.badge-button:not(.warn):not(.ok):not(.danger) { background: transparent; color: var(--text); border-color: var(--border); }
 .badge-button:hover, .badge-button[aria-expanded="true"] { box-shadow: 0 0 0 1px currentColor; }
 /* The occupancy is the last column: its menu opens to the left. The table of a list of vehicles
    is not a window with a scroll of its own, or the menu of its last row would be cut. */

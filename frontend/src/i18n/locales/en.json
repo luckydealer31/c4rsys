@@ -4279,6 +4279,8 @@
     "record": "Enter the trip",
     "history": "History",
     "start_column": "Start",
+    "end_column": "End",
+    "order_internal": "internal",
     "fact": "Actual",
     "expense_cancel": "Cancel the expense",
     "expense_cancelled": "Cancelled",
