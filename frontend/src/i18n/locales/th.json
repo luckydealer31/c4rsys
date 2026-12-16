@@ -4347,7 +4347,9 @@
     "kinds": "การเดินทางใด",
     "kind_all": "ทั้งหมด",
     "kind_mine": "ของฉัน",
-    "tab_trip": "การเดินทาง"
+    "tab_trip": "การเดินทาง",
+    "tab_edit": "การแก้ไข",
+    "edit_button": "แก้ไข"
   },
   "documents": {
     "show": "แสดง",

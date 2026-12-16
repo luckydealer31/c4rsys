@@ -171,7 +171,20 @@ test("a trip is planned to an order and from another location", async ({ page, b
   await card.locator(".tick-cross").getByRole("button", { name: t("common.cancel"), exact: true }).click();
   await expect(card.getByRole("button", { name: t("common.confirm"), exact: true })).toHaveCount(0);
   // A planned trip is changed in the same window: its route and plan.
-  await card.getByRole("button", { name: t("common.edit"), exact: true }).click();
+  // A small button at the right of the state starts the editing (customer's decision of
+  // 16.12.2026): the tab of the trip becomes the tab of the editing, the history stays beside
+  // it; cancelled or saved, the trip is back.
+  const editButton = card.locator(".page-head").getByRole("button", { name: t("trips.edit_button"), exact: true });
+  const tabNames = card.locator(".tabs button");
+  await expect(tabNames).toHaveText([t("trips.tab_trip"), t("trips.history")]);
+  await editButton.click();
+  await expect(tabNames).toHaveText([t("trips.tab_edit"), t("trips.history")]);
+  await expect(editButton).toHaveCount(0);
+  await expect(card.locator(".trip-point")).toHaveCount(2);
+  await card.locator("form.trip-form").getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  await expect(tabNames).toHaveText([t("trips.tab_trip"), t("trips.history")]);
+  await expect(card.locator(".trip-point")).toHaveCount(0);
+  await editButton.click();
   const editTo = card.locator(".trip-point").nth(1);
   await expect(card.locator(".trip-point").nth(0).locator("select")).toHaveValue(chalong);
   await expect(editTo.locator("select")).toHaveValue(s.location);
@@ -180,7 +193,8 @@ test("a trip is planned to an order and from another location", async ({ page, b
   await card.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(card).toContainText("Чалонг → Чалонг / Раваи");
   // …and back, so that the rest of the scenario goes on with the same trip.
-  await card.getByRole("button", { name: t("common.edit"), exact: true }).click();
+  await expect(tabNames).toHaveText([t("trips.tab_trip"), t("trips.history")]);
+  await editButton.click();
   await editTo.locator("select").selectOption(s.location);
 
   await card.getByRole("button", { name: t("common.save"), exact: true }).click();
@@ -194,7 +208,7 @@ test("a trip is planned to an order and from another location", async ({ page, b
   const stateOf = (state: string) =>
     page.locator("table tbody tr").getByRole("button", { name: t("rentals.park_state_actions", { state: t(`trips.state_${state}`) }), exact: true });
   await stateOf("planned").click();
-  await expect(page.getByRole("menuitem")).toHaveText([t("common.edit"), t("trips.cancel_trip")]);
+  await expect(page.getByRole("menuitem")).toHaveText([t("trips.edit_button"), t("trips.cancel_trip")]);
   await page.getByRole("menuitem", { name: t("trips.cancel_trip"), exact: true }).click();
   await expect(card.getByRole("button", { name: t("common.confirm"), exact: true })).toBeDisabled();
   const head = (await card.getByRole("heading", { level: 2 }).first().boundingBox())!;
@@ -203,7 +217,7 @@ test("a trip is planned to an order and from another location", async ({ page, b
   expect(Math.abs(badge.y + badge.height / 2 - (head.y + head.height / 2))).toBeLessThan(6);
   await page.keyboard.press("Escape");
   await stateOf("planned").click();
-  await page.getByRole("menuitem", { name: t("common.edit"), exact: true }).click();
+  await page.getByRole("menuitem", { name: t("trips.edit_button"), exact: true }).click();
   await expect(card.locator(".trip-point")).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);

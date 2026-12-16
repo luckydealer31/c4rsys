@@ -319,7 +319,7 @@ function StateMenu({ d }: { d: Delivery }) {
   const own = d.driver_id !== null && d.driver_id === company.employment?.id;
   const items: { text: string; start?: TripStart }[] = [];
   if (d.state === "planned") {
-    if (can("delivery.edit")) items.push({ text: t("common.edit"), start: "edit" });
+    if (can("delivery.edit")) items.push({ text: t("trips.edit_button"), start: "edit" });
     if (d.driver_id && (own || can("delivery.start"))) items.push({ text: t("trips.start_button") });
     if (can("delivery.cancel")) items.push({ text: t("trips.cancel_trip"), start: "cancel" });
   } else if (d.state === "in_transit") {
@@ -461,7 +461,10 @@ export function NewTripForm({
   vehicle: initialVehicle = "",
   trip,
   onCreated,
+  onCancel,
 }: {
+  /** Leaves the form without saving: a button beside the saving one. */
+  onCancel?: () => void;
   orderId: string | null;
   vehicle?: string;
   /** A planned trip to change: its route and plan (§ 23.6.6). The vehicle, the order and the
@@ -756,6 +759,11 @@ export function NewTripForm({
             >
               {trip ? t("common.save") : done ? t("trips.record") : t("trips.create")}
             </button>
+            {onCancel ? (
+              <button type="button" className="secondary" onClick={onCancel}>
+                {t("common.cancel")}
+              </button>
+            ) : null}
           </div>
         </form>
   );
@@ -911,11 +919,14 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
   const own = Boolean(d && d.driver_id !== null && d.driver_id === company.employment?.id);
   const missing = query.isLoading ? <Loading /> : <ErrorMessage error={query.error instanceof ApiError ? query.error : null} />;
   // A planned trip is changed in the same window by one who may (customer's remark of
-  // 14.12.2026): its route and plan (§ 23.6.6). A started one is corrected by its own block.
-  const [editing, setEditing] = useState(start === "edit");
+  // 14.12.2026): its route and plan (§ 23.6.6). A small button at the right of the state starts
+  // it; while it goes on, the tab of the trip is the tab of the editing, and saving or
+  // cancelling brings the trip back (customer's decision of 16.12.2026).
   const mayEdit = Boolean(d && d.state === "planned" && can("delivery.edit"));
+  const [wantsEdit, setWantsEdit] = useState(start === "edit");
+  const editing = wantsEdit && mayEdit;
   const [tab, setTab] = useState<TripTab>(start === "correction" ? "correction" : "trip");
-  const tabs: [TripTab, string][] = [["trip", t("trips.tab_trip")]];
+  const tabs: [TripTab, string][] = [["trip", editing ? t("trips.tab_edit") : t("trips.tab_trip")]];
   if (d?.state === "completed" && can("delivery.correct")) tabs.push(["correction", t("trips.correction")]);
   if (can("history.view")) tabs.push(["history", t("trips.history")]);
   // A tab that is gone — the trip was annulled on it — leaves the trip itself.
@@ -931,8 +942,15 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
           <>
             <span className={`badge ${FINAL.includes(d.state) ? "" : "warn"}`}>{t(`trips.state_${d.state}`)}</span>
             {mayEdit && !editing ? (
-              <button type="button" className="secondary small" onClick={() => setEditing(true)}>
-                {t("common.edit")}
+              <button
+                type="button"
+                className="head-action"
+                onClick={() => {
+                  setWantsEdit(true);
+                  setTab("trip");
+                }}
+              >
+                {t("trips.edit_button")}
               </button>
             ) : null}
           </>
@@ -941,16 +959,16 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
     >
       {d ? (
         <>
-          {tabs.length > 1 && !editing ? <FilterTabs items={tabs} value={shown} onChange={setTab} /> : null}
-          {editing && mayEdit ? (
-            <>
-              <NewTripForm key={d.version} orderId={d.is_internal ? null : d.order_id} trip={d} onCreated={() => setEditing(false)} />
-              <div className="actions">
-                <button type="button" className="secondary" onClick={() => setEditing(false)}>
-                  {t("common.cancel")}
-                </button>
-              </div>
-            </>
+          {/* The editing is named by its tab, even when it is the only one. */}
+          {tabs.length > 1 || editing ? <FilterTabs items={tabs} value={shown} onChange={setTab} /> : null}
+          {shown === "trip" && editing ? (
+            <NewTripForm
+              key={d.version}
+              orderId={d.is_internal ? null : d.order_id}
+              trip={d}
+              onCreated={() => setWantsEdit(false)}
+              onCancel={() => setWantsEdit(false)}
+            />
           ) : shown === "history" ? (
             <TripJournal id={d.id} zone={zone} />
           ) : shown === "correction" ? (

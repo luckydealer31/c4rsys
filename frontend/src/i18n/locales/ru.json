@@ -4347,7 +4347,9 @@
     "kinds": "Какие поездки",
     "kind_all": "Все",
     "kind_mine": "Мои",
-    "tab_trip": "Поездка"
+    "tab_trip": "Поездка",
+    "tab_edit": "Редактирование",
+    "edit_button": "Редактировать"
   },
   "documents": {
     "show": "Показать",

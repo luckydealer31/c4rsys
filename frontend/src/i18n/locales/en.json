@@ -4347,7 +4347,9 @@
     "kinds": "Which trips",
     "kind_all": "All",
     "kind_mine": "Mine",
-    "tab_trip": "Trip"
+    "tab_trip": "Trip",
+    "tab_edit": "Editing",
+    "edit_button": "Edit"
   },
   "documents": {
     "show": "Show",
