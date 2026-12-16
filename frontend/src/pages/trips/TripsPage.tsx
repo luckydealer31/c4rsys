@@ -536,7 +536,7 @@ export function NewTripForm({
         <form className="stack trip-form" onSubmit={submit}>
           {/* Short fields, several in a line (customer's remark of 14.12.2026): the order, the
               vehicle and the driver; where from; where to; the plan. */}
-          <div className="row">
+          <div className={trip ? "row" : "row trip-head"}>
             {trip ? null : (
               <>
             <Field label={t("trips.vehicle")}>
@@ -629,7 +629,7 @@ export function NewTripForm({
             </Field>
           ) : null}
           {trip ? null : (
-            <div className="row">
+            <div className="row trip-who">
             {done || givenOrder || !can("order.edit") ? null : (
               <Field label={t("trips.order")} info={t("trips.internal_hint")}>
                 <select value={chosenOrder} onChange={(e) => setChosenOrder(e.target.value)}>

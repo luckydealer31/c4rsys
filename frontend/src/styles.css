@@ -265,6 +265,12 @@ button.company-tile { cursor: pointer; }
 .trip-form .trip-route > .trip-point { flex: 1 1 380px; min-width: 0; margin: 0; flex-wrap: nowrap; }
 .trip-form .trip-point > :first-child { flex: 0 1 170px; }
 .trip-form .trip-point > :nth-child(2) { flex: 1 1 200px; min-width: 0; }
+/* The name of a vehicle is long: its field takes what the times, at the right edge, leave. The
+   order takes a third of the line, the driver — two thirds (customer's remark of 16.12.2026). */
+.trip-form .trip-head > :first-child { flex: 1 1 260px; min-width: 0; }
+.trip-form .trip-who > * { flex: 2 1 300px; min-width: 0; }
+.trip-form .trip-who > :first-child:not(:only-child) { flex: 1 1 200px; }
+.trip-form .trip-who > :only-child { flex: 0 1 66%; }
 .trip-form > .field { max-width: 672px; }
 .danger-text { color: var(--danger); border-color: var(--danger); }
 .trip-expense { margin-top: 8px; }
