@@ -50,17 +50,20 @@ export function BookingView({
       body: <TransferRental rental={rental} onDone={onDone} />,
     });
   }
-  more.push({
-    key: "history",
-    label: t("rentals.history"),
-    body: (
-      <div>
-        {history.loading ? <Loading /> : null}
-        <ErrorMessage error={history.error} />
-        <JournalTable entries={history.entries} timeZone={rental.calc_timezone} />
-      </div>
-    ),
-  });
+  // Who did what is not for everyone who sees the booking (customer's decision of 16.12.2026).
+  if (can("history.view")) {
+    more.push({
+      key: "history",
+      label: t("rentals.history"),
+      body: (
+        <div>
+          {history.loading ? <Loading /> : null}
+          <ErrorMessage error={history.error} />
+          <JournalTable entries={history.entries} timeZone={rental.calc_timezone} />
+        </div>
+      ),
+    });
+  }
   return (
     <div className="page full">
       <h1>

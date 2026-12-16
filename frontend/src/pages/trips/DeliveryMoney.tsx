@@ -6,7 +6,7 @@ import { Navigate } from "react-router";
 import { useApi } from "../../api/queries";
 import type { Delivery, DeliveryService } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, Modal } from "../../components/ui";
+import { Card, ErrorMessage, Field, IconButton, Modal, TickCross } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { useArticleName, useArticles } from "../finance/Articles";
 import { useCashAccounts } from "../finance/FinancePage";
@@ -111,7 +111,8 @@ export function TripPrice({ d }: { d: Delivery }) {
 type Expense = NonNullable<Delivery["expenses"]>[number];
 
 /** One expense of a trip; entered by mistake, it is cancelled here by the opposite record of the
- * finance, with a reason (§ 17.2.11; customer's remark of 14.12.2026). */
+ * finance, with a reason (§ 17.2.11; customer's remark of 14.12.2026) — by the bin, the tick
+ * and the cross (customer's remark of 16.12.2026). */
 function ExpenseLine({ expense: e, article, onDone }: { expense: Expense; article: string; onDone: () => Promise<void> }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -127,33 +128,26 @@ function ExpenseLine({ expense: e, article, onDone }: { expense: Expense; articl
       </span>
       {e.reversed ? <span className="badge">{t("trips.expense_cancelled")}</span> : null}
       {!e.reversed && !asking && can("finance.correct") ? (
-        <button type="button" className="link" onClick={() => setAsking(true)}>
-          {t("trips.expense_cancel")}
-        </button>
+        <IconButton icon="trash" label={t("trips.expense_cancel")} onClick={() => setAsking(true)} />
       ) : null}
       {asking ? (
         <div className="row">
           <Field label={t("trips.reason")}>
             <input autoFocus value={reason} onChange={(event) => setReason(event.target.value)} />
           </Field>
-          <div className="actions">
-            <button
-              type="button"
-              className="danger"
-              disabled={reverse.pending || !reason.trim()}
-              onClick={async () => {
-                if (await reverse.run({ reason })) {
-                  setAsking(false);
-                  await onDone();
-                }
-              }}
-            >
-              {t("common.confirm")}
-            </button>
-            <button type="button" className="secondary" onClick={() => setAsking(false)}>
-              {t("trips.edit_back")}
-            </button>
-          </div>
+          <TickCross
+            confirm={t("common.confirm")}
+            cancel={t("common.cancel")}
+            disabled={reverse.pending || !reason.trim()}
+            onConfirm={() =>
+              void reverse.run({ reason }).then(async (done) => {
+                if (!done) return;
+                setAsking(false);
+                await onDone();
+              })
+            }
+            onCancel={() => setAsking(false)}
+          />
           <ErrorMessage error={reverse.error} />
         </div>
       ) : null}
@@ -249,14 +243,13 @@ export function TripExpenses({ d }: { d: Delivery }) {
           <Field label={t("trips.comment")}>
             <input value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          <div className="actions">
-            <button type="submit" className="secondary" disabled={add.pending || !accountId || !articleId || !amount.trim()}>
-              {t("trips.add_expense")}
-            </button>
-            <button type="button" className="secondary" onClick={() => setAdding(false)}>
-              {t("trips.edit_back")}
-            </button>
-          </div>
+          <TickCross
+            submit
+            confirm={t("trips.add_expense")}
+            cancel={t("common.cancel")}
+            disabled={add.pending || !accountId || !articleId || !amount.trim()}
+            onCancel={() => setAdding(false)}
+          />
           <ErrorMessage error={add.error} />
         </form>
       ) : null}

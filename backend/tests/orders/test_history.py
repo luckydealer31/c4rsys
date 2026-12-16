@@ -36,7 +36,23 @@ def s(owner: Client) -> Scenario:
 
 @pytest.fixture
 def manager(owner: Client, s: Scenario) -> tuple[Client, str]:
-    return hire(owner, s.cmp, "a@example.com", [{"type": "set", "set": "rental_manager"}])
+    # The history of changes needs a right of its own (customer's decision of 16.12.2026).
+    return hire(
+        owner,
+        s.cmp,
+        "a@example.com",
+        [{"type": "set", "set": "rental_manager"}, {"type": "grant", "permission": "history.view"}],
+    )
+
+
+def test_history_is_not_for_everyone_who_sees_the_record(
+    owner: Client, s: Scenario, closed: dict[str, Any]
+) -> None:
+    b, _ = hire(owner, s.cmp, "b@example.com", [{"type": "set", "set": "rental_manager"}])
+    assert b.get(f"/api/c/{s.cmp}/rentals/{closed['id']}").status_code == 200
+    for path in (f"rentals/{closed['id']}", f"orders/{closed['order_id']}"):
+        assert b.get(f"/api/c/{s.cmp}/{path}/history").status_code == 403
+        assert owner.get(f"/api/c/{s.cmp}/{path}/history").status_code == 200
 
 
 @pytest.fixture

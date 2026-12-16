@@ -45,7 +45,9 @@ from c4rsys.platform.counters import next_number
 State = Delivery.State
 Result = Delivery.Result
 Kind = Delivery.PointKind
-FINAL = (State.COMPLETED, State.CANCELLED, State.TERMINATED, State.ANNULLED)
+FINAL = (State.COMPLETED, State.CANCELLED, State.ANNULLED)
+# The results that are explained by a comment.
+EXPLAINED = (Result.OTHER, Result.ROUTE_UNFINISHED)
 
 
 def _not_future(moment: datetime, field_name: str) -> None:
@@ -160,7 +162,7 @@ def on_order_cancel(ctx: CommandContext, company_id: UUID, order_id: UUID, reaso
     for d in Delivery.objects.select_for_update().filter(company_id=company_id, order_id=order_id):
         if d.state == State.PLANNED:
             _cancel(ctx, d, reason)
-        elif d.state in (State.IN_TRANSIT, State.COMPLETED, State.TERMINATED):
+        elif d.state in (State.IN_TRANSIT, State.COMPLETED):
             raise errors.business_rule("ORDER_HAS_STARTED_OPERATIONS")
         # An annulled one stays as it is.
 
@@ -178,7 +180,7 @@ def occupancy(
     their actual period, planned ones over their plan (only shown, decision Д-3)."""
     query = deliveries_of(company_id).filter(vehicle_card_id=card_id)
     running = query.filter(state=State.IN_TRANSIT)
-    done = query.filter(state__in=(State.COMPLETED, State.TERMINATED), actual_end__gt=start)
+    done = query.filter(state=State.COMPLETED, actual_end__gt=start)
     if end is not None:
         running = running.filter(actual_start__lt=end)
         done = done.filter(actual_start__lt=end)
@@ -502,13 +504,15 @@ def finish(
     ctx: CommandContext, d: Delivery, at: datetime, result: str, comment: str, *, bind: bool = True
 ) -> Delivery:
     """«Completed» with the actual end and the result; «accepted in the location» at another
-    location binds the vehicle there (decision Д-2). A move entered afterwards that has later
+    location binds the vehicle there (decision Д-2). A route that was not finished is a result
+    too, explained by its comment: the vehicle stays where it was (customer's decision of
+    16.12.2026; before it — a state of its own). A move entered afterwards that has later
     operations does not touch the binding (`bind=False`): the vehicle has moved on since."""
     if d.state != State.IN_TRANSIT:
         raise errors.business_rule("DELIVERY_NOT_IN_TRANSIT", state=d.state)
     if result not in Result.values:
         raise errors.validation_error("result", code="CHOICE_REQUIRED")
-    if result == Result.OTHER and not comment.strip():
+    if result in EXPLAINED and not comment.strip():
         raise errors.validation_error("comment", code="FIELD_REQUIRED")
     if result == Result.ACCEPTED_IN_LOCATION and d.to_kind != Kind.LOCATION:
         raise errors.validation_error("result", code="DELIVERY_RESULT_NEEDS_LOCATION")
@@ -530,26 +534,6 @@ def finish(
         fleet.move_to_location(ctx, card, bound, f"delivery {d.number}")
     for handler in _on_finished:
         handler(ctx, d)
-    return d
-
-
-def terminate(ctx: CommandContext, d: Delivery, at: datetime, reason: str) -> Delivery:
-    """«Terminated» — the movement started but the route was not finished (§ 15.3.9)."""
-    if d.state != State.IN_TRANSIT:
-        raise errors.business_rule("DELIVERY_NOT_IN_TRANSIT", state=d.state)
-    if not reason.strip():
-        raise errors.validation_error("reason", code="FIELD_REQUIRED")
-    orders.ensure_open(d.company_id, d.order_id)
-    _not_future(at, "actual_end")
-    if d.actual_start is not None and at < d.actual_start:
-        raise errors.validation_error("actual_end", code="PERIOD_INVALID")
-    before = snapshot(d)
-    d.state = State.TERMINATED
-    d.actual_end = at
-    d.end_reason = reason
-    d.finished_by_user_id = ctx.actor.user_id
-    d.finished_entered_at = timezone.now()
-    _save(ctx, d, "delivery.terminated", before)
     return d
 
 
@@ -828,7 +812,7 @@ def started_after(company_id: UUID, card_id: UUID, moment: datetime) -> list[dic
         }
         for d in deliveries_of(company_id).filter(
             vehicle_card_id=card_id,
-            state__in=(State.IN_TRANSIT, State.COMPLETED, State.TERMINATED),
+            state__in=(State.IN_TRANSIT, State.COMPLETED),
             actual_start__gte=moment,
         )
     ]
@@ -846,7 +830,7 @@ def dependents(d: Delivery) -> list[dict[str, Any]]:
 
 
 def _require_correctable(d: Delivery) -> None:
-    if d.state not in (State.COMPLETED, State.TERMINATED):
+    if d.state != State.COMPLETED:
         raise errors.business_rule("DELIVERY_NOT_FINISHED", state=d.state)
     found = dependents(d)
     if found:
@@ -857,7 +841,7 @@ def _bound_by(d: Delivery) -> UUID | None:
     """The location the move bound the vehicle to, if it did: accepted in a location (decision
     Д-2), or completed at «B / Other» of another location (§ 15.1.8, customer's decision of
     15.12.2026)."""
-    if d.state != State.COMPLETED:
+    if d.state != State.COMPLETED or d.result == Result.ROUTE_UNFINISHED:
         return None
     if d.result == Result.ACCEPTED_IN_LOCATION:
         return d.to_location_id
@@ -904,8 +888,6 @@ def correct(ctx: CommandContext, d: Delivery, data: Correction) -> Delivery:
     d.actual_start = start_at
     d.actual_end = end_at
     if data.result is not None:
-        if d.state != State.COMPLETED:
-            raise errors.validation_error("result", code="DELIVERY_RESULT_NOT_COMPLETED")
         if data.result not in Result.values:
             raise errors.validation_error("result", code="CHOICE_REQUIRED")
         if data.result == Result.ACCEPTED_IN_LOCATION and d.to_kind != Kind.LOCATION:
@@ -913,7 +895,7 @@ def correct(ctx: CommandContext, d: Delivery, data: Correction) -> Delivery:
         d.result = data.result
     if data.comment is not None:
         d.result_comment = data.comment
-    if d.result == Result.OTHER and not d.result_comment.strip():
+    if d.result in EXPLAINED and not d.result_comment.strip():
         raise errors.validation_error("comment", code="FIELD_REQUIRED")
     if before == snapshot(d) and data.comment is None:
         raise errors.business_rule("NOTHING_CHANGED")

@@ -93,14 +93,15 @@ def test_other_address_of_another_location_binds_to_it(
     owner: Client, s: Scenario, patong: str
 ) -> None:
     """§ 15.1.8 (customer's decision of 15.12.2026): a trip from A to «B / Other» completed, the
-    vehicle is bound to B; a terminated one leaves it in A."""
+    vehicle is bound to B; one whose route was not finished leaves it in A."""
     to = {"kind": "other", "location_id": patong, "address": "Kata Beach Hotel"}
     me = owner.get(f"/api/c/{s.cmp}/deliveries/drivers").json()["drivers"][0]["id"]
     d = _ok(_create(owner, s, to, driver_id=me), 201)
     assert d["to"]["location"] == patong and d["to"]["kind"] == "other"
     d = _ok(_do(owner, s, d, "start", actual_start=_at(-2)))
-    d = _ok(_do(owner, s, d, "terminate", actual_end=_at(-1.5), reason="поломка"))
-    assert _location(s.vehicle) == s.location
+    unfinished = {"actual_end": _at(-1.5), "result": "route_unfinished", "comment": "поломка"}
+    d = _ok(_do(owner, s, d, "finish", **unfinished))
+    assert d["state"] == "completed" and _location(s.vehicle) == s.location
     d = _ok(_create(owner, s, to, driver_id=me), 201)
     d = _ok(_do(owner, s, d, "start", actual_start=_at(-1)))
     d = _ok(_do(owner, s, d, "finish", actual_end=NOW.isoformat(), result="handed_to_client"))
@@ -159,6 +160,11 @@ def test_driver_runs_own_trip_and_overlaps_warn(owner: Client, s: Scenario, pato
         _do(driver, s, started, "finish", actual_end=NOW.isoformat(), result="accepted_in_location")
     )
     assert _location(s.vehicle) == patong
+    # The journal of a trip is not for everyone who sees it: it needs the right to see the
+    # history of changes (customer's decision of 16.12.2026).
+    journal = f"/api/c/{s.cmp}/deliveries/{first['id']}/history"
+    assert driver.get(journal).status_code == 403
+    assert owner.get(journal).status_code == 200
 
 
 def test_no_trip_for_a_vehicle_of_a_client(owner: Client, s: Scenario, patong: str) -> None:
@@ -249,7 +255,7 @@ def test_record_a_move_that_happened(owner: Client, s: Scenario, patong: str) ->
     assert _location(s.vehicle) == patong
 
 
-def test_cancel_terminate_and_order_cancel(owner: Client, s: Scenario, patong: str) -> None:
+def test_cancel_unfinished_route_and_order_cancel(owner: Client, s: Scenario, patong: str) -> None:
     d = _ok(_create(owner, s, {"kind": "location", "location_id": patong}), 201)
     assert _code(_do(owner, s, d, "cancel")) == "FIELD_REQUIRED"
     d = _ok(_do(owner, s, d, "cancel", reason="Not needed"))
@@ -258,8 +264,14 @@ def test_cancel_terminate_and_order_cancel(owner: Client, s: Scenario, patong: s
     me = owner.get(f"/api/c/{s.cmp}/deliveries/drivers").json()["drivers"][0]["id"]
     d = _ok(_create(owner, s, {"kind": "location", "location_id": patong}, driver_id=me), 201)
     d = _ok(_do(owner, s, d, "start", actual_start=_at(-1)))
-    d = _ok(_do(owner, s, d, "terminate", actual_end=NOW.isoformat(), reason="Breakdown"))
-    assert d["state"] == "terminated" and _location(s.vehicle) == s.location
+    # Customer's decision of 16.12.2026: a route that was not finished is a result of a completed
+    # trip, explained by its comment — not a state of its own; the vehicle stays where it was.
+    unfinished = {"actual_end": NOW.isoformat(), "result": "route_unfinished"}
+    assert _code(_do(owner, s, d, "finish", **unfinished)) == "FIELD_REQUIRED"
+    assert _do(owner, s, d, "terminate", actual_end=NOW.isoformat(), reason="x").status_code == 404
+    d = _ok(_do(owner, s, d, "finish", **unfinished, comment="Breakdown"))
+    assert d["state"] == "completed" and d["result"] == "route_unfinished"
+    assert d["result_comment"] == "Breakdown" and _location(s.vehicle) == s.location
 
     planned = _ok(_create(owner, s, {"kind": "location", "location_id": patong}), 201)
     order = owner.get(f"/api/c/{s.cmp}/orders/{planned['order_id']}").json()["order"]

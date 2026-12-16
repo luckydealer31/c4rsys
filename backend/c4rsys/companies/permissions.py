@@ -301,6 +301,11 @@ PERMISSIONS: dict[str, str] = {
     # with this right; the other employees choose from the list. Only in «Company administrator»
     # (PROPOSAL).
     "tags.manage": "company",
+    # The history of changes — who did what and when — of a trip, a rental and an order is not
+    # for everyone who sees the record (customer's decision of 16.12.2026): a right of its own.
+    # Only in «Company administrator» (the customer named the administrator and the head as
+    # examples; the other sets are the agent's choice, not confirmed).
+    "history.view": "company",
 }
 
 # Decision З-3: the managers get every task right in their area; the others work with their own

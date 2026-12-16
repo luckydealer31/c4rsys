@@ -2236,7 +2236,7 @@ export type Delivery = {
   id: string;
   version: number;
   number: number;
-  state: "planned" | "in_transit" | "completed" | "cancelled" | "terminated" | "annulled";
+  state: "planned" | "in_transit" | "completed" | "cancelled" | "annulled";
   order_id: string;
   order_number: number;
   is_internal: boolean;

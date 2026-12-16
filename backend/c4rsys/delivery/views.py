@@ -247,9 +247,7 @@ def _delivery_payload(
             # § 15.3.5: the linked charge is shown for checking a correction or an annulment.
             result["charged"] = money.amount_text(charges.current_charge(money.SOURCE, d.id))
             result["later_operations"] = (
-                services.dependents(d)
-                if d.state in (Delivery.State.COMPLETED, Delivery.State.TERMINATED)
-                else []
+                services.dependents(d) if d.state == Delivery.State.COMPLETED else []
             )
     return result
 
@@ -381,9 +379,12 @@ def delivery_record(request: HttpRequest, cmp: str) -> JsonResponse:
 @require_http_methods(["GET"])
 def delivery_history(request: HttpRequest, cmp: str, delivery_id: UUID) -> JsonResponse:
     """The journal of the trip: time, author, action, before / after (§ 23.10) — the same for a
-    planned trip and for one entered afterwards (customer's decision of 15.12.2026)."""
+    planned trip and for one entered afterwards (customer's decision of 15.12.2026). It is not
+    for everyone who sees the trip: it needs the right to see the history of changes
+    (customer's decision of 16.12.2026)."""
     context, actor = _actor(request, cmp)
     d = _delivery_for(context, actor, delivery_id)
+    _require(actor, "history.view")
     events = history.object_history(context.company.id, [("delivery", str(d.id))])
     return JsonResponse({"history": history.payload(events)})
 
@@ -514,25 +515,6 @@ def delivery_finish(request: HttpRequest, cmp: str, delivery_id: UUID) -> JsonRe
             _text(data, "comment"),
         ),
         ("actual_end", "result", "comment"),
-    )
-
-
-@require_POST
-def delivery_terminate(request: HttpRequest, cmp: str, delivery_id: UUID) -> JsonResponse:
-    def check(actor: Actor, d: Delivery, data: dict[str, Any]) -> None:
-        _require_or_own(actor, "delivery.finish", d)
-        _required_moment(data, "actual_end")
-
-    return _command(
-        request,
-        cmp,
-        delivery_id,
-        "delivery.terminate",
-        check,
-        lambda ctx, d, data: services.terminate(
-            ctx, d, _required_moment(data, "actual_end"), _text(data, "reason")
-        ),
-        ("actual_end", "reason"),
     )
 
 

@@ -45,6 +45,8 @@ export function RentalPage() {
   const history = useApi<{ history: JournalEntry[] }>(
     ["rental-history", company.public_id, id],
     `/c/${company.public_id}/rentals/${id}/history`,
+    // Who did what is not for everyone who sees the rental (customer's decision of 16.12.2026).
+    can("history.view"),
   );
   const vehicles = useVehicles();
   const locations = useLocations();
@@ -275,12 +277,14 @@ export function RentalPage() {
         </Card>
       ) : null}
 
-      <div className="actions">
-        <button type="button" className="secondary" onClick={() => setShowHistory(!showHistory)}>
-          {t("rentals.history")}
-        </button>
-      </div>
-      {showHistory ? (
+      {can("history.view") ? (
+        <div className="actions">
+          <button type="button" className="secondary" onClick={() => setShowHistory(!showHistory)}>
+            {t("rentals.history")}
+          </button>
+        </div>
+      ) : null}
+      {showHistory && can("history.view") ? (
         <Card title={t("rentals.history")}>
           {history.isLoading ? <Loading /> : null}
           <ErrorMessage error={history.error as ApiError} />

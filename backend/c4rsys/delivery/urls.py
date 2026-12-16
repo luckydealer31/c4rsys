@@ -13,7 +13,6 @@ urlpatterns = [
     path("c/<str:cmp>/deliveries/<uuid:delivery_id>/take", views.delivery_take),
     path("c/<str:cmp>/deliveries/<uuid:delivery_id>/start", views.delivery_start),
     path("c/<str:cmp>/deliveries/<uuid:delivery_id>/finish", views.delivery_finish),
-    path("c/<str:cmp>/deliveries/<uuid:delivery_id>/terminate", views.delivery_terminate),
     path("c/<str:cmp>/deliveries/<uuid:delivery_id>/cancel", views.delivery_cancel),
     path("c/<str:cmp>/deliveries/<uuid:delivery_id>/attach", views.delivery_attach),
     path("c/<str:cmp>/deliveries/<uuid:delivery_id>/price", views.delivery_price),

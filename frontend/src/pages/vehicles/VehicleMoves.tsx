@@ -71,7 +71,7 @@ export function VehicleMoves({ vehicle }: { vehicle: Vehicle }) {
                   <td className="small">{tripStart(d) ? formatMoment(tripStart(d), zones.get(d.from.location) ?? zone, i18n.language) : "—"}</td>
                   <td>{d.driver_name ?? t("trips.no_driver")}</td>
                   <td>
-                    <span className={`badge ${["completed", "terminated", "cancelled"].includes(d.state) ? "" : "warn"}`}>{t(`trips.state_${d.state}`)}</span>
+                    <span className={`badge ${["completed", "cancelled", "annulled"].includes(d.state) ? "" : "warn"}`}>{t(`trips.state_${d.state}`)}</span>
                   </td>
                 </tr>
               ))}

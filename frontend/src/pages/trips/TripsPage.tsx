@@ -11,7 +11,9 @@ import type { Delivery, DeliveryPoint, JournalEntry, Location } from "../../api/
 import { JournalTable } from "../settings/EmployeesPage";
 import { useCommand } from "../../api/useCommand";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
-import { Card, ErrorMessage, Field, FilterTabs, Loading, Modal } from "../../components/ui";
+import { Icon } from "../../components/icons";
+import { Card, ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal, TickCross } from "../../components/ui";
+import { BackTitle } from "../../layout/BackTitle";
 import { OrderLeft, OrderOffer, useOrderOffer } from "../orders/CancelWith";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { workHome } from "../../layout/CompanyTabs";
@@ -22,9 +24,14 @@ import { useVehicles } from "../vehicles/VehiclesPage";
 import { PriceFields, TripExpenses, TripPrice, useDeliveryServices } from "./DeliveryMoney";
 import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
 
-const FINAL: Delivery["state"][] = ["completed", "cancelled", "terminated", "annulled"];
-const TRIP_STATES: string[] = ["planned", "in_transit", "completed", "terminated", "cancelled", "annulled"];
-const RESULTS = ["handed_to_client", "taken_from_client", "accepted_in_location", "not_handed", "other"] as const;
+const FINAL: Delivery["state"][] = ["completed", "cancelled", "annulled"];
+const TRIP_STATES: string[] = ["planned", "in_transit", "completed", "cancelled", "annulled"];
+// A route that was not finished is a result of a completed trip, explained by its comment — not
+// a state of its own (customer's decision of 16.12.2026).
+const UNFINISHED = "route_unfinished";
+const RESULTS = ["handed_to_client", "taken_from_client", "accepted_in_location", "not_handed", UNFINISHED, "other"] as const;
+/** The results a trip may end with, by where it leads. */
+const resultsFor = (d: Delivery) => RESULTS.filter((r) => r !== "accepted_in_location" || d.to.kind === "location");
 type Result = { delivery: Delivery };
 
 function useTrips(query: string, enabled = true) {
@@ -48,7 +55,7 @@ function useDrivers(enabled: boolean) {
 function useRefresh() {
   const queryClient = useQueryClient();
   return async () => {
-    for (const key of ["deliveries", "delivery", "vehicles", "vehicle", "orders", "order"]) {
+    for (const key of ["deliveries", "delivery", "delivery-history", "vehicles", "vehicle", "orders", "order"]) {
       await queryClient.invalidateQueries({ queryKey: [key] });
     }
   };
@@ -569,7 +576,7 @@ export function NewTripForm({
             {done && toOther ? (
               <Field label={t("trips.result")}>
                 <select value={outcome} onChange={(e) => setOutcome(e.target.value)}>
-                  {RESULTS.filter((r) => r !== "accepted_in_location").map((r) => (
+                  {RESULTS.filter((r) => r !== "accepted_in_location" && r !== UNFINISHED).map((r) => (
                     <option key={r} value={r}>
                       {t(`trips.result_${r}`)}
                     </option>
@@ -724,22 +731,124 @@ export function TripWindows({ children }: { children: ReactNode }) {
   );
 }
 
-/** The journal of the trip, opened by its button: who created, started, finished and changed it
- * and when — the same for a planned trip and for one entered afterwards (customer's decision of
- * 15.12.2026). */
-function TripHistory({ id, zone }: { id: string; zone: string }) {
+/** What is known of a trip: the vehicle, the route, the order, the plan, the driver and how it
+ * went — the same in its window and on its page. */
+function TripFacts({ d, zone }: { d: Delivery; zone: string }) {
+  const { t, i18n } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
+  const locations = useLocations();
+  const when = (value: string | null) => formatMoment(value, zone, i18n.language);
+  return (
+    <Card>
+      <dl className="facts">
+        <dt>{t("trips.vehicle")}</dt>
+        <dd>
+          <Link to={companyPath(company, `/vehicles/${d.vehicle_card_id}`)}>{d.vehicle_name ?? t("trips.vehicle")}</Link>
+        </dd>
+        <dt>{t("trips.route")}</dt>
+        <dd>
+          {routeText(d, locations.data?.locations, t)}
+          {d.to.comment && !d.round_trip ? <div className="muted small">{d.to.comment}</div> : null}
+        </dd>
+        {can("order.view") ? (
+          <>
+            <dt>{t("trips.order")}</dt>
+            <dd>
+              <Link to={companyPath(company, `/orders/${d.order_id}`)}>№ {d.order_number}</Link>
+              {d.is_internal ? ` · ${t("orders.internal_order")}` : ""}
+            </dd>
+          </>
+        ) : null}
+        <dt>{t("trips.plan")}</dt>
+        <dd>{d.planned_start ? `${when(d.planned_start)} — ${when(d.planned_end)}` : "—"}</dd>
+        <dt>{t("trips.driver")}</dt>
+        <dd>{d.driver_name ?? t("trips.no_driver")}</dd>
+        {d.actual_start ? (
+          <>
+            <dt>{t("trips.actual")}</dt>
+            <dd>
+              {when(d.actual_start)} — {d.actual_end ? when(d.actual_end) : "…"}
+            </dd>
+          </>
+        ) : null}
+        {d.result ? (
+          <>
+            <dt>{t("trips.result")}</dt>
+            <dd>
+              {t(`trips.result_${d.result}`)}
+              {d.result_comment ? ` · ${d.result_comment}` : ""}
+            </dd>
+          </>
+        ) : null}
+        {d.end_reason ? (
+          <>
+            <dt>{t("trips.reason")}</dt>
+            <dd>{d.end_reason}</dd>
+          </>
+        ) : null}
+      </dl>
+      {(d.driver_overlaps ?? []).length ? (
+        <p className="alert warn">
+          {t("trips.overlaps", { numbers: (d.driver_overlaps ?? []).map((o) => `№ ${o.number}`).join(", ") })}
+        </p>
+      ) : null}
+    </Card>
+  );
+}
+
+/** The page of a trip, for what is not the daily work with it (customer's remark of
+ * 16.12.2026): the correction of a finished trip and, on a tab of its own, the journal — who
+ * created, started, finished and changed it and when. It is opened from the window of the trip
+ * by one who may correct trips or see the history of changes. */
+export function TripDetailsPage() {
+  const { id } = useParams();
   const { t } = useTranslation();
   const company = useCompany();
-  const [open, setOpen] = useState(false);
-  const history = useApi<{ history: JournalEntry[] }>(["delivery-history", company.public_id, id], `/c/${company.public_id}/deliveries/${id}/history`, open);
-  return (
-    <div className="trip-history">
-      <div className="actions">
-        <button type="button" className="secondary small" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {t("trips.history")}
-        </button>
+  const can = useCan();
+  const mayCorrect = can("delivery.correct");
+  // The history of changes needs a right of its own (customer's decision of 16.12.2026).
+  const may = can("history.view");
+  const [params, setParams] = useSearchParams();
+  const query = useApi<Result>(["delivery", company.public_id, id], `/c/${company.public_id}/deliveries/${id}`, Boolean(id));
+  const d = query.data?.delivery;
+  const zone = company.timezone ?? deviceTimeZone();
+  const tab = may && params.get("tab") === "history" ? "history" : "trip";
+  const history = useApi<{ history: JournalEntry[] }>(
+    ["delivery-history", company.public_id, id],
+    `/c/${company.public_id}/deliveries/${id}/history`,
+    Boolean(id) && tab === "history",
+  );
+  const home = companyPath(company, `${workHome(company)}?tab=trips`);
+  if (!d) {
+    return (
+      <div className="page">
+        <BackTitle fallback={home}>
+          <h1>{t("nav.trips")}</h1>
+        </BackTitle>
+        {query.isLoading ? <Loading /> : <ErrorMessage error={query.error instanceof ApiError ? query.error : null} />}
       </div>
-      {open ? (
+    );
+  }
+  return (
+    <div className="page trip-page">
+      <BackTitle fallback={home}>
+        <h1>
+          {t("trips.title", { number: d.number })}{" "}
+          <span className={`badge ${FINAL.includes(d.state) ? "" : "warn"}`}>{t(`trips.state_${d.state}`)}</span>
+        </h1>
+      </BackTitle>
+      {may ? (
+        <FilterTabs
+          items={[
+            ["trip", t("trips.tab_trip")],
+            ["history", t("trips.history")],
+          ]}
+          value={tab}
+          onChange={(key) => setParams(key === "history" ? { tab: "history" } : {}, { replace: true })}
+        />
+      ) : null}
+      {tab === "history" ? (
         <>
           {history.isLoading ? <Loading /> : null}
           <ErrorMessage error={history.error instanceof ApiError ? history.error : null} />
@@ -747,21 +856,48 @@ function TripHistory({ id, zone }: { id: string; zone: string }) {
             <JournalTable entries={history.data?.history ?? []} timeZone={zone} />
           </div>
         </>
-      ) : null}
+      ) : (
+        <div className="trip-window">
+          <TripFacts d={d} zone={zone} />
+          {!d.is_internal && d.price !== undefined ? <TripPrice d={d} /> : null}
+          {d.expenses !== undefined ? <TripExpenses d={d} /> : null}
+          {d.state === "completed" && mayCorrect ? (
+            <div className="trip-wide">
+              <Corrections d={d} zone={zone} />
+            </div>
+          ) : null}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** The journal and the correction are not the daily work with a trip: they stand on its page,
+ * opened from its window by one who may see the history of changes or correct this trip
+ * (customer's remarks of 16.12.2026). */
+function DetailsLink({ d }: { d: Delivery }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
+  const history = can("history.view");
+  const correction = d.state === "completed" && can("delivery.correct");
+  if (!history && !correction) return null;
+  const label = t(history && correction ? "trips.details" : history ? "trips.history" : "trips.correction");
+  return (
+    <Link className="icon-button" to={companyPath(company, `/trips/${d.id}/details`)} data-tip={label} aria-label={label}>
+      <Icon name="clock" size={18} />
+    </Link>
   );
 }
 
 /** The trip in a window over the page it is opened on (customer's remarks of 14.12.2026). */
 function TripCard({ id, onClose }: { id: string | undefined; onClose: () => void }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
-  const locations = useLocations();
   const query = useApi<Result>(["delivery", company.public_id, id], `/c/${company.public_id}/deliveries/${id}`, Boolean(id));
   const d = query.data?.delivery;
   const zone = company.timezone ?? deviceTimeZone();
-  const when = (value: string | null) => formatMoment(value, zone, i18n.language);
   const own = Boolean(d && d.driver_id !== null && d.driver_id === company.employment?.id);
   const missing = query.isLoading ? <Loading /> : <ErrorMessage error={query.error instanceof ApiError ? query.error : null} />;
   // A planned trip is changed in the same window by one who may (customer's remark of
@@ -779,13 +915,14 @@ function TripCard({ id, onClose }: { id: string | undefined; onClose: () => void
                 {t("common.edit")}
               </button>
             ) : null}
+            {!editing ? <DetailsLink d={d} /> : null}
           </p>
           {editing && mayEdit ? (
             <>
               <NewTripForm key={d.version} orderId={d.is_internal ? null : d.order_id} trip={d} onCreated={() => setEditing(false)} />
               <div className="actions">
                 <button type="button" className="secondary" onClick={() => setEditing(false)}>
-                  {t("trips.edit_back")}
+                  {t("common.cancel")}
                 </button>
               </div>
             </>
@@ -802,70 +939,13 @@ function TripCard({ id, onClose }: { id: string | undefined; onClose: () => void
   function body(d: Delivery) {
     return (
       <>
-      <Card>
-        <dl className="facts">
-          <dt>{t("trips.vehicle")}</dt>
-          <dd>
-            <Link to={companyPath(company, `/vehicles/${d.vehicle_card_id}`)}>{d.vehicle_name ?? t("trips.vehicle")}</Link>
-          </dd>
-          <dt>{t("trips.route")}</dt>
-          <dd>
-            {routeText(d, locations.data?.locations, t)}
-            {d.to.comment && !d.round_trip ? <div className="muted small">{d.to.comment}</div> : null}
-          </dd>
-          {can("order.view") ? (
-            <>
-              <dt>{t("trips.order")}</dt>
-              <dd>
-                <Link to={companyPath(company, `/orders/${d.order_id}`)}>№ {d.order_number}</Link>
-                {d.is_internal ? ` · ${t("orders.internal_order")}` : ""}
-              </dd>
-            </>
-          ) : null}
-          <dt>{t("trips.plan")}</dt>
-          <dd>{d.planned_start ? `${when(d.planned_start)} — ${when(d.planned_end)}` : "—"}</dd>
-          <dt>{t("trips.driver")}</dt>
-          <dd>{d.driver_name ?? t("trips.no_driver")}</dd>
-          {d.actual_start ? (
-            <>
-              <dt>{t("trips.actual")}</dt>
-              <dd>
-                {when(d.actual_start)} — {d.actual_end ? when(d.actual_end) : "…"}
-              </dd>
-            </>
-          ) : null}
-          {d.result ? (
-            <>
-              <dt>{t("trips.result")}</dt>
-              <dd>
-                {t(`trips.result_${d.result}`)}
-                {d.result_comment ? ` · ${d.result_comment}` : ""}
-              </dd>
-            </>
-          ) : null}
-          {d.end_reason ? (
-            <>
-              <dt>{t("trips.reason")}</dt>
-              <dd>{d.end_reason}</dd>
-            </>
-          ) : null}
-        </dl>
-        {(d.driver_overlaps ?? []).length ? (
-          <p className="alert warn">
-            {t("trips.overlaps", { numbers: (d.driver_overlaps ?? []).map((o) => `№ ${o.number}`).join(", ") })}
-          </p>
-        ) : null}
-      </Card>
-      {!d.is_internal && d.price !== undefined ? <TripPrice d={d} /> : null}
-      {d.expenses !== undefined ? <TripExpenses d={d} /> : null}
-      {d.state === "planned" ? <PlannedActions d={d} own={own} zone={zone} /> : null}
-      <TripHistory id={d.id} zone={zone} />
-      {/* No documents by a template and no tasks in a trip (customer's decision of 14.12.2026;
-          the tasks may come back later). */}
-      {d.state === "in_transit" ? <RunningActions d={d} own={own} zone={zone} /> : null}
-      {(d.state === "completed" || d.state === "terminated") && can("delivery.correct") ? (
-        <Corrections d={d} zone={zone} />
-      ) : null}
+        <TripFacts d={d} zone={zone} />
+        {!d.is_internal && d.price !== undefined ? <TripPrice d={d} /> : null}
+        {d.expenses !== undefined ? <TripExpenses d={d} /> : null}
+        {d.state === "planned" ? <PlannedActions d={d} own={own} zone={zone} /> : null}
+        {/* No documents by a template and no tasks in a trip (customer's decision of 14.12.2026;
+            the tasks may come back later). */}
+        {d.state === "in_transit" ? <RunningActions d={d} own={own} zone={zone} /> : null}
       </>
     );
   }
@@ -1001,14 +1081,13 @@ function PlannedActions({ d, own, zone }: { d: Delivery; own: boolean; zone: str
             <Field label={t("trips.reason")}>
               <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
             </Field>
-            <div className="actions">
-              <button type="button" className="danger" disabled={cancel.pending || offer.pending || !reason.trim()} onClick={() => void cancelTrip()}>
-                {t("common.confirm")}
-              </button>
-              <button type="button" className="secondary" onClick={() => setCancelling(false)}>
-                {t("trips.edit_back")}
-              </button>
-            </div>
+            <TickCross
+              confirm={t("common.confirm")}
+              cancel={t("common.cancel")}
+              disabled={cancel.pending || offer.pending || !reason.trim()}
+              onConfirm={() => void cancelTrip()}
+              onCancel={() => setCancelling(false)}
+            />
           </div>
           <OrderOffer offer={offer} />
           <ErrorMessage error={cancel.error} />
@@ -1018,29 +1097,41 @@ function PlannedActions({ d, own, zone }: { d: Delivery; own: boolean; zone: str
   );
 }
 
+/** A running trip is ended by one button; pressed, it asks when and how it ended. A route that
+ * was not finished is one of the results, explained by its comment (customer's remarks of
+ * 16.12.2026). */
 function RunningActions({ d, own, zone }: { d: Delivery; own: boolean; zone: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const refresh = useRefresh();
+  const [ending, setEnding] = useState(false);
   const [at, setAt] = useState(toLocalInput(new Date(), zone));
   const [result, setResult] = useState<string>(d.to.kind === "location" ? "accepted_in_location" : "handed_to_client");
   const [comment, setComment] = useState("");
-  const [reason, setReason] = useState("");
   const base = `/c/${company.public_id}/deliveries/${d.id}`;
   const finish = useCommand<Record<string, unknown>, Result>(`${base}/finish`);
-  const terminate = useCommand<Record<string, unknown>, Result>(`${base}/terminate`);
   if (!(own || can("delivery.finish"))) return null;
+  if (!ending) {
+    return (
+      <div className="actions trip-wide">
+        <button type="button" onClick={() => setEnding(true)}>
+          {t("trips.finish")}
+        </button>
+      </div>
+    );
+  }
+  const needed = (result === UNFINISHED || result === "other") && !comment.trim();
   return (
-    <>
+    <div className="trip-wide">
       <Card title={t("trips.finish")}>
-        <div className="row">
+        <div className="row trip-end">
           <Field label={t("trips.actual_end")} hint={zoneShort(zone)} hintTitle={zone}>
             <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
           </Field>
           <Field label={t("trips.result")}>
             <select value={result} onChange={(e) => setResult(e.target.value)}>
-              {RESULTS.filter((r) => r !== "accepted_in_location" || d.to.kind === "location").map((r) => (
+              {resultsFor(d).map((r) => (
                 <option key={r} value={r}>
                   {t(`trips.result_${r}`)}
                 </option>
@@ -1053,7 +1144,7 @@ function RunningActions({ d, own, zone }: { d: Delivery; own: boolean; zone: str
           <div className="actions">
             <button
               type="button"
-              disabled={finish.pending}
+              disabled={finish.pending || needed}
               onClick={() =>
                 void finish
                   .run({ expected_version: d.version, actual_end: fromLocalInput(at, zone), result, comment })
@@ -1062,33 +1153,12 @@ function RunningActions({ d, own, zone }: { d: Delivery; own: boolean; zone: str
             >
               {t("trips.finish_button")}
             </button>
+            <IconButton icon="close" label={t("common.cancel")} onClick={() => setEnding(false)} />
           </div>
         </div>
         <ErrorMessage error={finish.error} />
       </Card>
-      <Card title={t("trips.terminate")}>
-        <div className="row">
-          <Field label={t("trips.reason")}>
-            <input value={reason} onChange={(e) => setReason(e.target.value)} />
-          </Field>
-          <div className="actions">
-            <button
-              type="button"
-              className="danger"
-              disabled={terminate.pending || !reason.trim()}
-              onClick={() =>
-                void terminate
-                  .run({ expected_version: d.version, actual_end: fromLocalInput(at, zone), reason })
-                  .then((r) => (r ? refresh() : undefined))
-              }
-            >
-              {t("trips.terminate_button")}
-            </button>
-          </div>
-        </div>
-        <ErrorMessage error={terminate.error} />
-      </Card>
-    </>
+    </div>
   );
 }
 
@@ -1136,17 +1206,15 @@ function Corrections({ d, zone }: { d: Delivery; zone: string }) {
         <Field label={t("trips.actual_end")} hint={zoneShort(zone)} hintTitle={zone}>
           <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
         </Field>
-        {d.state === "completed" ? (
-          <Field label={t("trips.result")}>
-            <select value={result} onChange={(e) => setResult(e.target.value)}>
-              {RESULTS.filter((r) => r !== "accepted_in_location" || d.to.kind === "location").map((r) => (
-                <option key={r} value={r}>
-                  {t(`trips.result_${r}`)}
-                </option>
-              ))}
-            </select>
-          </Field>
-        ) : null}
+        <Field label={t("trips.result")}>
+          <select value={result} onChange={(e) => setResult(e.target.value)}>
+            {resultsFor(d).map((r) => (
+              <option key={r} value={r}>
+                {t(`trips.result_${r}`)}
+              </option>
+            ))}
+          </select>
+        </Field>
         <Field label={t("trips.comment")}>
           <input value={comment} onChange={(e) => setComment(e.target.value)} />
         </Field>
@@ -1164,7 +1232,7 @@ function Corrections({ d, zone }: { d: Delivery; zone: string }) {
               run(correct, {
                 actual_start: start ? fromLocalInput(start, zone) : null,
                 actual_end: end ? fromLocalInput(end, zone) : null,
-                result: d.state === "completed" ? result : null,
+                result,
                 comment,
               })
             }

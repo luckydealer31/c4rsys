@@ -277,6 +277,8 @@ export function OrderPage() {
   const history = useApi<{ history: JournalEntry[] }>(
     ["order-history", company.public_id, id],
     `/c/${company.public_id}/orders/${id}/history`,
+    // Who did what is not for everyone who sees the order (customer's decision of 16.12.2026).
+    can("history.view"),
   );
   const payments = usePayments();
   const accounts = useCashAccounts();
@@ -336,12 +338,12 @@ export function OrderPage() {
   const hasRental = current.operations.some(
     (op) => op.type === "rental" && op.state !== "proposed" && op.state !== "cancelled",
   );
-  const tabs = [
+  const tabs: { id: typeof tab; label: string }[] = [
     { id: "payments", label: t("orders.payments") },
     { id: "documents", label: t("nav.documents") },
     { id: "tasks", label: t("nav.tasks") },
-    { id: "history", label: t("rentals.history") },
-  ] as const;
+  ];
+  if (can("history.view")) tabs.push({ id: "history", label: t("rentals.history") });
 
   return (
     <div className="page order-page">

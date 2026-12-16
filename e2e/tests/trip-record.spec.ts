@@ -77,13 +77,13 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   const still = (await ok(page, "GET", `/c/${s.cmp}/vehicles/${s.vehicle}`)).vehicle as { location_id: string };
   expect(still.location_id).toBe(chalong);
 
-  // The trip opens in its window over the card, with its history by a button.
+  // The trip opens in its window over the card; its history is not in the window (customer's
+  // remark of 16.12.2026).
   await rows.filter({ hasText: "Пхукет → Чалонг" }).getByRole("link").click();
   const trip = page.getByRole("dialog");
   await expect(trip).toContainText("Пхукет → Чалонг");
-  await trip.getByRole("button", { name: t("trips.history"), exact: true }).click();
-  await expect(trip).toContainText(t("actions.delivery_created"));
-  await expect(trip).toContainText(t("actions.delivery_completed"));
+  await expect(trip.getByRole("button", { name: t("trips.history"), exact: true })).toHaveCount(0);
+  await expect(trip).not.toContainText(t("trips.correction"));
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/vehicles/);
 
@@ -108,4 +108,42 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await page.goto(`${s.base}/rentals?tab=trips`);
   await expect(page.locator("table tbody tr")).toHaveCount(3);
   await expect(page.locator("table tbody tr").first()).not.toContainText("—");
+
+  // Customer's remark of 16.12.2026: a running trip is ended by one button; pressed, it asks when
+  // and how. A route that was not finished is one of the results, explained by its comment; the
+  // trip is «completed», not in a state of its own.
+  const soon = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+  const going = (
+    await ok(page, "POST", `/c/${s.cmp}/deliveries`, {
+      vehicle_card_id: s.vehicle,
+      to: { kind: "other", address: "Ката" },
+      driver_id: me,
+      planned_start: soon(30),
+      planned_end: soon(90),
+    })
+  ).delivery as { id: string; version: number };
+  await ok(page, "POST", `/c/${s.cmp}/deliveries/${going.id}/start`, { expected_version: going.version, actual_start: minutesAgo(2) });
+  await page.goto(`${s.base}/trips/${going.id}`);
+  const run = page.getByRole("dialog");
+  await expect(run).toContainText(t("trips.state_in_transit"));
+  await expect(run.locator(".trip-end")).toHaveCount(0);
+  await run.getByRole("button", { name: t("trips.finish"), exact: true }).click();
+  const end = run.locator(".trip-end");
+  const finish = end.getByRole("button", { name: t("trips.finish_button"), exact: true });
+  await expect(finish).toBeEnabled();
+  await end.locator("select").selectOption({ label: t("trips.result_route_unfinished") });
+  await expect(finish).toBeDisabled();
+  await end.locator("label.field", { hasText: t("trips.comment") }).locator("input").fill("Сломалось в пути");
+  await finish.click();
+  await expect(run).toContainText(t("trips.state_completed"));
+  await expect(run).toContainText(t("trips.result_route_unfinished"));
+  await expect(run).toContainText("Сломалось в пути");
+  // The journal and the correction stand on the page of the trip, opened from the window.
+  await run.getByRole("link", { name: t("trips.details"), exact: true }).click();
+  await expect(page).toHaveURL(/\/trips\/[0-9a-f-]+\/details$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("main")).toContainText(t("trips.correction"));
+  await page.getByRole("button", { name: t("trips.history"), exact: true }).click();
+  await expect(page.getByRole("main")).toContainText(t("actions.delivery_created"));
+  await expect(page.getByRole("main")).toContainText(t("actions.delivery_completed"));
 });

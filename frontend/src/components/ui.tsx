@@ -267,6 +267,41 @@ export function IconButton({
   );
 }
 
+/** The end of a short form that opened in its place: a tick does it, a cross folds it back
+ * (customer's remark of 16.12.2026). The names are the tooltips and the accessible names. */
+export function TickCross({
+  confirm,
+  cancel,
+  onConfirm,
+  onCancel,
+  disabled = false,
+  submit = false,
+}: {
+  confirm: string;
+  cancel: string;
+  /** Not needed in a form the tick submits. */
+  onConfirm?: () => void;
+  onCancel: () => void;
+  disabled?: boolean;
+  submit?: boolean;
+}) {
+  return (
+    <div className="actions tick-cross">
+      <button
+        type={submit ? "submit" : "button"}
+        className="icon-button primary"
+        title={confirm}
+        aria-label={confirm}
+        disabled={disabled}
+        onClick={onConfirm}
+      >
+        <Icon name="check" size={18} />
+      </button>
+      <IconButton icon="close" label={cancel} onClick={onCancel} />
+    </div>
+  );
+}
+
 /** A window over the page for a short form; closed by its cross, Esc or a click outside. */
 export function Modal({
   title,

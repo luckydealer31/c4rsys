@@ -21,7 +21,6 @@ class Delivery(models.Model):
         IN_TRANSIT = "in_transit"
         COMPLETED = "completed"
         CANCELLED = "cancelled"  # before the movement started
-        TERMINATED = "terminated"  # the movement started, the route was not finished
         # A wrong completed move recognized invalid; its facts and history stay (§ 15.3.4).
         ANNULLED = "annulled"
 
@@ -30,6 +29,9 @@ class Delivery(models.Model):
         TAKEN_FROM_CLIENT = "taken_from_client"
         ACCEPTED_IN_LOCATION = "accepted_in_location"
         NOT_HANDED = "not_handed"  # the route is done, the transfer did not happen
+        # The movement started, the route was not finished: a result of a completed trip, with
+        # its comment — not a state of its own (customer's decision of 16.12.2026).
+        ROUTE_UNFINISHED = "route_unfinished"
         OTHER = "other"
 
     class PointKind(models.TextChoices):
@@ -121,13 +123,13 @@ class Delivery(models.Model):
             ),
             # § 15.1.3: the start needs the driver and the actual start.
             models.CheckConstraint(
-                condition=~Q(state__in=["in_transit", "completed", "terminated"])
+                condition=~Q(state__in=["in_transit", "completed"])
                 | Q(driver__isnull=False, actual_start__isnull=False),
                 name="delivery_started_has_driver",
             ),
             # § 15.1.3: the end needs the actual end and, for a completed one, the result.
             models.CheckConstraint(
-                condition=~Q(state__in=["completed", "terminated"])
+                condition=~Q(state="completed")
                 | Q(actual_end__isnull=False, actual_end__gte=F("actual_start")),
                 name="delivery_finished_has_end",
             ),

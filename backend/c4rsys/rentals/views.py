@@ -874,6 +874,9 @@ def rental_history(request: HttpRequest, cmp: str, rental_id: UUID) -> JsonRespo
     rental = rentals.get_rental(context.company.id, rental_id)
     if not _rental_visible(actor, rental):
         raise errors.not_found()
+    # Who did what is not for everyone who sees the rental (customer's decision of 16.12.2026).
+    if not access.RightsResolver().has_permission(actor, "history.view"):
+        raise errors.permission_denied("history.view")
     objects = rentals.history_objects(rental)
     for line in extra_lines.lines_of_rental(rental):
         objects += extra_lines.history_objects(line)

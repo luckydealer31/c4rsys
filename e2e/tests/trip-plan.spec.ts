@@ -132,7 +132,8 @@ test("a trip is planned to an order and from another location", async ({ page, b
   await expect(card.getByRole("button", { name: t("trips.add_expense"), exact: true })).toHaveCount(0);
   await card.getByRole("button", { name: t("common.add"), exact: true }).click();
   await expect(card.getByRole("button", { name: t("trips.add_expense"), exact: true })).toBeVisible();
-  await card.getByRole("button", { name: t("trips.edit_back"), exact: true }).click();
+  // The form ends with a tick and a cross (customer's remark of 16.12.2026).
+  await card.locator("form.trip-expense").getByRole("button", { name: t("common.cancel"), exact: true }).click();
   await expect(card.getByRole("button", { name: t("trips.add_expense"), exact: true })).toHaveCount(0);
   // An expense is added and, entered by mistake, cancelled with a reason: it stays in the
   // list, crossed out (customer's decision of 14.12.2026).
@@ -158,7 +159,8 @@ test("a trip is planned to an order and from another location", async ({ page, b
   await expect(card.getByRole("button", { name: t("common.confirm"), exact: true })).toHaveCount(0);
   await card.getByRole("button", { name: t("trips.cancel_trip"), exact: true }).click();
   await expect(card.getByRole("button", { name: t("common.confirm"), exact: true })).toBeDisabled();
-  await card.getByRole("button", { name: t("trips.edit_back"), exact: true }).click();
+  await card.locator(".tick-cross").getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  await expect(card.getByRole("button", { name: t("common.confirm"), exact: true })).toHaveCount(0);
   // A planned trip is changed in the same window: its route and plan.
   await card.getByRole("button", { name: t("common.edit"), exact: true }).click();
   const editTo = card.locator(".trip-point").nth(1);

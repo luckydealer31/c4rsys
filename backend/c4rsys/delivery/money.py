@@ -3,8 +3,8 @@ actual expenses of the company (ТЗ § 15.2.2–15.2.3, § 15.2.6; decisions Д
 
 * A client delivery is charged at once by the price of the catalog service or the price entered
   by hand; a changed price recharges it. A delivery cancelled before the start is not charged; a
-  completed one with a refusal and a terminated one keep the charge (decision Д-4). An internal
-  move has no client charge (§ 15.2.6).
+  completed one — with a refusal or an unfinished route too — keeps the charge (decision Д-4).
+  An internal move has no client charge (§ 15.2.6).
 * Changing the price substituted from the catalog needs «Change the delivery price» (decision
   Д-5); the catalog is kept with «Delivery catalog».
 * An expense is a payout from a cash desk or account with an expense article, linked to the trip;

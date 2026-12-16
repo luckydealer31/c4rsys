@@ -1613,7 +1613,7 @@ def on_delivery_finished(ctx: CommandContext, d: Any) -> None:
     recorded at the trip's end. Only with exactly one matching operation at a counterparty of the
     same order and vehicle; with a doubt nothing is done (as decision Д-7). PROPOSAL: the results
     «not handed» and «taken from the client» record nothing."""
-    if d.to_kind != "other" or d.result in ("not_handed", "taken_from_client"):
+    if d.to_kind != "other" or d.result in ("not_handed", "taken_from_client", "route_unfinished"):
         return
     found = list(
         ServiceOperation.objects.select_for_update()

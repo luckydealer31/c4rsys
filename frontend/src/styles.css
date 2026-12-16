@@ -274,7 +274,15 @@ button.company-tile { cursor: pointer; }
 .trip-form > .field { max-width: 672px; }
 .danger-text { color: var(--danger); border-color: var(--danger); }
 .trip-expense { margin-top: 8px; }
-.trip-window > .trip-history { grid-column: 1 / -1; }
+/* What takes the whole width of the window of a trip: the end of a running trip, the correction. */
+.trip-window > .trip-wide { grid-column: 1 / -1; }
+.trip-window > .trip-wide > .card { border: 0; border-radius: 0; padding: 0; margin: 0; background: transparent; box-shadow: none; }
+.trip-page .trip-window { max-width: 1040px; margin-top: 16px; }
+a.icon-button { display: inline-flex; }
+/* A tick and a cross that end a short form (customer's remark of 16.12.2026). */
+.tick-cross { gap: 6px; flex-wrap: nowrap; }
+.tick-cross .icon-button { border-color: var(--border); }
+.tick-cross .icon-button.primary:not(:disabled) { border-color: var(--accent); }
 .trip-form > .tabs { margin: 0; }
 .trip-add { justify-content: flex-end; margin: 0 0 8px; }
 .trip-expense-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0; }

@@ -289,6 +289,9 @@ def order_history(request: HttpRequest, cmp: str, order_id: UUID) -> JsonRespons
     order = services.get_order(context.company.id, order_id)
     if not _visible(actor, services.operations_of(order)):
         raise errors.not_found()
+    # Who did what is not for everyone who sees the order (customer's decision of 16.12.2026).
+    if not access.RightsResolver().has_permission(actor, "history.view"):
+        raise errors.permission_denied("history.view")
     events = history.object_history(context.company.id, services.history_objects(order))
     return JsonResponse({"history": history.payload(events)})
 
