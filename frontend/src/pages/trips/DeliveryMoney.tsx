@@ -113,11 +113,26 @@ type Expense = NonNullable<Delivery["expenses"]>[number];
 /** One expense of a trip; entered by mistake, it is cancelled here by the opposite record of the
  * finance, with a reason (§ 17.2.11; customer's remark of 14.12.2026) — by the bin, the tick
  * and the cross (customer's remark of 16.12.2026). */
-function ExpenseLine({ expense: e, article, onDone }: { expense: Expense; article: string; onDone: () => Promise<void> }) {
+function ExpenseLine({
+  expense: e,
+  article,
+  asking,
+  busy,
+  setAsking,
+  onDone,
+}: {
+  expense: Expense;
+  article: string;
+  /** The reason of the cancellation is asked: the card then offers nothing else. */
+  asking: boolean;
+  /** Another action of the card is open: the cancellation is not offered meanwhile. */
+  busy: boolean;
+  setAsking: (asking: boolean) => void;
+  onDone: () => Promise<void>;
+}) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
-  const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
   const reverse = useCommand<Record<string, string>, unknown>(`/c/${company.public_id}/money-records/${e.money_movement_id}/reverse`);
   return (
@@ -127,7 +142,7 @@ function ExpenseLine({ expense: e, article, onDone }: { expense: Expense; articl
         {e.note ? ` · ${e.note}` : ""}
       </span>
       {e.reversed ? <span className="badge">{t("trips.expense_cancelled")}</span> : null}
-      {!e.reversed && !asking && can("finance.correct") ? (
+      {!e.reversed && !asking && !busy && can("finance.correct") ? (
         <IconButton icon="trash" label={t("trips.expense_cancel")} onClick={() => setAsking(true)} />
       ) : null}
       {asking ? (
@@ -171,6 +186,9 @@ export function TripExpenses({ d }: { d: Delivery }) {
   const [note, setNote] = useState("");
   // The fields of a new expense appear by the button (customer's remark of 14.12.2026).
   const [adding, setAdding] = useState(false);
+  // While an expense is being cancelled, a new one is not offered: first the cancellation is
+  // confirmed or left (customer's remark of 16.12.2026).
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const add = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries/${d.id}/expenses`);
   const account = (accounts.data?.cash_accounts ?? []).find((a) => a.id === accountId);
   const names = new Map((articles.data?.articles ?? []).map((a) => [a.id, articleName(a)]));
@@ -199,12 +217,15 @@ export function TripExpenses({ d }: { d: Delivery }) {
           key={e.id}
           expense={e}
           article={e.article_id ? (names.get(e.article_id) ?? "") : ""}
+          asking={cancelling === e.id}
+          busy={adding || (cancelling !== null && cancelling !== e.id)}
+          setAsking={(asking) => setCancelling(asking ? e.id : null)}
           onDone={async () => {
             for (const key of refreshKeys()) await queryClient.invalidateQueries({ queryKey: [key] });
           }}
         />
       ))}
-      {can("finance.payout") && d.state !== "cancelled" && !adding ? (
+      {can("finance.payout") && d.state !== "cancelled" && !adding && !cancelling ? (
         <div className="actions">
           <button type="button" className="secondary small" onClick={() => setAdding(true)}>
             {t("common.add")}

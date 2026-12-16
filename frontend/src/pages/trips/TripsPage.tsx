@@ -11,9 +11,7 @@ import type { Delivery, DeliveryPoint, JournalEntry, Location } from "../../api/
 import { JournalTable } from "../settings/EmployeesPage";
 import { useCommand } from "../../api/useCommand";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
-import { Icon } from "../../components/icons";
 import { Card, ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal, TickCross } from "../../components/ui";
-import { BackTitle } from "../../layout/BackTitle";
 import { OrderLeft, OrderOffer, useOrderOffer } from "../orders/CancelWith";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { workHome } from "../../layout/CompanyTabs";
@@ -797,100 +795,29 @@ function TripFacts({ d, zone }: { d: Delivery; zone: string }) {
   );
 }
 
-/** The page of a trip, for what is not the daily work with it (customer's remark of
- * 16.12.2026): the correction of a finished trip and, on a tab of its own, the journal — who
- * created, started, finished and changed it and when. It is opened from the window of the trip
- * by one who may correct trips or see the history of changes. */
-export function TripDetailsPage() {
-  const { id } = useParams();
-  const { t } = useTranslation();
+/** The journal of a trip: who created, started, finished and changed it and when. It is a tab
+ * of the window of the trip for one who may see the history of changes (customer's decisions of
+ * 16.12.2026). */
+function TripJournal({ id, zone }: { id: string; zone: string }) {
   const company = useCompany();
-  const can = useCan();
-  const mayCorrect = can("delivery.correct");
-  // The history of changes needs a right of its own (customer's decision of 16.12.2026).
-  const may = can("history.view");
-  const [params, setParams] = useSearchParams();
-  const query = useApi<Result>(["delivery", company.public_id, id], `/c/${company.public_id}/deliveries/${id}`, Boolean(id));
-  const d = query.data?.delivery;
-  const zone = company.timezone ?? deviceTimeZone();
-  const tab = may && params.get("tab") === "history" ? "history" : "trip";
-  const history = useApi<{ history: JournalEntry[] }>(
-    ["delivery-history", company.public_id, id],
-    `/c/${company.public_id}/deliveries/${id}/history`,
-    Boolean(id) && tab === "history",
-  );
-  const home = companyPath(company, `${workHome(company)}?tab=trips`);
-  if (!d) {
-    return (
-      <div className="page">
-        <BackTitle fallback={home}>
-          <h1>{t("nav.trips")}</h1>
-        </BackTitle>
-        {query.isLoading ? <Loading /> : <ErrorMessage error={query.error instanceof ApiError ? query.error : null} />}
+  const history = useApi<{ history: JournalEntry[] }>(["delivery-history", company.public_id, id], `/c/${company.public_id}/deliveries/${id}/history`);
+  return (
+    <>
+      {history.isLoading ? <Loading /> : null}
+      <ErrorMessage error={history.error instanceof ApiError ? history.error : null} />
+      <div className="table-scroll trip-journal">
+        <JournalTable entries={history.data?.history ?? []} timeZone={zone} />
       </div>
-    );
-  }
-  return (
-    <div className="page trip-page">
-      <BackTitle fallback={home}>
-        <h1>
-          {t("trips.title", { number: d.number })}{" "}
-          <span className={`badge ${FINAL.includes(d.state) ? "" : "warn"}`}>{t(`trips.state_${d.state}`)}</span>
-        </h1>
-      </BackTitle>
-      {may ? (
-        <FilterTabs
-          items={[
-            ["trip", t("trips.tab_trip")],
-            ["history", t("trips.history")],
-          ]}
-          value={tab}
-          onChange={(key) => setParams(key === "history" ? { tab: "history" } : {}, { replace: true })}
-        />
-      ) : null}
-      {tab === "history" ? (
-        <>
-          {history.isLoading ? <Loading /> : null}
-          <ErrorMessage error={history.error instanceof ApiError ? history.error : null} />
-          <div className="table-scroll">
-            <JournalTable entries={history.data?.history ?? []} timeZone={zone} />
-          </div>
-        </>
-      ) : (
-        <div className="trip-window">
-          <TripFacts d={d} zone={zone} />
-          {!d.is_internal && d.price !== undefined ? <TripPrice d={d} /> : null}
-          {d.expenses !== undefined ? <TripExpenses d={d} /> : null}
-          {d.state === "completed" && mayCorrect ? (
-            <div className="trip-wide">
-              <Corrections d={d} zone={zone} />
-            </div>
-          ) : null}
-        </div>
-      )}
-    </div>
+    </>
   );
 }
 
-/** The journal and the correction are not the daily work with a trip: they stand on its page,
- * opened from its window by one who may see the history of changes or correct this trip
- * (customer's remarks of 16.12.2026). */
-function DetailsLink({ d }: { d: Delivery }) {
-  const { t } = useTranslation();
-  const company = useCompany();
-  const can = useCan();
-  const history = can("history.view");
-  const correction = d.state === "completed" && can("delivery.correct");
-  if (!history && !correction) return null;
-  const label = t(history && correction ? "trips.details" : history ? "trips.history" : "trips.correction");
-  return (
-    <Link className="icon-button" to={companyPath(company, `/trips/${d.id}/details`)} data-tip={label} aria-label={label}>
-      <Icon name="clock" size={18} />
-    </Link>
-  );
-}
+type TripTab = "trip" | "correction" | "history";
 
-/** The trip in a window over the page it is opened on (customer's remarks of 14.12.2026). */
+/** The trip in a window over the page it is opened on (customer's remarks of 14.12.2026). What
+ * is not the daily work with it stands on tabs of the same window, shown in place of the trip:
+ * the correction of a finished trip — for one who may correct, the history of changes — for one
+ * who may see it (customer's decision of 16.12.2026; there is no page of a trip). */
 function TripCard({ id, onClose }: { id: string | undefined; onClose: () => void }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -904,6 +831,12 @@ function TripCard({ id, onClose }: { id: string | undefined; onClose: () => void
   // 14.12.2026): its route and plan (§ 23.6.6). A started one is corrected by its own block.
   const [editing, setEditing] = useState(false);
   const mayEdit = Boolean(d && d.state === "planned" && can("delivery.edit"));
+  const [tab, setTab] = useState<TripTab>("trip");
+  const tabs: [TripTab, string][] = [["trip", t("trips.tab_trip")]];
+  if (d?.state === "completed" && can("delivery.correct")) tabs.push(["correction", t("trips.correction")]);
+  if (can("history.view")) tabs.push(["history", t("trips.history")]);
+  // A tab that is gone — the trip was annulled on it — leaves the trip itself.
+  const shown = tabs.some(([key]) => key === tab) ? tab : "trip";
   return (
     <Modal wide title={d ? t("trips.title", { number: d.number }) : t("nav.trips")} onClose={onClose}>
       {d ? (
@@ -915,8 +848,8 @@ function TripCard({ id, onClose }: { id: string | undefined; onClose: () => void
                 {t("common.edit")}
               </button>
             ) : null}
-            {!editing ? <DetailsLink d={d} /> : null}
           </p>
+          {tabs.length > 1 && !editing ? <FilterTabs items={tabs} value={shown} onChange={setTab} /> : null}
           {editing && mayEdit ? (
             <>
               <NewTripForm key={d.version} orderId={d.is_internal ? null : d.order_id} trip={d} onCreated={() => setEditing(false)} />
@@ -926,6 +859,14 @@ function TripCard({ id, onClose }: { id: string | undefined; onClose: () => void
                 </button>
               </div>
             </>
+          ) : shown === "history" ? (
+            <TripJournal id={d.id} zone={zone} />
+          ) : shown === "correction" ? (
+            <div className="trip-window">
+              <div className="trip-wide">
+                <Corrections d={d} zone={zone} />
+              </div>
+            </div>
           ) : (
             <div className="trip-window">{body(d)}</div>
           )}
@@ -1186,7 +1127,7 @@ function Corrections({ d, zone }: { d: Delivery; zone: string }) {
       return undefined;
     });
   return (
-    <Card title={t("trips.correction")}>
+    <Card>
       {later.length ? (
         <p className="alert warn">
           {t("trips.later_operations")}{" "}

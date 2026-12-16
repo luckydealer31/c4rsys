@@ -274,15 +274,23 @@ button.company-tile { cursor: pointer; }
 .trip-form > .field { max-width: 672px; }
 .danger-text { color: var(--danger); border-color: var(--danger); }
 .trip-expense { margin-top: 8px; }
-/* What takes the whole width of the window of a trip: the end of a running trip, the correction. */
+/* What takes the whole width of the window of a trip: the end of a running trip. */
 .trip-window > .trip-wide { grid-column: 1 / -1; }
+/* The journal in the window of a trip: long values are broken, the table is not scrolled sideways. */
+.trip-journal td:nth-child(4), .trip-journal td:nth-child(5) { overflow-wrap: anywhere; }
+.trip-journal td:nth-child(4) { min-width: 130px; }
 .trip-window > .trip-wide > .card { border: 0; border-radius: 0; padding: 0; margin: 0; background: transparent; box-shadow: none; }
-.trip-page .trip-window { max-width: 1040px; margin-top: 16px; }
-a.icon-button { display: inline-flex; }
 /* A tick and a cross that end a short form (customer's remark of 16.12.2026). */
 .tick-cross { gap: 6px; flex-wrap: nowrap; }
-.tick-cross .icon-button { border-color: var(--border); }
-.tick-cross .icon-button.primary:not(:disabled) { border-color: var(--accent); }
+/* As tall as a field, so that they stand in its line; the tick is green, the cross is red. */
+.tick-cross .icon-button { padding: calc((1rem * 1.45 - 2px) / 2); color: var(--danger); border-color: var(--danger); }
+.tick-cross .icon-button:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
+.tick-cross .icon-button.primary { color: var(--ok); border-color: var(--ok); }
+.tick-cross .icon-button.primary:hover:not(:disabled) { color: var(--ok); border-color: var(--ok); background: var(--ok-bg); }
+/* The buttons of a line of fields stand in the line of the fields, under the height of their
+   captions (customer's remark of 16.12.2026). */
+.row > .tick-cross, .trip-window .row > .actions { margin-top: calc(0.875rem * 1.45 + 4px); }
+.trip-window .row > .actions { align-items: center; }
 .trip-form > .tabs { margin: 0; }
 .trip-add { justify-content: flex-end; margin: 0 0 8px; }
 .trip-expense-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0; }

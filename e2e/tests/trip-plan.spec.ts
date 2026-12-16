@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 import { bangkokIso, createCompany, ok, registerUser, uniqueEmail, waitForServer } from "../lib/api";
 import { t } from "../lib/i18n";
@@ -148,12 +148,21 @@ test("a trip is planned to an order and from another location", async ({ page, b
   await expect(line).toContainText("120 THB");
   await expect(line).toContainText("Мойка");
   await line.getByRole("button", { name: t("trips.expense_cancel"), exact: true }).click();
+  // While the cancellation is asked about, a new expense is not offered; the tick and the cross
+  // stand in the line of the field (customer's remarks of 16.12.2026).
+  await expect(card.getByRole("button", { name: t("common.add"), exact: true })).toHaveCount(0);
+  const level = async (box: Locator) => {
+    const b = (await box.boundingBox())!;
+    return b.y + b.height / 2;
+  };
+  expect(Math.abs((await level(line.getByRole("textbox"))) - (await level(line.getByRole("button", { name: t("common.confirm"), exact: true }))))).toBeLessThan(3);
   await expect(line.getByRole("button", { name: t("common.confirm"), exact: true })).toBeDisabled();
   await line.getByRole("textbox").fill("Ошибка");
   await line.getByRole("button", { name: t("common.confirm"), exact: true }).click();
   await expect(line).toContainText(t("trips.expense_cancelled"));
   await expect(line).toHaveClass(/reversed/);
   await expect(line.getByRole("button")).toHaveCount(0);
+  await expect(card.getByRole("button", { name: t("common.add"), exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: t("trips.take"), exact: true })).toHaveCount(0);
   await expect(card.locator("label.field", { hasText: t("trips.driver") }).locator("option").nth(1)).toHaveText(t("trips.driver_me", { name: "Анна Петрова" }));
   await expect(card.getByRole("button", { name: t("common.confirm"), exact: true })).toHaveCount(0);

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 import { createCompany, ok, registerUser, uniqueEmail, waitForServer } from "../lib/api";
 import { t } from "../lib/i18n";
@@ -77,13 +77,13 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   const still = (await ok(page, "GET", `/c/${s.cmp}/vehicles/${s.vehicle}`)).vehicle as { location_id: string };
   expect(still.location_id).toBe(chalong);
 
-  // The trip opens in its window over the card; its history is not in the window (customer's
-  // remark of 16.12.2026).
+  // The trip opens in its window over the card; its history and correction are not shown until
+  // their tabs are opened (customer's remarks of 16.12.2026).
   await rows.filter({ hasText: "Пхукет → Чалонг" }).getByRole("link").click();
   const trip = page.getByRole("dialog");
   await expect(trip).toContainText("Пхукет → Чалонг");
-  await expect(trip.getByRole("button", { name: t("trips.history"), exact: true })).toHaveCount(0);
-  await expect(trip).not.toContainText(t("trips.correction"));
+  await expect(trip).not.toContainText(t("actions.delivery_created"));
+  await expect(trip.getByRole("button", { name: t("trips.annul_button"), exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/vehicles/);
 
@@ -131,6 +131,12 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   const end = run.locator(".trip-end");
   const finish = end.getByRole("button", { name: t("trips.finish_button"), exact: true });
   await expect(finish).toBeEnabled();
+  // The button stands in the line of the fields (customer's remark of 16.12.2026).
+  const middle = async (box: Locator) => {
+    const b = (await box.boundingBox())!;
+    return b.y + b.height / 2;
+  };
+  expect(Math.abs((await middle(end.locator("select"))) - (await middle(finish)))).toBeLessThan(3);
   await end.locator("select").selectOption({ label: t("trips.result_route_unfinished") });
   await expect(finish).toBeDisabled();
   await end.locator("label.field", { hasText: t("trips.comment") }).locator("input").fill("Сломалось в пути");
@@ -138,12 +144,16 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await expect(run).toContainText(t("trips.state_completed"));
   await expect(run).toContainText(t("trips.result_route_unfinished"));
   await expect(run).toContainText("Сломалось в пути");
-  // The journal and the correction stand on the page of the trip, opened from the window.
-  await run.getByRole("link", { name: t("trips.details"), exact: true }).click();
-  await expect(page).toHaveURL(/\/trips\/[0-9a-f-]+\/details$/);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("main")).toContainText(t("trips.correction"));
-  await page.getByRole("button", { name: t("trips.history"), exact: true }).click();
-  await expect(page.getByRole("main")).toContainText(t("actions.delivery_created"));
-  await expect(page.getByRole("main")).toContainText(t("actions.delivery_completed"));
+  // The correction and the history are tabs of the same window, shown in place of the trip
+  // (customer's decision of 16.12.2026): there is no page of a trip.
+  await run.getByRole("button", { name: t("trips.correction"), exact: true }).click();
+  await expect(run.getByRole("button", { name: t("trips.annul_button"), exact: true })).toBeVisible();
+  await expect(run.locator("dl.facts")).toHaveCount(0);
+  await run.getByRole("button", { name: t("trips.history"), exact: true }).click();
+  await expect(run).toContainText(t("actions.delivery_created"));
+  await expect(run).toContainText(t("actions.delivery_completed"));
+  await expect(run.getByRole("button", { name: t("trips.annul_button"), exact: true })).toHaveCount(0);
+  await run.getByRole("button", { name: t("trips.tab_trip"), exact: true }).click();
+  await expect(run.locator("dl.facts")).toBeVisible();
+  await expect(page).toHaveURL(/\/rentals\?/);
 });

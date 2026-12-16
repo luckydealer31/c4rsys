@@ -47,7 +47,7 @@ import { DocumentPage, DocumentsPage } from "./pages/documents/DocumentsPage";
 import { TaskPage, TasksPage } from "./pages/tasks/TasksPage";
 import { DocumentPrintPage, TemplatePage, TemplatesPage } from "./pages/documents/Templates";
 import { DeliveryServicesPage } from "./pages/trips/DeliveryMoney";
-import { NewTripPage, TripDetailsPage, TripPage, TripsPage } from "./pages/trips/TripsPage";
+import { NewTripPage, TripPage, TripsPage } from "./pages/trips/TripsPage";
 import { NewAccountPage } from "./pages/finance/NewAccountPage";
 import { FinancePage } from "./pages/finance/FinancePage";
 import { OrderPage, OrdersPage } from "./pages/orders/OrdersPage";
@@ -241,7 +241,6 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
         <Route path="trips/new" element={<NewTripPage />} />
         <Route path="trips/services" element={<DeliveryServicesPage />} />
         <Route path="trips/:id" element={<TripPage />} />
-        <Route path="trips/:id/details" element={<TripDetailsPage />} />
         <Route path="service/works" element={<ServiceCatalogPage />} />
         <Route path="service/operations/new" element={<NewServiceOperationPage />} />
         <Route path="service/operations/:id" element={<ServiceOperationPage />} />
