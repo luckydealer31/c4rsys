@@ -439,9 +439,18 @@ export function NewTripForm({
   const usable = (locations.data?.locations ?? []).filter((l) => l.state !== "deactivated");
   // A trip that happened is entered from the location of the vehicle, without an order of a client.
   const orderId = done ? null : pickedOrder;
-  const sourceId = done ? (vehicle?.location_id ?? "") : fromId || vehicle?.location_id || "";
+  // A trip that happened leaves the location the vehicle was bound to then; with operations
+  // begun on the vehicle since, it could only end in that location (customer's decision of
+  // 15.12.2026).
+  const then = useApi<{ location_id: string | null; later: boolean }>(
+    ["delivery-past-source", company.public_id, vehicleId, end],
+    `/c/${company.public_id}/deliveries/past-source?vehicle_card_id=${vehicleId}&end=${encodeURIComponent(end ? fromLocalInput(end, zone) : "")}`,
+    Boolean(done && vehicleId && end),
+  );
+  const later = done && Boolean(then.data?.later);
+  const sourceId = done ? (then.data?.location_id ?? vehicle?.location_id ?? "") : fromId || vehicle?.location_id || "";
   // A delivery of an order goes from the location to an address of it, unless said otherwise.
-  const targetId = toId || (givenOrder ? sourceId : "");
+  const targetId = later ? sourceId : toId || (givenOrder ? sourceId : "");
   const addressOf = (id: string) => usable.find((l) => l.id === id)?.address ?? "";
   const typed = (text: string | null, id: string) => (text !== null && text.trim() && text.trim() !== addressOf(id).trim() ? text.trim() : "");
   const fromOther = done ? "" : typed(fromAddress, sourceId);
@@ -591,7 +600,9 @@ export function NewTripForm({
             address={toAddress}
             setAddress={setToAddress}
             places={usable}
+            fixed={later}
           />
+          {later ? <p className="muted small trip-note">{t("trips.later_note")}</p> : null}
           {round ? <p className="muted small trip-note">{t("trips.round_note")}</p> : null}
           <div className="row">
             <Field label={t(done ? "trips.actual_start" : "trips.planned_start")} hint={zoneShort(zone)} hintTitle={zone}>

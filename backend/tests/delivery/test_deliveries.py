@@ -179,6 +179,52 @@ def test_no_trip_for_a_vehicle_of_a_client(owner: Client, s: Scenario, patong: s
     assert _code(recorded) == "VEHICLE_OF_CLIENT"
 
 
+def test_a_past_move_fits_what_the_vehicle_did_since(
+    owner: Client, s: Scenario, patong: str
+) -> None:
+    """Customer's decision of 15.12.2026: a move entered afterwards, with operations begun on the
+    vehicle since, leaves the location the vehicle was bound to then and ends in it."""
+    me = owner.get(f"/api/c/{s.cmp}/deliveries/drivers").json()["drivers"][0]["id"]
+    url = f"/api/c/{s.cmp}/deliveries/record"
+
+    def body(start: float, end: float, to: dict[str, str], **more: object) -> dict[str, object]:
+        return {
+            "vehicle_card_id": s.vehicle,
+            "to": to,
+            "driver_id": me,
+            "actual_start": _at(start),
+            "actual_end": _at(end),
+            "result": "accepted_in_location",
+            **more,
+        }
+
+    there = {"kind": "location", "location_id": patong}
+    _ok(post(owner, url, body(-2, -1, there), key()), 201)
+    assert _location(s.vehicle) == patong
+    source = f"/api/c/{s.cmp}/deliveries/past-source?vehicle_card_id={s.vehicle}&end="
+    assert owner.get(source + _at(-4).replace("+", "%2B")).json() == {
+        "location_id": s.location,
+        "later": True,
+    }
+    assert owner.get(source + NOW.isoformat().replace("+", "%2B")).json() == {
+        "location_id": patong,
+        "later": False,
+    }
+    # The next move left A: an earlier one could not end in B.
+    refused = post(owner, url, body(-5, -4, there), key())
+    assert _code(refused) == "DELIVERY_PAST_OTHER_LOCATION"
+    # There and back to A, and to another address of A, fit; the vehicle stays where it is now.
+    back = _ok(post(owner, url, body(-5, -4, {"kind": "location"}, round_trip=True), key()), 201)
+    assert back["from"]["location"] == s.location and back["to"]["location"] == s.location
+    client = {"kind": "other", "address": "Kata Beach Hotel"}
+    out = _ok(post(owner, url, body(-7, -6, client, result="handed_to_client"), key()), 201)
+    assert out["from"]["location"] == s.location and out["to"]["location"] == s.location
+    assert _location(s.vehicle) == patong
+    # Two moves of one vehicle at the same time are not entered.
+    overlap = post(owner, url, body(-4.5, -3, {"kind": "location"}, round_trip=True), key())
+    assert _code(overlap) == "VEHICLE_BUSY_THEN"
+
+
 def test_record_a_move_that_happened(owner: Client, s: Scenario, patong: str) -> None:
     me = owner.get(f"/api/c/{s.cmp}/deliveries/drivers").json()["drivers"][0]["id"]
     body = {

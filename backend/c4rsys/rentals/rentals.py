@@ -356,7 +356,13 @@ def vehicle_context_blockers(company_id: UUID, card_id: UUID, context_type: str)
 def started_after(company_id: UUID, card_id: UUID, moment: datetime) -> list[dict[str, Any]]:
     """Rentals of the vehicle issued at or after the moment (decision Д-11)."""
     return [
-        {"kind": "rental", "id": str(r.id), "state": r.state}
+        {
+            "kind": "rental",
+            "id": str(r.id),
+            "state": r.state,
+            "start": r.actual_start.isoformat() if r.actual_start else "",
+            "location_id": str(r.issue_location_id) if r.issue_location_id else None,
+        }
         for r in Rental.objects.filter(
             company_id=company_id,
             vehicle_card_id=card_id,

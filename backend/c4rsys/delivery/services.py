@@ -498,9 +498,12 @@ def register_on_finished(handler: FinishHandler) -> None:
     _on_finished.append(handler)
 
 
-def finish(ctx: CommandContext, d: Delivery, at: datetime, result: str, comment: str) -> Delivery:
+def finish(
+    ctx: CommandContext, d: Delivery, at: datetime, result: str, comment: str, *, bind: bool = True
+) -> Delivery:
     """«Completed» with the actual end and the result; «accepted in the location» at another
-    location binds the vehicle there (decision Д-2)."""
+    location binds the vehicle there (decision Д-2). A move entered afterwards that has later
+    operations does not touch the binding (`bind=False`): the vehicle has moved on since."""
     if d.state != State.IN_TRANSIT:
         raise errors.business_rule("DELIVERY_NOT_IN_TRANSIT", state=d.state)
     if result not in Result.values:
@@ -521,7 +524,7 @@ def finish(ctx: CommandContext, d: Delivery, at: datetime, result: str, comment:
     d.finished_by_user_id = ctx.actor.user_id
     d.finished_entered_at = timezone.now()
     _save(ctx, d, "delivery.completed", before)
-    bound = _bound_by(d)
+    bound = _bound_by(d) if bind else None
     if bound is not None:
         card = fleet.lock_card(d.company_id, d.vehicle_card_id)
         fleet.move_to_location(ctx, card, bound, f"delivery {d.number}")
@@ -606,6 +609,33 @@ def _check_restriction(company_id: UUID, card: VehicleCard, data: Record) -> Non
         raise errors.validation_error("to", code="MOVE_EXCEPTION_NOT_SERVICE")
 
 
+def past_source(company_id: UUID, card: VehicleCard, end: datetime) -> tuple[UUID | None, bool]:
+    """Where the vehicle was bound when a move entered afterwards ended, and whether operations
+    began on it since (customer's decision of 15.12.2026).
+
+    Nothing began since — it is where the vehicle is now. Otherwise it is the location the
+    earliest of the later operations began in: an issue, a service acceptance and a move all
+    begin where the vehicle is bound."""
+    later = sorted(fleet.later_operations(company_id, card.id, end), key=lambda i: i["start"])
+    for item in later:
+        if item.get("location_id"):
+            return UUID(item["location_id"]), True
+    return card.accounting_location_id, bool(later)
+
+
+def _require_free_then(company_id: UUID, card_id: UUID, start: datetime, end: datetime) -> None:
+    """A move entered afterwards does not overlap what the vehicle actually did then."""
+    found = [
+        {"kind": i["kind"], "id": i["id"], "label": i["label"]}
+        for i in fleet.schedule(
+            company_id, [card_id], start, end, {"rental", "delivery", "service"}
+        )
+        if not i.get("planned")
+    ]
+    if found:
+        raise errors.business_rule("VEHICLE_BUSY_THEN", field="actual_start", operations=found)
+
+
 def record(ctx: CommandContext, company: Company, data: Record) -> Delivery:
     if data.actual_end <= data.actual_start:
         raise errors.validation_error("actual_end", code="PERIOD_INVALID")
@@ -614,6 +644,8 @@ def record(ctx: CommandContext, company: Company, data: Record) -> Delivery:
     fleet.require_open_for_new(card)
     _check_vehicle(card)
     _check_restriction(company.id, card, data)
+    _require_free_then(company.id, card.id, data.actual_start, data.actual_end)
+    source, later = past_source(company.id, card, data.actual_end)
     d = Delivery(company=company, vehicle_card=card, created_by_user_id=ctx.actor.user_id)
     _apply_route(
         d,
@@ -621,12 +653,16 @@ def record(ctx: CommandContext, company: Company, data: Record) -> Delivery:
         NewDelivery(
             vehicle_card_id=card.id,
             to=data.to,
-            from_point=None,
+            # With later operations the move leaves the location the vehicle was bound to then.
+            from_point=Point(kind=Kind.LOCATION, location_id=source) if later and source else None,
             planned_start=None,
             planned_end=None,
             round_trip=data.round_trip,
         ),
     )
+    if later and d.to_location_id != d.from_location_id:
+        # The next operation began in that location: the move could only end in it.
+        raise errors.business_rule("DELIVERY_PAST_OTHER_LOCATION", field="to.location_id")
     d.order = _order(ctx, company.id, data.order_id)
     from c4rsys.orders import approvals
 
@@ -637,8 +673,9 @@ def record(ctx: CommandContext, company: Company, data: Record) -> Delivery:
     d.created_at = timezone.now()
     # Saved in transit first so that the same checks as for a live start apply.
     d.state = State.IN_TRANSIT
+    # What the vehicle does now began after the move, checked above: it does not stop the entry.
     busy = [c for c in moves.busy_reasons(company.id, card.id) if c != "in_transit"]
-    if busy:
+    if busy and not later:
         raise errors.business_rule("VEHICLE_BUSY", reasons=busy)
     d.actual_start = data.actual_start
     d.started_by_user_id = ctx.actor.user_id
@@ -653,7 +690,7 @@ def record(ctx: CommandContext, company: Company, data: Record) -> Delivery:
         object_id=d.id,
         after={**snapshot(d), "restriction_exception": data.restriction_exception or None},
     )
-    finished = finish(ctx, d, data.actual_end, data.result, data.comment)
+    finished = finish(ctx, d, data.actual_end, data.result, data.comment, bind=not later)
     # § 12.3.5: added to an order in work, it waits for the client's answer like the other
     # positions; it has already happened, so a refusal keeps it (§ 12.3.1).
     approvals.on_added(ctx, d.order_id, "delivery", d.id, f"№ {d.number}", required=required)
@@ -782,7 +819,13 @@ def arrive_on_acceptance(
 def started_after(company_id: UUID, card_id: UUID, moment: datetime) -> list[dict[str, Any]]:
     """Moves of the vehicle started at or after the moment."""
     return [
-        {"kind": "delivery", "id": str(d.id), "number": d.number}
+        {
+            "kind": "delivery",
+            "id": str(d.id),
+            "number": d.number,
+            "start": d.actual_start.isoformat() if d.actual_start else "",
+            "location_id": str(d.from_location_id) if d.from_location_id else None,
+        }
         for d in deliveries_of(company_id).filter(
             vehicle_card_id=card_id,
             state__in=(State.IN_TRANSIT, State.COMPLETED, State.TERMINATED),

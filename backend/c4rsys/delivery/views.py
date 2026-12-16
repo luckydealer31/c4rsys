@@ -349,7 +349,9 @@ def delivery_record(request: HttpRequest, cmp: str) -> JsonResponse:
         ),
     )
     card = fleet.get_card(context.company.id, new.vehicle_card_id)
-    source = services.source_location(card, None)
+    source = services.past_source(context.company.id, card, new.actual_end)[0]
+    if source is None:
+        source = services.source_location(card, None)
     if not _can(actor, "vehicle.move", source) and not all(
         _can(actor, p, source) for p in ("delivery.create", "delivery.start", "delivery.finish")
     ):
@@ -576,6 +578,20 @@ def _attached(ctx: CommandContext, d: Delivery, data: dict[str, Any]) -> Deliver
     services.attach(ctx, d, _required(data, "order_id"))
     money.apply_price(ctx, d, _price(data), "delivery_attached")
     return d
+
+
+@require_GET
+def past_source(request: HttpRequest, cmp: str) -> JsonResponse:
+    """Where a move entered afterwards leaves: the location the vehicle was bound to by its end,
+    and whether operations began on the vehicle since (customer's decision of 15.12.2026)."""
+    context, actor = _actor(request, cmp)
+    if not any(_can(actor, p) for p in ("delivery.create", "vehicle.move")):
+        raise errors.permission_denied("vehicle.move")
+    query: dict[str, Any] = {k: request.GET.get(k, "") for k in ("vehicle_card_id", "end")}
+    card = fleet.get_card(context.company.id, _required(query, "vehicle_card_id"))
+    end = _required_moment(query, "end")
+    location_id, later = services.past_source(context.company.id, card, end)
+    return JsonResponse({"location_id": str(location_id) if location_id else None, "later": later})
 
 
 @require_GET

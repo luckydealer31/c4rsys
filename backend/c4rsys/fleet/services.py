@@ -89,8 +89,9 @@ def schedule(
 
 
 # (company_id, vehicle_card_id, moment) -> operations of the vehicle that began at or after the
-# moment, as {"kind", "id", ...}: what depends on an earlier move (§ 15.1.4, § 15.3.4; decision
-# Д-11).
+# moment, as {"kind", "id", "start", "location_id", ...}: what depends on an earlier move
+# (§ 15.1.4, § 15.3.4; decision Д-11). "location_id" is the location the vehicle was bound to when
+# the operation began, where the operation has one.
 LaterOperations = Callable[[UUID, UUID, datetime], list[dict[str, Any]]]
 _later: list[LaterOperations] = []
 

@@ -55,14 +55,30 @@ test("a trip that already happened is entered in the window of a new trip", asyn
 
   // There and back, entered afterwards: the vehicle stays where it is.
   await page.getByRole("button", { name: t("trips.new"), exact: true }).click();
-  await setPast();
+  await dates.nth(0).fill(ago(planned, 1.6));
+  await dates.nth(1).fill(ago(planned, 1.2));
   await driver.selectOption({ index: 1 });
   await points.nth(1).locator("select").selectOption(chalong);
   await expect(win.getByText(t("trips.round_note"), { exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(win.getByText(t("trips.later_note"), { exact: true })).toHaveCount(0);
+
+  // Customer's decision of 15.12.2026: a trip earlier than the one entered leaves the location
+  // the vehicle was in then, and could only end in it — the next trip left that location.
+  await dates.nth(0).fill(ago(planned, 6));
+  await dates.nth(1).fill(ago(planned, 5));
+  await expect(win.getByText(t("trips.later_note"), { exact: true })).toBeVisible();
+  await expect(points.nth(0).locator("select")).not.toHaveValue(chalong);
+  await expect(points.nth(1).locator("select")).toBeDisabled();
+  await expect(points.nth(1).locator("select")).toHaveValue(await points.nth(0).locator("select").inputValue());
+  await submit.click();
+  await expect(win).toHaveCount(0);
+  await expect(rows).toHaveCount(2);
+  await expect(page.locator("table tbody")).toContainText("Пхукет → и обратно");
+  const still = (await ok(page, "GET", `/c/${s.cmp}/vehicles/${s.vehicle}`)).vehicle as { location_id: string };
+  expect(still.location_id).toBe(chalong);
 
   // The trip opens in its window over the card, with its history by a button.
-  await rows.first().getByRole("link").click();
+  await rows.filter({ hasText: "Пхукет → Чалонг" }).getByRole("link").click();
   const trip = page.getByRole("dialog");
   await expect(trip).toContainText("Пхукет → Чалонг");
   await trip.getByRole("button", { name: t("trips.history"), exact: true }).click();
@@ -73,6 +89,6 @@ test("a trip that already happened is entered in the window of a new trip", asyn
 
   // The same window in the section of trips; the start of an entered trip is its actual one.
   await page.goto(`${s.base}/rentals?tab=trips`);
-  await expect(page.locator("table tbody tr")).toHaveCount(1);
+  await expect(page.locator("table tbody tr")).toHaveCount(2);
   await expect(page.locator("table tbody tr").first()).not.toContainText("—");
 });
