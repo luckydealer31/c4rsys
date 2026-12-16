@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { useColumns } from "../../components/columns";
+import { useDismiss } from "../../components/useDismiss";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 
@@ -282,7 +283,7 @@ function TripTable({
             <td className="small">{tripStart(d) ? formatMoment(tripStart(d), zone, i18n.language) : "—"}</td>
             <td>{d.driver_name ?? t("trips.no_driver")}</td>
             <td>
-              <span className={`badge ${FINAL.includes(d.state) ? "" : "warn"}`}>{t(`trips.state_${d.state}`)}</span>
+              <StateMenu d={d} />
             </td>
           </tr>
         ))}
@@ -290,6 +291,78 @@ function TripTable({
     </table>
     </div>
     </>
+  );
+}
+
+/** What the window of a trip opens with, when it is opened for an action. */
+type TripStart = "edit" | "cancel" | "finish" | "correction";
+
+/** Opens the window of a trip over the page, at once on the action it is opened for. */
+const OpenTrip = createContext<(id: string, start?: TripStart) => void>(() => undefined);
+
+/** The state of a trip in the list, pressed: what may be done with the trip in this state, as
+ * the state of a vehicle in the park (customer's remark of 16.12.2026). Every line opens the
+ * window of the trip at its action. With nothing to do it is a plain badge. */
+function StateMenu({ d }: { d: Delivery }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
+  const openTrip = useContext(OpenTrip);
+  const [open, setOpen] = useState(false);
+  // In the last columns of the list the menu opens to the left, not past the edge.
+  const [toLeft, setToLeft] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, close, root);
+  const label = t(`trips.state_${d.state}`);
+  const look = `badge ${FINAL.includes(d.state) ? "" : "warn"}`;
+  const own = d.driver_id !== null && d.driver_id === company.employment?.id;
+  const items: { text: string; start?: TripStart }[] = [];
+  if (d.state === "planned") {
+    if (can("delivery.edit")) items.push({ text: t("common.edit"), start: "edit" });
+    if (d.driver_id && (own || can("delivery.start"))) items.push({ text: t("trips.start_button") });
+    if (can("delivery.cancel")) items.push({ text: t("trips.cancel_trip"), start: "cancel" });
+  } else if (d.state === "in_transit") {
+    if (own || can("delivery.finish")) items.push({ text: t("trips.finish_button"), start: "finish" });
+  } else if (d.state === "completed" && can("delivery.correct")) {
+    items.push({ text: t("trips.correct_button"), start: "correction" }, { text: t("trips.annul_button"), start: "correction" });
+  }
+  if (!items.length) return <span className={look}>{label}</span>;
+  return (
+    <span className="row-menu state-menu" ref={root}>
+      <button
+        type="button"
+        className={`${look} badge-button`}
+        aria-label={t("rentals.park_state_actions", { state: label })}
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => {
+          const box = root.current?.getBoundingClientRect();
+          setToLeft(Boolean(box && box.left > window.innerWidth / 2));
+          setOpen(!open);
+        }}
+      >
+        {label}
+      </button>
+      {open ? (
+        <span className={toLeft ? "popup state-pop to-left" : "popup state-pop"} role="menu">
+          {items.map((item) => (
+            <button
+              key={item.text}
+              type="button"
+              role="menuitem"
+              className="menu-row"
+              onClick={() => {
+                close();
+                openTrip(d.id, item.start);
+              }}
+            >
+              {item.text}
+            </button>
+          ))}
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -704,11 +777,21 @@ const TRIP_LINK = /\/c\/[^/]+\/trips\/([0-9a-f-]{36})$/;
  * is not left (customer's decision of 14.12.2026). A link opened in a new tab works as before. */
 export function TripWindows({ children }: { children: ReactNode }) {
   const [trip, setTrip] = useState<string | null>(null);
+  const [start, setStart] = useState<TripStart | undefined>(undefined);
   const { pathname } = useLocation();
   // A link inside the window leads to another page: the window does not follow.
   const [openedOn, setOpenedOn] = useState(pathname);
   const shown = trip && openedOn === pathname ? trip : null;
+  const openTrip = useCallback(
+    (id: string, at?: TripStart) => {
+      setTrip(id);
+      setStart(at);
+      setOpenedOn(pathname);
+    },
+    [pathname],
+  );
   return (
+    <OpenTrip.Provider value={openTrip}>
     <div
       className="trip-windows"
       onClickCapture={(event) => {
@@ -719,13 +802,13 @@ export function TripWindows({ children }: { children: ReactNode }) {
         if (!found?.[1]) return;
         event.preventDefault();
         event.stopPropagation();
-        setTrip(found[1]);
-        setOpenedOn(pathname);
+        openTrip(found[1]);
       }}
     >
       {children}
-      {shown ? <TripCard key={shown} id={shown} onClose={() => setTrip(null)} /> : null}
+      {shown ? <TripCard key={`${shown} ${start ?? ""}`} id={shown} start={start} onClose={() => setTrip(null)} /> : null}
     </div>
+    </OpenTrip.Provider>
   );
 }
 
@@ -818,7 +901,7 @@ type TripTab = "trip" | "correction" | "history";
  * is not the daily work with it stands on tabs of the same window, shown in place of the trip:
  * the correction of a finished trip — for one who may correct, the history of changes — for one
  * who may see it (customer's decision of 16.12.2026; there is no page of a trip). */
-function TripCard({ id, onClose }: { id: string | undefined; onClose: () => void }) {
+function TripCard({ id, start, onClose }: { id: string | undefined; start?: TripStart; onClose: () => void }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -829,26 +912,35 @@ function TripCard({ id, onClose }: { id: string | undefined; onClose: () => void
   const missing = query.isLoading ? <Loading /> : <ErrorMessage error={query.error instanceof ApiError ? query.error : null} />;
   // A planned trip is changed in the same window by one who may (customer's remark of
   // 14.12.2026): its route and plan (§ 23.6.6). A started one is corrected by its own block.
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(start === "edit");
   const mayEdit = Boolean(d && d.state === "planned" && can("delivery.edit"));
-  const [tab, setTab] = useState<TripTab>("trip");
+  const [tab, setTab] = useState<TripTab>(start === "correction" ? "correction" : "trip");
   const tabs: [TripTab, string][] = [["trip", t("trips.tab_trip")]];
   if (d?.state === "completed" && can("delivery.correct")) tabs.push(["correction", t("trips.correction")]);
   if (can("history.view")) tabs.push(["history", t("trips.history")]);
   // A tab that is gone — the trip was annulled on it — leaves the trip itself.
   const shown = tabs.some(([key]) => key === tab) ? tab : "trip";
   return (
-    <Modal wide title={d ? t("trips.title", { number: d.number }) : t("nav.trips")} onClose={onClose}>
-      {d ? (
-        <>
-          <p className="trip-state">
+    <Modal
+      wide
+      title={d ? t("trips.title", { number: d.number }) : t("nav.trips")}
+      onClose={onClose}
+      // The state stands at the right of the title, not under it (customer's remark of 16.12.2026).
+      beside={
+        d ? (
+          <>
             <span className={`badge ${FINAL.includes(d.state) ? "" : "warn"}`}>{t(`trips.state_${d.state}`)}</span>
             {mayEdit && !editing ? (
               <button type="button" className="secondary small" onClick={() => setEditing(true)}>
                 {t("common.edit")}
               </button>
             ) : null}
-          </p>
+          </>
+        ) : undefined
+      }
+    >
+      {d ? (
+        <>
           {tabs.length > 1 && !editing ? <FilterTabs items={tabs} value={shown} onChange={setTab} /> : null}
           {editing && mayEdit ? (
             <>
@@ -883,16 +975,16 @@ function TripCard({ id, onClose }: { id: string | undefined; onClose: () => void
         <TripFacts d={d} zone={zone} />
         {!d.is_internal && d.price !== undefined ? <TripPrice d={d} /> : null}
         {d.expenses !== undefined ? <TripExpenses d={d} /> : null}
-        {d.state === "planned" ? <PlannedActions d={d} own={own} zone={zone} /> : null}
+        {d.state === "planned" ? <PlannedActions d={d} own={own} zone={zone} cancelNow={start === "cancel"} /> : null}
         {/* No documents by a template and no tasks in a trip (customer's decision of 14.12.2026;
             the tasks may come back later). */}
-        {d.state === "in_transit" ? <RunningActions d={d} own={own} zone={zone} /> : null}
+        {d.state === "in_transit" ? <RunningActions d={d} own={own} zone={zone} endNow={start === "finish"} /> : null}
       </>
     );
   }
 }
 
-function PlannedActions({ d, own, zone }: { d: Delivery; own: boolean; zone: string }) {
+function PlannedActions({ d, own, zone, cancelNow }: { d: Delivery; own: boolean; zone: string; cancelNow: boolean }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -916,7 +1008,7 @@ function PlannedActions({ d, own, zone }: { d: Delivery; own: boolean; zone: str
   // 16–17.11.2026).
   const offer = useOrderOffer(d.order_id, [d.id]);
   const [orderLeft, setOrderLeft] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
+  const [cancelling, setCancelling] = useState(cancelNow);
   const me = company.employment?.id;
   async function cancelTrip() {
     if (!(await cancel.run({ expected_version: d.version, reason }))) return;
@@ -1041,12 +1133,12 @@ function PlannedActions({ d, own, zone }: { d: Delivery; own: boolean; zone: str
 /** A running trip is ended by one button; pressed, it asks when and how it ended. A route that
  * was not finished is one of the results, explained by its comment (customer's remarks of
  * 16.12.2026). */
-function RunningActions({ d, own, zone }: { d: Delivery; own: boolean; zone: string }) {
+function RunningActions({ d, own, zone, endNow }: { d: Delivery; own: boolean; zone: string; endNow: boolean }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const refresh = useRefresh();
-  const [ending, setEnding] = useState(false);
+  const [ending, setEnding] = useState(endNow);
   const [at, setAt] = useState(toLocalInput(new Date(), zone));
   const [result, setResult] = useState<string>(d.to.kind === "location" ? "accepted_in_location" : "handed_to_client");
   const [comment, setComment] = useState("");

@@ -301,7 +301,6 @@ button.company-tile { cursor: pointer; }
 .trip-windows { display: contents; }
 /* A trip in a window: the blocks of the page without their frames, in two columns where the
    window is wide — more is seen without scrolling (customer's remark of 14.12.2026). */
-.trip-state { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
 .trip-window { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 32px; align-items: start; }
 .trip-window > .card { border: 0; border-radius: 0; padding: 0; margin: 0; background: transparent; box-shadow: none; }
 .trip-window > .actions { margin: 0; }
@@ -399,6 +398,8 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
   flex-wrap: wrap; margin-bottom: var(--gap); }
 .page-head h1 { margin: 0; }
+/* The state of what a window shows stands at the right of its title. */
+.page-head.with-beside { justify-content: flex-start; }
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .list-link-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .inspection-page .card { padding: 16px; }
@@ -1070,6 +1071,9 @@ td.number-col .badge { display: block; margin-top: 4px; white-space: normal; }
 /* As wide as its longest line, in any language (customer's remark of 08.12.2026). */
 .state-pop { left: 0; top: calc(100% + 4px); width: max-content; min-width: 0; max-width: 260px; }
 .state-pop .menu-row { white-space: nowrap; padding-right: 18px; }
+.state-pop.to-left { left: auto; right: 0; }
+/* The menu of a state in a list that is scrolled sideways is not cut by the list. */
+.table-scroll:has(.state-pop) { overflow: visible; }
 /* The state of a vehicle of the park: a round dot at the start of its row. Small and flat —
    no light on it, no body (customer's remark of 12.12.2026). */
 .state-dot { display: inline-block; flex: none; width: 12px; height: 12px; min-height: 0 !important; padding: 0;

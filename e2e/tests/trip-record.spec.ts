@@ -156,4 +156,15 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await run.getByRole("button", { name: t("trips.tab_trip"), exact: true }).click();
   await expect(run.locator("dl.facts")).toBeVisible();
   await expect(page).toHaveURL(/\/rentals\?/);
+  // The state in the list, pressed, opens the window at the action: here the correction.
+  await page.keyboard.press("Escape");
+  await expect(run).toHaveCount(0);
+  await page
+    .locator("table tbody tr")
+    .first()
+    .getByRole("button", { name: t("rentals.park_state_actions", { state: t("trips.state_completed") }), exact: true })
+    .click();
+  await expect(page.getByRole("menuitem")).toHaveText([t("trips.correct_button"), t("trips.annul_button")]);
+  await page.getByRole("menuitem", { name: t("trips.annul_button"), exact: true }).click();
+  await expect(run.getByRole("button", { name: t("trips.annul_button"), exact: true })).toBeVisible();
 });

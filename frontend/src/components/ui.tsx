@@ -312,7 +312,10 @@ export function Modal({
   cross = true,
   centered = false,
   info,
+  beside,
 }: {
+  /** What stands in the line of the title, at its right: the state of what the window shows. */
+  beside?: ReactNode;
   title: string;
   /** An explanation under the «i» beside the title. */
   info?: string;
@@ -364,11 +367,12 @@ export function Modal({
         </span>
       ) : null}
       <div className="modal-body">
-        <div className="page-head">
+        <div className={beside ? "page-head with-beside" : "page-head"}>
           <h2 style={{ margin: 0 }}>
             {title}
             {info ? <Info text={info} /> : null}
           </h2>
+          {beside}
         </div>
         {children}
       </div>

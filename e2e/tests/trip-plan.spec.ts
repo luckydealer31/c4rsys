@@ -188,6 +188,25 @@ test("a trip is planned to an order and from another location", async ({ page, b
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
   await expect(page.locator("table tbody tr")).toHaveCount(1);
+  // The state in the list is pressed (customer's remark of 16.12.2026): what may be done with
+  // the trip in this state; a line opens the window of the trip at its action. In the window the
+  // state stands at the right of the title, in its line.
+  const stateOf = (state: string) =>
+    page.locator("table tbody tr").getByRole("button", { name: t("rentals.park_state_actions", { state: t(`trips.state_${state}`) }), exact: true });
+  await stateOf("planned").click();
+  await expect(page.getByRole("menuitem")).toHaveText([t("common.edit"), t("trips.cancel_trip")]);
+  await page.getByRole("menuitem", { name: t("trips.cancel_trip"), exact: true }).click();
+  await expect(card.getByRole("button", { name: t("common.confirm"), exact: true })).toBeDisabled();
+  const head = (await card.getByRole("heading", { level: 2 }).first().boundingBox())!;
+  const badge = (await card.locator(".page-head .badge").boundingBox())!;
+  expect(badge.x).toBeGreaterThan(head.x + head.width - 1);
+  expect(Math.abs(badge.y + badge.height / 2 - (head.y + head.height / 2))).toBeLessThan(6);
+  await page.keyboard.press("Escape");
+  await stateOf("planned").click();
+  await page.getByRole("menuitem", { name: t("common.edit"), exact: true }).click();
+  await expect(card.locator(".trip-point")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
   // A link to the trip on another page — here the internal order — opens the same window over
   // that page, and the page is not left (customer's decision of 14.12.2026).
   const first = ((await ok(page, "GET", `/c/${s.cmp}/deliveries`)).deliveries as { order_id: string }[])[0]!;
