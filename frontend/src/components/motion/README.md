@@ -58,3 +58,8 @@ https://gentleface.com/motion/sliders-move.svg (page: https://gentleface.com/ico
 customer chose it for the button of the order of the tabs, instead of the two arrows (decision
 of 07.12.2026); the two arrows, turned upright, now order the columns of the list of the garage.
 The part worth playing once is 0.3–2.4 s, as the page of the icon says.
+
+`undo-return.svg` is the animated «undo» icon of Gentleface, downloaded unchanged from
+https://gentleface.com/motion/undo-return.svg (page: https://gentleface.com/icons/undo). The
+customer chose it for the way back from the history of a trip to the trip (decision of
+17.12.2026). The part worth playing once is 0.2–1.9 s, as the page of the icon says.
