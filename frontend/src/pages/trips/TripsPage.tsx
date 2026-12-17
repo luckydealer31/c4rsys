@@ -894,10 +894,12 @@ function TripFacts({ d, zone }: { d: Delivery; zone: string }) {
             </dd>
           </>
         ) : null}
-        <dt>{t("trips.plan")}</dt>
-        <dd>{d.planned_start ? `${when(d.planned_start)} — ${when(d.planned_end)}` : "—"}</dd>
+        {/* The driver stands above the plan, so that the plan and the actual times are
+            neighbours (customer's remark of 17.12.2026). */}
         <dt>{t("trips.driver")}</dt>
         <dd>{d.driver_name ?? t("trips.no_driver")}</dd>
+        <dt>{t("trips.plan")}</dt>
+        <dd>{d.planned_start ? `${when(d.planned_start)} — ${when(d.planned_end)}` : "—"}</dd>
         {d.actual_start ? (
           <>
             <dt>{t("trips.actual")}</dt>
@@ -938,15 +940,15 @@ function TripJournal({ id, zone }: { id: string; zone: string }) {
   const company = useCompany();
   const history = useApi<{ history: JournalEntry[] }>(["delivery-history", company.public_id, id], `/c/${company.public_id}/deliveries/${id}/history`);
   return (
-    <>
+    // Only the history itself scrolls: the names of its columns stand still, as the title of the
+    // window does (customer's remark of 17.12.2026).
+    <div className="table-scroll trip-scroll trip-journal">
       {history.isLoading ? <Loading /> : null}
       <ErrorMessage error={history.error instanceof ApiError ? history.error : null} />
-      <div className="table-scroll trip-journal">
-        {/* The last change stands first, the creation — at the bottom: the server gives every
-            history so (customer's decision of 17.12.2026). */}
-        <JournalTable entries={history.data?.history ?? []} timeZone={zone} />
-      </div>
-    </>
+      {/* The last change stands first, the creation — at the bottom: the server gives every
+          history so (customer's decision of 17.12.2026). */}
+      <JournalTable entries={history.data?.history ?? []} timeZone={zone} />
+    </div>
   );
 }
 
@@ -1031,30 +1033,41 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
               </div>
             ) : null}
           </div>
+          {/* The title, the state and the tab stand still; what is under them scrolls (customer's
+              remark of 17.12.2026). */}
           {shown === "trip" && editing && mayCorrect ? (
-            <div className="trip-window">
+            <div className="trip-window trip-scroll">
               <div className="trip-wide">
                 <Corrections key={d.version} d={d} zone={zone} onDone={() => setWantsEdit(false)} />
               </div>
+              {/* An expense of a finished trip is added only while the trip is edited (customer's
+                  remark of 17.12.2026). */}
+              {d.expenses !== undefined ? (
+                <div className="trip-wide">
+                  <TripExpenses d={d} mayAdd />
+                </div>
+              ) : null}
             </div>
           ) : shown === "trip" && editing && mayRevise ? (
-            <div className="trip-window">
+            <div className="trip-window trip-scroll">
               <div className="trip-wide">
                 <RunningEdit key={d.version} d={d} zone={zone} onDone={() => setWantsEdit(false)} />
               </div>
             </div>
           ) : shown === "trip" && editing ? (
-            <NewTripForm
-              key={d.version}
-              orderId={d.is_internal ? null : d.order_id}
-              trip={d}
-              onCreated={() => setWantsEdit(false)}
-              onCancel={() => setWantsEdit(false)}
-            />
+            <div className="trip-scroll">
+              <NewTripForm
+                key={d.version}
+                orderId={d.is_internal ? null : d.order_id}
+                trip={d}
+                onCreated={() => setWantsEdit(false)}
+                onCancel={() => setWantsEdit(false)}
+              />
+            </div>
           ) : shown === "history" ? (
             <TripJournal id={d.id} zone={zone} />
           ) : (
-            <div className="trip-window">{body(d)}</div>
+            <div className="trip-window trip-scroll">{body(d)}</div>
           )}
         </>
       ) : (
@@ -1068,7 +1081,9 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
       <>
         <TripFacts d={d} zone={zone} />
         {!d.is_internal && d.price !== undefined ? <TripPrice d={d} /> : null}
-        {d.expenses !== undefined ? <TripExpenses d={d} /> : null}
+        {/* A trip that is over takes no new expense here: a finished one — only while it is
+            edited, a cancelled or annulled one — not at all (customer's remark of 17.12.2026). */}
+        {d.expenses !== undefined ? <TripExpenses d={d} mayAdd={d.state === "planned" || d.state === "in_transit"} /> : null}
         {d.state === "planned" ? <PlannedActions d={d} own={own} zone={zone} cancelNow={start === "cancel"} /> : null}
         {/* No documents by a template and no tasks in a trip (customer's decision of 14.12.2026;
             the tasks may come back later). */}

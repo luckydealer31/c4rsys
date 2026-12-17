@@ -172,7 +172,7 @@ function ExpenseLine({
 
 /** Actual expenses of the company on the trip: payouts with an expense article (§ 15.2.3;
  * decision Д-6). */
-export function TripExpenses({ d }: { d: Delivery }) {
+export function TripExpenses({ d, mayAdd }: { d: Delivery; mayAdd: boolean }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -225,14 +225,14 @@ export function TripExpenses({ d }: { d: Delivery }) {
           }}
         />
       ))}
-      {can("finance.payout") && d.state !== "cancelled" && !adding && !cancelling ? (
+      {can("finance.payout") && mayAdd && !adding && !cancelling ? (
         <div className="actions">
           <button type="button" className="secondary small" onClick={() => setAdding(true)}>
             {t("common.add")}
           </button>
         </div>
       ) : null}
-      {can("finance.payout") && d.state !== "cancelled" && adding ? (
+      {can("finance.payout") && mayAdd && adding ? (
         <form className="row trip-expense" onSubmit={submit}>
           <Field label={t("trips.account")}>
             <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>

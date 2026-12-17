@@ -113,3 +113,22 @@ def test_annul_of_a_move_rebinds_and_needs_the_right(
     assert _do(clerk, s, d, "annul", reason="x").status_code == 403
     _ok(_do(owner, s, d, "annul", reason="Never happened"))
     assert _location(s) == s.location
+
+
+def test_annulled_trip_takes_no_expense(owner: Client, s: Scenario, patong: str) -> None:
+    d = _moved(owner, s, {"kind": "other", "address": "Kata"})
+    d = _ok(_do(owner, s, d, "annul", reason="Entered by mistake"))
+    account = post(
+        owner,
+        f"/api/c/{s.cmp}/cash-accounts",
+        {"name": "Cash", "type": "cash", "currency": "THB"},
+        key(),
+    ).json()["cash_account"]["id"]
+    article = next(
+        a["id"]
+        for a in owner.get(f"/api/c/{s.cmp}/finance-articles").json()["articles"]
+        if a["kind"] == "expense"
+    )
+    body = {"cash_account_id": account, "amount": "120", "currency": "THB", "article_id": article}
+    refused = post(owner, f"/api/c/{s.cmp}/deliveries/{d['id']}/expenses", body, key())
+    assert _code(refused) == "DELIVERY_ANNULLED"

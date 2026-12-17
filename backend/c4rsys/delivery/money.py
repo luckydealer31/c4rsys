@@ -243,6 +243,9 @@ class NewExpense:
 def add_expense(ctx: CommandContext, d: Delivery, data: NewExpense) -> DeliveryExpense:
     if d.state == Delivery.State.CANCELLED:
         raise errors.business_rule("DELIVERY_CANCELLED")
+    # An annulled trip is not edited, so it takes no new expense (customer's remark of 17.12.2026).
+    if d.state == Delivery.State.ANNULLED:
+        raise errors.business_rule("DELIVERY_ANNULLED")
     movement = records.record_manual(
         ctx,
         d.company_id,

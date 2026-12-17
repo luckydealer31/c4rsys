@@ -1773,3 +1773,10 @@ table.fit { width: auto; }
   .modal-wide > .modal-out-cross .icon-button { color: inherit; }
   .modal-wide > .modal-body > .page-head { padding-right: 36px; }
 }
+
+/* In the window of a trip the title, the state and the tab stand still, and what is under them
+   scrolls; in the history the names of the columns stand still too (customer's remark of
+   17.12.2026). */
+.modal > .modal-body:has(> .trip-scroll) { display: flex; flex-direction: column; overflow: hidden; }
+.modal-body > .trip-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.trip-scroll.trip-journal thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: inset 0 -1px 0 var(--border); }

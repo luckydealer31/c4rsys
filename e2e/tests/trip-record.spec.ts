@@ -168,8 +168,12 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   const edit = run.locator(".tabs-bar").getByRole("button", { name: t("trips.edit_button"), exact: true });
   const tabNames = run.locator(".tabs button");
   await expect(tabNames).toHaveText([t("trips.tab_trip")]);
+  // A finished trip takes a new expense only while it is edited (customer's remark of 17.12.2026).
+  const addExpense = run.getByRole("button", { name: t("common.add"), exact: true });
+  await expect(addExpense).toHaveCount(0);
   await edit.click();
   await expect(tabNames).toHaveText([t("trips.tab_edit")]);
+  await expect(addExpense).toBeVisible();
   await expect(edit).toHaveCount(0);
   // The editing is the editing alone: the annulment is not in it; its reason is named.
   await expect(run.getByRole("button", { name: t("trips.annul_button"), exact: true })).toHaveCount(0);
@@ -205,6 +209,17 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await expect(run.getByRole("button", { name: t("trips.edit_button"), exact: true })).toHaveCount(0);
   await expect(run.locator(".page-head").getByRole("button", { name: t("trips.history"), exact: true })).toHaveCount(0);
   await expect(run).toContainText(t("actions.delivery_created"));
+  // Only the history scrolls: the title with the state and the way back, the tab and the names
+  // of the columns stand still (customer's remark of 17.12.2026).
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await run.locator(".trip-journal").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  expect(await run.locator(".trip-journal").evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await run.locator(".modal-body").evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(run.locator(".page-head").getByRole("button", { name: t("trips.back_to_trip"), exact: true })).toBeInViewport();
+  await expect(run.locator(".tabs button")).toBeInViewport();
+  await expect(run.locator(".trip-journal thead th").first()).toBeInViewport();
+  await expect(run.locator(".trip-journal tbody tr").last()).toBeInViewport();
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(run).toContainText(t("actions.delivery_completed"));
   // The last change stands first; the creation of the trip is at the bottom.
   await expect(run.locator(".trip-journal tbody tr").last()).toContainText(t("actions.delivery_created"));
@@ -236,6 +251,8 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await run.locator(".tick-cross").getByRole("button", { name: t("common.confirm"), exact: true }).click();
   await expect(run.locator(".page-head")).toContainText(t("trips.state_annulled"));
   await expect(run.getByRole("button", { name: t("trips.edit_button"), exact: true })).toHaveCount(0);
+  // An annulled trip is not edited, so no expense is added to it (customer's remark of 17.12.2026).
+  await expect(run.getByRole("button", { name: t("common.add"), exact: true })).toHaveCount(0);
 
   // The list of trips (customer's remark of 16.12.2026): the names of its columns stand in one
   // line, with a choice in them or without; the end of a trip and its order are columns; the
