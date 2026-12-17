@@ -171,6 +171,7 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   // A finished trip takes a new expense only while it is edited (customer's remark of 17.12.2026).
   const addExpense = run.getByRole("button", { name: t("common.add"), exact: true });
   await expect(addExpense).toHaveCount(0);
+  await expect(run.getByRole("button", { name: t("trips.expense_cancel"), exact: true })).toHaveCount(0);
   await edit.click();
   await expect(tabNames).toHaveText([t("trips.tab_edit")]);
   await expect(addExpense).toBeVisible();
@@ -253,6 +254,7 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await expect(run.getByRole("button", { name: t("trips.edit_button"), exact: true })).toHaveCount(0);
   // An annulled trip is not edited, so no expense is added to it (customer's remark of 17.12.2026).
   await expect(run.getByRole("button", { name: t("common.add"), exact: true })).toHaveCount(0);
+  await expect(run.getByRole("button", { name: t("trips.expense_cancel"), exact: true })).toHaveCount(0);
 
   // The list of trips (customer's remark of 16.12.2026): the names of its columns stand in one
   // line, with a choice in them or without; the end of a trip and its order are columns; the

@@ -218,7 +218,10 @@ export function TripExpenses({ d, mayAdd }: { d: Delivery; mayAdd: boolean }) {
           expense={e}
           article={e.article_id ? (names.get(e.article_id) ?? "") : ""}
           asking={cancelling === e.id}
-          busy={adding || (cancelling !== null && cancelling !== e.id)}
+          // Where an expense is not added, one is not cancelled either: a finished trip — only
+          // while it is edited, a cancelled or annulled one — not at all (customer's decision
+          // of 17.12.2026).
+          busy={!mayAdd || adding || (cancelling !== null && cancelling !== e.id)}
           setAsking={(asking) => setCancelling(asking ? e.id : null)}
           onDone={async () => {
             for (const key of refreshKeys()) await queryClient.invalidateQueries({ queryKey: [key] });
