@@ -403,9 +403,12 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 /* A small button in the line of a title, at the right of the state. It is seen as a button,
    not as one more state: square corners and the colour of an action (customer's remark of
    16.12.2026). */
-.page-head .head-action { min-height: 0; padding: 3px 10px; font-size: 0.8rem; border-radius: 6px;
+.head-action { min-height: 0; padding: 3px 10px; font-size: 0.8rem; border-radius: 6px;
   background: transparent; color: var(--accent); border-color: var(--accent); }
-.page-head .head-action:hover { background: var(--accent); color: var(--accent-text); }
+.head-action:hover { background: var(--accent); color: var(--accent-text); }
+/* The history of a record: a sign at the right of its state (customer's decision of 17.12.2026). */
+.page-head .head-icon { min-height: 0; padding: 4px; }
+.page-head .head-icon.active { color: var(--accent); border-color: var(--accent); }
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .list-link-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .inspection-page .card { padding: 16px; }

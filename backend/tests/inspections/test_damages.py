@@ -55,8 +55,8 @@ def test_damage_is_created_only_by_a_saved_inspection(owner: Client, s: Scenario
         "Front bumper",
         None,
     )
-    assert damage["history"][0]["kind"] == "created"
-    assert damage["history"][0]["files"] == [{"file_id": file_id, "role": "selected"}]
+    assert damage["history"][-1]["kind"] == "created"
+    assert damage["history"][-1]["files"] == [{"file_id": file_id, "role": "selected"}]
     # The facts of the event never change (§ 10.5.2).
     with pytest.raises(DatabaseError), transaction.atomic():
         Damage.objects.filter(pk=damage["id"]).update(description="other")
@@ -92,7 +92,7 @@ def test_fixing_by_a_service_work_and_return(owner: Client, s: Scenario) -> None
     by_id = {d["id"]: d for d in damages_of(owner, s)}
     # Only the damages chosen explicitly are fixed (§ 16.5.4).
     assert (by_id[damage_id]["state"], by_id[kept_id]["state"]) == ("fixed", "actual")
-    fixed = by_id[damage_id]["history"][-1]
+    fixed = by_id[damage_id]["history"][0]
     assert (fixed["kind"], fixed["basis_type"], fixed["odometer"]) == (
         "fixed",
         "service_job",
@@ -107,7 +107,7 @@ def test_fixing_by_a_service_work_and_return(owner: Client, s: Scenario) -> None
     assert returned["damages"] == []
     by_id = {d["id"]: d for d in damages_of(owner, s)}
     assert by_id[damage_id]["state"] == "actual"
-    assert [e["kind"] for e in by_id[damage_id]["history"]] == ["created", "fixed", "returned"]
+    assert [e["kind"] for e in by_id[damage_id]["history"]] == ["returned", "fixed", "created"]
     # Not a fixed one any more; a new damage can be created instead.
     item = created(owner, s, damages=[{"returns_damage_id": damage_id}])
     assert code(act(owner, s, item, "complete")) == "DAMAGE_NOT_FIXED"
@@ -120,8 +120,8 @@ def test_invalid_inspection_makes_its_damages_erroneous(owner: Client, s: Scenar
     ok(act(owner, s, saved, "invalidate", reason="Another vehicle was photographed"))
     [damage] = damages_of(owner, s)
     assert damage["state"] == "erroneous"
-    assert damage["history"][-1]["kind"] == "erroneous"
-    assert damage["history"][-1]["comment"] == "Another vehicle was photographed"
+    assert damage["history"][0]["kind"] == "erroneous"
+    assert damage["history"][0]["comment"] == "Another vehicle was photographed"
     estimate = post(
         owner,
         f"/api/c/{s.cmp}/damages/{damage['id']}/estimate",

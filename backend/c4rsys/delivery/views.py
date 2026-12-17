@@ -461,6 +461,40 @@ def delivery_assign(request: HttpRequest, cmp: str, delivery_id: UUID) -> JsonRe
 
 
 @require_POST
+def delivery_revise(request: HttpRequest, cmp: str, delivery_id: UUID) -> JsonResponse:
+    """A trip in transit is put right with «Edit trips»; another driver — with «Assign» too."""
+
+    def check(actor: Actor, d: Delivery, data: dict[str, Any]) -> None:
+        _require(actor, "delivery.edit", d.from_location_id)
+        driver = _uuid(data, "driver_id")
+        if driver is not None and driver != d.driver_id:
+            _require(actor, "delivery.assign", d.from_location_id)
+
+    def action(ctx: CommandContext, d: Delivery, data: dict[str, Any]) -> Delivery:
+        return services.revise(
+            ctx,
+            d,
+            services.Revision(
+                actual_start=_moment(data, "actual_start", required=False),
+                planned_end=_moment(data, "planned_end", required=False),
+                driver_id=_uuid(data, "driver_id"),
+                to=_point(data, "to", required=False),
+                round_trip=data.get("round_trip") is True,
+            ),
+        )
+
+    return _command(
+        request,
+        cmp,
+        delivery_id,
+        "delivery.revise",
+        check,
+        action,
+        ("actual_start", "planned_end", "driver_id", "to", "round_trip"),
+    )
+
+
+@require_POST
 def delivery_take(request: HttpRequest, cmp: str, delivery_id: UUID) -> JsonResponse:
     """A free move is taken by an employee with access to free moves (§ 15.2.4); the
     visibility check is the right to take in the start location."""

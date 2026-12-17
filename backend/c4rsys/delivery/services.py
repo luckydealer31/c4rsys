@@ -429,6 +429,61 @@ def change(ctx: CommandContext, d: Delivery, data: NewDelivery) -> Delivery:
     return d
 
 
+@dataclass(frozen=True)
+class Revision:
+    """What is put right in a move that is in transit; empty — left as it is."""
+
+    actual_start: datetime | None = None
+    planned_end: datetime | None = None
+    driver_id: UUID | None = None
+    to: Point | None = None
+    round_trip: bool = False
+
+
+def revise(ctx: CommandContext, d: Delivery, data: Revision) -> Delivery:
+    """A move in transit is put right (customer's decision of 17.12.2026): the actual start, the
+    driver, where it goes and the planned end. The vehicle, the order and the place it left are
+    not changed (§ 15.3.6). The history keeps the former values."""
+    if d.state != State.IN_TRANSIT:
+        raise errors.business_rule("DELIVERY_NOT_IN_TRANSIT", state=d.state)
+    orders.ensure_open(d.company_id, d.order_id)
+    before = snapshot(d)
+    card = VehicleCard.objects.get(pk=d.vehicle_card_id)
+    began = d.actual_start
+    if data.actual_start is not None and began is not None and data.actual_start != began:
+        _not_future(data.actual_start, "actual_start")
+        from c4rsys.fleet import restrictions
+
+        restrictions.require_allowed(card, "move", data.actual_start)
+        if data.actual_start < began:
+            # § 15.3.7: an earlier start does not run into what the vehicle did then.
+            _require_free_then(d.company_id, card.id, data.actual_start, began, apart=d.id)
+        d.actual_start = data.actual_start
+    if data.driver_id is not None:
+        d.driver_id = _employee(d.company_id, data.driver_id)
+    if data.to is not None:
+        _apply_route(
+            d,
+            card,
+            NewDelivery(
+                vehicle_card_id=card.id,
+                to=data.to,
+                from_point=None,
+                planned_start=d.planned_start,
+                planned_end=d.planned_end,
+                round_trip=data.round_trip,
+            ),
+        )
+    if data.planned_end is not None:
+        if d.planned_start is None or data.planned_end <= d.planned_start:
+            raise errors.validation_error("planned_end", code="PERIOD_INVALID")
+        d.planned_end = data.planned_end
+    if before == snapshot(d):
+        raise errors.business_rule("NOTHING_CHANGED")
+    _save(ctx, d, "delivery.revised", before)
+    return d
+
+
 def assign(ctx: CommandContext, d: Delivery, driver_id: UUID | None) -> Delivery:
     """The driver is appointed or changed before the start (§ 15.2.4, § 15.2.5)."""
     if d.state != State.PLANNED:
@@ -607,14 +662,17 @@ def past_source(company_id: UUID, card: VehicleCard, end: datetime) -> tuple[UUI
     return card.accounting_location_id, bool(later)
 
 
-def _require_free_then(company_id: UUID, card_id: UUID, start: datetime, end: datetime) -> None:
-    """A move entered afterwards does not overlap what the vehicle actually did then."""
+def _require_free_then(
+    company_id: UUID, card_id: UUID, start: datetime, end: datetime, apart: UUID | None = None
+) -> None:
+    """A move entered afterwards does not overlap what the vehicle actually did then; `apart` —
+    the move itself, when its own time is put right."""
     found = [
         {"kind": i["kind"], "id": i["id"], "label": i["label"]}
         for i in fleet.schedule(
             company_id, [card_id], start, end, {"rental", "delivery", "service"}
         )
-        if not i.get("planned")
+        if not i.get("planned") and not (i["kind"] == "delivery" and i["id"] == str(apart))
     ]
     if found:
         raise errors.business_rule("VEHICLE_BUSY_THEN", field="actual_start", operations=found)

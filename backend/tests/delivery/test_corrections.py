@@ -55,6 +55,29 @@ def test_corrected_comment_is_kept_in_the_history(owner: Client, s: Scenario, pa
     assert _code(again) == "NOTHING_CHANGED"
 
 
+def test_trip_in_transit_is_put_right(owner: Client, s: Scenario, patong: str) -> None:
+    """Customer's decision of 17.12.2026: a trip in transit is edited."""
+    d = _ok(_create(owner, s, {"kind": "location", "location_id": patong}), 201)
+    assert _code(_do(owner, s, d, "revise", planned_end=_at(3))) == "DELIVERY_NOT_IN_TRANSIT"
+    d = _ok(_do(owner, s, d, "assign", driver_id=_driver(owner, s)))
+    d = _ok(_do(owner, s, d, "start", actual_start=_at(-1)))
+    assert _code(_do(owner, s, d, "revise", actual_start=_at(-1))) == "NOTHING_CHANGED"
+    assert _do(owner, s, d, "revise", actual_start=_at(1)).status_code == 422
+    assert _code(_do(owner, s, d, "revise", planned_end=_at(1))) == "PERIOD_INVALID"
+    gate = {"kind": "other", "location_id": patong, "address": "Gate 2"}
+    d = _ok(_do(owner, s, d, "revise", actual_start=_at(-2), planned_end=_at(3), to=gate))
+    assert d["state"] == "in_transit" and d["actual_start"] == _at(-2)
+    assert d["planned_end"] == _at(3) and d["to"]["address"] == "Gate 2"
+    last = owner.get(f"/api/c/{s.cmp}/deliveries/{d['id']}/history").json()["history"][0]
+    assert last["action"] == "delivery.revised"
+    assert set(last["before"]) == {"actual_start", "planned_end", "to"}
+    # The vehicle is still in transit from A; completed at «B / Other», it is bound to B.
+    assert _location(s) == s.location
+    d = _ok(_do(owner, s, d, "finish", actual_end=_at(-1), result="handed_to_client"))
+    assert _location(s) == patong
+    assert _code(_do(owner, s, d, "revise", planned_end=_at(4))) == "DELIVERY_NOT_IN_TRANSIT"
+
+
 def test_later_operation_blocks_the_correction(owner: Client, s: Scenario, patong: str) -> None:
     d = _moved(owner, s, {"kind": "location", "location_id": patong})
     issued = issue(owner, s, actual_start=NOW.isoformat(), issue_location_id=patong)

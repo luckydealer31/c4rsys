@@ -36,7 +36,8 @@ export function DamagePage() {
   if (!damage) return <div className="page"><ErrorMessage error={query.error as ApiError} /></div>;
   const when = (value: string | null) => formatMoment(value, zone, i18n.language);
   const scheme = damage.zone_scheme ? (damage.zone_scheme as SchemeId) : null;
-  const photos = (damage.history ?? []).flatMap((e) => e.files);
+  // The events come from the last to the first; the photos stay from the first one.
+  const photos = [...(damage.history ?? [])].reverse().flatMap((e) => e.files);
   return (
     <div className="page">
       <p>

@@ -142,6 +142,7 @@
     "delivery_price_changed": "Цена доставки изменена",
     "delivery_expense_added": "Расход по поездке добавлен",
     "delivery_corrected": "Поездка исправлена",
+    "delivery_revised": "Поездка в пути изменена",
     "delivery_annulled": "Поездка аннулирована",
     "document_created": "Документ добавлен",
     "document_changed": "Документ изменён",

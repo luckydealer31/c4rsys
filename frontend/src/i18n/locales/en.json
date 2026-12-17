@@ -142,6 +142,7 @@
     "delivery_price_changed": "Delivery price changed",
     "delivery_expense_added": "Trip expense added",
     "delivery_corrected": "Trip corrected",
+    "delivery_revised": "Trip in transit changed",
     "delivery_annulled": "Trip annulled",
     "document_created": "Document added",
     "document_changed": "Document changed",

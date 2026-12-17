@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { Icon } from "../../components/icons";
 import { createContext, useCallback, useContext, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { useColumns } from "../../components/columns";
@@ -348,6 +349,8 @@ function StateMenu({ d }: { d: Delivery }) {
     if (d.driver_id && (own || can("delivery.start"))) items.push({ text: t("trips.start_button") });
     if (can("delivery.cancel")) items.push({ text: t("trips.cancel_trip"), start: "cancel" });
   } else if (d.state === "in_transit") {
+    // A trip in transit is edited too (customer's decision of 17.12.2026).
+    if (can("delivery.edit")) items.push({ text: t("trips.edit_button"), start: "edit" });
     if (own || can("delivery.finish")) items.push({ text: t("trips.finish_button"), start: "finish" });
   } else if (d.state === "completed" && can("delivery.correct")) {
     // The annulment is not the editing: it has a form of its own (customer's remark of 16.12.2026).
@@ -960,14 +963,19 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
   // and the result, with a reason, and its annulment (customer's remark of 16.12.2026).
   const mayPlan = Boolean(d && d.state === "planned" && can("delivery.edit"));
   const mayCorrect = Boolean(d && d.state === "completed" && can("delivery.correct"));
-  const mayEdit = mayPlan || mayCorrect;
+  // A trip in transit is edited too: its actual start, its driver, where it goes and its planned
+  // end (customer's decision of 17.12.2026).
+  const mayRevise = Boolean(d && d.state === "in_transit" && can("delivery.edit"));
+  const mayEdit = mayPlan || mayCorrect || mayRevise;
   const [wantsEdit, setWantsEdit] = useState(start === "edit");
   const editing = wantsEdit && mayEdit;
   const [tab, setTab] = useState<TripTab>("trip");
+  // The history is not a tab but a sign at the right of the state; the button of the editing
+  // stands beside the tab of the trip, which it turns into the tab of the editing (customer's
+  // decision of 17.12.2026).
   const tabs: [TripTab, string][] = [["trip", editing ? t("trips.tab_edit") : t("trips.tab_trip")]];
-  if (can("history.view")) tabs.push(["history", t("trips.history")]);
-  // A tab that is gone — the trip was annulled on it — leaves the trip itself.
-  const shown = tabs.some(([key]) => key === tab) ? tab : "trip";
+  const mayHistory = can("history.view");
+  const shown: TripTab = tab === "history" && mayHistory ? "history" : "trip";
   return (
     <Modal
       wide
@@ -978,16 +986,16 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
         d ? (
           <>
             <span className={`badge ${FINAL.includes(d.state) ? "" : "warn"}`}>{t(`trips.state_${d.state}`)}</span>
-            {mayEdit && !editing ? (
+            {mayHistory ? (
               <button
                 type="button"
-                className="head-action"
-                onClick={() => {
-                  setWantsEdit(true);
-                  setTab("trip");
-                }}
+                className={shown === "history" ? "icon-button head-icon active" : "icon-button head-icon"}
+                title={t("trips.history")}
+                aria-label={t("trips.history")}
+                aria-pressed={shown === "history"}
+                onClick={() => setTab(shown === "history" ? "trip" : "history")}
               >
-                {t("trips.edit_button")}
+                <Icon name="clock" size={16} />
               </button>
             ) : null}
           </>
@@ -996,12 +1004,33 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
     >
       {d ? (
         <>
-          {/* The editing is named by its tab, even when it is the only one. */}
-          {tabs.length > 1 || editing ? <FilterTabs items={tabs} value={shown} onChange={setTab} /> : null}
+          <div className="tabs-bar">
+            <FilterTabs items={tabs} value={shown} onChange={setTab} />
+            {mayEdit && !editing ? (
+              <div className="tabs-after">
+                <button
+                  type="button"
+                  className="head-action"
+                  onClick={() => {
+                    setWantsEdit(true);
+                    setTab("trip");
+                  }}
+                >
+                  {t("trips.edit_button")}
+                </button>
+              </div>
+            ) : null}
+          </div>
           {shown === "trip" && editing && mayCorrect ? (
             <div className="trip-window">
               <div className="trip-wide">
                 <Corrections key={d.version} d={d} zone={zone} onDone={() => setWantsEdit(false)} />
+              </div>
+            </div>
+          ) : shown === "trip" && editing && mayRevise ? (
+            <div className="trip-window">
+              <div className="trip-wide">
+                <RunningEdit key={d.version} d={d} zone={zone} onDone={() => setWantsEdit(false)} />
               </div>
             </div>
           ) : shown === "trip" && editing ? (
@@ -1255,6 +1284,125 @@ function RunningActions({ d, own, zone, endNow }: { d: Delivery; own: boolean; z
  * linked charge is shown for checking (§ 15.3.4–15.3.5; decision Д-11). */
 /** What began on the vehicle after a completed trip: it stands in the way of its correction and
  * of its annulment (§ 15.3.4). */
+/** A trip in transit put right (customer's decision of 17.12.2026): the actual start, the planned
+ * end, the driver and where it goes. Only what was touched is sent. */
+function RunningEdit({ d, zone, onDone }: { d: Delivery; zone: string; onDone: () => void }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
+  const refresh = useRefresh();
+  const locations = useLocations();
+  const mayAssign = can("delivery.assign");
+  const drivers = useDrivers(mayAssign);
+  const startWas = d.actual_start ? toLocalInput(new Date(d.actual_start), zone) : "";
+  const endWas = d.planned_end ? toLocalInput(new Date(d.planned_end), zone) : "";
+  const [start, setStart] = useState(startWas);
+  const [end, setEnd] = useState(endWas);
+  const [driverId, setDriverId] = useState(d.driver_id ?? "");
+  const [toId, setToId] = useState(d.to.location ?? "");
+  const [toAddress, setToAddress] = useState<string | null>(!d.round_trip && d.to.kind === "other" ? d.to.address || d.to.name : null);
+  const [comment, setComment] = useState(d.to.comment ?? "");
+  const [rerouted, setRerouted] = useState(false);
+  const usable = (locations.data?.locations ?? []).filter((l) => l.state !== "deactivated" || l.id === d.to.location);
+  const place = usable.find((l) => l.id === toId);
+  const toOther = toAddress !== null && toAddress.trim() && toAddress.trim() !== (place?.address ?? "").trim() ? toAddress.trim() : "";
+  // From a location and back to it — there and back (§ 15.1.3).
+  const round = Boolean(toId) && toId === d.from.location && d.from.kind === "location" && !toOther;
+  const body: Record<string, unknown> = {
+    ...(start && start !== startWas ? { actual_start: fromLocalInput(start, zone) } : {}),
+    ...(end && end !== endWas ? { planned_end: fromLocalInput(end, zone) } : {}),
+    ...(driverId && driverId !== d.driver_id ? { driver_id: driverId } : {}),
+    ...(rerouted && toId
+      ? {
+          ...(round ? { round_trip: true } : {}),
+          to: round ? { kind: "location", comment } : toOther ? { kind: "other", location_id: toId, address: toOther, comment } : { kind: "location", location_id: toId },
+        }
+      : {}),
+  };
+  const revise = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries/${d.id}/revise`);
+  const me = company.employment?.id;
+  return (
+    <Card>
+      <div className="row">
+        <Field label={t("trips.actual_start")} hint={zoneShort(zone)} hintTitle={zone}>
+          <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+        </Field>
+        {d.planned_end ? (
+          <Field label={t("trips.planned_end")} hint={zoneShort(zone)} hintTitle={zone}>
+            <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+          </Field>
+        ) : null}
+        {mayAssign ? (
+          <Field label={t("trips.driver")}>
+            <select value={driverId} onChange={(e) => setDriverId(e.target.value)}>
+              {[...(drivers.data?.drivers ?? [])]
+                .sort((x, y) => Number(y.id === me) - Number(x.id === me))
+                .map((one) => (
+                  <option key={one.id} value={one.id}>
+                    {one.id === me ? t("trips.driver_me", { name: one.name }) : one.name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+        ) : null}
+      </div>
+      <div className="trip-route">
+        <PointFields
+          label={t("trips.to")}
+          locationId={toId}
+          setLocationId={(id) => {
+            setToId(id);
+            setToAddress(null);
+            setRerouted(true);
+          }}
+          address={toAddress}
+          setAddress={(text) => {
+            setToAddress(text);
+            setRerouted(true);
+          }}
+          places={usable}
+          empty={false}
+        />
+      </div>
+      {round ? <p className="muted small trip-note">{t("trips.round_note")}</p> : null}
+      <div className="row">
+        {toOther || round ? (
+          <Field label={t(round ? "trips.round_where" : "trips.comment")}>
+            <input
+              value={comment}
+              onChange={(e) => {
+                setComment(e.target.value);
+                setRerouted(true);
+              }}
+            />
+          </Field>
+        ) : null}
+        <div className="actions">
+          <button
+            type="button"
+            disabled={revise.pending || !Object.keys(body).length}
+            onClick={() =>
+              void revise.run({ expected_version: d.version, ...body }).then((r) => {
+                if (r) {
+                  onDone();
+                  return refresh();
+                }
+                return undefined;
+              })
+            }
+          >
+            {t("common.save")}
+          </button>
+          <button type="button" className="secondary" onClick={onDone}>
+            {t("common.cancel")}
+          </button>
+        </div>
+      </div>
+      <ErrorMessage error={revise.error} />
+    </Card>
+  );
+}
+
 function LaterOperations({ d }: { d: Delivery }) {
   const { t } = useTranslation();
   const later = d.later_operations ?? [];

@@ -142,6 +142,7 @@
     "delivery_price_changed": "เปลี่ยนราคาส่งรถ",
     "delivery_expense_added": "เพิ่มค่าใช้จ่ายการเดินทาง",
     "delivery_corrected": "แก้ไขการเดินทาง",
+    "delivery_revised": "แก้ไขการเดินทางระหว่างทาง",
     "delivery_annulled": "ยกเลิกการเดินทางเป็นโมฆะ",
     "document_created": "เพิ่มเอกสาร",
     "document_changed": "แก้ไขเอกสาร",

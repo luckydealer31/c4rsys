@@ -126,6 +126,23 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await page.goto(`${s.base}/trips/${going.id}`);
   const run = page.getByRole("dialog");
   await expect(run).toContainText(t("trips.state_in_transit"));
+  // A trip in transit is edited too (customer's decision of 17.12.2026): the same button, the
+  // tab of the editing; where it goes is changed, and the trip stays in transit.
+  await run.locator(".tabs-bar").getByRole("button", { name: t("trips.edit_button"), exact: true }).click();
+  await expect(run.locator(".tabs button").first()).toHaveText(t("trips.tab_edit"));
+  const fix = run.locator(".trip-wide");
+  const saveFix = fix.getByRole("button", { name: t("common.save"), exact: true });
+  await expect(saveFix).toBeDisabled();
+  await expect(fix.locator("label.field", { hasText: t("trips.actual_start") })).toBeVisible();
+  await expect(fix.locator("label.field", { hasText: t("trips.driver") })).toBeVisible();
+  // In the editing the history stays a sign at the right of the state, not a tab.
+  await expect(run.locator(".tabs button")).toHaveText([t("trips.tab_edit")]);
+  await expect(run.locator(".page-head").getByRole("button", { name: t("trips.history"), exact: true })).toBeVisible();
+  await fix.locator("label.field", { hasText: t("trips.address") }).locator("input").fill("Ката, пляж");
+  await saveFix.click();
+  await expect(run.locator(".tabs button").first()).toHaveText(t("trips.tab_trip"));
+  await expect(run).toContainText("Ката, пляж");
+  await expect(run).toContainText(t("trips.state_in_transit"));
   await expect(run.locator(".trip-end")).toHaveCount(0);
   await run.getByRole("button", { name: t("trips.finish"), exact: true }).click();
   const end = run.locator(".trip-end");
@@ -148,11 +165,11 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   // «Edit» at the right of the state, the tab of the trip becomes the tab of the editing — the
   // actual times and the result, with a reason, and the annulment; there is no tab «Correction».
   // The history is a tab of the same window (customer's decision of 16.12.2026).
-  const edit = run.locator(".page-head").getByRole("button", { name: t("trips.edit_button"), exact: true });
+  const edit = run.locator(".tabs-bar").getByRole("button", { name: t("trips.edit_button"), exact: true });
   const tabNames = run.locator(".tabs button");
-  await expect(tabNames).toHaveText([t("trips.tab_trip"), t("trips.history")]);
+  await expect(tabNames).toHaveText([t("trips.tab_trip")]);
   await edit.click();
-  await expect(tabNames).toHaveText([t("trips.tab_edit"), t("trips.history")]);
+  await expect(tabNames).toHaveText([t("trips.tab_edit")]);
   await expect(edit).toHaveCount(0);
   // The editing is the editing alone: the annulment is not in it; its reason is named.
   await expect(run.getByRole("button", { name: t("trips.annul_button"), exact: true })).toHaveCount(0);
@@ -160,14 +177,14 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await expect(run.getByRole("button", { name: t("common.save"), exact: true })).toBeDisabled();
   await expect(run.locator("dl.facts")).toHaveCount(0);
   await run.locator(".trip-wide").getByRole("button", { name: t("common.cancel"), exact: true }).click();
-  await expect(tabNames).toHaveText([t("trips.tab_trip"), t("trips.history")]);
+  await expect(tabNames).toHaveText([t("trips.tab_trip")]);
   await expect(run.locator("dl.facts")).toBeVisible();
   // Saved with its reason, the window is back on the trip.
   await edit.click();
   await run.locator("label.field", { hasText: t("trips.comment") }).locator("input").fill("Сломалось у Каты");
   await run.locator("label.field", { hasText: t("trips.correction_reason") }).locator("input").fill("Уточнение");
   await run.getByRole("button", { name: t("common.save"), exact: true }).click();
-  await expect(tabNames).toHaveText([t("trips.tab_trip"), t("trips.history")]);
+  await expect(tabNames).toHaveText([t("trips.tab_trip")]);
   await expect(run.locator("dl.facts")).toContainText("Сломалось у Каты");
   // The annulment is a button under the trip; pressed, it asks for the reason — and is left.
   // It stands at the right, under the trip (customer's remark of 17.12.2026).
@@ -180,7 +197,8 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await expect(run.locator(".tick-cross").getByRole("button", { name: t("common.confirm"), exact: true })).toBeDisabled();
   await run.locator(".tick-cross").getByRole("button", { name: t("common.cancel"), exact: true }).click();
   await expect(annulButton).toBeVisible();
-  await run.getByRole("button", { name: t("trips.history"), exact: true }).click();
+  // The history is a sign at the right of the state (customer's decision of 17.12.2026).
+  await run.locator(".page-head").getByRole("button", { name: t("trips.history"), exact: true }).click();
   await expect(run).toContainText(t("actions.delivery_created"));
   await expect(run).toContainText(t("actions.delivery_completed"));
   // The last change stands first; the creation of the trip is at the bottom.
@@ -206,12 +224,12 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await expect(page.getByRole("menuitem")).toHaveText([t("trips.edit_button"), t("trips.annul_button")]);
   await page.getByRole("menuitem", { name: t("trips.annul_button"), exact: true }).click();
   // …the annulment: its own form, not the editing — and the trip is annulled by it.
-  await expect(run.locator(".tabs button")).toHaveText([t("trips.tab_trip"), t("trips.history")]);
+  await expect(run.locator(".tabs button")).toHaveText([t("trips.tab_trip")]);
   await expect(run).toContainText(t("trips.annul"));
   await run.locator("label.field", { hasText: t("trips.reason") }).locator("input").fill("Внесена по ошибке");
   await run.locator(".tick-cross").getByRole("button", { name: t("common.confirm"), exact: true }).click();
   await expect(run.locator(".page-head")).toContainText(t("trips.state_annulled"));
-  await expect(run.locator(".page-head").getByRole("button")).toHaveCount(0);
+  await expect(run.getByRole("button", { name: t("trips.edit_button"), exact: true })).toHaveCount(0);
 
   // The list of trips (customer's remark of 16.12.2026): the names of its columns stand in one
   // line, with a choice in them or without; the end of a trip and its order are columns; the

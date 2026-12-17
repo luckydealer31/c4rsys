@@ -617,6 +617,7 @@ def payload(damage: Damage, *, history: bool = True) -> dict[str, Any]:
                 "created_at": _utc(e.created_at),
                 "files": files_by_event.get(e.id, []),
             }
-            for e in damage.events.order_by("created_at", "id")
+            # From the last event to the first (customer's decision of 17.12.2026).
+            for e in damage.events.order_by("-created_at", "-id")
         ]
     return data
