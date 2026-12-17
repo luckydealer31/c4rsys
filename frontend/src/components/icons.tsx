@@ -161,6 +161,9 @@ const PATHS: Record<string, ReactNode> = {
     </>
   ),
   back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  // The way back from what was opened over a record: an arrow that turns back (customer's
+  // remark of 17.12.2026).
+  undo: <path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />,
   search: <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.9-3.9" />,
   // To unfold what stands under a line and to fold it back: two chevrons (customer's remark of
   // 24.11.2026).

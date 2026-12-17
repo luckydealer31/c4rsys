@@ -4354,6 +4354,7 @@
     "correction_reason": "Reason for the change",
     "correction_reason_hint": "The trip is already completed: the change is written to the history with its reason.",
     "tab_edit": "Editing",
+    "back_to_trip": "Back to trip",
     "edit_button": "Edit"
   },
   "documents": {

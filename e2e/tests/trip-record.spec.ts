@@ -199,6 +199,11 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await expect(annulButton).toBeVisible();
   // The history is a sign at the right of the state (customer's decision of 17.12.2026).
   await run.locator(".page-head").getByRole("button", { name: t("trips.history"), exact: true }).click();
+  // With the history open the tab is named by it, the editing is not offered, and the sign
+  // gives place to the way back to the trip (customer's remark of 17.12.2026).
+  await expect(run.locator(".tabs button")).toHaveText([t("trips.history")]);
+  await expect(run.getByRole("button", { name: t("trips.edit_button"), exact: true })).toHaveCount(0);
+  await expect(run.locator(".page-head").getByRole("button", { name: t("trips.history"), exact: true })).toHaveCount(0);
   await expect(run).toContainText(t("actions.delivery_created"));
   await expect(run).toContainText(t("actions.delivery_completed"));
   // The last change stands first; the creation of the trip is at the bottom.
@@ -210,7 +215,8 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await expect(run.locator(".trip-journal tbody tr").first()).toContainText("Сломалось в пути");
   await expect(run.locator(".trip-journal tbody tr").first()).not.toContainText("actual_start");
   await expect(annulButton).toHaveCount(0);
-  await run.getByRole("button", { name: t("trips.tab_trip"), exact: true }).click();
+  await run.locator(".page-head").getByRole("button", { name: t("trips.back_to_trip"), exact: true }).click();
+  await expect(run.locator(".tabs button")).toHaveText([t("trips.tab_trip")]);
   await expect(run.locator("dl.facts")).toBeVisible();
   await expect(page).toHaveURL(/\/rentals\?/);
   // The state in the list, pressed, opens the window at the action: here the editing.

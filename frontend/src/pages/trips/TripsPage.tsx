@@ -554,6 +554,16 @@ export function NewTripForm({
   const services = useDeliveryServices(Boolean(!done && pickedOrder));
   const change = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries/${trip?.id ?? ""}`, "PATCH");
   const create = useCommand<Record<string, unknown>, Result>(`/c/${company.public_id}/deliveries`);
+  // The end follows the start (customer's remark of 17.12.2026): moved, the start takes the end
+  // with it, the trip keeping its length — or the end would be left before the start.
+  const moveStart = (next: string) => {
+    if (next && start && end) {
+      const length = Date.parse(fromLocalInput(end, zone)) - Date.parse(fromLocalInput(start, zone));
+      const begins = Date.parse(fromLocalInput(next, zone));
+      if (Number.isFinite(length) && Number.isFinite(begins) && length > 0) setEnd(toLocalInput(new Date(begins + length), zone));
+    }
+    setStart(next);
+  };
   const vehicle = vehicles.data?.vehicles.find((v) => v.id === vehicleId);
   const earlier = useTrips(`vehicle_card_id=${vehicleId}`, Boolean(vehicleId && !trip));
   const usable = (locations.data?.locations ?? []).filter((l) => l.state !== "deactivated");
@@ -677,7 +687,7 @@ export function NewTripForm({
               </>
             )}
             <Field label={t(done ? "trips.actual_start" : "trips.planned_start")} hint={zoneShort(zone)} hintTitle={zone}>
-              <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+              <input type="datetime-local" value={start} onChange={(e) => moveStart(e.target.value)} />
             </Field>
             <Field label={t(done ? "trips.actual_end" : "trips.planned_end")} hint={zoneShort(zone)} hintTitle={zone}>
               <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
@@ -973,9 +983,12 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
   // The history is not a tab but a sign at the right of the state; the button of the editing
   // stands beside the tab of the trip, which it turns into the tab of the editing (customer's
   // decision of 17.12.2026).
-  const tabs: [TripTab, string][] = [["trip", editing ? t("trips.tab_edit") : t("trips.tab_trip")]];
   const mayHistory = can("history.view");
   const shown: TripTab = tab === "history" && mayHistory ? "history" : "trip";
+  // The one tab names what is shown: the trip, its editing or its history. With the history
+  // open, its sign gives place to the way back to the trip, and the editing is not offered
+  // (customer's remark of 17.12.2026).
+  const tabs: [TripTab, string][] = [[shown, shown === "history" ? t("trips.history") : editing ? t("trips.tab_edit") : t("trips.tab_trip")]];
   return (
     <Modal
       wide
@@ -986,15 +999,12 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
         d ? (
           <>
             <span className={`badge ${FINAL.includes(d.state) ? "" : "warn"}`}>{t(`trips.state_${d.state}`)}</span>
-            {mayHistory ? (
-              <button
-                type="button"
-                className={shown === "history" ? "icon-button head-icon active" : "icon-button head-icon"}
-                title={t("trips.history")}
-                aria-label={t("trips.history")}
-                aria-pressed={shown === "history"}
-                onClick={() => setTab(shown === "history" ? "trip" : "history")}
-              >
+            {mayHistory && shown === "history" ? (
+              <button type="button" className="icon-button head-icon" title={t("trips.back_to_trip")} aria-label={t("trips.back_to_trip")} onClick={() => setTab("trip")}>
+                <Icon name="undo" size={16} />
+              </button>
+            ) : mayHistory ? (
+              <button type="button" className="icon-button head-icon" title={t("trips.history")} aria-label={t("trips.history")} onClick={() => setTab("history")}>
                 <Icon name="clock" size={16} />
               </button>
             ) : null}
@@ -1006,7 +1016,7 @@ function TripCard({ id, start, onClose }: { id: string | undefined; start?: Trip
         <>
           <div className="tabs-bar">
             <FilterTabs items={tabs} value={shown} onChange={setTab} />
-            {mayEdit && !editing ? (
+            {mayEdit && !editing && shown === "trip" ? (
               <div className="tabs-after">
                 <button
                   type="button"

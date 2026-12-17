@@ -91,6 +91,19 @@ test("a trip is planned to an order and from another location", async ({ page, b
   ];
   expect(lines[0]).toBeLessThan(lines[1]);
   expect(lines[1]).toBeLessThan(lines[2]);
+  // The end follows the start (customer's remark of 17.12.2026): moved, the start takes the end
+  // with it, the trip keeping its length — an hour unless another one was set.
+  const startInput = field(t("trips.planned_start")).locator("input");
+  const endInput = field(t("trips.planned_end")).locator("input");
+  const [startWas, endWas] = [await startInput.inputValue(), await endInput.inputValue()];
+  await startInput.fill("2027-01-20T16:00");
+  await expect(endInput).toHaveValue("2027-01-20T17:00");
+  await endInput.fill("2027-01-20T18:30");
+  await startInput.fill("2027-01-21T09:00");
+  await expect(endInput).toHaveValue("2027-01-21T11:30");
+  await endInput.fill("2027-01-21T10:00");
+  await startInput.fill(startWas);
+  await expect(endInput).toHaveValue(endWas);
 
   // Where from and where to: a location of the company or another address, and beside the
   // choice — the location or the line of the address.
