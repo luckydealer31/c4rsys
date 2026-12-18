@@ -2039,7 +2039,11 @@
     "username": "Username",
     "username_hint": "3–30 Latin letters, digits, dot or underscore. Can be changed once in 30 days.",
     "username_none": "Not set. It is optional: c4rsys ID is enough for invitations.",
-    "username_set": "Set username"
+    "username_set": "Set username",
+    "cards_open": "เปิดการ์ด",
+    "cards_open_hint": "การเช่า การจอง และการเดินทาง: ในหน้าต่างเหนือหน้า หรือในหน้าของตัวเอง",
+    "cards_window": "ในหน้าต่าง",
+    "cards_page": "ในหน้า"
   },
   "rentals": {
     "number_column": "№",
@@ -2180,7 +2184,9 @@
     "catalog_archived": "ที่เก็บถาวร",
     "catalog_delivery": "การจัดส่ง",
     "catalog_no_active_tariffs": "ไม่มีอัตราค่าเช่าที่ใช้งานอยู่",
-    "catalog_no_active_services": "ไม่มีบริการที่ใช้งานอยู่"
+    "catalog_no_active_services": "ไม่มีบริการที่ใช้งานอยู่",
+    "window_title": "การเช่า № {{number}}",
+    "back_to_card": "กลับไปที่การ์ด"
   },
   "rights": {
     "add": "Add rights",

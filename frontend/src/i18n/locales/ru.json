@@ -2039,7 +2039,11 @@
     "username": "Имя пользователя",
     "username_hint": "3–30 символов: латинские буквы, цифры, точка, подчёркивание. Менять можно раз в 30 дней.",
     "username_none": "Не задано. Это необязательно: для приглашений достаточно c4rsys ID.",
-    "username_set": "Задать имя пользователя"
+    "username_set": "Задать имя пользователя",
+    "cards_open": "Карточки открываются",
+    "cards_open_hint": "Аренда, бронь и поездка: в окне поверх страницы или на своей странице.",
+    "cards_window": "В окне",
+    "cards_page": "На странице"
   },
   "rentals": {
     "number_column": "№",
@@ -2180,7 +2184,9 @@
     "catalog_archived": "Архивные",
     "catalog_delivery": "Доставка",
     "catalog_no_active_tariffs": "Действующих тарифов нет.",
-    "catalog_no_active_services": "Действующих услуг нет."
+    "catalog_no_active_services": "Действующих услуг нет.",
+    "window_title": "Аренда № {{number}}",
+    "back_to_card": "Вернуться к карточке"
   },
   "rights": {
     "add": "Добавить права",

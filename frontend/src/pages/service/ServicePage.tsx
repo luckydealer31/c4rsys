@@ -199,7 +199,7 @@ function OperationTable({ items, heads = false }: { items: ServiceOperation[]; h
       {heads ? (
         <thead>
           <tr>
-            <th data-col="number" data-lock="" data-fixed="">
+            <th data-col="number" data-lock="">
               {t("rentals.number_column")}
             </th>
             <th data-col="vehicle">{t("service.vehicle")}</th>

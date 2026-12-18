@@ -1205,10 +1205,12 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const columnsButton = page.getByRole("button", { name: t("columns.title"), exact: true });
   await columnsButton.click();
   const columnsMenu = page.getByRole("group", { name: t("columns.title") });
-  // The number keeps its place and is not offered; the vehicle is always shown, yet it is moved
-  // as the others are (customer's remark of 12.12.2026).
+  // The number and the vehicle are always shown, yet they are moved as the others are
+  // (customer's remarks of 12.12.2026 and 18.12.2026).
   await expect(columnsMenu.getByLabel(t("rentals.vehicle"), { exact: true })).toBeDisabled();
+  await expect(columnsMenu.getByLabel(t("rentals.number_column"), { exact: true })).toBeDisabled();
   await expect(columnsMenu.locator("label")).toHaveText([
+    t("rentals.number_column"),
     t("rentals.vehicle"),
     t("rentals.client"),
     t("rentals.issue_column"),
@@ -1276,14 +1278,26 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(shownHeads.nth(3)).toHaveText(t("rentals.issue_column"));
   await expect(listed.first().locator("td:visible").nth(2)).toContainText("2026");
   const amountGrip = (await grip(t("rentals.amount")).boundingBox())!;
-  const firstLine = (await columnsMenu.locator(".cols-item").first().boundingBox())!;
+  const firstLine = (await columnsMenu.locator(".cols-item").nth(1).boundingBox())!;
   keptNow = settingsKept();
   await page.mouse.move(amountGrip.x + amountGrip.width / 2, amountGrip.y + amountGrip.height / 2);
   await page.mouse.down();
   await page.mouse.move(amountGrip.x + amountGrip.width / 2, firstLine.y + firstLine.height / 2, { steps: 6 });
   await page.mouse.up();
   await keptNow;
-  await expect(columnsMenu.locator("label").first()).toHaveText(t("rentals.amount"));
+  await expect(columnsMenu.locator("label").nth(1)).toHaveText(t("rentals.amount"));
+  // The number is carried too: down a line and back (customer's remark of 18.12.2026).
+  keptNow = settingsKept();
+  await grip(t("rentals.number_column")).focus();
+  await page.keyboard.press("ArrowDown");
+  await keptNow;
+  await expect(shownHeads.nth(0)).toHaveText(t("rentals.amount"));
+  await expect(shownHeads.nth(1)).toHaveText(t("rentals.number_column"));
+  await expect(listed.first().locator("td:visible").nth(1)).toContainText(/№ \d+/);
+  keptNow = settingsKept();
+  await page.keyboard.press("ArrowUp");
+  await keptNow;
+  await expect(shownHeads.nth(0)).toHaveText(t("rentals.number_column"));
   // The vehicle gives its place up as any other column does.
   await expect(shownHeads.nth(1)).toHaveText(t("rentals.amount"));
   await expect(shownHeads.nth(2)).toHaveText(t("rentals.vehicle"));
@@ -1327,12 +1341,45 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   expect(numberWord.x - (numberArrow.x + numberArrow.width)).toBeLessThan(3);
   expect((await statusDot.boundingBox())!.width).toBeLessThanOrEqual(12);
   await expect(statusDot).toHaveCSS("background-image", "none");
-  const numberText = (await listed.first().locator(".number-cell > span").last().boundingBox())!;
+  const numberText = (await listed.first().locator(".number-cell > a").boundingBox())!;
   expect(Math.abs(numberWord.x - numberText.x)).toBeLessThan(2);
   await expect(listed.first().locator(".number-cell")).toContainText(/№ \d+/);
+  // The number opens the rental in a window over the list, in the frame of the window of a trip:
+  // the state beside the title, the history under its sign with the way back, the title and the
+  // tab standing still (customer's decision of 18.12.2026). The vehicle is not a link.
+  await expect(listed.first().locator("td").nth(1).getByRole("link")).toHaveCount(0);
+  const listUrl = page.url();
+  await listed.first().locator(".number-cell > a").click();
+  const rentalWindow = page.getByRole("dialog");
+  await expect(rentalWindow.locator(".page-head h2")).toContainText("№");
+  await expect(rentalWindow.locator(".page-head .badge")).toBeVisible();
+  await expect(rentalWindow.locator(".tabs button")).toHaveCount(1);
+  await expect(rentalWindow.locator(".rental-window .card").first()).toBeVisible();
+  expect(page.url()).toBe(listUrl);
+  await rentalWindow.locator(".page-head").getByRole("button", { name: t("rentals.history"), exact: true }).click();
+  await expect(rentalWindow.locator(".tabs button")).toHaveText([t("rentals.history")]);
+  await expect(rentalWindow.locator(".trip-journal tbody tr").first()).toBeVisible();
+  await rentalWindow.locator(".page-head").getByRole("button", { name: t("rentals.back_to_card"), exact: true }).click();
+  await expect(rentalWindow.locator(".rental-window")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(rentalWindow).toHaveCount(0);
+  // Where the user has set so in the profile, the number leads to the page of the rental
+  // instead of the window (customer's decision of 18.12.2026).
+  await page.goto("/profile");
+  await page.getByTestId("cards-open").selectOption("page");
+  await page.waitForResponse((r) => r.url().endsWith("/me") && r.request().method() === "PATCH");
+  await page.goto(listUrl);
+  await listed.first().locator(".number-cell > a").click();
+  await expect(page).toHaveURL(/\/rentals\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto("/profile");
+  await page.getByTestId("cards-open").selectOption("window");
+  await page.waitForResponse((r) => r.url().endsWith("/me") && r.request().method() === "PATCH");
+  await page.goto(listUrl);
+  await expect(listed.first()).toBeVisible();
   // The order is a plain column: its word begins where its numbers begin.
   const orderWord = (await page.locator("thead th", { hasText: t("orders.order") }).last().boundingBox())!;
-  const orderNumber = (await listed.first().getByRole("link", { name: /^№/ }).boundingBox())!;
+  const orderNumber = (await listed.first().locator("td:not(.number-col)").getByRole("link", { name: /^№/ }).boundingBox())!;
   expect(Math.abs(orderWord.x + 8 - orderNumber.x)).toBeLessThan(2);
   // A dash of an empty value stands in the middle of its column.
   await expect(listed.first().locator("td.blank").first()).toHaveCSS("text-align", "center");

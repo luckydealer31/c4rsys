@@ -68,3 +68,15 @@ export function useKept<T extends object>(list: string, initial: T): [T, (change
 
   return [value, keep];
 }
+
+/** Under this name the profile keeps how the card of a record is opened. */
+export const CARDS_LOOK = "cards";
+export type CardsLook = { open: "window" | "page" };
+
+/** Whether a link to a rental, a booking or a trip opens its card in a window over the page it
+ * is pressed on, or leads to the page of the card — as the user has set it in the profile
+ * (customer's decision of 18.12.2026). */
+export function useCardsInWindow(): boolean {
+  const me = useMe();
+  return (me.data?.list_looks?.[CARDS_LOOK] as Partial<CardsLook> | undefined)?.open !== "page";
+}

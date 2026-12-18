@@ -176,7 +176,7 @@ function hasText(q: string, words: (string | number | null | undefined)[]) {
 function NumberHead({ f }: { f: ListFilters }) {
   const { t } = useTranslation();
   return (
-    <th className="number-col" data-col="number" data-lock="" data-fixed="" aria-sort={f.desc ? "descending" : "ascending"}>
+    <th className="number-col" data-col="number" data-lock="" aria-sort={f.desc ? "descending" : "ascending"}>
       <button type="button" className="link number-sort" onClick={() => f.setDesc(!f.desc)}>
         <SortArrow down={f.desc} />
         <span>{t("rentals.number_column")}</span>
@@ -186,12 +186,30 @@ function NumberHead({ f }: { f: ListFilters }) {
 }
 
 /** The number of a record with the dot of its status before it — no column of the status. */
-function NumberCell({ number, label, tone, children }: { number: number | null; label: string; tone: StateTone; children?: ReactNode }) {
+function NumberCell({
+  number,
+  label,
+  tone,
+  to,
+  children,
+}: {
+  number: number | null;
+  label: string;
+  tone: StateTone;
+  /** What the number opens: the record itself (customer's remark of 18.12.2026). */
+  to?: string;
+  children?: ReactNode;
+}) {
+  const text = number ? `№ ${number}` : "—";
   return (
     <td className="number-col">
       <span className="number-cell">
         <StateDot label={label} tone={tone} items={[]} />
-        <span>{number ? `№ ${number}` : "—"}</span>
+        {to ? (
+          <Link to={to}>{text}</Link>
+        ) : (
+          <span>{text}</span>
+        )}
       </span>
       {children}
     </td>
@@ -562,6 +580,7 @@ function RentalsList({ lines, q }: { lines: ServiceLine[]; q: string }) {
   const places = new Map((locations.data?.locations ?? []).map((l) => [l.id, l.name]));
   // § 14.3.7, decision В7: exceptions recorded after the transfer wait for a decision.
   const [waiting, setWaiting] = useState(false);
+  // The rental opens in a window over the list (customer's decision of 18.12.2026).
   const all = rentals.data?.rentals ?? [];
   const pending = all.filter((r) => r.issue_exception?.state === "pending");
   // What is listed (decision of 16.11.2026): rentals and bookings, rentals alone or bookings
@@ -662,6 +681,7 @@ function RentalsList({ lines, q }: { lines: ServiceLine[]; q: string }) {
                     number={rental.number}
                     label={t(awaiting(rental) ? "rentals.state_awaiting" : `rentals.state_${rental.state}`)}
                     tone={toneOf(awaiting(rental) ? "awaiting" : rental.state)}
+                    to={companyPath(company, `/rentals/${rental.id}`)}
                   >
                     {services.get(rental.id) ? (
                       <span className="badge"> {t("rentals.services_badge", { count: services.get(rental.id) })}</span>
@@ -678,12 +698,9 @@ function RentalsList({ lines, q }: { lines: ServiceLine[]; q: string }) {
                       </span>
                     ) : null}
                   </NumberCell>
-                  <td>
-                    {/* The number of the booking is the number of the register, in the first column. */}
-                    <Link to={companyPath(company, `/rentals/${rental.id}`)}>
-                      {vehicleName.get(rental.vehicle_card_id) ?? "—"}
-                    </Link>
-                  </td>
+                  {/* The rental is opened by its number, not by its vehicle (customer's remark of
+                      18.12.2026). */}
+                  <td>{vehicleName.get(rental.vehicle_card_id) ?? "—"}</td>
                   <td>
                     {rental.client_id ? (clientNames.get(rental.client_id) ?? "—") : null}
                     {booking?.client_missing && rental.state === "booked" ? (

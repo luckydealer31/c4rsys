@@ -229,7 +229,7 @@ export function OrdersPage() {
           <table ref={cols.ref}>
             <thead>
               <tr>
-                <th data-col="number" data-lock="" data-fixed="">
+                <th data-col="number" data-lock="">
                   {t("orders.number")}
                 </th>
                 <th data-col="client">{t("orders.client")}</th>

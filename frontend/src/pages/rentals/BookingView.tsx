@@ -28,7 +28,10 @@ export function BookingView({
   locationName,
   history,
   onDone,
+  windowed = false,
 }: {
+  /** In a window over the list: the window has the title and the history itself. */
+  windowed?: boolean;
   rental: Rental;
   vehicleName: string;
   client: Client | null;
@@ -51,7 +54,7 @@ export function BookingView({
     });
   }
   // Who did what is not for everyone who sees the booking (customer's decision of 16.12.2026).
-  if (can("history.view")) {
+  if (can("history.view") && !windowed) {
     more.push({
       key: "history",
       label: t("rentals.history"),
@@ -65,11 +68,13 @@ export function BookingView({
     });
   }
   return (
-    <div className="page full">
-      <h1>
-        {vehicleName} · {t("bookings.title", { number: booking.number })}
-        {rental.state === "cancelled" ? ` · ${t("rentals.state_cancelled")}` : ""}
-      </h1>
+    <div className={windowed ? undefined : "page full"}>
+      {windowed ? null : (
+        <h1>
+          {vehicleName} · {t("bookings.title", { number: booking.number })}
+          {rental.state === "cancelled" ? ` · ${t("rentals.state_cancelled")}` : ""}
+        </h1>
+      )}
       <TagsLine kind="rental" id={rental.id} />
       <div className="cols-2">
         <Card title={t("bookings.block")}>

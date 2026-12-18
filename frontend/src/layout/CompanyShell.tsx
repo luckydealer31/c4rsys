@@ -17,6 +17,7 @@ import { rememberCompany } from "../offline/profile";
 import { AppShell, RailLink } from "./AppShell";
 import { useCompanyTabs, useFinanceTabs, useProductivityTabs, useSectionHome } from "./CompanyTabs";
 import { SearchBox } from "../pages/search/SearchPage";
+import { RentalWindows } from "../pages/rentals/RentalPage";
 import { TripWindows } from "../pages/trips/TripsPage";
 
 type ActiveCompany = { company: Company; permissions: Set<string> };
@@ -219,7 +220,9 @@ export function CompanyShell({ user }: { user: User }) {
               />
             ) : (
               <TripWindows>
-                <Outlet />
+                <RentalWindows>
+                  <Outlet />
+                </RentalWindows>
               </TripWindows>
             )}
           </ScopeContext.Provider>

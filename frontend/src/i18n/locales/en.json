@@ -2039,7 +2039,11 @@
     "username": "Username",
     "username_hint": "3–30 Latin letters, digits, dot or underscore. Can be changed once in 30 days.",
     "username_none": "Not set. It is optional: c4rsys ID is enough for invitations.",
-    "username_set": "Set username"
+    "username_set": "Set username",
+    "cards_open": "Cards open",
+    "cards_open_hint": "A rental, a booking and a trip: in a window over the page or on a page of their own.",
+    "cards_window": "In a window",
+    "cards_page": "On a page"
   },
   "rentals": {
     "number_column": "№",
@@ -2180,7 +2184,9 @@
     "catalog_archived": "Archived",
     "catalog_delivery": "Delivery",
     "catalog_no_active_tariffs": "No active tariffs.",
-    "catalog_no_active_services": "No active services."
+    "catalog_no_active_services": "No active services.",
+    "window_title": "Rental № {{number}}",
+    "back_to_card": "Back to the card"
   },
   "rights": {
     "add": "Add rights",

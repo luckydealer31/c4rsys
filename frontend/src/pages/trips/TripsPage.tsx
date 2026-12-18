@@ -13,6 +13,7 @@ import type { Delivery, DeliveryPoint, JournalEntry, Location } from "../../api/
 import { JournalTable } from "../settings/EmployeesPage";
 import { useCommand } from "../../api/useCommand";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
+import { useCardsInWindow } from "../../components/kept";
 import { Card, ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal, TickCross } from "../../components/ui";
 import { OrderLeft, OrderOffer, useOrderOffer } from "../orders/CancelWith";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -252,7 +253,7 @@ function TripTable({
     <table ref={cols.ref}>
       <thead>
         <tr>
-          <th data-col="number" data-lock="" data-fixed="">
+          <th data-col="number" data-lock="">
             {t("rentals.number_column")}
           </th>
           {/* A heading with a choice is the cell of the heading itself, not a cell inside one: the
@@ -835,6 +836,8 @@ export function TripWindows({ children }: { children: ReactNode }) {
   // A link inside the window leads to another page: the window does not follow.
   const [openedOn, setOpenedOn] = useState(pathname);
   const shown = trip && openedOn === pathname ? trip : null;
+  // On the page instead, where the user has set so: the link is then left alone.
+  const inWindow = useCardsInWindow();
   const openTrip = useCallback(
     (id: string, at?: TripStart) => {
       setTrip(id);
@@ -848,6 +851,7 @@ export function TripWindows({ children }: { children: ReactNode }) {
     <div
       className="trip-windows"
       onClickCapture={(event) => {
+        if (!inWindow) return;
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const link = (event.target as HTMLElement).closest?.("a[href]");
         if (!link || link.getAttribute("target")) return;

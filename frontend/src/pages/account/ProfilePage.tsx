@@ -7,6 +7,7 @@ import type { Session, StartedFlow, User } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { ME_KEY } from "../../auth";
 import { Avatar, ImagePicker } from "../../components/images";
+import { CARDS_LOOK, useKept, type CardsLook } from "../../components/kept";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect";
 import { Card, ErrorMessage, Field, IconButton, Info, Loading } from "../../components/ui";
 import { UI_LANGUAGES } from "../../i18n";
@@ -572,6 +573,8 @@ function PreferencesCard({ user }: { user: User }) {
     Partial<Pick<User, "language" | "theme" | "timezone">>,
     { user: User }
   >("/me", "PATCH");
+  // How the card of a rental, a booking or a trip is opened (customer's decision of 18.12.2026).
+  const [cards, keepCards] = useKept<CardsLook>(CARDS_LOOK, { open: "window" });
 
   async function change(changes: Partial<Pick<User, "language" | "theme" | "timezone">>) {
     const result = await update.run(changes);
@@ -611,6 +614,16 @@ function PreferencesCard({ user }: { user: User }) {
             value={user.timezone || deviceTimeZone()}
             onChange={(timezone) => void change({ timezone })}
           />
+        </Field>
+        <Field label={t("profile.cards_open")} hint={t("profile.cards_open_hint")}>
+          <select
+            data-testid="cards-open"
+            value={cards.open}
+            onChange={(e) => keepCards({ open: e.target.value === "page" ? "page" : "window" })}
+          >
+            <option value="window">{t("profile.cards_window")}</option>
+            <option value="page">{t("profile.cards_page")}</option>
+          </select>
         </Field>
       </div>
       <ErrorMessage error={update.error} />

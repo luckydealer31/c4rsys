@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useParams } from "react-router";
 
@@ -7,7 +7,9 @@ import type { ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { Client, InspectionView, JournalEntry, Rental, Warning } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
+import { Icon } from "../../components/icons";
+import { useCardsInWindow } from "../../components/kept";
+import { Card, ErrorMessage, Field, FilterTabs, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment, fromLocalInput, toLocalInput, zoneShort } from "../../time";
 import { clientName } from "../clients/ClientsPage";
@@ -34,8 +36,16 @@ type RentalResponse = { rental: Rental };
  * blocks (§ 14.5.6); calculation breakdown; issue and return readings with the fuel comparison
  * (§ 13.5.1); history tab. */
 export function RentalPage() {
-  const { t, i18n } = useTranslation();
   const { id = "" } = useParams();
+  return <RentalView id={id} />;
+}
+
+/** The rental (or the booking) itself: on its page, or — with `onClose` — in a window over the
+ * list it is opened from, in the frame of the window of a trip: the number in the title, the
+ * state beside it, the history under its sign with the way back, and the same blocks as on the
+ * page under them (customer's decision of 18.12.2026). */
+export function RentalView({ id, onClose }: { id: string; onClose?: () => void }) {
+  const { t, i18n } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const issued = useLocation().state as { warnings?: Warning[] } | null;
@@ -57,6 +67,54 @@ export function RentalPage() {
     Boolean(data) && (can("client.find") || can("client.list")),
   );
   const [showHistory, setShowHistory] = useState(false);
+  const mayHistory = can("history.view");
+  const zoneOfHistory = data?.calc_timezone ?? "UTC";
+  // The frame of the window: as that of a trip.
+  const frame = (title: string, state: string | null, tab: string, body: ReactNode) => {
+    const historyOpen = showHistory && mayHistory && Boolean(data);
+    const shown = historyOpen ? "history" : "card";
+    return (
+      <Modal
+        wide
+        title={title}
+        onClose={onClose ?? (() => undefined)}
+        beside={
+          state ? (
+            <>
+              <span className="badge">{state}</span>
+              {mayHistory ? (
+                <button
+                  type="button"
+                  className="icon-button head-icon"
+                  title={historyOpen ? t("rentals.back_to_card") : t("rentals.history")}
+                  aria-label={historyOpen ? t("rentals.back_to_card") : t("rentals.history")}
+                  onClick={() => setShowHistory(!historyOpen)}
+                >
+                  <Icon name={historyOpen ? "undo" : "clock"} size={16} />
+                </button>
+              ) : null}
+            </>
+          ) : undefined
+        }
+      >
+        <div className="tabs-bar">
+          <FilterTabs items={[[shown, historyOpen ? t("rentals.history") : tab]]} value={shown} onChange={() => undefined} />
+        </div>
+        {historyOpen ? (
+          <div className="table-scroll trip-scroll trip-journal">
+            {history.isLoading ? <Loading /> : null}
+            <ErrorMessage error={history.error as ApiError} />
+            <JournalTable entries={history.data?.history ?? []} timeZone={zoneOfHistory} />
+          </div>
+        ) : (
+          <div className="trip-scroll rental-window">{body}</div>
+        )}
+      </Modal>
+    );
+  };
+  if (onClose && !data) {
+    return frame(t("rentals.rental"), null, t("rentals.rental"), rental.isLoading ? <Loading /> : <ErrorMessage error={rental.error as ApiError} />);
+  }
   if (rental.isLoading) {
     return (
       <div className="page">
@@ -94,8 +152,9 @@ export function RentalPage() {
 
   // A booking has a card of its own; a rental waiting for its issue is a rental.
   if (current.booking && !current.booking.direct && (current.state === "booked" || current.state === "cancelled")) {
-    return (
+    const card = (
       <BookingView
+        windowed={Boolean(onClose)}
         rental={current}
         vehicleName={vehicle ? `${vehicle.name} · ${vehicle.vehicle_id}` : t("rentals.rental")}
         client={client.data?.client ?? null}
@@ -108,16 +167,15 @@ export function RentalPage() {
         onDone={refresh}
       />
     );
+    if (!onClose) return card;
+    return frame(t("bookings.title", { number: current.number ?? current.booking.number }), t(`rentals.state_${current.state}`), t("bookings.block"), card);
   }
 
-  return (
-    <div className="page">
-      <h1>
-        {vehicle?.name ?? t("rentals.rental")} ·{" "}
-        {t(current.state === "booked" && current.booking?.direct ? "rentals.state_awaiting" : `rentals.state_${current.state}`)}
-      </h1>
+  const stateName = t(current.state === "booked" && current.booking?.direct ? "rentals.state_awaiting" : `rentals.state_${current.state}`);
+  const body = (
+    <>
       <TagsLine kind="rental" id={current.id} />
-      <Warnings warnings={issued?.warnings ?? []} />
+      {onClose ? null : <Warnings warnings={issued?.warnings ?? []} />}
       {current.overdue ? <div className="alert warn">{t("rentals.overdue")}</div> : null}
       <Card title={t("rentals.summary")}>
         <dl className="facts">
@@ -277,6 +335,15 @@ export function RentalPage() {
         </Card>
       ) : null}
 
+    </>
+  );
+  if (onClose) return frame(t("rentals.window_title", { number: current.number ?? "—" }), stateName, t("rentals.rental"), body);
+  return (
+    <div className="page">
+      <h1>
+        {vehicle?.name ?? t("rentals.rental")} · {stateName}
+      </h1>
+      {body}
       {can("history.view") ? (
         <div className="actions">
           <button type="button" className="secondary" onClick={() => setShowHistory(!showHistory)}>
@@ -525,5 +592,41 @@ function Formalization({
         </div>
       ) : null}
     </>
+  );
+}
+
+const RENTAL_LINK = /\/c\/[^/]+\/rentals\/([0-9a-f-]{36})$/;
+
+/** A link to a rental or a booking, wherever it stands, opens its window over the page it is
+ * pressed on, as a link to a trip does — or leads to its page, where the user has set so in the
+ * profile (customer's decision of 18.12.2026). A link opened in a new tab, and one to a place
+ * inside the card, lead to the page. */
+export function RentalWindows({ children }: { children: ReactNode }) {
+  const [rental, setRental] = useState<string | null>(null);
+  const { pathname } = useLocation();
+  // A link inside the window leads to another page: the window does not follow.
+  const [openedOn, setOpenedOn] = useState(pathname);
+  const shown = rental && openedOn === pathname ? rental : null;
+  const inWindow = useCardsInWindow();
+  return (
+    <div
+      className="trip-windows"
+      onClickCapture={(event) => {
+        if (!inWindow) return;
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = (event.target as HTMLElement).closest?.("a[href]");
+        if (!link || link.getAttribute("target")) return;
+        const url = new URL((link as HTMLAnchorElement).href);
+        const found = RENTAL_LINK.exec(url.pathname);
+        if (!found?.[1] || url.hash) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setRental(found[1]);
+        setOpenedOn(pathname);
+      }}
+    >
+      {children}
+      {shown ? <RentalView key={shown} id={shown} onClose={() => setRental(null)} /> : null}
+    </div>
   );
 }
