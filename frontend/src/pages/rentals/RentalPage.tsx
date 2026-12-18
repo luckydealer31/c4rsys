@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useParams } from "react-router";
 
@@ -44,7 +44,17 @@ export function RentalPage() {
  * list it is opened from, in the frame of the window of a trip: the number in the title, the
  * state beside it, the history under its sign with the way back, and the same blocks as on the
  * page under them (customer's decision of 18.12.2026). */
-export function RentalView({ id, onClose }: { id: string; onClose?: () => void }) {
+export function RentalView({
+  id,
+  onClose,
+  start,
+}: {
+  id: string;
+  onClose?: () => void;
+  /** The action the window is opened for, from the menu of the state in the list (customer's
+   * decision of 19.12.2026): its form is brought into sight, that of a booking stands open. */
+  start?: string;
+}) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -67,6 +77,11 @@ export function RentalView({ id, onClose }: { id: string; onClose?: () => void }
     Boolean(data) && (can("client.find") || can("client.list")),
   );
   const [showHistory, setShowHistory] = useState(false);
+  const loaded = Boolean(rental.data);
+  useEffect(() => {
+    if (!start || !loaded) return;
+    document.getElementById(`rental-act-${start}`)?.scrollIntoView({ block: "start" });
+  }, [start, loaded]);
   const mayHistory = can("history.view");
   const zoneOfHistory = data?.calc_timezone ?? "UTC";
   // The frame of the window: as that of a trip.
@@ -158,6 +173,7 @@ export function RentalView({ id, onClose }: { id: string; onClose?: () => void }
     const card = (
       <BookingView
         windowed={Boolean(onClose)}
+        start={start}
         rental={current}
         vehicleName={vehicle ? `${vehicle.name} · ${vehicle.vehicle_id}` : t("rentals.rental")}
         client={client.data?.client ?? null}
@@ -209,7 +225,7 @@ export function RentalView({ id, onClose }: { id: string; onClose?: () => void }
           <dd>{locationName.get(current.planned_return_location_id ?? "") ?? "—"}</dd>
           <dt>{t("rentals.order")}</dt>
           <dd>
-            <Link to={companyPath(company, `/orders/${current.order_id}`)}>{t("rentals.open_order")}</Link>
+            <Link to={companyPath(company, `/orders/${current.order_id}`)}>{t("bookings.order_number", { number: current.order_number })}</Link>
           </dd>
         </dl>
       </Card>
@@ -224,14 +240,16 @@ export function RentalView({ id, onClose }: { id: string; onClose?: () => void }
         <Card
           title={current.booking.direct ? t("rentals.awaiting_title") : t("bookings.title", { number: current.booking.number })}
         >
-          <BookingCard rental={current} onDone={refresh} />
+          <BookingCard rental={current} onDone={refresh} start={start} />
         </Card>
       ) : null}
 
       {current.state === "active" && can("rental.extend") ? (
-        <Card title={t("changes.extend_title")}>
-          <ExtendForm rental={current} onDone={refresh} />
-        </Card>
+        <div id="rental-act-extend">
+          <Card title={t("changes.extend_title")}>
+            <ExtendForm rental={current} onDone={refresh} />
+          </Card>
+        </div>
       ) : null}
 
       {unfinished && can("rental.change_terms") ? (
@@ -281,6 +299,7 @@ export function RentalView({ id, onClose }: { id: string; onClose?: () => void }
 
       {operated ? (
       <>
+      <div id="rental-act-return" />
       <Card title={t("rentals.block_returned")}>
         {current.state === "active" ? (
           can("rental.accept_return") ? (
@@ -320,7 +339,7 @@ export function RentalView({ id, onClose }: { id: string; onClose?: () => void }
       <Card title={t("rentals.block_settlement")}>
         <p>
           {t("rentals.settlement_in_order")}{" "}
-          <Link to={companyPath(company, `/orders/${current.order_id}`)}>{t("rentals.open_order")}</Link>
+          <Link to={companyPath(company, `/orders/${current.order_id}`)}>{t("bookings.order_number", { number: current.order_number })}</Link>
         </p>
       </Card>
       </>
@@ -603,7 +622,7 @@ const RENTAL_LINK = /\/c\/[^/]+\/rentals\/([0-9a-f-]{36})$/;
 /** A link to a rental or a booking opens its window (customer's decision of 18.12.2026). */
 export function RentalWindows({ children }: { children: ReactNode }) {
   return (
-    <LinkWindows pattern={RENTAL_LINK} render={(id, onClose) => <RentalView key={id} id={id} onClose={onClose} />}>
+    <LinkWindows pattern={RENTAL_LINK} render={(id, onClose, start) => <RentalView key={`${id} ${start ?? ""}`} id={id} onClose={onClose} start={start} />}>
       {children}
     </LinkWindows>
   );

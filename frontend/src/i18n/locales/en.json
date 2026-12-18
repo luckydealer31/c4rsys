@@ -2186,7 +2186,8 @@
     "catalog_no_active_tariffs": "No active tariffs.",
     "catalog_no_active_services": "No active services.",
     "window_title": "Rental № {{number}}",
-    "back_to_card": "Back to the card"
+    "back_to_card": "Back to the card",
+    "menu_extend": "Extend"
   },
   "rights": {
     "add": "Add rights",
@@ -4046,7 +4047,9 @@
     "unlink_ask": "Break the link of the service with the rental?",
     "unlink_confirm": "Break",
     "cancel_reason_ask": "Give the reason of the cancellation",
-    "window_title": "Service № {{number}}"
+    "window_title": "Service № {{number}}",
+    "menu_start": "Start",
+    "menu_complete": "Complete"
   },
   "changes": {
     "extend_title": "Planned end",

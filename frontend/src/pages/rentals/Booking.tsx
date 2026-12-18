@@ -481,7 +481,11 @@ export function BookingCard({
   middle,
   more = [],
   merged = false,
+  start,
 }: {
+  /** The action the card is opened for, from the menu of the state in the list (customer's
+   * decision of 19.12.2026): its form stands open. */
+  start?: string;
   rental: Rental;
   onDone: (next?: Rental) => Promise<void>;
   /** Rows before the period and after it: the card of a booking is one block (decision of
@@ -496,7 +500,7 @@ export function BookingCard({
   const company = useCompany();
   const can = useCan();
   const locations = useLocations();
-  const [panel, setPanel] = useState<Panel | string>("");
+  const [panel, setPanel] = useState<Panel | string>(start === "edit" || start === "cancel" ? start : "");
   const booking = rental.booking;
   if (!booking) return null;
   const zone = rental.calc_timezone;
@@ -628,6 +632,8 @@ export function BookingCard({
         </div>
       ) : null}
       {more.find((item) => item.key === panel)?.body ?? null}
+      {/* Where the form of the action begins: the window opened for the action is scrolled here. */}
+      {panel ? <span id={`rental-act-${panel}`} /> : null}
       {panel === "edit" ? <EditBooking rental={rental} onDone={done} /> : null}
       {panel === "vehicle" ? <ReplaceVehicle rental={rental} onDone={done} /> : null}
       {panel === "auto" ? <AutoCancel rental={rental} onDone={done} /> : null}

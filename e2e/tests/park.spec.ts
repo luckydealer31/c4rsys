@@ -1197,6 +1197,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
     t("rentals.end"),
     t("orders.order"),
     t("rentals.amount"),
+    t("rentals.state"),
   ]);
   // The columns are the user's own (customer's decision of 12.12.2026): a column is hidden from
   // the button of the columns, a heading is dragged by its right edge for the width; both are
@@ -1219,12 +1220,13 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
     t("rentals.end"),
     t("orders.order"),
     t("rentals.amount"),
+    t("rentals.state"),
   ]);
   const settingsKept = () => page.waitForResponse((r) => r.url().endsWith("/me") && r.request().method() === "PATCH" && r.ok());
   let keptNow = settingsKept();
   await columnsMenu.getByLabel(t("rentals.client"), { exact: true }).uncheck();
   await keptNow;
-  await expect(ownHeads.filter({ visible: true })).toHaveCount(8);
+  await expect(ownHeads.filter({ visible: true })).toHaveCount(9);
   await expect(ownHeads.nth(2)).toBeHidden();
   await expect(listed.first().locator("td").nth(2)).toBeHidden();
   // The server lets in only the styles of the site itself (CSP): a sheet written on the fly is
@@ -1263,7 +1265,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   expect(Math.abs((await widthOf(1)) - vehicleWas)).toBeLessThan(3);
   await page.reload();
   await expect(listed.first()).toBeVisible();
-  await expect(ownHeads.filter({ visible: true })).toHaveCount(8);
+  await expect(ownHeads.filter({ visible: true })).toHaveCount(9);
   expect(Math.abs((await ownHeads.nth(4).boundingBox())!.width - startBox.width - 20)).toBeLessThan(3);
   // The order: a column is carried by its three bars — by the pointer or by the arrows of the
   // keyboard; the cells of the rows follow their headings.
@@ -1327,22 +1329,39 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   keptNow = settingsKept();
   await columnsMenu.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
   await keptNow;
-  await expect(ownHeads.filter({ visible: true })).toHaveCount(9);
+  await expect(ownHeads.filter({ visible: true })).toHaveCount(10);
   await page.keyboard.press("Escape");
   await expect(ownHeads.nth(2)).toHaveText(t("rentals.client"));
   await expect(ownHeads.nth(8)).toHaveText(t("rentals.amount"));
-  // The status is a dot, as in the park; its word is under the pointer.
-  const statusDot = listed.first().locator("td.number-col .state-dot");
-  // No column of the status: the dot stands before the number of the register, the word of the
-  // heading — over the numbers (customer's decision of 11.12.2026); its arrow stands right
-  // beside the word, not apart from it over the dots (customer's remark of 12.12.2026).
+  // The state stands in a column of its own, as that of a trip, and is pressed to open the
+  // record; no dot before the number (customer's decision of 19.12.2026).
+  await expect(listed.first().locator(".state-dot")).toHaveCount(0);
+  await expect(page.locator("thead th").last()).toHaveText(t("rentals.state"));
+  // Pressed, the state shows what may be done with the record; a line opens its window at the
+  // action (customer's decision of 19.12.2026). A booking: to a rental, change, cancel.
+  const bookedRow = listed.filter({ has: page.locator("td.state-col", { hasText: t("rentals.state_booked") }) }).first();
+  await bookedRow.locator("td.state-col button").click();
+  const stateItems = bookedRow.getByRole("menuitem");
+  await expect(stateItems).toHaveText([t("bookings.to_rental"), t("bookings.action_edit"), t("bookings.action_cancel")]);
+  await stateItems.nth(2).click();
+  const cancelWindow = page.getByRole("dialog");
+  await expect(cancelWindow.locator(".page-head h2")).toContainText("№");
+  await expect(cancelWindow.getByLabel(t("bookings.cancel_reason"))).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // An active rental: the return and the extension.
+  const activeRow = listed.filter({ has: page.locator("td.state-col", { hasText: t("rentals.state_active") }) }).first();
+  await activeRow.locator("td.state-col button").click();
+  await expect(activeRow.getByRole("menuitem")).toHaveText([t("rentals.accept_return"), t("rentals.menu_extend")]);
+  await activeRow.getByRole("menuitem").first().click();
+  await expect(page.getByRole("dialog").locator("#rental-act-return")).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The arrow of the heading of the number stands right beside its word (customer's remark of
+  // 12.12.2026).
   const numberArrow = (await page.locator("thead .number-sort .sort-arrow").boundingBox())!;
   const numberWord = (await page.locator("thead .number-sort span").boundingBox())!;
   expect(numberWord.x - (numberArrow.x + numberArrow.width)).toBeLessThan(3);
-  expect((await statusDot.boundingBox())!.width).toBeLessThanOrEqual(12);
-  await expect(statusDot).toHaveCSS("background-image", "none");
-  const numberText = (await listed.first().locator(".number-cell > a").boundingBox())!;
-  expect(Math.abs(numberWord.x - numberText.x)).toBeLessThan(2);
   await expect(listed.first().locator(".number-cell")).toContainText(/№ \d+/);
   // The number opens the rental in a window over the list, in the frame of the window of a trip:
   // the state beside the title, the history under its sign with the way back, the title and the
@@ -1385,8 +1404,6 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   expect(Math.abs(orderWord.x + 8 - orderNumber.x)).toBeLessThan(2);
   // A dash of an empty value stands in the middle of its column.
   await expect(listed.first().locator("td.blank").first()).toHaveCSS("text-align", "center");
-  await expect(statusDot).toHaveAttribute("aria-label", /.+/);
-  await statusDot.hover();
   const everything = await listed.count();
   await page.locator("thead").getByRole("button", { name: t("rentals.issue_column"), exact: true }).click();
   const placePop = page.locator(".head-pop");

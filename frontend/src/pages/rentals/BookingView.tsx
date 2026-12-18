@@ -29,7 +29,9 @@ export function BookingView({
   history,
   onDone,
   windowed = false,
+  start,
 }: {
+  start?: string;
   /** In a window over the list: the window has the title and the history itself. */
   windowed?: boolean;
   rental: Rental;
@@ -82,6 +84,7 @@ export function BookingView({
             rental={rental}
             onDone={onDone}
             merged
+            start={start}
             more={more}
             lead={
               <>

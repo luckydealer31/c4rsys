@@ -1784,3 +1784,8 @@ table.fit { width: auto; }
 /* The tags of a record in the line of the title of its window, at the right edge: the button
    that adds one stands at their left (customer's remark of 19.12.2026). */
 .page-head .head-tags { margin: 0 0 0 auto; justify-content: flex-end; }
+
+/* The state of a record in its column of a list: pressed, it opens the record (customer's
+   decision of 19.12.2026). */
+a.badge.state-link { text-decoration: none; color: var(--text); white-space: nowrap; }
+a.badge.state-link:hover { box-shadow: 0 0 0 1px currentColor; }

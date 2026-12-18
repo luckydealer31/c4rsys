@@ -605,7 +605,7 @@ test("base example from registration to closing survives a restart", async ({ pa
   // Order: 2 000 to pay, cash 2 000 by default, closing.
   // The link opens the order in a window (customer's decision of 18.12.2026); the scenario goes on
   // on the page of the order, where the link leads when it is opened by itself.
-  const orderLink = page.getByRole("link", { name: t("rentals.open_order") }).first();
+  const orderLink = page.getByRole("link", { name: t("bookings.order_number", { number: 1 }), exact: true }).first();
   await orderLink.click();
   await expect(page.getByRole("dialog").locator(".page-head h2")).toHaveText(`${t("orders.order")} № 1`);
   await page.goto((await orderLink.getAttribute("href"))!);

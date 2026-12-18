@@ -1,25 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+
+import { useDismiss } from "../../components/useDismiss";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
 import type { Booking, Client, ExtraService, ServiceLine, DeliveryService } from "../../api/types";
 import { useApi } from "../../api/queries";
 import { Card, FilterTabs, Loading, SortArrow, Switch } from "../../components/ui";
-import { HeadMenu, StateDot, Ticks, type StateTone } from "../vehicles/fleetColumns";
-
-/** The status of a row is a dot, as in the park (customer's decision of 11.12.2026): what goes
- *  on is red, what is booked is blue, what is finished is green, what is cancelled is grey —
- *  the colours are the agent's choice; the word is under the pointer. */
-const TONES: Record<string, StateTone> = {
-  active: "rented",
-  started: "rented",
-  booked: "booked",
-  awaiting: "booked",
-  planned: "booked",
-  returned: "free",
-  completed: "free",
-};
-const toneOf = (state: string): StateTone => TONES[state] ?? "limited";
+import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
 
 /** A cell of a text; an empty one is a dash in the middle of its column. */
 function TextCell({ text }: { text: string | null | undefined }) {
@@ -185,17 +173,64 @@ function NumberHead({ f }: { f: ListFilters }) {
   );
 }
 
-/** The number of a record with the dot of its status before it — no column of the status. */
+/** A line of the menu of a state: where it leads and, for the window of the record, the action
+ * the window is opened for. */
+type StateAction = { text: string; to: string; start?: string };
+
+/** The state of a record in a column of its own, as that of a trip (customer's decision of
+ * 19.12.2026, instead of the dot before the number). Pressed, it shows what may be done with the
+ * record in this state; every line opens the window of the record at its action. With nothing
+ * to do it opens the record itself. */
+function StateCell({ label, to, items }: { label: string; to: string; items: StateAction[] }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, close, root);
+  if (!items.length) {
+    return (
+      <td className="state-col">
+        <Link className="badge state-link" to={to}>
+          {label}
+        </Link>
+      </td>
+    );
+  }
+  return (
+    <td className="state-col">
+      <span className="row-menu state-menu" ref={root}>
+        <button
+          type="button"
+          className="badge badge-button"
+          aria-label={t("rentals.park_state_actions", { state: label })}
+          aria-haspopup="true"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {label}
+        </button>
+        {open ? (
+          // The column is the last one: the menu opens to the left, not past the edge.
+          <span className="popup state-pop to-left" role="menu">
+            {items.map((item) => (
+              <Link key={item.text} role="menuitem" className="menu-row" to={item.to} data-start={item.start} onClick={close}>
+                {item.text}
+              </Link>
+            ))}
+          </span>
+        ) : null}
+      </span>
+    </td>
+  );
+}
+
+/** The number of a record in the register: a number of its own, the state stands in its column. */
 function NumberCell({
   number,
-  label,
-  tone,
   to,
   children,
 }: {
   number: number | null;
-  label: string;
-  tone: StateTone;
   /** What the number opens: the record itself (customer's remark of 18.12.2026). */
   to?: string;
   children?: ReactNode;
@@ -204,7 +239,6 @@ function NumberCell({
   return (
     <td className="number-col">
       <span className="number-cell">
-        <StateDot label={label} tone={tone} items={[]} />
         {to ? (
           <Link to={to}>{text}</Link>
         ) : (
@@ -331,7 +365,8 @@ function OrderedServices({ lines, loading, q }: { lines: ServiceLine[]; loading:
   const cols = useColumns("services");
   // The rental a service belongs to: a column for whoever wants it (customer's remark of
   // 12.12.2026), not shown until it is put on.
-  const rentals = useRentals(useCan()("rental.view"));
+  const can = useCan();
+  const rentals = useRentals(can("rental.view"));
   const vehicles = useVehicles();
   const vehicleName = new Map((vehicles.data?.vehicles ?? []).map((v) => [v.id, v.name]));
   const rentalOf = new Map((rentals.data?.rentals ?? []).map((r) => [r.id, r]));
@@ -394,6 +429,7 @@ function OrderedServices({ lines, loading, q }: { lines: ServiceLine[]; loading:
                   {t("orders.order")}
                 </th>
                 <th data-col="amount">{t("rentals.amount")}</th>
+                <th data-col="state">{t("rentals.state")}</th>
               </tr>
             </thead>
             <tbody>
@@ -402,8 +438,6 @@ function OrderedServices({ lines, loading, q }: { lines: ServiceLine[]; loading:
                   {/* The service is opened by its number, as a rental (customer's remark of 18.12.2026). */}
                   <NumberCell
                     number={line.number}
-                    label={t(`services.state_${line.state}`)}
-                    tone={toneOf(line.state)}
                     to={companyPath(company, `/rentals/service-lines/${line.id}`)}
                   />
                   <td>
@@ -439,6 +473,23 @@ function OrderedServices({ lines, loading, q }: { lines: ServiceLine[]; loading:
                   />
                   <OrderCell id={line.order_id} numbers={orderNumber} />
                   <td>{line.calculation ? `${line.calculation.amount} ${line.calculation.currency}` : "—"}</td>
+                  <StateCell
+                    label={t(`services.state_${line.state}`)}
+                    to={companyPath(company, `/rentals/service-lines/${line.id}`)}
+                    items={(() => {
+                      // What its settings allow in this state (§ 13.4.11): a service of a rental
+                      // starts and ends with the rental, a standalone one — by itself.
+                      const to = companyPath(company, `/rentals/service-lines/${line.id}`);
+                      const names: string[] = [];
+                      if (line.rental_id) {
+                        if (line.state === "planned" && can("rental.issue")) names.push("services.cancel");
+                      } else if (can("order.edit")) {
+                        if (line.state === "planned") names.push("services.menu_start", "services.cancel");
+                        if (line.state === "started") names.push("services.menu_complete");
+                      }
+                      return names.map((name) => ({ text: t(name), to }));
+                    })()}
+                  />
                 </tr>
               ))}
             </tbody>
@@ -665,6 +716,7 @@ function RentalsList({ lines, q }: { lines: ServiceLine[]; q: string }) {
                 {t("orders.order")}
               </th>
               <th data-col="amount">{t("rentals.amount")}</th>
+              <th data-col="state">{t("rentals.state")}</th>
             </tr>
           </thead>
           <tbody>
@@ -678,8 +730,6 @@ function RentalsList({ lines, q }: { lines: ServiceLine[]; q: string }) {
                 <tr key={rental.id}>
                   <NumberCell
                     number={rental.number}
-                    label={t(awaiting(rental) ? "rentals.state_awaiting" : `rentals.state_${rental.state}`)}
-                    tone={toneOf(awaiting(rental) ? "awaiting" : rental.state)}
                     to={companyPath(company, `/rentals/${rental.id}`)}
                   >
                     {services.get(rental.id) ? (
@@ -712,6 +762,34 @@ function RentalsList({ lines, q }: { lines: ServiceLine[]; q: string }) {
                   <TextCell text={end ? formatMoment(end, zone, i18n.language) : null} />
                   <OrderCell id={rental.order_id} numbers={orderNumber} />
                   <td>{amounts.get(rental.order_id) || "—"}</td>
+                  <StateCell
+                    label={t(awaiting(rental) ? "rentals.state_awaiting" : `rentals.state_${rental.state}`)}
+                    to={companyPath(company, `/rentals/${rental.id}`)}
+                    items={(() => {
+                      const to = companyPath(company, `/rentals/${rental.id}`);
+                      const items: StateAction[] = [];
+                      if (rental.state === "booked") {
+                        if (can("rental.issue")) {
+                          items.push({
+                            text: t(awaiting(rental) ? "rentals.issue" : "bookings.to_rental"),
+                            to: companyPath(company, `/rentals/new?booking=${rental.id}`),
+                          });
+                        }
+                        if (can("rental.book")) {
+                          items.push({ text: t("bookings.action_edit"), to, start: "edit" });
+                          items.push({
+                            text: t(awaiting(rental) ? "rentals.cancel_awaiting" : "bookings.action_cancel"),
+                            to,
+                            start: "cancel",
+                          });
+                        }
+                      } else if (rental.state === "active") {
+                        if (can("rental.accept_return")) items.push({ text: t("rentals.accept_return"), to, start: "return" });
+                        if (can("rental.extend")) items.push({ text: t("rentals.menu_extend"), to, start: "extend" });
+                      }
+                      return items;
+                    })()}
+                  />
                 </tr>
               );
             })}

@@ -2186,7 +2186,8 @@
     "catalog_no_active_tariffs": "Действующих тарифов нет.",
     "catalog_no_active_services": "Действующих услуг нет.",
     "window_title": "Аренда № {{number}}",
-    "back_to_card": "Вернуться к карточке"
+    "back_to_card": "Вернуться к карточке",
+    "menu_extend": "Продлить"
   },
   "rights": {
     "add": "Добавить права",
@@ -4046,7 +4047,9 @@
     "unlink_ask": "Разорвать связь услуги с арендой?",
     "unlink_confirm": "Разорвать",
     "cancel_reason_ask": "Укажите причину отмены",
-    "window_title": "Услуга № {{number}}"
+    "window_title": "Услуга № {{number}}",
+    "menu_start": "Начать",
+    "menu_complete": "Завершить"
   },
   "changes": {
     "extend_title": "Плановое окончание",

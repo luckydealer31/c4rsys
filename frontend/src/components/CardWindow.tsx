@@ -91,10 +91,12 @@ export function LinkWindows({
   children,
 }: {
   pattern: RegExp;
-  render: (id: string, onClose: () => void) => ReactNode;
+  /** `start` — the action the window is opened for: what the pressed link names in `data-start`. */
+  render: (id: string, onClose: () => void, start?: string) => ReactNode;
   children: ReactNode;
 }) {
   const [card, setCard] = useState<string | null>(null);
+  const [start, setStart] = useState<string | undefined>(undefined);
   const { pathname } = useLocation();
   // A link inside the window leads to another page: the window does not follow.
   const [openedOn, setOpenedOn] = useState(pathname);
@@ -111,14 +113,16 @@ export function LinkWindows({
         const url = new URL((link as HTMLAnchorElement).href);
         const found = pattern.exec(url.pathname);
         if (!found?.[1] || url.hash) return;
+        // The link itself does not lead anywhere then; what stands around it still hears the
+        // press — a menu the link is a line of closes.
         event.preventDefault();
-        event.stopPropagation();
         setCard(found[1]);
+        setStart((link as HTMLElement).dataset.start);
         setOpenedOn(pathname);
       }}
     >
       {children}
-      {shown ? render(shown, () => setCard(null)) : null}
+      {shown ? render(shown, () => setCard(null), start) : null}
     </div>
   );
 }

@@ -2186,7 +2186,8 @@
     "catalog_no_active_tariffs": "ไม่มีอัตราค่าเช่าที่ใช้งานอยู่",
     "catalog_no_active_services": "ไม่มีบริการที่ใช้งานอยู่",
     "window_title": "การเช่า № {{number}}",
-    "back_to_card": "กลับไปที่การ์ด"
+    "back_to_card": "กลับไปที่การ์ด",
+    "menu_extend": "ขยายเวลา"
   },
   "rights": {
     "add": "Add rights",
@@ -4046,7 +4047,9 @@
     "unlink_ask": "ยกเลิกการเชื่อมบริการกับการเช่า?",
     "unlink_confirm": "ยกเลิกการเชื่อม",
     "cancel_reason_ask": "ระบุเหตุผลในการยกเลิก",
-    "window_title": "บริการ № {{number}}"
+    "window_title": "บริการ № {{number}}",
+    "menu_start": "เริ่ม",
+    "menu_complete": "เสร็จสิ้น"
   },
   "changes": {
     "extend_title": "เวลาสิ้นสุดตามแผน",
