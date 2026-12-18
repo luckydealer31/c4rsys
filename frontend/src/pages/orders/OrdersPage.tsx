@@ -3,7 +3,7 @@ import { OrderApprovals } from "./Approvals";
 import { NewTripForm } from "../trips/TripsPage";
 import { OrderDiscountsCard, useOrderDiscounts } from "./Discounts";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router";
 
@@ -12,6 +12,7 @@ import { useApi } from "../../api/queries";
 import type { Client, JournalEntry, Order } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, FilterTabs, Loading, Modal, Switch } from "../../components/ui";
+import { CardWindow, LinkWindows } from "../../components/CardWindow";
 import { useColumns } from "../../components/columns";
 import { SectionSearch } from "../search/SearchPage";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -267,8 +268,25 @@ export function OrdersPage() {
 /** Order card (STAGE1_SCREENS): number, client, responsible, lines (a rental is its own line),
  * amounts, payments, state; «Close» with the list of unmet conditions; cash receipt; history. */
 export function OrderPage() {
-  const { t, i18n } = useTranslation();
   const { id = "" } = useParams();
+  return <OrderView id={id} />;
+}
+
+const ORDER_LINK = /\/c\/[^/]+\/orders\/([0-9a-f-]{36})$/;
+
+/** A link to an order opens its window (customer's decision of 18.12.2026). */
+export function OrderWindows({ children }: { children: ReactNode }) {
+  return (
+    <LinkWindows pattern={ORDER_LINK} render={(id, onClose) => <OrderView key={id} id={id} onClose={onClose} />}>
+      {children}
+    </LinkWindows>
+  );
+}
+
+/** The card of an order: on its page, or — with `onClose` — in a window over the page it is
+ * opened from, in the frame of the window of a trip (customer's decision of 18.12.2026). */
+export function OrderView({ id, onClose }: { id: string; onClose?: () => void }) {
+  const { t, i18n } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const queryClient = useQueryClient();
@@ -292,6 +310,13 @@ export function OrderPage() {
   const [shown, setWindow] = useState<"pay" | "goods" | "service" | "delivery" | "discounts" | "cancel" | null>(null);
   const [tab, setTab] = useState<"payments" | "documents" | "tasks" | "history">("payments");
   const discounts = useOrderDiscounts(id);
+  if (onClose && !data) {
+    return (
+      <CardWindow title={t("orders.order")} tab={t("orders.order")} onClose={onClose}>
+        {order.isLoading ? <Loading /> : <ErrorMessage error={order.error as ApiError} />}
+      </CardWindow>
+    );
+  }
   if (order.isLoading) {
     return (
       <div className="page">
@@ -343,19 +368,24 @@ export function OrderPage() {
     { id: "documents", label: t("nav.documents") },
     { id: "tasks", label: t("nav.tasks") },
   ];
-  if (can("history.view")) tabs.push({ id: "history", label: t("rentals.history") });
+  // In the window the history is under its sign beside the state, not a tab of the block.
+  if (can("history.view") && !onClose) tabs.push({ id: "history", label: t("rentals.history") });
+  const stateBadge = (
+    <span className={`badge${current.state === "ready_to_close" || current.state === "closed" ? " ok" : ""}`}>
+      {t(`orders.state_${current.state}`)}
+    </span>
+  );
 
-  return (
-    <div className="page order-page">
+  const card = (
+    <div className={onClose ? "order-page order-window" : "page order-page"}>
       {/* The head names the order and holds its main actions (customer's decision of
           09.12.2026): the payment, the closing, the cancel — each opens a window. */}
       <div className="order-head">
-        <h1>
-          {t("orders.order")} № {current.number}{" "}
-          <span className={`badge${current.state === "ready_to_close" || current.state === "closed" ? " ok" : ""}`}>
-            {t(`orders.state_${current.state}`)}
-          </span>
-        </h1>
+        {onClose ? null : (
+          <h1>
+            {t("orders.order")} № {current.number} {stateBadge}
+          </h1>
+        )}
         <TagsLine kind="order" id={current.id} />
         {/* The cancel, the payment, the closing — in this order, the closing at the right edge
             (customer's remark of 09.12.2026). */}
@@ -635,6 +665,22 @@ export function OrderPage() {
         </Modal>
       ) : null}
     </div>
+  );
+  if (!onClose) return card;
+  return (
+    <CardWindow
+      title={`${t("orders.order")} № ${current.number}`}
+      state={stateBadge}
+      tab={t("orders.order")}
+      history={
+        can("history.view")
+          ? { isLoading: history.isLoading, error: history.error, entries: history.data?.history ?? [], zone }
+          : null
+      }
+      onClose={onClose}
+    >
+      {card}
+    </CardWindow>
   );
 }
 

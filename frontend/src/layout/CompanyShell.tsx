@@ -17,7 +17,9 @@ import { rememberCompany } from "../offline/profile";
 import { AppShell, RailLink } from "./AppShell";
 import { useCompanyTabs, useFinanceTabs, useProductivityTabs, useSectionHome } from "./CompanyTabs";
 import { SearchBox } from "../pages/search/SearchPage";
+import { OrderWindows } from "../pages/orders/OrdersPage";
 import { RentalWindows } from "../pages/rentals/RentalPage";
+import { ServiceLineWindows } from "../pages/rentals/Services";
 import { TripWindows } from "../pages/trips/TripsPage";
 
 type ActiveCompany = { company: Company; permissions: Set<string> };
@@ -221,7 +223,11 @@ export function CompanyShell({ user }: { user: User }) {
             ) : (
               <TripWindows>
                 <RentalWindows>
-                  <Outlet />
+                  <OrderWindows>
+                    <ServiceLineWindows>
+                      <Outlet />
+                    </ServiceLineWindows>
+                  </OrderWindows>
                 </RentalWindows>
               </TripWindows>
             )}

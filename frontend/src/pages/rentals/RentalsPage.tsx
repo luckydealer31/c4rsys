@@ -399,16 +399,15 @@ function OrderedServices({ lines, loading, q }: { lines: ServiceLine[]; loading:
             <tbody>
               {lines.map((line) => (
                 <tr key={line.id}>
-                  <NumberCell number={line.number} label={t(`services.state_${line.state}`)} tone={toneOf(line.state)} />
+                  {/* The service is opened by its number, as a rental (customer's remark of 18.12.2026). */}
+                  <NumberCell
+                    number={line.number}
+                    label={t(`services.state_${line.state}`)}
+                    tone={toneOf(line.state)}
+                    to={companyPath(company, `/rentals/service-lines/${line.id}`)}
+                  />
                   <td>
-                    <Link
-                      to={companyPath(
-                        company,
-                        line.rental_id ? `/rentals/${line.rental_id}#service-${line.id}` : `/rentals/service-lines/${line.id}`,
-                      )}
-                    >
-                      {line.name}
-                    </Link>
+                    {line.name}
                     {line.equipment ? <span className="muted small"> · {line.equipment.public_id}</span> : null}
                   </td>
                   <TextCell text={orderClient.get(line.order_id)} />

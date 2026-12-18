@@ -2041,7 +2041,7 @@
     "username_none": "Not set. It is optional: c4rsys ID is enough for invitations.",
     "username_set": "Set username",
     "cards_open": "Cards open",
-    "cards_open_hint": "A rental, a booking and a trip: in a window over the page or on a page of their own.",
+    "cards_open_hint": "A rental, a booking, an order, a service and a trip: in a window over the page or on a page of their own.",
     "cards_window": "In a window",
     "cards_page": "On a page"
   },
@@ -4045,7 +4045,8 @@
     "auto_hint": "The service starts at the start of its period and completes at its end by itself.",
     "unlink_ask": "Break the link of the service with the rental?",
     "unlink_confirm": "Break",
-    "cancel_reason_ask": "Give the reason of the cancellation"
+    "cancel_reason_ask": "Give the reason of the cancellation",
+    "window_title": "Service № {{number}}"
   },
   "changes": {
     "extend_title": "Planned end",

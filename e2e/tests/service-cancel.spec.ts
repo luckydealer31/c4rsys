@@ -55,6 +55,29 @@ test("a completed service is cancelled in its order", async ({ page }) => {
   await cancelledSwitch.click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("№ 1");
+  // The number opens the service in a window over the list, in the frame of the window of a
+  // trip; its order opens from there in a window of its own (customer's remark of 18.12.2026).
+  const servicesUrl = page.url();
+  await rows.first().locator(".number-cell > a").click();
+  const serviceWindow = page.getByRole("dialog");
+  await expect(serviceWindow.locator(".page-head h2")).toHaveText(t("services.window_title", { number: 1 }));
+  await expect(serviceWindow.locator(".page-head .badge")).toHaveText(t("services.state_cancelled"));
+  await expect(serviceWindow.locator(".tabs button")).toHaveText([t("services.service")]);
+  expect(page.url()).toBe(servicesUrl);
+  await serviceWindow.getByRole("link", { name: t("rentals.open_order") }).click();
+  const orderWindow = page.getByRole("dialog").last();
+  await expect(orderWindow.locator(".page-head h2")).toContainText(`${t("orders.order")} №`);
+  await expect(orderWindow.locator(".page-head .badge")).toHaveText(t("orders.state_cancelled"));
+  await expect(orderWindow.locator(".tabs-bar .tabs button")).toHaveText([t("orders.order")]);
+  await expect(orderWindow.getByTestId("order-tabs").getByRole("tab", { name: t("rentals.history") })).toHaveCount(0);
+  expect(page.url()).toBe(servicesUrl);
+  await orderWindow.locator(".page-head").getByRole("button", { name: t("rentals.history"), exact: true }).click();
+  await expect(orderWindow.locator(".trip-journal tbody tr").first()).toBeVisible();
+  await orderWindow.locator(".page-head").getByRole("button", { name: t("rentals.back_to_card"), exact: true }).click();
+  await expect(orderWindow.locator(".order-window")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   // The client of the service stands after the service (customer's remark of 12.12.2026).
   await expect(page.locator("table thead th").nth(2)).toHaveText(t("rentals.client"));
   await expect(rows.first().locator("td").nth(2)).toContainText("Петров");

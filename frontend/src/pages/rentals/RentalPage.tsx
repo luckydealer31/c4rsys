@@ -8,7 +8,7 @@ import { useApi } from "../../api/queries";
 import type { Client, InspectionView, JournalEntry, Rental, Warning } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Icon } from "../../components/icons";
-import { useCardsInWindow } from "../../components/kept";
+import { LinkWindows } from "../../components/CardWindow";
 import { Card, ErrorMessage, Field, FilterTabs, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment, fromLocalInput, toLocalInput, zoneShort } from "../../time";
@@ -597,36 +597,11 @@ function Formalization({
 
 const RENTAL_LINK = /\/c\/[^/]+\/rentals\/([0-9a-f-]{36})$/;
 
-/** A link to a rental or a booking, wherever it stands, opens its window over the page it is
- * pressed on, as a link to a trip does — or leads to its page, where the user has set so in the
- * profile (customer's decision of 18.12.2026). A link opened in a new tab, and one to a place
- * inside the card, lead to the page. */
+/** A link to a rental or a booking opens its window (customer's decision of 18.12.2026). */
 export function RentalWindows({ children }: { children: ReactNode }) {
-  const [rental, setRental] = useState<string | null>(null);
-  const { pathname } = useLocation();
-  // A link inside the window leads to another page: the window does not follow.
-  const [openedOn, setOpenedOn] = useState(pathname);
-  const shown = rental && openedOn === pathname ? rental : null;
-  const inWindow = useCardsInWindow();
   return (
-    <div
-      className="trip-windows"
-      onClickCapture={(event) => {
-        if (!inWindow) return;
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        const link = (event.target as HTMLElement).closest?.("a[href]");
-        if (!link || link.getAttribute("target")) return;
-        const url = new URL((link as HTMLAnchorElement).href);
-        const found = RENTAL_LINK.exec(url.pathname);
-        if (!found?.[1] || url.hash) return;
-        event.preventDefault();
-        event.stopPropagation();
-        setRental(found[1]);
-        setOpenedOn(pathname);
-      }}
-    >
+    <LinkWindows pattern={RENTAL_LINK} render={(id, onClose) => <RentalView key={id} id={id} onClose={onClose} />}>
       {children}
-      {shown ? <RentalView key={shown} id={shown} onClose={() => setRental(null)} /> : null}
-    </div>
+    </LinkWindows>
   );
 }

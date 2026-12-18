@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -17,6 +17,7 @@ import type {
   ServiceLine,
 } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
+import { CardWindow, LinkWindows } from "../../components/CardWindow";
 import { Card, ErrorMessage, Field, IconButton, Info, Loading, UnconfiguredConfirm } from "../../components/ui";
 import { OrderOffer, useOrderOffer } from "../orders/CancelWith";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -1018,24 +1019,54 @@ export function OrderServices({
 
 /** Card of a standalone service (§ 13.4.5, § 13.4.11). */
 export function ServiceLinePage() {
-  const { t } = useTranslation();
   const { id = "" } = useParams();
+  return <ServiceLineView id={id} />;
+}
+
+const SERVICE_LINE_LINK = /\/c\/[^/]+\/rentals\/service-lines\/([0-9a-f-]{36})$/;
+
+/** A link to an ordered service opens its window (customer's decision of 18.12.2026). */
+export function ServiceLineWindows({ children }: { children: ReactNode }) {
+  return (
+    <LinkWindows pattern={SERVICE_LINE_LINK} render={(id, onClose) => <ServiceLineView key={id} id={id} onClose={onClose} />}>
+      {children}
+    </LinkWindows>
+  );
+}
+
+/** An ordered service: on its page, or — with `onClose` — in a window over the page it is opened
+ * from, in the frame of the window of a trip (customer's decision of 18.12.2026). */
+export function ServiceLineView({ id, onClose }: { id: string; onClose?: () => void }) {
+  const { t } = useTranslation();
   const company = useCompany();
   const queryClient = useQueryClient();
   const key = ["service-line", company.public_id, id];
   const line = useApi<{ line: ServiceLine }>(key, `/c/${company.public_id}/service-lines/${id}`);
   const data = line.data?.line;
   if (!data) {
-    return <div className="page">{line.isLoading ? <Loading /> : <ErrorMessage error={line.error as ApiError} />}</div>;
+    const waiting = line.isLoading ? <Loading /> : <ErrorMessage error={line.error as ApiError} />;
+    if (onClose) {
+      return (
+        <CardWindow title={t("services.service")} tab={t("services.service")} onClose={onClose}>
+          {waiting}
+        </CardWindow>
+      );
+    }
+    return <div className="page">{waiting}</div>;
   }
-  return (
-    <div className="page">
+  const card = (
+    <>
       <p>
-        <Link to={companyPath(company, `/orders/${data.order_id}`)}>← {t("rentals.open_order")}</Link>
+        <Link to={companyPath(company, `/orders/${data.order_id}`)}>
+          {onClose ? "" : "← "}
+          {t("rentals.open_order")}
+        </Link>
       </p>
-      <h1>
-        {data.name} · {t(`services.state_${data.state}`)}
-      </h1>
+      {onClose ? null : (
+        <h1>
+          {data.name} · {t(`services.state_${data.state}`)}
+        </h1>
+      )}
       <Card>
         <LineView
           line={data}
@@ -1043,10 +1074,22 @@ export function ServiceLinePage() {
           onDone={async () => {
             await queryClient.invalidateQueries({ queryKey: key });
             await queryClient.invalidateQueries({ queryKey: ["order", company.public_id, data.order_id] });
+            await queryClient.invalidateQueries({ queryKey: ["order-services", company.public_id] });
           }}
         />
       </Card>
-    </div>
+    </>
+  );
+  if (!onClose) return <div className="page">{card}</div>;
+  return (
+    <CardWindow
+      title={data.number ? t("services.window_title", { number: data.number }) : data.name}
+      state={<span className="badge">{t(`services.state_${data.state}`)}</span>}
+      tab={t("services.service")}
+      onClose={onClose}
+    >
+      {card}
+    </CardWindow>
   );
 }
 
