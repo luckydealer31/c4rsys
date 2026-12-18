@@ -64,11 +64,17 @@ test("a completed service is cancelled in its order", async ({ page }) => {
   await expect(serviceWindow.locator(".page-head .badge")).toHaveText(t("services.state_cancelled"));
   await expect(serviceWindow.locator(".tabs button")).toHaveText([t("services.service")]);
   expect(page.url()).toBe(servicesUrl);
-  await serviceWindow.getByRole("link", { name: t("rentals.open_order") }).click();
+  // A service carries tags, in the line of the title (customer's decision of 19.12.2026).
+  await expect(serviceWindow.locator(".page-head .head-tags .tag-add")).toBeVisible();
+  // The order of the service is named by its number (customer's remark of 19.12.2026).
+  await serviceWindow.getByRole("link", { name: t("bookings.order_number", { number: 1 }), exact: true }).click();
   const orderWindow = page.getByRole("dialog").last();
   await expect(orderWindow.locator(".page-head h2")).toContainText(`${t("orders.order")} №`);
   await expect(orderWindow.locator(".page-head .badge")).toHaveText(t("orders.state_cancelled"));
   await expect(orderWindow.locator(".tabs-bar .tabs button")).toHaveText([t("orders.order")]);
+  // The tags stand in the line of the title, at its right edge (customer's remark of 19.12.2026).
+  await expect(orderWindow.locator(".page-head .head-tags .tag-add")).toBeVisible();
+  await expect(orderWindow.locator(".order-window .tags-line")).toHaveCount(0);
   await expect(orderWindow.getByTestId("order-tabs").getByRole("tab", { name: t("rentals.history") })).toHaveCount(0);
   expect(page.url()).toBe(servicesUrl);
   await orderWindow.locator(".page-head").getByRole("button", { name: t("rentals.history"), exact: true }).click();

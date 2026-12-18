@@ -391,3 +391,33 @@ def test_a_tag_put_on_nothing_is_deleted_and_a_used_one_is_archived(
     assert _of(owner, s, "vehicle", s.vehicle) == ["Used"]
     # A colour of the wider palette.
     assert _tag(owner, s, "Mint", color="mint").status_code == 201
+
+
+def test_an_ordered_service_is_tagged_by_whoever_sees_it(owner: Client, s: Scenario) -> None:
+    """Customer's decision of 19.12.2026: an ordered service carries tags as a rental does."""
+    body = {"name": "Wash", "pricing": "quantity", "unit": "", "price": "50"}
+    service = post(owner, f"/api/c/{s.cmp}/extra-services", body, key()).json()["service"]
+    body = {"service_id": service["id"], "location_id": s.location, "client_id": s.client}
+    made = post(owner, f"/api/c/{s.cmp}/service-lines", {**body, "quantity": 1}, key())
+    line = made.json()["line"]
+    vip = _tag(owner, s, "VIP").json()["tag"]
+
+    assert _put(owner, s, "service_line", line["id"], [vip["id"]]).status_code == 200
+    assert _of(owner, s, "service_line", line["id"]) == ["VIP"]
+    # Not a service of the company: nothing to put a tag on.
+    assert _put(owner, s, "service_line", s.client, [vip["id"]]).status_code == 404
+    page = owner.get(f"/api/c/{s.cmp}/tags/{vip['id']}/objects").json()["objects"]
+    assert [hit["id"] for hit in page["service_line"]] == [line["id"]]
+    assert "Wash" in page["service_line"][0]["label"]
+    event = AuditEvent.objects.get(action="tag.links_changed", object_type="service_line")
+    assert (str(event.object_id), event.after) == (line["id"], {"tags": "VIP"})
+
+    # Whoever does not see the orders does not see the service: no tags of it, none put.
+    viewer, _ = hire(
+        owner, s.cmp, "lines@example.com", [{"type": "grant", "permission": "vehicle.view"}]
+    )
+    path = f"/api/c/{s.cmp}/tag-links?type=service_line&id={line['id']}"
+    assert viewer.get(path).status_code == 404
+    assert _put(viewer, s, "service_line", line["id"], []).status_code == 404
+    seen = viewer.get(f"/api/c/{s.cmp}/tags/{vip['id']}/objects").json()
+    assert "service_line" not in seen.get("objects", {})

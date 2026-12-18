@@ -21,7 +21,8 @@ from c4rsys.tags.models import NAME_MAX, Tag, TagGroup, TagGroupMember, TagLink
 
 # The kinds of records a tag is put on — as the single search names them.
 # An investor is a kind of its own, as its list is (customer's decision of 28.11.2026); an
-# employee is tagged too (customer's decision of 02.12.2026).
+# employee is tagged too (customer's decision of 02.12.2026); an ordered service — as a rental
+# and an order (customer's decision of 19.12.2026).
 TYPES = (
     "client",
     "counterparty",
@@ -32,6 +33,7 @@ TYPES = (
     "order",
     "rental",
     "service_operation",
+    "service_line",
 )
 # The names of the same records in the journal, where they differ.
 JOURNAL_TYPES = {"client": "client_card", "vehicle": "vehicle_card", "item": "warehouse_item"}

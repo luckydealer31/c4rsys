@@ -71,7 +71,7 @@ export function groupKind(kind: string) {
   return CONTACTS.includes(kind) ? "contact" : kind;
 }
 /** The kinds of records a tag is put on — as the single search names them. */
-export type TagKind = "client" | "counterparty" | "investor" | "employee" | "vehicle" | "item" | "order" | "rental" | "service_operation";
+export type TagKind = "client" | "counterparty" | "investor" | "employee" | "vehicle" | "item" | "order" | "rental" | "service_operation" | "service_line";
 
 export function useTags() {
   const company = useCompany();
@@ -361,7 +361,7 @@ export function TagForm({
 
 /** The tags of a record in its card: the marks, and the window where they are chosen. Nothing
  * is changed until the window is opened by the button. */
-export function TagsLine({ kind, id }: { kind: TagKind; id: string }) {
+export function TagsLine({ kind, id, head = false }: { kind: TagKind; id: string; /** In the line of the title of a window, at its right edge: the button stands at the left of the tags (customer's remark of 19.12.2026). */ head?: boolean }) {
   const { t } = useTranslation();
   const company = useCompany();
   const [choosing, setChoosing] = useState(false);
@@ -370,16 +370,16 @@ export function TagsLine({ kind, id }: { kind: TagKind; id: string }) {
   const tags = found.data?.tags ?? [];
   // A record the employee does not see in its section has no tags to show.
   if (found.error) return null;
+  const chips = tags.map((tag) => <TagChip key={tag.id} tag={tag} link />);
   return (
-    <div className="tags-line">
-      {tags.map((tag) => (
-        <TagChip key={tag.id} tag={tag} link />
-      ))}
+    <div className={head ? "tags-line head-tags" : "tags-line"}>
+      {head ? null : chips}
       {/* Easy to see (the customer did not find a pale one, 18.11.2026): in the colour of the
           actions, and said in full while the record has no tag yet. */}
       <button type="button" className="tag-add bright" aria-label={t("tags.change")} title={t("tags.change")} onClick={() => setChoosing(true)}>
         <Icon name="plus" size={12} /> {t(tags.length ? "tags.add" : "tags.add_first")}
       </button>
+      {head ? chips : null}
       {choosing ? (
         <Modal title={t("tags.title")} onClose={() => setChoosing(false)}>
           <TagPicker kind={kind} id={id} chosen={tags} onClose={() => setChoosing(false)} />

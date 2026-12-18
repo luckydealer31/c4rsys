@@ -93,6 +93,9 @@ export function RentalView({ id, onClose }: { id: string; onClose?: () => void }
                   <Icon name={historyOpen ? "undo" : "clock"} size={16} />
                 </button>
               ) : null}
+              {/* The tags stand in the line of the title, at its right edge (customer's remark
+                  of 19.12.2026). */}
+              {data ? <TagsLine head kind="rental" id={data.id} /> : null}
             </>
           ) : undefined
         }
@@ -174,7 +177,7 @@ export function RentalView({ id, onClose }: { id: string; onClose?: () => void }
   const stateName = t(current.state === "booked" && current.booking?.direct ? "rentals.state_awaiting" : `rentals.state_${current.state}`);
   const body = (
     <>
-      <TagsLine kind="rental" id={current.id} />
+      {onClose ? null : <TagsLine kind="rental" id={current.id} />}
       {onClose ? null : <Warnings warnings={issued?.warnings ?? []} />}
       {current.overdue ? <div className="alert warn">{t("rentals.overdue")}</div> : null}
       <Card title={t("rentals.summary")}>

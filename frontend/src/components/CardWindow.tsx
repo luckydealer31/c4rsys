@@ -21,11 +21,15 @@ export function CardWindow({
   state,
   tab,
   history,
+  tags,
   onClose,
   children,
 }: {
   title: string;
   state?: ReactNode;
+  /** The tags of the record: in the line of the title, at its right edge (customer's remark of
+   * 19.12.2026). */
+  tags?: ReactNode;
   tab: string;
   /** Not given where there is no history or the user may not see it. */
   history?: CardHistory | null;
@@ -42,7 +46,7 @@ export function CardWindow({
       title={title}
       onClose={onClose}
       beside={
-        state || history ? (
+        state || history || tags ? (
           <>
             {state}
             {history ? (
@@ -56,6 +60,7 @@ export function CardWindow({
                 <Icon name={historyOpen ? "undo" : "clock"} size={16} />
               </button>
             ) : null}
+            {tags}
           </>
         ) : undefined
       }

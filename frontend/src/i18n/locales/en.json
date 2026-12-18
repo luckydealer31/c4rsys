@@ -6865,7 +6865,8 @@
     "party_person": "person",
     "party_company": "company",
     "section_placeholder": "Search in the section",
-    "kind_tag": "Tags"
+    "kind_tag": "Tags",
+    "kind_service_line": "Ordered services"
   },
   "wizard": {
     "step": "Step {{n}} of {{total}}",

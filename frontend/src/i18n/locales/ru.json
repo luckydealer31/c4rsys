@@ -6865,7 +6865,8 @@
     "party_person": "физлицо",
     "party_company": "организация",
     "section_placeholder": "Поиск в разделе",
-    "kind_tag": "Теги"
+    "kind_tag": "Теги",
+    "kind_service_line": "Услуги"
   },
   "wizard": {
     "step": "Шаг {{n}} из {{total}}",

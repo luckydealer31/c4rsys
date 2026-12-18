@@ -6865,7 +6865,8 @@
     "party_person": "บุคคล",
     "party_company": "นิติบุคคล",
     "section_placeholder": "ค้นหาในส่วนนี้",
-    "kind_tag": "แท็ก"
+    "kind_tag": "แท็ก",
+    "kind_service_line": "บริการที่สั่ง"
   },
   "wizard": {
     "step": "ขั้นตอนที่ {{n}} จาก {{total}}",

@@ -386,7 +386,7 @@ export function OrderView({ id, onClose }: { id: string; onClose?: () => void })
             {t("orders.order")} № {current.number} {stateBadge}
           </h1>
         )}
-        <TagsLine kind="order" id={current.id} />
+        {onClose ? null : <TagsLine kind="order" id={current.id} />}
         {/* The cancel, the payment, the closing — in this order, the closing at the right edge
             (customer's remark of 09.12.2026). */}
         <div className="actions">
@@ -672,6 +672,7 @@ export function OrderView({ id, onClose }: { id: string; onClose?: () => void })
       title={`${t("orders.order")} № ${current.number}`}
       state={stateBadge}
       tab={t("orders.order")}
+      tags={<TagsLine head kind="order" id={current.id} />}
       history={
         can("history.view")
           ? { isLoading: history.isLoading, error: history.error, entries: history.data?.history ?? [], zone }

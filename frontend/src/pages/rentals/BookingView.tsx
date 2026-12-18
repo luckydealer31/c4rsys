@@ -75,7 +75,7 @@ export function BookingView({
           {rental.state === "cancelled" ? ` · ${t("rentals.state_cancelled")}` : ""}
         </h1>
       )}
-      <TagsLine kind="rental" id={rental.id} />
+      {windowed ? null : <TagsLine kind="rental" id={rental.id} />}
       <div className="cols-2">
         <Card title={t("bookings.block")}>
           <BookingCard

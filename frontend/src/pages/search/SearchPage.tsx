@@ -26,6 +26,8 @@ export function hitPath(hit: SearchHit): string {
       return `/rentals/${hit.id}`;
     case "service_operation":
       return `/service/operations/${hit.id}`;
+    case "service_line":
+      return `/rentals/service-lines/${hit.id}`;
     case "trip":
       return `/trips/${hit.id}`;
     case "payment":

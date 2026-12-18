@@ -32,6 +32,7 @@ class RentalsConfig(AppConfig):
         from c4rsys.rentals import search as rentals_search
 
         platform_search.register("rental", rentals_search.provider)
+        self._tags()
         # § 22.1.6 (block 16 B): planned issues and returns for the conflicts of a schedule.
         from c4rsys.companies import schedules
         from c4rsys.rentals import schedule_points
@@ -111,3 +112,37 @@ class RentalsConfig(AppConfig):
         fleet.register_pending(vehicle_links.pending)
         odometer.register_unit_participant("rentals", vehicle_links.unit_values)
         disclosure.register_provider("operation_periods", vehicle_links.periods_for_owner)
+
+    @staticmethod
+    def _tags() -> None:
+        """An ordered service carries tags as a rental and an order do (customer's decision of
+        19.12.2026). It is not found by the single search, so the tags ask here who sees it — by
+        the rule of its own page: whoever sees the orders, or the rentals when it is a service of
+        a rental."""
+        from typing import Any
+        from uuid import UUID
+
+        from c4rsys.platform.search import Hit
+        from c4rsys.tags import services as tags
+
+        def service_line(actor: Any, company_id: UUID, line_id: UUID) -> Hit | None:
+            from c4rsys.companies import access
+            from c4rsys.rentals import extra_lines
+            from c4rsys.rentals.models import ExtraServiceLine
+
+            line = ExtraServiceLine.objects.filter(company_id=company_id, pk=line_id).first()
+            if line is None:
+                return None
+            resolver = access.RightsResolver()
+            location_id = extra_lines.location_of(line)
+            seen = resolver.has_permission(actor, "order.view", location_id=location_id) or (
+                line.rental_id is not None
+                and resolver.has_permission(actor, "rental.view", location_id=location_id)
+            )
+            if not seen:
+                return None
+            name = str(line.snapshot.get("name", ""))
+            label = f"№ {line.number} · {name}" if line.number else name
+            return Hit("service_line", str(line.id), label)
+
+        tags.register_sight("service_line", service_line)

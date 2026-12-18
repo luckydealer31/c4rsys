@@ -21,6 +21,7 @@ import { CardWindow, LinkWindows } from "../../components/CardWindow";
 import { Card, ErrorMessage, Field, IconButton, Info, Loading, UnconfiguredConfirm } from "../../components/ui";
 import { OrderOffer, useOrderOffer } from "../orders/CancelWith";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
+import { TagsLine } from "../tags/Tags";
 import { currencies, formatMoment, fromLocalInput, toLocalInput, zoneShort } from "../../time";
 import { clientName } from "../clients/ClientsPage";
 import { useLocations } from "../settings/LocationsPage";
@@ -1043,6 +1044,14 @@ export function ServiceLineView({ id, onClose }: { id: string; onClose?: () => v
   const key = ["service-line", company.public_id, id];
   const line = useApi<{ line: ServiceLine }>(key, `/c/${company.public_id}/service-lines/${id}`);
   const data = line.data?.line;
+  // The order of the service is named by its number, as that of a rental and of a trip
+  // (customer's remark of 19.12.2026) — for whoever may see the orders.
+  const can = useCan();
+  const order = useApi<{ order: { number: number } }>(
+    ["order", company.public_id, data?.order_id ?? ""],
+    `/c/${company.public_id}/orders/${data?.order_id ?? ""}`,
+    Boolean(data?.order_id) && can("order.view"),
+  );
   if (!data) {
     const waiting = line.isLoading ? <Loading /> : <ErrorMessage error={line.error as ApiError} />;
     if (onClose) {
@@ -1059,7 +1068,7 @@ export function ServiceLineView({ id, onClose }: { id: string; onClose?: () => v
       <p>
         <Link to={companyPath(company, `/orders/${data.order_id}`)}>
           {onClose ? "" : "← "}
-          {t("rentals.open_order")}
+          {order.data ? t("bookings.order_number", { number: order.data.order.number }) : t("rentals.open_order")}
         </Link>
       </p>
       {onClose ? null : (
@@ -1067,6 +1076,7 @@ export function ServiceLineView({ id, onClose }: { id: string; onClose?: () => v
           {data.name} · {t(`services.state_${data.state}`)}
         </h1>
       )}
+      {onClose ? null : <TagsLine kind="service_line" id={data.id} />}
       <Card>
         <LineView
           line={data}
@@ -1086,6 +1096,7 @@ export function ServiceLineView({ id, onClose }: { id: string; onClose?: () => v
       title={data.number ? t("services.window_title", { number: data.number }) : data.name}
       state={<span className="badge">{t(`services.state_${data.state}`)}</span>}
       tab={t("services.service")}
+      tags={<TagsLine head kind="service_line" id={data.id} />}
       onClose={onClose}
     >
       {card}

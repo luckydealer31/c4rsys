@@ -1355,6 +1355,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(rentalWindow.locator(".page-head .badge")).toBeVisible();
   await expect(rentalWindow.locator(".tabs button")).toHaveCount(1);
   await expect(rentalWindow.locator(".rental-window .card").first()).toBeVisible();
+  await expect(rentalWindow.locator(".page-head .head-tags .tag-add")).toBeVisible();
+  await expect(rentalWindow.locator(".rental-window .tags-line")).toHaveCount(0);
   expect(page.url()).toBe(listUrl);
   await rentalWindow.locator(".page-head").getByRole("button", { name: t("rentals.history"), exact: true }).click();
   await expect(rentalWindow.locator(".tabs button")).toHaveText([t("rentals.history")]);
