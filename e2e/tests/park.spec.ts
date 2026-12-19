@@ -258,8 +258,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await parkSaved;
   await page.keyboard.press("Escape");
   await expect(page.locator("table thead th:visible")).toHaveText(parkHeads);
-  // A dash of an empty value stands in the middle, not at the edge.
-  await expect(rows.first().locator("td .dash").first()).toHaveCSS("text-align", "center");
+  // An empty value is an empty cell, without a dash (customer's remark of 19.12.2026).
+  await expect(page.locator("table tbody")).not.toContainText("—");
   // The headings stand in one line.
   const headTops = await page.locator("thead th:visible").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
   expect(new Set(headTops).size).toBe(1);

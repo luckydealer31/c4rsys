@@ -254,18 +254,18 @@ export function Park({ q = "" }: { q?: string }) {
                           ) : null}
                         </td>
                         <td data-label={t("vehicles.model_column")}>
-                          <span>{modelOf(vehicle) || "—"}</span>
+                          <span>{modelOf(vehicle)}</span>
                         </td>
                         <td data-label={t("vehicles.plate_column")}>
-                          {vehicle.characteristics.plate ? <span>{vehicle.characteristics.plate}</span> : <span className="dash">—</span>}
+                          {vehicle.characteristics.plate ? <span>{vehicle.characteristics.plate}</span> : null}
                         </td>
                         <td data-label={t("vehicles.odometer")}>
-                          {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : <span className="dash">—</span>}
+                          {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : null}
                         </td>
                         <td data-label={t("tags.title")}>
                           <RowTags tags={tagsOf(vehicle.id)} />
                         </td>
-                        <td data-label={t("ownership.owner")}>{vehicle.owner?.name || <span className="dash">—</span>}</td>
+                        <td data-label={t("ownership.owner")}>{vehicle.owner?.name || null}</td>
                         <td className="last-place" data-label={t("vehicles.location")}>
                           <span>{placeOf(vehicle)}</span>
                         </td>

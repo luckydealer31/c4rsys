@@ -1153,8 +1153,6 @@ button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0
 /* The open list stands over the pictures and the dots of the rows. */
 .fleet-table th.body-head .head-body:has(.head-pop) { z-index: 45; }
 .fleet-table th.body-head .head-body .head-pop { width: max-content; min-width: 160px; max-width: 260px; text-align: left; }
-/* A dash of an empty value stands in the middle, under its heading, not at the edge. */
-.fleet-table td .dash { display: inline-block; min-width: 3.8em; text-align: center; color: var(--muted); }
 /* The last column ends at the right edge, as the first one begins at the left one. */
 .fleet-table th.last-place:last-child, .fleet-table td.last-place:last-child { text-align: right; }
 .fleet-table th.last-place:last-child .head-pop { left: auto; right: 0; text-align: left; }
@@ -1172,7 +1170,6 @@ button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0
   .fleet-table thead th { display: none; padding: 0; border: 0; }
   .fleet-table thead th.search-head { display: block; padding: 0; }
   .fleet-table th.last-place:last-child, .fleet-table td.last-place:last-child { text-align: left; }
-  .fleet-table td .dash { min-width: 0; }
   .fleet-head { padding: 0 2px; }
   .fleet-table thead tr { position: relative; }
   .menu-head .row-menu { position: static; }
