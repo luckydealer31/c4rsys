@@ -9,9 +9,9 @@ import { useApi } from "../../api/queries";
 import { Card, FilterTabs, Loading, SortArrow, Switch } from "../../components/ui";
 import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
 
-/** A cell of a text; an empty one is a dash in the middle of its column. */
+/** A cell of a text; an empty one stays empty, without a dash (customer's decision of 19.12.2026). */
 function TextCell({ text }: { text: string | null | undefined }) {
-  return text && text !== "—" ? <td>{text}</td> : <td className="blank">—</td>;
+  return <td>{text && text !== "—" ? text : null}</td>;
 }
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
@@ -159,15 +159,15 @@ function hasText(q: string, words: (string | number | null | undefined)[]) {
 
 /** The heading of the number of the order: a click turns the list over. */
 /** The heading of the number of the register: the list is ordered by it, one way or the other
- * (customer's decision of 11.12.2026). The arrow stands over the dots of the status, the word —
- * over the numbers. */
+ * (customer's decision of 11.12.2026). The word stands over the numbers, the arrow after it
+ * (customer's remark of 19.12.2026: the heading and the numbers begin at one place). */
 function NumberHead({ f }: { f: ListFilters }) {
   const { t } = useTranslation();
   return (
     <th className="number-col" data-col="number" data-lock="" aria-sort={f.desc ? "descending" : "ascending"}>
       <button type="button" className="link number-sort" onClick={() => f.setDesc(!f.desc)}>
-        <SortArrow down={f.desc} />
         <span>{t("rentals.number_column")}</span>
+        <SortArrow down={f.desc} />
       </button>
     </th>
   );
@@ -180,8 +180,9 @@ type StateAction = { text: string; to: string; start?: string };
 /** The state of a record in a column of its own, as that of a trip (customer's decision of
  * 19.12.2026, instead of the dot before the number). Pressed, it shows what may be done with the
  * record in this state; every line opens the window of the record at its action. With nothing
- * to do it opens the record itself. */
-function StateCell({ label, to, items }: { label: string; to: string; items: StateAction[] }) {
+ * to do it is a plain badge, as that of a trip: the record is opened by its number (customer's
+ * remark of 19.12.2026). */
+function StateCell({ label, items }: { label: string; items: StateAction[] }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
@@ -190,9 +191,7 @@ function StateCell({ label, to, items }: { label: string; to: string; items: Sta
   if (!items.length) {
     return (
       <td className="state-col">
-        <Link className="badge state-link" to={to}>
-          {label}
-        </Link>
+        <span className="badge">{label}</span>
       </td>
     );
   }
@@ -235,7 +234,7 @@ function NumberCell({
   to?: string;
   children?: ReactNode;
 }) {
-  const text = number ? `№ ${number}` : "—";
+  const text = number ? `№ ${number}` : "";
   return (
     <td className="number-col">
       <span className="number-cell">
@@ -252,7 +251,7 @@ function NumberCell({
 
 function OrderCell({ id, numbers }: { id: string; numbers: Map<string, number> }) {
   const company = useCompany();
-  return <td>{numbers.has(id) ? <Link to={companyPath(company, `/orders/${id}`)}>№ {numbers.get(id)}</Link> : "—"}</td>;
+  return <td>{numbers.has(id) ? <Link to={companyPath(company, `/orders/${id}`)}>№ {numbers.get(id)}</Link> : null}</td>;
 }
 
 type Tab = "schedule" | "rentals" | "trips" | "services" | "park" | "catalog";
@@ -472,10 +471,9 @@ function OrderedServices({ lines, loading, q }: { lines: ServiceLine[]; loading:
                     }
                   />
                   <OrderCell id={line.order_id} numbers={orderNumber} />
-                  <td>{line.calculation ? `${line.calculation.amount} ${line.calculation.currency}` : "—"}</td>
+                  <td>{line.calculation ? `${line.calculation.amount} ${line.calculation.currency}` : null}</td>
                   <StateCell
                     label={t(`services.state_${line.state}`)}
-                    to={companyPath(company, `/rentals/service-lines/${line.id}`)}
                     items={(() => {
                       // What its settings allow in this state (§ 13.4.11): a service of a rental
                       // starts and ends with the rental, a standalone one — by itself.
@@ -749,9 +747,9 @@ function RentalsList({ lines, q }: { lines: ServiceLine[]; q: string }) {
                   </NumberCell>
                   {/* The rental is opened by its number, not by its vehicle (customer's remark of
                       18.12.2026). */}
-                  <td>{vehicleName.get(rental.vehicle_card_id) ?? "—"}</td>
+                  <td>{vehicleName.get(rental.vehicle_card_id) ?? null}</td>
                   <td>
-                    {rental.client_id ? (clientNames.get(rental.client_id) ?? "—") : null}
+                    {rental.client_id ? (clientNames.get(rental.client_id) ?? null) : null}
                     {booking?.client_missing && rental.state === "booked" ? (
                       <span className="badge">{t("bookings.client_missing_badge")}</span>
                     ) : null}
@@ -761,10 +759,9 @@ function RentalsList({ lines, q }: { lines: ServiceLine[]; q: string }) {
                   <TextCell text={places.get(rental.return_location_id ?? "")} />
                   <TextCell text={end ? formatMoment(end, zone, i18n.language) : null} />
                   <OrderCell id={rental.order_id} numbers={orderNumber} />
-                  <td>{amounts.get(rental.order_id) || "—"}</td>
+                  <td>{amounts.get(rental.order_id) || null}</td>
                   <StateCell
                     label={t(awaiting(rental) ? "rentals.state_awaiting" : `rentals.state_${rental.state}`)}
-                    to={companyPath(company, `/rentals/${rental.id}`)}
                     items={(() => {
                       const to = companyPath(company, `/rentals/${rental.id}`);
                       const items: StateAction[] = [];

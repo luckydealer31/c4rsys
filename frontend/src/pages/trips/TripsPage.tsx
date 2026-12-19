@@ -14,7 +14,7 @@ import { JournalTable } from "../settings/EmployeesPage";
 import { useCommand } from "../../api/useCommand";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
 import { useCardsInWindow } from "../../components/kept";
-import { Card, ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal, TickCross } from "../../components/ui";
+import { Card, ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal, SortArrow, TickCross } from "../../components/ui";
 import { OrderLeft, OrderOffer, useOrderOffer } from "../orders/CancelWith";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { workHome } from "../../layout/CompanyTabs";
@@ -243,6 +243,10 @@ function TripTable({
   // The columns of the list are its user's, as in the other lists (customer's decision of
   // 13.12.2026); for that the list has headings.
   const cols = useColumns("trips");
+  // By the number, one way or the other, as the rentals and the services (customer's remark of
+  // 19.12.2026); the last trip first until it is turned over.
+  const [desc, setDesc] = useState(true);
+  const sorted = [...items].sort((a, b) => (desc ? b.number - a.number : a.number - b.number));
   if (loading) return <Loading />;
   // Narrowed to nothing, the list keeps its headings: the choice is taken back from them.
   if (items.length === 0 && states.length === 0 && drivers.chosen.length === 0 && vehicles.chosen.length === 0) return <p className="muted">{t("trips.none")}</p>;
@@ -253,8 +257,11 @@ function TripTable({
     <table ref={cols.ref}>
       <thead>
         <tr>
-          <th data-col="number" data-lock="">
-            {t("rentals.number_column")}
+          <th data-col="number" data-lock="" aria-sort={desc ? "descending" : "ascending"}>
+            <button type="button" className="link number-sort" onClick={() => setDesc(!desc)}>
+              <span>{t("rentals.number_column")}</span>
+              <SortArrow down={desc} />
+            </button>
           </th>
           {/* A heading with a choice is the cell of the heading itself, not a cell inside one: the
               names of the columns stand in one line (customer's remark of 16.12.2026). */}
@@ -291,17 +298,17 @@ function TripTable({
         </tr>
       </thead>
       <tbody>
-        {items.map((d) => (
+        {sorted.map((d) => (
           <tr key={d.id}>
             <td>
               {/* The trip opens in a window over the list (customer's remark of 14.12.2026):
                   `TripWindows` catches the link. */}
               <Link to={companyPath(company, `/trips/${d.id}`)}>№ {d.number}</Link>
             </td>
-            <td>{d.vehicle_name ?? "—"}</td>
+            <td>{d.vehicle_name ?? null}</td>
             <td className="small">{routeText(d, locations.data?.locations, t)}</td>
-            <td className="small">{tripStart(d) ? formatMoment(tripStart(d), zone, i18n.language) : "—"}</td>
-            <td className="small">{tripEnd(d) ? formatMoment(tripEnd(d), zone, i18n.language) : "—"}</td>
+            <td className="small">{tripStart(d) ? formatMoment(tripStart(d), zone, i18n.language) : null}</td>
+            <td className="small">{tripEnd(d) ? formatMoment(tripEnd(d), zone, i18n.language) : null}</td>
             <td>{d.driver_name ?? t("trips.no_driver")}</td>
             {can("order.view") ? (
               <td className="small">

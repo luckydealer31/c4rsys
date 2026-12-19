@@ -1043,9 +1043,10 @@ th.narrow-place { width: 9%; }
 th.number-col, td.number-col { width: 104px; }
 .number-cell { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 button.number-sort { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
-/* The word still stands over the numbers: the arrow takes the place over the dot, close to its word. */
+/* The word stands over the numbers, the arrow after it. */
 button.number-sort .sort-arrow { vertical-align: 0; margin-left: 4px; }
 td.number-col .badge { display: block; margin-top: 4px; white-space: normal; }
+td.state-col .badge { white-space: nowrap; }
 /* The button of the order beside a heading. */
 .head-sort { display: inline-flex; align-items: center; justify-content: center; padding: 2px 4px; margin: 0 2px 0 0; min-height: 0 !important;
   background: transparent; border: 0; color: var(--muted); cursor: pointer; vertical-align: middle; }
@@ -1098,8 +1099,6 @@ button.state-dot:hover, button.state-dot[aria-expanded="true"] { box-shadow: 0 0
 .state-dot.limited { background: #9aa3ad; color: #9aa3ad; }
 .state-dot.booked { background: #6c8ef5; color: #6c8ef5; }
 /* The status of a rental and of a service is the same dot, in a narrow column of its own. */
-/* A dash of an empty value stands in the middle of its column (customer's remark of 11.12.2026). */
-td.blank { text-align: center; color: var(--muted); }
 /* The dot is alive (customer's remark of 08.12.2026): a free, a rented and a serviced one
    breathe — a soft ring goes out of it and fades; a restricted one stands still. The dot itself
    is one flat colour: the light that made a ball of it is gone (customer's remark of 12.12.2026). */
@@ -1787,5 +1786,3 @@ table.fit { width: auto; }
 
 /* The state of a record in its column of a list: pressed, it opens the record (customer's
    decision of 19.12.2026). */
-a.badge.state-link { text-decoration: none; color: var(--text); white-space: nowrap; }
-a.badge.state-link:hover { box-shadow: 0 0 0 1px currentColor; }

@@ -1358,11 +1358,13 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // The arrow of the heading of the number stands right beside its word (customer's remark of
-  // 12.12.2026).
+  // 12.12.2026) — after it: the word begins where the numbers do (remark of 19.12.2026).
   const numberArrow = (await page.locator("thead .number-sort .sort-arrow").boundingBox())!;
   const numberWord = (await page.locator("thead .number-sort span").boundingBox())!;
-  expect(numberWord.x - (numberArrow.x + numberArrow.width)).toBeLessThan(3);
+  expect(numberArrow.x - (numberWord.x + numberWord.width)).toBeLessThan(6);
   await expect(listed.first().locator(".number-cell")).toContainText(/№ \d+/);
+  const firstNumber = (await listed.first().locator(".number-cell").boundingBox())!;
+  expect(Math.abs(firstNumber.x - numberWord.x)).toBeLessThan(2);
   // The number opens the rental in a window over the list, in the frame of the window of a trip:
   // the state beside the title, the history under its sign with the way back, the title and the
   // tab standing still (customer's decision of 18.12.2026). The vehicle is not a link.
@@ -1402,8 +1404,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const orderWord = (await page.locator("thead th", { hasText: t("orders.order") }).last().boundingBox())!;
   const orderNumber = (await listed.first().locator("td:not(.number-col)").getByRole("link", { name: /^№/ }).boundingBox())!;
   expect(Math.abs(orderWord.x + 8 - orderNumber.x)).toBeLessThan(2);
-  // A dash of an empty value stands in the middle of its column.
-  await expect(listed.first().locator("td.blank").first()).toHaveCSS("text-align", "center");
+  // An empty value is an empty cell, without a dash (customer's decision of 19.12.2026).
+  await expect(listed.first()).not.toContainText("—");
   const everything = await listed.count();
   await page.locator("thead").getByRole("button", { name: t("rentals.issue_column"), exact: true }).click();
   const placePop = page.locator(".head-pop");
