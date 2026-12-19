@@ -244,9 +244,36 @@ function TripTable({
   // 13.12.2026); for that the list has headings.
   const cols = useColumns("trips");
   // By the number, one way or the other, as the rentals and the services (customer's remark of
-  // 19.12.2026); the last trip first until it is turned over.
-  const [desc, setDesc] = useState(true);
-  const sorted = [...items].sort((a, b) => (desc ? b.number - a.number : a.number - b.number));
+  // 19.12.2026); the last trip first until it is turned over. By the start and by the end too
+  // (customer's decision of 19.12.2026): the trips without that moment stand last.
+  const [order, setOrder] = useState<{ by: "number" | "start" | "end"; desc: boolean }>({ by: "number", desc: true });
+  const at = (d: Delivery) => {
+    const moment = order.by === "start" ? tripStart(d) : tripEnd(d);
+    return moment ? new Date(moment).getTime() : null;
+  };
+  const sorted = [...items].sort((a, b) => {
+    if (order.by !== "number") {
+      const [x, y] = [at(a), at(b)];
+      if (x !== y) {
+        if (x === null || y === null) return x === null ? 1 : -1;
+        return order.desc ? y - x : x - y;
+      }
+      return b.number - a.number;
+    }
+    return order.desc ? b.number - a.number : a.number - b.number;
+  });
+  const head = (by: "number" | "start" | "end", label: string) => (
+    <th data-col={by} data-lock={by === "number" ? "" : undefined} aria-sort={order.by === by ? (order.desc ? "descending" : "ascending") : undefined}>
+      <button
+        type="button"
+        className={by === "number" ? "link number-sort" : "link number-sort moment-sort"}
+        onClick={() => setOrder({ by, desc: order.by === by ? !order.desc : by === "number" })}
+      >
+        <span>{label}</span>
+        <SortArrow down={order.by === by && order.desc} idle={order.by !== by} />
+      </button>
+    </th>
+  );
   if (loading) return <Loading />;
   // Narrowed to nothing, the list keeps its headings: the choice is taken back from them.
   if (items.length === 0 && states.length === 0 && drivers.chosen.length === 0 && vehicles.chosen.length === 0) return <p className="muted">{t("trips.none")}</p>;
@@ -257,12 +284,7 @@ function TripTable({
     <table ref={cols.ref}>
       <thead>
         <tr>
-          <th data-col="number" data-lock="" aria-sort={desc ? "descending" : "ascending"}>
-            <button type="button" className="link number-sort" onClick={() => setDesc(!desc)}>
-              <span>{t("rentals.number_column")}</span>
-              <SortArrow down={desc} />
-            </button>
-          </th>
+          {head("number", t("rentals.number_column"))}
           {/* A heading with a choice is the cell of the heading itself, not a cell inside one: the
               names of the columns stand in one line (customer's remark of 16.12.2026). */}
           {vehicles.offered.length > 1 ? (
@@ -273,8 +295,8 @@ function TripTable({
             <th data-col="vehicle">{t("trips.vehicle")}</th>
           )}
           <th data-col="route">{t("trips.route")}</th>
-          <th data-col="start">{t("trips.start_column")}</th>
-          <th data-col="end">{t("trips.end_column")}</th>
+          {head("start", t("trips.start_column"))}
+          {head("end", t("trips.end_column"))}
           {drivers.offered.length > 1 ? (
             <HeadMenu label={t("trips.driver")} col="driver" sorted={null} narrowed={drivers.chosen.length > 0}>
               <Ticks

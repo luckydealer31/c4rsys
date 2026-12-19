@@ -128,13 +128,14 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(page.locator("table thead th:visible")).toHaveText(parkHeads);
   // The managed ones carry no mark in the park either (customer's remark of 07.12.2026).
   await expect(page.locator("table tbody .badge", { hasText: t("vehicles.relation_managed") })).toHaveCount(0);
-  // The heading of the name stands over the name, not over the picture: its arrow begins where
-  // the names begin, the word follows it; over the dot and over the picture stand their names
-  // (customer's remark of 11.12.2026).
+  // The heading of the name stands over the name, not over the picture: its word begins where
+  // the names begin, the arrow follows it (customer's remark of 19.12.2026, instead of the arrow
+  // first); over the dot and over the picture stand their names (customer's remark of 11.12.2026).
   const nameAt = await boxOf(rows.first().getByRole("link").first());
   const arrowAt = await boxOf(page.locator("thead").getByRole("button", { name: t("vehicles.sort_by", { column: heads[0] }), exact: true }));
-  expect(Math.abs(arrowAt.x - nameAt.x)).toBeLessThan(4);
-  expect((await boxOf(headOf(heads[0]))).x).toBeGreaterThan(nameAt.x + 8);
+  const wordAt = await boxOf(headOf(heads[0]));
+  expect(Math.abs(wordAt.x - nameAt.x)).toBeLessThan(4);
+  expect(arrowAt.x).toBeGreaterThan(wordAt.x + 8);
   // Each stands over the middle of its own (customer's remark of 11.12.2026).
   const midOf = async (target: Locator) => {
     const box = await boxOf(target);
@@ -317,10 +318,11 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(page.locator("table thead th:visible")).toHaveText(garageHeads);
   await expect(page.locator("table tbody").getByRole("button")).toHaveCount(0);
   await expect(page.locator(".state-dot")).toHaveCount(0);
-  // The arrows of the order stand before the name of the column — of the name only: the list
-  // is not ordered by the other columns (customer's decision of 08.12.2026).
+  // The arrow of the order stands after the name of the column (customer's remark of 19.12.2026,
+  // as the arrow of a number) — of the name only: the list is not ordered by the other columns
+  // (customer's decision of 08.12.2026).
   const nameHead = page.locator("thead th.name-head");
-  expect((await boxOf(nameHead.locator(".head-sort"))).x).toBeLessThan((await boxOf(nameHead.locator(".head-search").last())).x);
+  expect((await boxOf(nameHead.locator(".head-sort"))).x).toBeGreaterThan((await boxOf(nameHead.locator(".head-search").last())).x);
   await expect(page.locator("thead .head-sort")).toHaveCount(1);
   const garageRow = (name: string) => rows.filter({ hasText: name });
   // A heading, pressed, opens what its column is narrowed by.
@@ -1337,6 +1339,39 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // record; no dot before the number (customer's decision of 19.12.2026).
   await expect(listed.first().locator(".state-dot")).toHaveCount(0);
   await expect(page.locator("thead th").last()).toHaveText(t("rentals.state"));
+  // The heading of the state, pressed, narrows the list by the states of its rows; so do those
+  // of the vehicle and of the client (customer's decision of 19.12.2026).
+  const stateHead = page.locator("thead th").last();
+  const before = await listed.count();
+  await stateHead.getByRole("button").click();
+  await stateHead.getByLabel(t("rentals.state_active"), { exact: true }).check();
+  await expect(listed).toHaveCount(1);
+  await expect(listed.first().locator("td.state-col")).toHaveText(t("rentals.state_active"));
+  // The choice is kept for the user: the list opened again is narrowed as it was (customer's
+  // decision of 19.12.2026).
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(listed).toHaveCount(1);
+  await stateHead.getByRole("button").click();
+  await stateHead.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(listed).toHaveCount(before);
+  // The headings of the start and of the end order the list: the earliest first, pressed again —
+  // the latest first; the number takes the order back (customer's decision of 19.12.2026).
+  const startSort = page.locator('thead th[data-col="start"]');
+  await expect(listed.first().locator(".number-cell")).toHaveText("№ 2");
+  await startSort.getByRole("button").click();
+  await expect(startSort).toHaveAttribute("aria-sort", "ascending");
+  await expect(listed.first().locator(".number-cell")).toHaveText("№ 1");
+  await startSort.getByRole("button").click();
+  await expect(listed.first().locator(".number-cell")).toHaveText("№ 2");
+  await page.locator('thead th[data-col="end"]').getByRole("button").click();
+  await expect(page.locator('thead th[data-col="end"]')).toHaveAttribute("aria-sort", "ascending");
+  await page.locator("thead .number-col").getByRole("button").click();
+  await expect(listed.first().locator(".number-cell")).toHaveText("№ 2");
+  // Two vehicles — a choice; one client — nothing to choose from, the heading is plain.
+  await expect(page.locator("thead th", { hasText: t("rentals.vehicle") }).first().getByRole("button")).toBeVisible();
+  await expect(page.locator("thead th", { hasText: t("rentals.client") }).first().getByRole("button")).toHaveCount(0);
   // Pressed, the state shows what may be done with the record; a line opens its window at the
   // action (customer's decision of 19.12.2026). A booking: to a rental, change, cancel.
   const bookedRow = listed.filter({ has: page.locator("td.state-col", { hasText: t("rentals.state_booked") }) }).first();
@@ -1359,8 +1394,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // The arrow of the heading of the number stands right beside its word (customer's remark of
   // 12.12.2026) — after it: the word begins where the numbers do (remark of 19.12.2026).
-  const numberArrow = (await page.locator("thead .number-sort .sort-arrow").boundingBox())!;
-  const numberWord = (await page.locator("thead .number-sort span").boundingBox())!;
+  const numberArrow = (await page.locator("thead .number-col .number-sort .sort-arrow").boundingBox())!;
+  const numberWord = (await page.locator("thead .number-col .number-sort span").boundingBox())!;
   expect(numberArrow.x - (numberWord.x + numberWord.width)).toBeLessThan(6);
   await expect(listed.first().locator(".number-cell")).toContainText(/№ \d+/);
   const firstNumber = (await listed.first().locator(".number-cell").boundingBox())!;

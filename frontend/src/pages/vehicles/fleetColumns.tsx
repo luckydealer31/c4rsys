@@ -138,7 +138,8 @@ export function fleetRows(
 }
 
 /** The heading of a column: pressed, it opens what the column is narrowed by — a dot marks a
- * choice made. Before the name stands the arrow that orders the list by it: pressed once —
+ * choice made. After the name (customer's remark of 19.12.2026, as the arrow of a number) stands
+ * the arrow that orders the list by it: pressed once —
  * one way, pressed again — the other way; the other columns are not ordered by (customer's
  * decisions of 07–08.12.2026). */
 export function HeadMenu({
@@ -149,8 +150,11 @@ export function HeadMenu({
   className = "",
   col,
   lock = false,
+  width,
   children,
 }: {
+  /** The width the column begins with, where the list sets one. */
+  width?: string;
   /** The name of the column for the columns its user chooses (`useColumns`); `lock` — it is
    * never hidden, yet it is moved as any other (customer's remark of 12.12.2026). */
   col?: string;
@@ -171,12 +175,23 @@ export function HeadMenu({
   return (
     <th
       className={`search-head menu-head ${className}`}
+      style={width ? { width } : undefined}
       data-col={col}
       data-label={col ? label : undefined}
       data-lock={col && lock ? "" : undefined}
       aria-sort={sorted === "up" ? "ascending" : sorted === "down" ? "descending" : undefined}
     >
       <span className="row-menu" ref={root}>
+        <button
+          type="button"
+          className={`head-search${narrowed ? " active" : ""}`}
+          aria-haspopup="true"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {label}
+          {narrowed ? <span className="head-dot" aria-hidden="true" /> : null}
+        </button>
         {onSort ? (
           <button
             type="button"
@@ -188,16 +203,6 @@ export function HeadMenu({
             <SortArrow down={sorted === "down"} idle={!sorted} />
           </button>
         ) : null}
-        <button
-          type="button"
-          className={`head-search${narrowed ? " active" : ""}`}
-          aria-haspopup="true"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          {label}
-          {narrowed ? <span className="head-dot" aria-hidden="true" /> : null}
-        </button>
         {open ? (
           <div className="popup head-pop" role="group" aria-label={label}>
             {children}

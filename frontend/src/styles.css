@@ -1045,13 +1045,14 @@ th.number-col, td.number-col { width: 104px; }
 button.number-sort { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
 /* The word stands over the numbers, the arrow after it. */
 button.number-sort .sort-arrow { vertical-align: 0; margin-left: 4px; }
+/* The headings of the start and of the end order the list too: words as the other headings. */
+button.moment-sort { color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
+button.moment-sort:hover { color: var(--accent); }
 td.number-col .badge { display: block; margin-top: 4px; white-space: normal; }
 td.state-col .badge { white-space: nowrap; }
 /* The button of the order beside a heading. */
-.head-sort { display: inline-flex; align-items: center; justify-content: center; padding: 2px 4px; margin: 0 2px 0 0; min-height: 0 !important;
+.head-sort { display: inline-flex; align-items: center; justify-content: center; padding: 2px 4px; margin: 0 0 0 2px; min-height: 0 !important;
   background: transparent; border: 0; color: var(--muted); cursor: pointer; vertical-align: middle; }
-/* The arrow of the name begins where the names begin. */
-.fleet-table th.name-head .head-sort { padding-left: 0; }
 .head-sort:hover, .head-sort.active { color: var(--accent); }
 .menu-head .row-menu { display: inline-flex; align-items: center; }
 .menu-check { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 6px; cursor: pointer; }
