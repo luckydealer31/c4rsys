@@ -216,7 +216,9 @@ function NumberHead({ f }: { f: ListFilters }) {
     <th className="number-col" data-col="number" data-lock="" aria-sort={mine ? (f.order.desc ? "descending" : "ascending") : undefined}>
       <button type="button" className="link number-sort" onClick={() => f.setOrder({ by: "number", desc: mine ? !f.order.desc : true })}>
         <span>{t("rentals.number_column")}</span>
-        <SortArrow down={mine && f.order.desc} idle={!mine} />
+        {/* The arrow stands only at the column the list is ordered by (customer's decision of
+            20.12.2026). */}
+        {mine ? <SortArrow down={f.order.desc} /> : null}
       </button>
     </th>
   );
@@ -230,7 +232,9 @@ function MomentHead({ f, by, label }: { f: ListFilters; by: "start" | "end"; lab
     <th data-col={by} aria-sort={mine ? (f.order.desc ? "descending" : "ascending") : undefined}>
       <button type="button" className="link number-sort moment-sort" onClick={() => f.setOrder({ by, desc: mine ? !f.order.desc : false })}>
         <span>{label}</span>
-        <SortArrow down={mine && f.order.desc} idle={!mine} />
+        {/* The arrow stands only at the column the list is ordered by (customer's decision of
+            20.12.2026). */}
+        {mine ? <SortArrow down={f.order.desc} /> : null}
       </button>
     </th>
   );

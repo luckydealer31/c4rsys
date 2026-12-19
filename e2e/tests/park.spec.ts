@@ -1362,6 +1362,9 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(listed.first().locator(".number-cell")).toHaveText("№ 2");
   await startSort.getByRole("button").click();
   await expect(startSort).toHaveAttribute("aria-sort", "ascending");
+  // The arrow stands only at the column the list is ordered by (customer's decision of 20.12.2026).
+  await expect(page.locator("thead .number-sort .sort-arrow")).toHaveCount(1);
+  await expect(startSort.locator(".sort-arrow")).toHaveCount(1);
   await expect(listed.first().locator(".number-cell")).toHaveText("№ 1");
   await startSort.getByRole("button").click();
   await expect(listed.first().locator(".number-cell")).toHaveText("№ 2");

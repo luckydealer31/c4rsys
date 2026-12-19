@@ -270,7 +270,9 @@ function TripTable({
         onClick={() => setOrder({ by, desc: order.by === by ? !order.desc : by === "number" })}
       >
         <span>{label}</span>
-        <SortArrow down={order.by === by && order.desc} idle={order.by !== by} />
+        {/* The arrow stands only at the column the list is ordered by (customer's decision of
+            20.12.2026). */}
+        {order.by === by ? <SortArrow down={order.desc} /> : null}
       </button>
     </th>
   );
