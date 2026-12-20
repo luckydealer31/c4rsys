@@ -8,6 +8,8 @@ import type { AccountsTotal, CashAccount, Client, Payment } from "../../api/type
 import { useCommand } from "../../api/useCommand";
 import { Icon } from "../../components/icons";
 import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components/ui";
+import { useKept } from "../../components/kept";
+import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { FinanceTabs } from "../../layout/CompanyTabs";
 import { currencies, formatMoment } from "../../time";
@@ -297,6 +299,9 @@ function PaymentsList() {
   );
 }
 
+const ACCOUNT_PICKS = ["name", "type", "currency"] as const;
+type AccountPick = (typeof ACCOUNT_PICKS)[number];
+
 /** `creation` keeps the form of a new account under the list — the setup wizard uses it; in
  * «Finance» an account is created step by step from the button of the column. */
 export function CashAccountsEditor({ creation = true, q = "" }: { creation?: boolean; q?: string }) {
@@ -306,7 +311,26 @@ export function CashAccountsEditor({ creation = true, q = "" }: { creation?: boo
   const [opened, setOpened] = useState<string | null>(null);
   // The search of the section: by the name (agent's choice, not confirmed).
   const needle = q.trim().toLowerCase();
-  const list = (accounts.data?.cash_accounts ?? []).filter((a) => !needle || a.name.toLowerCase().includes(needle));
+  const found = (accounts.data?.cash_accounts ?? []).filter((a) => !needle || a.name.toLowerCase().includes(needle));
+  // The accounts are chosen by the name, the type and the currency in the heads of the columns,
+  // as in the other lists; the choice is kept between the visits (customer's remark of 20.12.2026).
+  const company = useCompany();
+  const [kept, keep] = useKept<Partial<Record<AccountPick, string[]>>>(`accounts:${company.public_id}`, {});
+  const offered = Object.fromEntries(
+    ACCOUNT_PICKS.map((pick) => [pick, [...new Set(found.map((a) => a[pick]))].sort((a, b) => a.localeCompare(b))]),
+  ) as Record<AccountPick, string[]>;
+  const chosen = Object.fromEntries(
+    ACCOUNT_PICKS.map((pick) => [pick, (kept[pick] ?? []).filter((one) => offered[pick].includes(one))]),
+  ) as Record<AccountPick, string[]>;
+  const list = found.filter((a) => ACCOUNT_PICKS.every((pick) => !chosen[pick].length || chosen[pick].includes(a[pick])));
+  const pickHead = (pick: AccountPick, label: string, labelOf?: (value: string) => string) =>
+    offered[pick].length < 2 ? (
+      <th>{label}</th>
+    ) : (
+      <HeadMenu label={label} sorted={null} narrowed={chosen[pick].length > 0}>
+        <Ticks values={offered[pick]} chosen={chosen[pick]} onChange={(next) => keep({ ...kept, [pick]: next })} labelOf={labelOf} />
+      </HeadMenu>
+    );
   const withBalance = list.some((a) => a.balance !== undefined);
   const openedAccount = list.find((a) => a.id === opened);
   return (
@@ -323,9 +347,9 @@ export function CashAccountsEditor({ creation = true, q = "" }: { creation?: boo
           <table>
             <thead>
               <tr>
-                <th>{t("cash.name")}</th>
-                <th>{t("cash.type")}</th>
-                <th>{t("cash.currency")}</th>
+                {pickHead("name", t("cash.name"))}
+                {pickHead("type", t("cash.type"), (type) => t(`cash.type_${type}`))}
+                {pickHead("currency", t("cash.currency"))}
                 {withBalance ? <th>{t("money.balance")}</th> : null}
                 <th />
               </tr>
@@ -390,18 +414,22 @@ function TotalLine({ total: byMain }: { total: AccountsTotal }) {
   return (
     <div className="stack" data-testid="accounts-total">
       <p className="total-line">
-        <select
-          className="total-currency"
-          aria-label={t("money.total_currency")}
-          value={chosen || byMain.currency}
-          onChange={(e) => setChosen(e.target.value)}
-        >
-          {currencies().map((code) => (
-            <option key={code} value={code}>
-              {code}
-            </option>
-          ))}
-        </select>
+        {/* The choice of the currency looks a button: the word and, apart, the arrow (customer's
+            remark of 20.12.2026). */}
+        <span className="pick-button">
+          <select
+            className="total-currency"
+            aria-label={t("money.total_currency")}
+            value={chosen || byMain.currency}
+            onChange={(e) => setChosen(e.target.value)}
+          >
+            {currencies().map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </select>
+        </span>
         <span>
           {t("money.total_balance")}: <strong>{total.amount} {total.currency}</strong>
         </span>
