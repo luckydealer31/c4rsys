@@ -1656,7 +1656,7 @@
     "productivity": "ประสิทธิภาพการทำงาน"
   },
   "orders": {
-    "amounts": "Amounts",
+    "amounts": "Amount",
     "charged": "charged",
     "client": "Client",
     "close": "Close the order",
@@ -1737,8 +1737,11 @@
     "payment_due_clear": "ลบกำหนด",
     "payment_due_hint": "หลังวันนี้ยอดค้างชำระถือว่าเกินกำหนด",
     "overdue": "เกินกำหนดชำระ",
-    "filter_debt": "มีหนี้",
-    "filter_overdue": "หนี้เกินกำหนด",
+    "pay": "การชำระเงิน",
+    "pay_overdue": "เกินกำหนด",
+    "pay_unpaid": "ยังไม่ชำระ",
+    "pay_partial": "ชำระบางส่วน",
+    "pay_paid": "ชำระแล้ว",
     "client_missing": "ยังไม่ระบุลูกค้า",
     "set_client": "ระบุลูกค้า",
     "cancel_with": "ยกเลิกคำสั่งซื้อเลขที่ {{number}} ด้วย",

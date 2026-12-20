@@ -1656,7 +1656,7 @@
     "productivity": "Productivity"
   },
   "orders": {
-    "amounts": "Amounts",
+    "amounts": "Amount",
     "charged": "charged",
     "client": "Client",
     "close": "Close the order",
@@ -1737,8 +1737,11 @@
     "payment_due_clear": "Remove the term",
     "payment_due_hint": "After this date an unpaid balance is overdue.",
     "overdue": "Payment overdue",
-    "filter_debt": "With debt",
-    "filter_overdue": "Overdue debt",
+    "pay": "Payment",
+    "pay_overdue": "Overdue",
+    "pay_unpaid": "Unpaid",
+    "pay_partial": "Partly paid",
+    "pay_paid": "Paid",
     "client_missing": "The client is not specified",
     "set_client": "Set the client",
     "cancel_with": "Cancel order No. {{number}} as well",

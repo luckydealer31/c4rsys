@@ -137,14 +137,15 @@ test("an order is cancelled with its only booking, or stays when the offer is sw
   await expect(page.locator(".section-actions").getByRole("button", { name: t("payments.receive_title") })).toBeVisible();
   await page.goBack();
   await expect(page.getByTestId("orders-bar")).toBeVisible();
-  // The filter of the debt is tabs under the tabs, as in the park: «All» first (customer's
-  // decision of 11.12.2026).
-  const debtTabs = page.getByTestId("orders-bar").getByRole("group", { name: t("orders.filter_debt") }).getByRole("button");
-  await expect(debtTabs).toHaveText([t("common.all"), t("orders.filter_debt"), t("orders.filter_overdue")]);
-  await debtTabs.nth(2).click();
-  await expect(page).toHaveURL(/debt=overdue/);
-  await expect(debtTabs.nth(2)).toHaveAttribute("aria-pressed", "true");
-  await debtTabs.nth(0).click();
+  // The debt is no tabs any more: the orders have the state of the payment in a column of its
+  // own, and they are chosen in its head (customer's decisions of 20.12.2026).
+  await expect(page.getByTestId("orders-bar").getByRole("group")).toHaveCount(0);
+  // The sum is what is charged alone; an order with nothing charged has neither a sum nor a
+  // state of the payment.
+  await expect(page.getByTestId("orders-window").locator("tbody td[data-sum]")).toHaveText(["1000.00 THB", "", ""]);
+  await expect(page.getByTestId("orders-window").locator("tbody td[data-pay]")).toHaveText([t("orders.pay_unpaid"), "", ""]);
+  await expect(page.getByTestId("orders-window").locator('thead th[data-col="pay"]')).toContainText(t("orders.pay"));
+  await expect(page.getByTestId("orders-window").locator("tbody td[data-pay]")).toHaveCount(3);
   await expect(rows).toHaveCount(3);
   await expect(page.getByTestId("orders-window")).toBeVisible();
   // A new order is a window in the middle: an internal order or a client, who is found or added

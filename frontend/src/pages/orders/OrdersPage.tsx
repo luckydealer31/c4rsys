@@ -11,7 +11,9 @@ import { api, type ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { Client, JournalEntry, Order } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, FilterTabs, Loading, Modal, Switch } from "../../components/ui";
+import { Card, ErrorMessage, Field, Loading, Modal, Switch } from "../../components/ui";
+import { useKept } from "../../components/kept";
+import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
 import { CardWindow, LinkWindows } from "../../components/CardWindow";
 import { useColumns } from "../../components/columns";
 import { SectionSearch } from "../search/SearchPage";
@@ -45,26 +47,25 @@ export function useClientNames(enabled: boolean) {
   return new Map((clients.data?.clients ?? []).map((c) => [c.id, clientName(c)]));
 }
 
-/** «Charged / paid / to pay or overpaid» per currency (§ 12.2.4). */
+/** The sum of an order in the list: what is charged, per currency. What is paid and what is left
+ * stand in the order itself, the list has the state of the payment (customer's decision of
+ * 20.12.2026). Nothing charged — nothing written. */
 export function OrderAmountsText({ order }: { order: Order }) {
   const { t } = useTranslation();
-  const entries = Object.entries(order.amounts);
-  const estimated = Object.entries(order.estimated ?? {});
-  if (!entries.length && !estimated.length) return <>—</>;
   return (
     <>
-      {estimated.map(([currency, amount]) => (
+      {Object.entries(order.estimated ?? {}).map(([currency, amount]) => (
         <div key={`estimated-${currency}`}>
           {t("orders.estimated", { amount, currency })}
         </div>
       ))}
-      {entries.map(([currency, a]) => (
-        <div key={currency}>
-          {t("orders.charged")} {a.charged} · {t("orders.paid")} {a.paid} ·{" "}
-          {Number(a.overpaid) > 0 ? `${t("orders.overpaid")} ${a.overpaid}` : `${t("orders.to_pay")} ${a.to_pay}`}{" "}
-          {currency}
-        </div>
-      ))}
+      {Object.entries(order.amounts)
+        .filter(([, a]) => Number(a.charged) > 0)
+        .map(([currency, a]) => (
+          <div key={currency}>
+            {a.charged} {currency}
+          </div>
+        ))}
     </>
   );
 }
@@ -148,6 +149,20 @@ function CancelEmpty({ orders }: { orders: Order[] }) {
   );
 }
 
+/** The state of the payment of an order, the worst first (customer's decisions of 20.12.2026):
+ * the worst of the currencies is shown, an overpaid order is a paid one, a cancelled order has
+ * its state of payment as any other. Nothing charged and nothing paid — no state. */
+const PAY_STATES = ["overdue", "unpaid", "partial", "paid"] as const;
+type PayState = (typeof PAY_STATES)[number];
+
+export function payStateOf(order: Order): PayState | "" {
+  if (order.overdue) return "overdue";
+  const moved = Object.values(order.amounts).filter((m) => Number(m.charged) > 0 || Number(m.paid) > 0);
+  if (!moved.length) return "";
+  const states: PayState[] = moved.map((m) => (Number(m.to_pay) > 0 ? (Number(m.paid) > 0 ? "partial" : "unpaid") : "paid"));
+  return PAY_STATES.find((state) => states.includes(state)) ?? "";
+}
+
 /** Orders of the company (§ 12.2.3). */
 export function OrdersPage() {
   const { t, i18n } = useTranslation();
@@ -155,10 +170,11 @@ export function OrdersPage() {
   const can = useCan();
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
-  const debt = params.get("debt") ?? "";
-  const filtered = Boolean(q || debt);
+  // The debt is no tabs any more: the orders are chosen by the state of the payment in the head
+  // of its column (customer's decision of 20.12.2026).
+  const filtered = Boolean(q);
   const all = useOrders();
-  const query = new URLSearchParams({ ...(q ? { q } : {}), ...(debt ? { debt } : {}) }).toString();
+  const query = new URLSearchParams(q ? { q } : {}).toString();
   const found = useApi<{ orders: Order[] }>(
     ["orders", company.public_id, "filtered", query],
     `/c/${company.public_id}/orders?${query}`,
@@ -171,15 +187,19 @@ export function OrdersPage() {
   // and cancelled at once (customer's decision of 16.11.2026).
   const [emptyOnly, setEmptyOnly] = useState(false);
   const cols = useColumns("orders");
-  const listed = (orders.data?.orders ?? []).filter((order) => !emptyOnly || isEmpty(order));
+  const shown = (orders.data?.orders ?? []).filter((order) => !emptyOnly || isEmpty(order));
+  // The choice is kept between the visits, as in the lists of the rentals.
+  const [kept, keep] = useKept<{ pay: string[] }>(`orders:${company.public_id}`, { pay: [] });
+  const offered = PAY_STATES.filter((state) => shown.some((order) => payStateOf(order) === state));
+  const chosen = kept.pay.filter((state) => (offered as string[]).includes(state));
+  const listed = shown.filter((order) => !chosen.length || chosen.includes(payStateOf(order)));
 
   // The list takes what is left of the screen under the tabs and the filters and is scrolled in
   // itself (customer's remarks of 10.12.2026).
   const [box, height] = useRestOfScreen(`${listed.length}:${emptyOnly}`, 104, 120);
 
-  function apply(next: { q?: string; debt?: string }) {
-    const merged = { q, debt, ...next };
-    setParams(Object.fromEntries(Object.entries(merged).filter(([, v]) => v)));
+  function apply(next: { q?: string }) {
+    setParams(next.q ? { q: next.q } : {});
   }
 
   return (
@@ -198,16 +218,6 @@ export function OrdersPage() {
           other lists (customer's decision of 11.12.2026). */}
       <h1 className="sr-only">{t("nav.orders")}</h1>
       <div className="tabs-bar" data-testid="orders-bar">
-        <FilterTabs
-          label={t("orders.filter_debt")}
-          items={[
-            ["", t("common.all")],
-            ["any", t("orders.filter_debt")],
-            ["overdue", t("orders.filter_overdue")],
-          ]}
-          value={debt}
-          onChange={(key) => apply({ debt: key })}
-        />
         <div className="tabs-after">
           <Switch name={t("orders.filter_empty")} checked={emptyOnly} onChange={setEmptyOnly}>
             {t("orders.filter_empty")}
@@ -236,6 +246,18 @@ export function OrdersPage() {
                 <th data-col="client">{t("orders.client")}</th>
                 <th data-col="created">{t("orders.created")}</th>
                 <th data-col="amounts">{t("orders.amounts")}</th>
+                {offered.length < 2 ? (
+                  <th data-col="pay">{t("orders.pay")}</th>
+                ) : (
+                  <HeadMenu label={t("orders.pay")} col="pay" sorted={null} narrowed={chosen.length > 0}>
+                    <Ticks
+                      values={[...offered]}
+                      chosen={chosen}
+                      onChange={(pay) => keep({ pay })}
+                      labelOf={(state) => t(`orders.pay_${state}`)}
+                    />
+                  </HeadMenu>
+                )}
                 <th data-col="state">{t("orders.state")}</th>
               </tr>
             </thead>
@@ -247,13 +269,11 @@ export function OrdersPage() {
                   </td>
                   <td>{order.is_internal ? t("orders.internal") : (names.get(order.client_id ?? "") ?? "—")}</td>
                   <td>{formatMoment(order.created_at, zone, i18n.language)}</td>
-                  <td className="small">
+                  <td data-sum="">
                     <OrderAmountsText order={order} />
                   </td>
-                  <td>
-                    {t(`orders.state_${order.state}`)}
-                    {order.overdue ? <span className="badge danger" style={{ marginLeft: 6 }}>{t("orders.overdue")}</span> : null}
-                  </td>
+                  <PayCell order={order} />
+                  <td>{t(`orders.state_${order.state}`)}</td>
                 </tr>
               ))}
             </tbody>
@@ -262,6 +282,16 @@ export function OrdersPage() {
         ) : null}
       </Card>
     </div>
+  );
+}
+
+function PayCell({ order }: { order: Order }) {
+  const { t } = useTranslation();
+  const state = payStateOf(order);
+  return (
+    <td className="state-col" data-pay={state}>
+      {state ? <span className={state === "overdue" ? "badge danger" : "badge"}>{t(`orders.pay_${state}`)}</span> : null}
+    </td>
   );
 }
 

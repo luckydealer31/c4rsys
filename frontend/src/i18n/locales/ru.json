@@ -1656,7 +1656,7 @@
     "productivity": "Продуктивность"
   },
   "orders": {
-    "amounts": "Суммы",
+    "amounts": "Сумма",
     "charged": "начислено",
     "client": "Клиент",
     "close": "Закрыть заказ",
@@ -1737,8 +1737,11 @@
     "payment_due_clear": "Убрать срок",
     "payment_due_hint": "После этой даты неоплаченный остаток считается просроченным.",
     "overdue": "Оплата просрочена",
-    "filter_debt": "С долгом",
-    "filter_overdue": "Просроченный долг",
+    "pay": "Оплата",
+    "pay_overdue": "Просрочен",
+    "pay_unpaid": "Не оплачен",
+    "pay_partial": "Частично",
+    "pay_paid": "Оплачен",
     "client_missing": "Клиент не указан",
     "set_client": "Указать клиента",
     "cancel_with": "Отменить и заказ № {{number}}",
