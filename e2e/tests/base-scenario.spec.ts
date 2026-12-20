@@ -191,7 +191,11 @@ test("base example from registration to closing survives a restart", async ({ pa
   const totalLine = page.getByTestId("accounts-total");
   await expect(totalLine).toContainText(`${t("money.total_balance")}: 0.00 THB`);
   await expect(totalLine.getByRole("combobox", { name: t("money.total_currency") })).toHaveValue("THB");
-  expect((await totalLine.boundingBox())!.y).toBeLessThan((await page.locator("section.card table").boundingBox())!.y);
+  // It is not of the list: it stands above the card, in the line of the button «Create».
+  await expect(page.locator("section.card").getByTestId("accounts-total")).toHaveCount(0);
+  const createBox = (await page.getByRole("link", { name: t("cash.create_button") }).boundingBox())!;
+  const totalBox = (await totalLine.locator(".total-line").boundingBox())!;
+  expect(Math.abs(totalBox.y + totalBox.height / 2 - (createBox.y + createBox.height / 2))).toBeLessThan(10);
   expect((await totalLine.getByRole("combobox").boundingBox())!.width).toBeLessThan(140);
   // The articles are two tabs — income and expense — with one list at a time.
   await page.goto(`${base}/finance?tab=articles`);

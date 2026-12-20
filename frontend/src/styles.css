@@ -674,6 +674,8 @@ tr.opens { cursor: pointer; }
 .scroll-window { max-height: 420px; overflow: auto; }
 /* The common balance of the accounts: a short choice of the currency, then the balance in it. */
 .total-line { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 var(--gap); }
+.total-bar .total-line { margin: 0; }
+.total-bar .stack { gap: 6px; }
 select.total-currency { width: auto; }
 /* A short list gives room to the choice opened in the head of its column. */
 .scroll-window:has(.head-pop) { min-height: 380px; }

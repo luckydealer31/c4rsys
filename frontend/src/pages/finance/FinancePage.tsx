@@ -115,6 +115,13 @@ export function FinancePage() {
           <PaymentsList />
         </>
       ) : null}
+      {/* The common balance is not of the list: it stands apart, in the line of the button
+          «Create» (customer's remark of 20.12.2026). */}
+      {tab === "accounts" && accounts.data?.total ? (
+        <div className="list-bar total-bar">
+          <TotalLine total={accounts.data.total} />
+        </div>
+      ) : null}
       {tab === "accounts" ? <CashAccountsEditor creation={false} q={q} /> : null}
       {tab === "settlements" ? <Settlements q={q} /> : null}
       {tab === "drafts" ? <ExpenseDrafts accounts={accounts.data?.cash_accounts ?? []} q={q} /> : null}
@@ -309,7 +316,7 @@ export function CashAccountsEditor({ creation = true, q = "" }: { creation?: boo
           20.12.2026). The setup of the company has no such tab, the card keeps its name there. */}
       <Card title={creation ? t("cash.title") : undefined}>
         {accounts.isLoading ? <Loading /> : null}
-        {accounts.data?.total ? <TotalLine total={accounts.data.total} /> : null}
+        {creation && accounts.data?.total ? <TotalLine total={accounts.data.total} /> : null}
         {accounts.data?.cash_accounts.length === 0 ? (
           <p className="muted">{t("cash.none")}</p>
         ) : (
