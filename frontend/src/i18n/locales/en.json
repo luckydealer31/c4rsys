@@ -297,8 +297,8 @@
     "kind_income": "Income",
     "name": "Name",
     "restore": "Restore",
-    "title_expense": "Expense articles",
-    "title_income": "Income articles",
+    "tab_expense": "Expenses",
+    "tab_income": "Income",
     "add": "Add an article"
   },
   "auth": {
@@ -1602,7 +1602,8 @@
     "transfer_to_account": "to «{{account}}»: {{amount}} {{currency}}",
     "transfer_from_account": "from «{{account}}»: {{amount}} {{currency}}",
     "rate_applied": "rate {{rate}}",
-    "total": "Total in {{currency}}",
+    "total_balance": "Balance",
+    "rate_at": "rate as of {{time}}",
     "total_missing": "No rate for {{currencies}}: those accounts are not in the total.",
     "kind_supplier": "Supplier",
     "kind_refund": "Refund to the client",

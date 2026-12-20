@@ -204,7 +204,7 @@ export function AccountRecords({ account, onClose }: { account: CashAccount; onC
         <table>
           <thead>
             <tr>
-              <th>{t("payments.number")}</th>
+              <th>{t("rentals.number_column")}</th>
               <th>{t("payments.when")}</th>
               <th>{t("money.what")}</th>
               <th>{t("payments.amount", { currency: account.currency })}</th>

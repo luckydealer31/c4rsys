@@ -297,8 +297,8 @@
     "kind_income": "รายได้",
     "name": "ชื่อ",
     "restore": "นำกลับมาใช้",
-    "title_expense": "หมวดรายจ่าย",
-    "title_income": "หมวดรายได้",
+    "tab_expense": "รายจ่าย",
+    "tab_income": "รายรับ",
     "add": "เพิ่มรายการ"
   },
   "auth": {
@@ -1602,7 +1602,8 @@
     "transfer_to_account": "ไปยัง «{{account}}»: {{amount}} {{currency}}",
     "transfer_from_account": "จาก «{{account}}»: {{amount}} {{currency}}",
     "rate_applied": "อัตรา {{rate}}",
-    "total": "รวมเป็น {{currency}}",
+    "total_balance": "ยอดคงเหลือ",
+    "rate_at": "อัตรา ณ {{time}}",
     "total_missing": "ไม่มีอัตราสำหรับ {{currencies}}: บัญชีเหล่านี้ไม่รวมในยอดรวม",
     "kind_supplier": "ผู้ขาย",
     "kind_refund": "คืนเงินลูกค้า",

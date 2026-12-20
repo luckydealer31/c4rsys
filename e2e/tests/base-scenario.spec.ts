@@ -184,7 +184,22 @@ test("base example from registration to closing survives a restart", async ({ pa
   await page.getByRole("button", { name: t("wizard.next"), exact: true }).click();
   await page.getByRole("textbox", { name: t("cash.name"), exact: true }).fill("Касса Пхукет");
   await page.getByRole("button", { name: t("cash.create"), exact: true }).click();
-  await expect(card(page, t("cash.title")).getByRole("cell", { name: "Касса Пхукет" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Касса Пхукет" })).toBeVisible();
+  // The tab names the list: no heading over it; the common balance stands above the accounts —
+  // a short choice of the currency and the balance in it (customer's remarks of 20.12.2026).
+  await expect(page.getByRole("heading", { name: t("cash.title") })).toHaveCount(0);
+  const totalLine = page.getByTestId("accounts-total");
+  await expect(totalLine).toContainText(`${t("money.total_balance")}: 0.00 THB`);
+  await expect(totalLine.getByRole("combobox", { name: t("money.total_currency") })).toHaveValue("THB");
+  expect((await totalLine.boundingBox())!.y).toBeLessThan((await page.locator("section.card table").boundingBox())!.y);
+  expect((await totalLine.getByRole("combobox").boundingBox())!.width).toBeLessThan(140);
+  // The articles are two tabs — income and expense — with one list at a time.
+  await page.goto(`${base}/finance?tab=articles`);
+  const kinds = page.getByRole("group", { name: t("finance_articles.kind") }).getByRole("button");
+  await expect(kinds).toHaveText([t("finance_articles.tab_income"), t("finance_articles.tab_expense")]);
+  await expect(page.locator("section.card table")).toHaveCount(1);
+  await kinds.nth(1).click();
+  await expect(kinds.nth(1)).toHaveAttribute("aria-pressed", "true");
 
   // The window of the Telegram bot (customer's decision of 23.11.2026): `/tg` signs in by the
   // launch data of Telegram and opens the page asked for. Telegram is not here: its launch data

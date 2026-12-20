@@ -11,7 +11,7 @@ import { api, type ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { Client, JournalEntry, Order } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, Loading, Modal, Switch } from "../../components/ui";
+import { Card, ErrorMessage, Field, Loading, Modal, SortArrow, Switch } from "../../components/ui";
 import { useKept } from "../../components/kept";
 import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
 import { CardWindow, LinkWindows } from "../../components/CardWindow";
@@ -155,6 +155,11 @@ function CancelEmpty({ orders }: { orders: Order[] }) {
 const PAY_STATES = ["overdue", "unpaid", "partial", "paid"] as const;
 type PayState = (typeof PAY_STATES)[number];
 
+/** The columns of the list the orders are chosen by, and the states of an order in their order. */
+const PICKS = ["client", "pay", "state"] as const;
+type Pick = (typeof PICKS)[number];
+const ORDER_STATES: Order["state"][] = ["preliminary", "open", "ready_to_close", "closed", "terminated", "cancelled"];
+
 export function payStateOf(order: Order): PayState | "" {
   if (order.overdue) return "overdue";
   const moved = Object.values(order.amounts).filter((m) => Number(m.charged) > 0 || Number(m.paid) > 0);
@@ -188,11 +193,56 @@ export function OrdersPage() {
   const [emptyOnly, setEmptyOnly] = useState(false);
   const cols = useColumns("orders");
   const shown = (orders.data?.orders ?? []).filter((order) => !emptyOnly || isEmpty(order));
-  // The choice is kept between the visits, as in the lists of the rentals.
-  const [kept, keep] = useKept<{ pay: string[] }>(`orders:${company.public_id}`, { pay: [] });
-  const offered = PAY_STATES.filter((state) => shown.some((order) => payStateOf(order) === state));
-  const chosen = kept.pay.filter((state) => (offered as string[]).includes(state));
-  const listed = shown.filter((order) => !chosen.length || chosen.includes(payStateOf(order)));
+  // The heads of the columns are those of the list of the rentals (customer's remark of
+  // 20.12.2026): the client, the payment and the state are chosen in their heads, and the choice
+  // is kept between the visits; the list is ordered by the number — the last first — or by the
+  // day it was made, and the arrow stands at the column it is ordered by.
+  const [kept, keep] = useKept<Partial<Record<Pick, string[]>>>(`orders:${company.public_id}`, {});
+  const [sort, setSort] = useState<{ by: "number" | "created"; desc: boolean }>({ by: "number", desc: true });
+  const clientOf = (order: Order) => (order.is_internal ? t("orders.internal") : (names.get(order.client_id ?? "") ?? ""));
+  const valueOf: Record<Pick, (order: Order) => string> = { client: clientOf, pay: payStateOf, state: (order) => order.state };
+  const offered: Record<Pick, string[]> = {
+    client: [...new Set(shown.map(clientOf).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    pay: PAY_STATES.filter((state) => shown.some((order) => payStateOf(order) === state)),
+    state: ORDER_STATES.filter((state) => shown.some((order) => order.state === state)),
+  };
+  const chosen = Object.fromEntries(
+    PICKS.map((pick) => [pick, (kept[pick] ?? []).filter((one) => offered[pick].includes(one))]),
+  ) as Record<Pick, string[]>;
+  const listed = shown
+    .filter((order) => PICKS.every((pick) => !chosen[pick].length || chosen[pick].includes(valueOf[pick](order))))
+    .sort((a, b) => {
+      const step = sort.by === "number" ? a.number - b.number : a.created_at.localeCompare(b.created_at) || a.number - b.number;
+      return sort.desc ? -step : step;
+    });
+  const sortHead = (by: "number" | "created", label: string, first: boolean) => {
+    const mine = sort.by === by;
+    return (
+      <th
+        className={by === "number" ? "number-col" : undefined}
+        data-col={by}
+        data-lock={by === "number" ? "" : undefined}
+        aria-sort={mine ? (sort.desc ? "descending" : "ascending") : undefined}
+      >
+        <button
+          type="button"
+          className={by === "number" ? "link number-sort" : "link number-sort moment-sort"}
+          onClick={() => setSort({ by, desc: mine ? !sort.desc : first })}
+        >
+          <span>{label}</span>
+          {mine ? <SortArrow down={sort.desc} /> : null}
+        </button>
+      </th>
+    );
+  };
+  const pickHead = (pick: Pick, label: string, labelOf?: (value: string) => string) =>
+    offered[pick].length < 2 ? (
+      <th data-col={pick}>{label}</th>
+    ) : (
+      <HeadMenu label={label} col={pick} sorted={null} narrowed={chosen[pick].length > 0}>
+        <Ticks values={offered[pick]} chosen={chosen[pick]} onChange={(next) => keep({ ...kept, [pick]: next })} labelOf={labelOf} />
+      </HeadMenu>
+    );
 
   // The list takes what is left of the screen under the tabs and the filters and is scrolled in
   // itself (customer's remarks of 10.12.2026).
@@ -240,34 +290,21 @@ export function OrdersPage() {
           <table ref={cols.ref}>
             <thead>
               <tr>
-                <th data-col="number" data-lock="">
-                  {t("orders.number")}
-                </th>
-                <th data-col="client">{t("orders.client")}</th>
-                <th data-col="created">{t("orders.created")}</th>
+                {sortHead("number", t("rentals.number_column"), true)}
+                {pickHead("client", t("orders.client"))}
+                {sortHead("created", t("orders.created"), false)}
                 <th data-col="amounts">{t("orders.amounts")}</th>
-                {offered.length < 2 ? (
-                  <th data-col="pay">{t("orders.pay")}</th>
-                ) : (
-                  <HeadMenu label={t("orders.pay")} col="pay" sorted={null} narrowed={chosen.length > 0}>
-                    <Ticks
-                      values={[...offered]}
-                      chosen={chosen}
-                      onChange={(pay) => keep({ pay })}
-                      labelOf={(state) => t(`orders.pay_${state}`)}
-                    />
-                  </HeadMenu>
-                )}
-                <th data-col="state">{t("orders.state")}</th>
+                {pickHead("pay", t("orders.pay"), (state) => t(`orders.pay_${state}`))}
+                {pickHead("state", t("orders.state"), (state) => t(`orders.state_${state}`))}
               </tr>
             </thead>
             <tbody>
               {listed.map((order) => (
                 <tr key={order.id}>
-                  <td>
+                  <td className="number-col">
                     <Link to={companyPath(company, `/orders/${order.id}`)}>№ {order.number}</Link>
                   </td>
-                  <td>{order.is_internal ? t("orders.internal") : (names.get(order.client_id ?? "") ?? "—")}</td>
+                  <td>{clientOf(order)}</td>
                   <td>{formatMoment(order.created_at, zone, i18n.language)}</td>
                   <td data-sum="">
                     <OrderAmountsText order={order} />

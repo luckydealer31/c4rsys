@@ -672,6 +672,11 @@ td.nowrap { white-space: nowrap; }
 tr.opens { cursor: pointer; }
 /* A long list inside a card is scrolled in its own window, its heading stays in sight. */
 .scroll-window { max-height: 420px; overflow: auto; }
+/* The common balance of the accounts: a short choice of the currency, then the balance in it. */
+.total-line { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 var(--gap); }
+select.total-currency { width: auto; }
+/* A short list gives room to the choice opened in the head of its column. */
+.scroll-window:has(.head-pop) { min-height: 380px; }
 .scroll-window > table > thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
 .card-head .at-end { margin-left: auto; }
 /* The journal of an employee: the filters in one line from the left, the entries in their own

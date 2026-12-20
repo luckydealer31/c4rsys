@@ -297,8 +297,8 @@
     "kind_income": "Доход",
     "name": "Название",
     "restore": "Вернуть из архива",
-    "title_expense": "Статьи расходов",
-    "title_income": "Статьи доходов",
+    "tab_expense": "Расходы",
+    "tab_income": "Доходы",
     "add": "Добавить статью"
   },
   "auth": {
@@ -1602,7 +1602,8 @@
     "transfer_to_account": "в «{{account}}»: {{amount}} {{currency}}",
     "transfer_from_account": "из «{{account}}»: {{amount}} {{currency}}",
     "rate_applied": "курс {{rate}}",
-    "total": "Всего в {{currency}}",
+    "total_balance": "Баланс",
+    "rate_at": "курс на {{time}}",
     "total_missing": "Нет курса для {{currencies}}: эти счета не вошли в итог.",
     "kind_supplier": "Поставщик",
     "kind_refund": "Возврат клиенту",

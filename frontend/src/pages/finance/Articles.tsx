@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useApi } from "../../api/queries";
 import type { FinanceArticle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, IconButton, Loading, Modal } from "../../components/ui";
+import { Card, ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 
 export function useArticles() {
@@ -34,6 +34,7 @@ export function Articles({ adding = false, onAdded, q = "" }: { adding?: boolean
   // The search of the section: by the name (agent's choice, not confirmed).
   const nameOf = useArticleName();
   const needle = q.trim().toLowerCase();
+  const [kind, setKind] = useState<"income" | "expense">("income");
   return (
     <>
       {editable && adding ? (
@@ -41,8 +42,20 @@ export function Articles({ adding = false, onAdded, q = "" }: { adding?: boolean
           <CreateArticle onDone={onAdded} />
         </Modal>
       ) : null}
-      {(["income", "expense"] as const).map((kind) => (
-        <Card key={kind} title={t(`finance_articles.title_${kind}`)}>
+      {/* Income and expense are two tabs under the tabs, one list at a time (customer's remark of
+          20.12.2026). */}
+      <div className="tabs-bar">
+        <FilterTabs
+          label={t("finance_articles.kind")}
+          items={[
+            ["income", t("finance_articles.tab_income")],
+            ["expense", t("finance_articles.tab_expense")],
+          ]}
+          value={kind}
+          onChange={setKind}
+        />
+      </div>
+        <Card>
           {articles.isLoading ? <Loading /> : null}
           <table>
             <thead>
@@ -60,7 +73,6 @@ export function Articles({ adding = false, onAdded, q = "" }: { adding?: boolean
             </tbody>
           </table>
         </Card>
-      ))}
     </>
   );
 }

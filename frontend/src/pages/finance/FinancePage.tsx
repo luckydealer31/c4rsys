@@ -239,7 +239,7 @@ function PaymentsList() {
         <table>
           <thead>
             <tr>
-              <th>{t("payments.number")}</th>
+              <th>{t("rentals.number_column")}</th>
               <th>{t("payments.when")}</th>
               <th>{t("payments.account")}</th>
               <th>{t("payments.amount", { currency: "" })}</th>
@@ -304,8 +304,12 @@ export function CashAccountsEditor({ creation = true, q = "" }: { creation?: boo
   const openedAccount = list.find((a) => a.id === opened);
   return (
     <>
-      <Card title={t("cash.title")}>
+      {/* On the tab «Cash desks and accounts» the name is not said twice, and the common balance
+          stands above the list: the currency, then the balance in it (customer's remarks of
+          20.12.2026). The setup of the company has no such tab, the card keeps its name there. */}
+      <Card title={creation ? t("cash.title") : undefined}>
         {accounts.isLoading ? <Loading /> : null}
+        {accounts.data?.total ? <TotalLine total={accounts.data.total} /> : null}
         {accounts.data?.cash_accounts.length === 0 ? (
           <p className="muted">{t("cash.none")}</p>
         ) : (
@@ -332,7 +336,6 @@ export function CashAccountsEditor({ creation = true, q = "" }: { creation?: boo
             </tbody>
           </table>
         )}
-        {accounts.data?.total ? <TotalLine total={accounts.data.total} /> : null}
       </Card>
       {openedAccount ? (
         <AccountRecords
@@ -378,24 +381,26 @@ function TotalLine({ total: byMain }: { total: AccountsTotal }) {
   );
   const total = (chosen && chosen !== byMain.currency ? other.data?.total : byMain) ?? byMain;
   return (
-    <div className="stack">
-      <div className="row">
-        <Field label={t("money.total_currency")}>
-          <select value={chosen || byMain.currency} onChange={(e) => setChosen(e.target.value)}>
-            {currencies().map((code) => (
-              <option key={code} value={code}>
-                {code}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
-      <p>
-        {t("money.total", { currency: total.currency })}: <strong>{total.amount} {total.currency}</strong>
+    <div className="stack" data-testid="accounts-total">
+      <p className="total-line">
+        <select
+          className="total-currency"
+          aria-label={t("money.total_currency")}
+          value={chosen || byMain.currency}
+          onChange={(e) => setChosen(e.target.value)}
+        >
+          {currencies().map((code) => (
+            <option key={code} value={code}>
+              {code}
+            </option>
+          ))}
+        </select>
+        <span>
+          {t("money.total_balance")}: <strong>{total.amount} {total.currency}</strong>
+        </span>
         {total.rates_at ? (
-          <span className="muted">
-            {" "}
-            · {t("rates.source", { time: formatMoment(total.rates_at, company.timezone ?? "UTC", i18n.language) })}
+          <span className="muted small">
+            {t("money.rate_at", { time: formatMoment(total.rates_at, company.timezone ?? "UTC", i18n.language) })}
           </span>
         ) : null}
       </p>

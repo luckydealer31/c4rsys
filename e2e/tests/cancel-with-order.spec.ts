@@ -146,6 +146,39 @@ test("an order is cancelled with its only booking, or stays when the offer is sw
   await expect(page.getByTestId("orders-window").locator("tbody td[data-pay]")).toHaveText([t("orders.pay_unpaid"), "", ""]);
   await expect(page.getByTestId("orders-window").locator('thead th[data-col="pay"]')).toContainText(t("orders.pay"));
   await expect(page.getByTestId("orders-window").locator("tbody td[data-pay]")).toHaveCount(3);
+  // The heads are those of the list of the rentals (customer's remark of 20.12.2026): «№» with
+  // the arrow — the last order first; pressed, the first one first; the day the order was made
+  // orders the list too, and the arrow stands only at the column the list is ordered by.
+  const ordersHead = page.getByTestId("orders-window").locator("thead");
+  const numbers = page.getByTestId("orders-window").locator("tbody td.number-col");
+  const numberSort = ordersHead.locator(".number-col .number-sort");
+  await expect(numberSort).toHaveText(t("rentals.number_column"));
+  await expect(ordersHead.locator(".sort-arrow")).toHaveCount(1);
+  await expect(numbers).toHaveText(["№ 3", "№ 2", "№ 1"]);
+  await numberSort.click();
+  await expect(numbers).toHaveText(["№ 1", "№ 2", "№ 3"]);
+  await ordersHead.getByRole("button", { name: t("orders.created"), exact: true }).click();
+  await expect(ordersHead.locator(".number-col .sort-arrow")).toHaveCount(0);
+  await expect(ordersHead.locator('th[data-col="created"] .sort-arrow')).toHaveCount(1);
+  await expect(numbers).toHaveText(["№ 1", "№ 2", "№ 3"]);
+  await ordersHead.getByRole("button", { name: t("orders.created"), exact: true }).click();
+  await expect(numbers).toHaveText(["№ 3", "№ 2", "№ 1"]);
+  await numberSort.click();
+  // The state is chosen in its head, and the choice is kept for the next visit; one client and
+  // one state of the payment — nothing to choose from, the heads are plain.
+  await expect(ordersHead.locator('th[data-col="client"]').getByRole("button")).toHaveCount(0);
+  await expect(ordersHead.locator('th[data-col="pay"]').getByRole("button")).toHaveCount(0);
+  await ordersHead.getByRole("button", { name: t("orders.state"), exact: true }).click();
+  await expect(page.locator(".head-pop").getByRole("checkbox")).toHaveCount(2);
+  await page.locator(".head-pop").getByRole("checkbox", { name: t("orders.state_open"), exact: true }).check();
+  await expect(numbers).toHaveText(["№ 3"]);
+  // The choice is seen whole under a short list too.
+  await expect(page.locator(".head-pop").getByRole("checkbox").last()).toBeInViewport({ ratio: 1 });
+  await page.reload();
+  await expect(numbers).toHaveText(["№ 3"]);
+  await ordersHead.getByRole("button", { name: t("orders.state"), exact: true }).click();
+  await page.locator(".head-pop").getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
+  await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(3);
   await expect(page.getByTestId("orders-window")).toBeVisible();
   // A new order is a window in the middle: an internal order or a client, who is found or added
