@@ -139,7 +139,22 @@ test("an order is cancelled with its only booking, or stays when the offer is sw
   await expect(page.getByTestId("orders-bar")).toBeVisible();
   // The debt is no tabs any more: the orders have the state of the payment in a column of its
   // own, and they are chosen in its head (customer's decisions of 20.12.2026).
-  await expect(page.getByTestId("orders-bar").getByRole("group")).toHaveCount(0);
+  await expect(page.getByTestId("orders-bar").getByRole("group")).toHaveCount(1);
+  // The only group there is the calendar of the days the orders were made on: alone until a
+  // day is chosen; a chosen day narrows the list and is kept (customer's remark of 21.12.2026).
+  const orderDays = page.getByTestId("orders-bar").getByRole("button", { name: t("period.choose"), exact: true });
+  await expect(orderDays).toHaveAttribute("data-from", "");
+  await orderDays.click();
+  await page.getByRole("dialog", { name: t("period.choose") }).getByRole("button", { name: t("calendar.ok"), exact: true }).click();
+  await expect(orderDays).not.toHaveAttribute("data-from", "");
+  await expect(page.getByTestId("orders-window").locator("tbody tr")).toHaveCount(3);
+  await page.getByTestId("orders-bar").getByRole("button", { name: t("period.back"), exact: true }).click();
+  await expect(page.getByTestId("orders-window")).toHaveCount(0);
+  await page.reload();
+  await expect(orderDays).not.toHaveAttribute("data-from", "");
+  await orderDays.click();
+  await page.getByRole("dialog", { name: t("period.choose") }).getByRole("button", { name: t("calendar.reset"), exact: true }).click();
+  await expect(orderDays).toHaveAttribute("data-from", "");
   // The sum is what is charged alone; an order with nothing charged has neither a sum nor a
   // state of the payment.
   await expect(page.getByTestId("orders-window").locator("tbody td[data-sum]")).toHaveText(["1000.00 THB", "", ""]);

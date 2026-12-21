@@ -20,7 +20,8 @@ import { SectionSearch } from "../search/SearchPage";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { FinanceTabs } from "../../layout/CompanyTabs";
 import { TagsLine } from "../tags/Tags";
-import { formatMoment } from "../../time";
+import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
+import { formatMoment, toLocalInput } from "../../time";
 import { clientName } from "../clients/ClientsPage";
 import { LinkedTasks } from "../tasks/TasksPage";
 import { LinkedDocuments } from "../documents/DocumentsPage";
@@ -209,7 +210,14 @@ export function OrdersPage() {
   const chosen = Object.fromEntries(
     PICKS.map((pick) => [pick, (kept[pick] ?? []).filter((one) => offered[pick].includes(one))]),
   ) as Record<Pick, string[]>;
+  // The days the orders were made on are chosen in the calendar of the payments and the
+  // rentals — alone until a day is chosen, kept between the visits (customer's remark of
+  // 21.12.2026). A day is counted in the time zone of the company, as the list shows it.
+  const [from, to, setDates] = useStoredDates(`c4r.dates.${company.public_id}.orders`);
+  const today = toLocalInput(new Date(), zone).slice(0, 10);
+  const dayOf = (moment: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(moment));
   const listed = shown
+    .filter((order) => (!from || dayOf(order.created_at) >= from) && (!to || dayOf(order.created_at) <= to))
     .filter((order) => PICKS.every((pick) => !chosen[pick].length || chosen[pick].includes(valueOf[pick](order))))
     .sort((a, b) => {
       const step = sort.by === "number" ? a.number - b.number : a.created_at.localeCompare(b.created_at) || a.number - b.number;
@@ -272,6 +280,7 @@ export function OrdersPage() {
           <Switch name={t("orders.filter_empty")} checked={emptyOnly} onChange={setEmptyOnly}>
             {t("orders.filter_empty")}
           </Switch>
+          <PeriodControl from={from} to={to} today={today} onDates={setDates} />
         </div>
         <div className="bar-end">
           {can("order.create") ? <NewOrder /> : null}
@@ -283,7 +292,9 @@ export function OrdersPage() {
         {orders.isLoading ? <Loading /> : null}
         <ErrorMessage error={orders.error as ApiError} />
         {orders.data?.orders.length === 0 ? <p className="muted">{t("orders.none")}</p> : null}
-        {orders.data?.orders.length && listed.length === 0 ? <p className="muted">{t("orders.none_empty")}</p> : null}
+        {orders.data?.orders.length && listed.length === 0 ? (
+          <p className="muted">{t(emptyOnly ? "orders.none_empty" : "search.nothing")}</p>
+        ) : null}
         {listed.length ? (
           // Only the list is scrolled, not the whole page; its heading stays in sight.
           <div className="scroll-window" data-testid="orders-window" ref={box} style={{ maxHeight: height }}>
