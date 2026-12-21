@@ -274,20 +274,18 @@ export function RelinkAllocation({ record, allocationId }: { record: Payment; al
   );
   return (
     <div className="stack">
-      <select value={target} onChange={(e) => setTarget(e.target.value)}>
-        <option value="">{t("corrections.unlink")}</option>
-        {others.map((o) => (
-          <option key={o.id} value={o.id}>
-            № {o.number}
-          </option>
-        ))}
-      </select>
-      {exchange && targetCurrency ? (
-        <RateField from={record.currency} to={targetCurrency} manual={rate} onManual={setRate} />
-      ) : null}
-      <input placeholder={t("corrections.reason")} value={reason} onChange={(e) => setReason(e.target.value)} />
-      <ErrorMessage error={relink.error} />
-      <div className="actions" style={{ marginTop: 0 }}>
+      {/* The order, the reason and the buttons stand in one line (customer's remark of
+          21.12.2026: they stood one under another); the rate of another currency — under it. */}
+      <div className="relink-line">
+        <select value={target} aria-label={t("corrections.relink")} onChange={(e) => setTarget(e.target.value)}>
+          <option value="">{t("corrections.unlink")}</option>
+          {others.map((o) => (
+            <option key={o.id} value={o.id}>
+              № {o.number}
+            </option>
+          ))}
+        </select>
+        <input placeholder={t("corrections.reason")} aria-label={t("corrections.reason")} value={reason} onChange={(e) => setReason(e.target.value)} />
         <button
           type="button"
           disabled={!reason.trim() || relink.pending}
@@ -304,6 +302,10 @@ export function RelinkAllocation({ record, allocationId }: { record: Payment; al
           {t("common.cancel")}
         </button>
       </div>
+      {exchange && targetCurrency ? (
+        <RateField from={record.currency} to={targetCurrency} manual={rate} onManual={setRate} />
+      ) : null}
+      <ErrorMessage error={relink.error} />
     </div>
   );
 }

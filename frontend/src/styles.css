@@ -743,6 +743,11 @@ tr.markable { cursor: pointer; }
 .actions.centered-actions { justify-content: center; }
 .money-bar .pick-button select { max-width: 260px; text-overflow: ellipsis; }
 .money-bar .period-control { margin-left: 0; }
+/* The change of the link of a payment: the order, the reason and the buttons in one line. */
+.relink-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.relink-line > select { width: auto; flex: 0 1 auto; max-width: 260px; }
+.relink-line > input { flex: 1 1 200px; max-width: 360px; }
+.relink-line > button { padding: 4px 10px; font-size: 0.9rem; white-space: nowrap; }
 /* The reversal of a record: the reason, then its buttons at the right edge. */
 .account-records .reverse-line { display: flex; gap: 12px; align-items: center; }
 .account-records .reverse-line > input { flex: 1 1 auto; max-width: 720px; }

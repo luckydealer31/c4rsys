@@ -192,4 +192,33 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   const chosenDay = await days.getAttribute("data-from");
   await page.reload();
   await expect(moneyBar.getByRole("button", { name: t("period.choose"), exact: true })).toHaveAttribute("data-from", chosenDay ?? "");
+
+  // «Change the link» of a payment: the order, the reason and the buttons stand in one line
+  // (customer's remark of 21.12.2026).
+  const third = (
+    (await ok(page, "POST", `/c/${s.cmp}/cash-accounts`, { name: "Third THB", type: "cash", currency: "THB" })).cash_account as { id: string }
+  ).id;
+  const owed = ((await ok(page, "GET", `/c/${s.cmp}/orders`)).orders as { id: string; amounts: Record<string, { to_pay: string }> }[]).find(
+    (o) => Number(o.amounts.THB?.to_pay ?? 0) > 0,
+  );
+  await ok(page, "POST", `/c/${s.cmp}/payments/cash`, {
+    cash_account_id: third,
+    client_id: s.client,
+    amount: "100",
+    currency: "THB",
+    allocations: [{ order_id: owed?.id, amount: "100" }],
+    deposits: [],
+  });
+  await page.reload();
+  await byAccount.selectOption({ label: "Third THB" });
+  await page.getByRole("button", { name: t("corrections.relink"), exact: true }).click();
+  const relink = page.locator(".relink-line");
+  const boxes = await Promise.all([
+    relink.getByRole("combobox").boundingBox(),
+    relink.getByRole("textbox", { name: t("corrections.reason"), exact: true }).boundingBox(),
+    relink.getByRole("button", { name: t("common.save"), exact: true }).boundingBox(),
+    relink.getByRole("button", { name: t("common.cancel"), exact: true }).boundingBox(),
+  ]);
+  const middles = boxes.map((b) => (b?.y ?? 0) + (b?.height ?? 0) / 2);
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(4);
 });
