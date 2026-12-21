@@ -1591,7 +1591,7 @@
     "submit_out": "Record payout",
     "tab_accounts": "Cash desks and accounts",
     "tab_articles": "Articles",
-    "tab_money": "Money",
+    "tab_money": "Payments",
     "what": "Record",
     "kind_transfer": "Transfer",
     "transfer_title": "Transfer between accounts",
@@ -1612,9 +1612,7 @@
     "kind_deposit": "Deposit refund",
     "total_currency": "Show the total in",
     "make_document": "Document",
-    "filter_all_articles": "All articles",
-    "tab_drafts": "Drafts of expenses",
-    "filter_all": "All"
+    "tab_drafts": "Drafts of expenses"
   },
   "moves": {
     "actual_end": "Actual end",
@@ -1766,7 +1764,6 @@
     "receive": "Receive",
     "receive_title": "Payment from a client",
     "received": "Payment № {{number}} received: {{amount}} {{currency}}.",
-    "title": "Payments",
     "unallocated": "not allocated",
     "when": "Date and time",
     "without_order": "Without an order",

@@ -175,8 +175,26 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   const byAccount = moneyBar.locator(".pick-button").getByLabel(t("payments.account"), { exact: true });
   const byArticle = moneyBar.locator(".pick-button").getByLabel(t("money.article"), { exact: true });
   const days = moneyBar.getByRole("button", { name: t("period.choose"), exact: true });
-  await expect(byAccount.locator("option").first()).toHaveText(t("money.filter_all"));
-  await expect(byArticle.locator("option").first()).toHaveText(t("money.filter_all_articles"));
+  // The tab is «Payments» and the card of the list has no name of its own; nothing chosen —
+  // the button is empty, and its list begins with a dash; the choices stand in the line of the
+  // buttons of the section, and the list is scrolled under them.
+  await expect(page.getByRole("tab", { name: t("money.tab_money"), exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("section.card h2")).toHaveCount(0);
+  await expect(byAccount.locator("option").first()).toHaveText("—");
+  await expect(byArticle.locator("option").first()).toHaveText("—");
+  await expect(byAccount).toHaveClass(/unset/);
+  const actionsBox = await page.locator(".section-actions").boundingBox();
+  const barBox = await moneyBar.boundingBox();
+  expect(Math.abs((actionsBox?.y ?? 0) + (actionsBox?.height ?? 0) / 2 - (barBox?.y ?? 0) - (barBox?.height ?? 0) / 2)).toBeLessThan(12);
+  await expect(page.getByTestId("payments-window")).toBeVisible();
+  // A button of the section opens its form in a window over the list, which stays.
+  await page.locator(".section-actions").getByRole("button", { name: t("money.record_title"), exact: true }).click();
+  const recordWindow = page.getByRole("dialog");
+  await expect(recordWindow.getByRole("heading", { name: t("money.record_title") })).toHaveCount(1);
+  await expect(page.getByTestId("payments-window")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(recordWindow).toHaveCount(0);
+  await expect(page).not.toHaveURL(/do=/);
   await expect(moneyBar.locator('input[type="date"]')).toHaveCount(0);
   expect((await byAccount.boundingBox())?.x ?? 0).toBeLessThan((await byArticle.boundingBox())?.x ?? 0);
   expect((await byArticle.boundingBox())?.x ?? 0).toBeLessThan((await days.boundingBox())?.x ?? 0);
@@ -184,6 +202,7 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   await expect(moneyRows).toHaveCount(3);
   await byAccount.selectOption({ label: "Bank USD" });
   await expect(moneyRows).toHaveCount(1);
+  await expect(byAccount).not.toHaveClass(/unset/);
   await byAccount.selectOption({ label: "Wallet THB" });
   await expect(moneyRows).toHaveCount(2);
   await days.click();

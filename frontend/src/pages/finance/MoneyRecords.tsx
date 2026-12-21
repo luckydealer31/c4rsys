@@ -30,7 +30,17 @@ function useRefreshMoney() {
 /** A receipt or payout entered by hand, without an order (§ 17.2.2, § 17.2.7, § 17.2.9), in the
  * currency of the chosen account; exchange comes with § 17.1. The way of the operation is not
  * asked: cash or non-cash is the type of the account (decision 26.10.2026). */
-export function MoneyRecordForm({ accounts }: { accounts: CashAccount[] }) {
+export function MoneyRecordForm({
+  accounts,
+  bare = false,
+  onDone,
+}: {
+  accounts: CashAccount[];
+  /** Inside a window that has the title: the form alone. */
+  bare?: boolean;
+  /** After the record is posted: the window or the page of the form is left. */
+  onDone?: () => void;
+}) {
   const { t } = useTranslation();
   const can = useCan();
   const company = useCompany();
@@ -74,11 +84,12 @@ export function MoneyRecordForm({ accounts }: { accounts: CashAccount[] }) {
     if ((await record.run(body)) !== null) {
       setForm({ ...empty, direction: form.direction, cash_account_id: form.cash_account_id });
       await refresh();
+      onDone?.();
     }
   }
 
   return (
-    <Card title={t("money.record_title")}>
+    <Card title={bare ? undefined : t("money.record_title")}>
       {active.length === 0 ? (
         <p className="muted">{t("money.no_accounts")}</p>
       ) : (

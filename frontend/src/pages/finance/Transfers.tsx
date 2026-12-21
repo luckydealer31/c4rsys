@@ -11,7 +11,17 @@ import { RateField, effectiveRate, useRateSuggestion } from "./Rates";
 /** A transfer between own accounts (§ 17.1.6): the amount leaves the source account in its
  * currency and arrives in the currency of the target account by the applied rate. Neither income
  * nor expense; fees are recorded as separate expenses. */
-export function TransferForm({ accounts }: { accounts: CashAccount[] }) {
+export function TransferForm({
+  accounts,
+  bare = false,
+  onDone,
+}: {
+  accounts: CashAccount[];
+  /** Inside a window that has the title: the form alone. */
+  bare?: boolean;
+  /** After the transfer is posted: the window or the page of the form is left. */
+  onDone?: () => void;
+}) {
   const { t } = useTranslation();
   const can = useCan();
   const company = useCompany();
@@ -44,11 +54,12 @@ export function TransferForm({ accounts }: { accounts: CashAccount[] }) {
       for (const key of ["cash-accounts", "account-records", "payments"]) {
         await queryClient.invalidateQueries({ queryKey: [key, company.public_id] });
       }
+      onDone?.();
     }
   }
 
   return (
-    <Card title={t("money.transfer_title")}>
+    <Card title={bare ? undefined : t("money.transfer_title")}>
       <form className="stack" onSubmit={submit}>
         <div className="row">
           <Field label={t("money.transfer_from")}>

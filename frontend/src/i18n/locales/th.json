@@ -1591,7 +1591,7 @@
     "submit_out": "บันทึกการจ่ายเงิน",
     "tab_accounts": "เงินสดและบัญชี",
     "tab_articles": "หมวด",
-    "tab_money": "เงิน",
+    "tab_money": "การชำระเงิน",
     "what": "รายการ",
     "kind_transfer": "โอน",
     "transfer_title": "โอนระหว่างบัญชี",
@@ -1612,9 +1612,7 @@
     "kind_deposit": "คืนมัดจำ",
     "total_currency": "แสดงยอดรวมเป็น",
     "make_document": "เอกสาร",
-    "filter_all_articles": "ทุกรายการ",
-    "tab_drafts": "ร่างค่าใช้จ่าย",
-    "filter_all": "ทั้งหมด"
+    "tab_drafts": "ร่างค่าใช้จ่าย"
   },
   "moves": {
     "actual_end": "Actual end",
@@ -1766,7 +1764,6 @@
     "receive": "Receive",
     "receive_title": "การชำระเงินจากลูกค้า",
     "received": "Payment № {{number}} received: {{amount}} {{currency}}.",
-    "title": "Payments",
     "unallocated": "not allocated",
     "when": "Date and time",
     "without_order": "Without an order",

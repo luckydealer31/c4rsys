@@ -8,7 +8,9 @@ import type { AccountsTotal, CashAccount, Client, Payment } from "../../api/type
 import { useCommand } from "../../api/useCommand";
 import { Icon } from "../../components/icons";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
-import { Card, ErrorMessage, Field, IconButton, Loading, SortArrow } from "../../components/ui";
+import { Card, ErrorMessage, Field, IconButton, Loading, Modal, SortArrow } from "../../components/ui";
+import { useCardsInWindow } from "../../components/kept";
+import { useRestOfScreen } from "../settings/EmployeesPage";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { FinanceTabs } from "../../layout/CompanyTabs";
 import { currencies, formatMoment, toLocalInput } from "../../time";
@@ -46,8 +48,11 @@ export function FinancePage() {
   const accounts = useCashAccounts();
   const [params, setParams] = useSearchParams();
   const tab: Tab = TABS.find((key) => key === params.get("tab")) ?? "money";
-  // The form opened by a button of the column: one at a time, above the list.
+  // What a button of the payments opens — a payment of a client, a receipt or a payout, a
+  // transfer — stands in a window over the list, which stays in its place; or on a page of its
+  // own, where the user has set so in the profile (customer's remark of 21.12.2026).
   const doing = params.get("do") ?? "";
+  const inWindow = useCardsInWindow();
   const open = (action: string) =>
     setParams(Object.fromEntries(Object.entries({ tab: tab === "money" ? "" : tab, do: action }).filter(([, v]) => v)));
   const active = (accounts.data?.cash_accounts ?? []).filter((a) => a.state === "active");
@@ -67,7 +72,27 @@ export function FinancePage() {
   const allowed = actions.filter(([may]) => may);
   // The search of the section stands in the line of its tabs, on every tab, and nothing else
   // stands there; the buttons stand below (customer's decisions of 13.12.2026).
+  const moneyForm =
+    tab !== "money" ? null : doing === "receive" && can("finance.payment.receive") ? (
+      <Receipt bare={inWindow} onDone={() => open("")} />
+    ) : doing === "record" ? (
+      <MoneyRecordForm bare={inWindow} accounts={accounts.data?.cash_accounts ?? []} onDone={() => open("")} />
+    ) : doing === "transfer" ? (
+      <TransferForm bare={inWindow} accounts={accounts.data?.cash_accounts ?? []} onDone={() => open("")} />
+    ) : null;
   const q = params.get("q") ?? "";
+  if (moneyForm && !inWindow) {
+    return (
+      <div className="page">
+        <div className="actions" style={{ marginTop: 0, marginBottom: 12 }}>
+          <button type="button" className="secondary" onClick={() => open("")}>
+            {t("money.close")}
+          </button>
+        </div>
+        {moneyForm}
+      </div>
+    );
+  }
   const search = (text: string) => {
     const next = new URLSearchParams(params);
     if (text) next.set("q", text);
@@ -110,10 +135,12 @@ export function FinancePage() {
       ) : null}
       {tab === "money" ? (
         <>
-          {doing === "receive" && can("finance.payment.receive") ? <Receipt /> : null}
-          {doing === "record" ? <MoneyRecordForm accounts={accounts.data?.cash_accounts ?? []} /> : null}
-          {doing === "transfer" ? <TransferForm accounts={accounts.data?.cash_accounts ?? []} /> : null}
           <PaymentsList />
+          {moneyForm ? (
+            <Modal roomy title={allowed.find(([, action]) => action === doing)?.[2] ?? ""} onClose={() => open("")}>
+              <div className="plain-cards">{moneyForm}</div>
+            </Modal>
+          ) : null}
         </>
       ) : null}
       {/* The common balance is not of the list: it stands apart, in the line of the button
@@ -134,7 +161,7 @@ export function FinancePage() {
 }
 
 /** Receipt outside an order card: the client, then one of the client's open orders or none. */
-function Receipt() {
+function Receipt({ bare, onDone }: { bare: boolean; onDone: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const company = useCompany();
@@ -150,11 +177,12 @@ function Receipt() {
     for (const key of [["payments", company.public_id], ["orders", company.public_id]]) {
       await queryClient.invalidateQueries({ queryKey: key });
     }
+    onDone();
   }
 
   return (
     <>
-      <Card title={t("payments.receive_title")}>
+      <Card title={bare ? undefined : t("payments.receive_title")}>
         {client ? (
           <>
             <p>
@@ -178,7 +206,7 @@ function Receipt() {
           <ClientFinder onPick={setClient} />
         )}
       </Card>
-      {client ? <CashReceipt key={`${client.id}-${orderId}`} clientId={client.id} order={order} onDone={refresh} /> : null}
+      {client ? <CashReceipt bare={bare} key={`${client.id}-${orderId}`} clientId={client.id} order={order} onDone={refresh} /> : null}
     </>
   );
 }
@@ -217,12 +245,17 @@ function PaymentsList() {
       (!account || p.cash_account_id === account) &&
       (!article || p.article_id === article),
   );
+  const [box, height] = useRestOfScreen(`${items.length}`, 104, 120);
   return (
-    <Card title={t("payments.title")}>
+    <>
+      {/* The tab names the list, so the card has no name; the choices stand in the line of the
+          buttons, and only the list is scrolled under them. An account or an article not chosen
+          leaves its button empty, and the list of the button begins with a dash (customer's
+          remarks of 21.12.2026). */}
       <div className="list-bar money-bar">
         <span className="pick-button">
-          <select value={account} onChange={(e) => setAccount(e.target.value)} aria-label={t("payments.account")}>
-            <option value="">{t("money.filter_all")}</option>
+          <select className={account ? undefined : "unset"} value={account} onChange={(e) => setAccount(e.target.value)} aria-label={t("payments.account")}>
+            <option value="">—</option>
             {(accounts.data?.cash_accounts ?? []).map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -231,8 +264,8 @@ function PaymentsList() {
           </select>
         </span>
         <span className="pick-button">
-          <select value={article} onChange={(e) => setArticle(e.target.value)} aria-label={t("money.article")}>
-            <option value="">{t("money.filter_all_articles")}</option>
+          <select className={article ? undefined : "unset"} value={article} onChange={(e) => setArticle(e.target.value)} aria-label={t("money.article")}>
+            <option value="">—</option>
             {(articles.data?.articles ?? []).map((a) => (
               <option key={a.id} value={a.id}>
                 {nameOf(a)}
@@ -242,9 +275,11 @@ function PaymentsList() {
         </span>
         <PeriodControl from={from} to={to} today={today} onDates={setDates} />
       </div>
+      <Card>
       {payments.isLoading ? <Loading /> : null}
       {!payments.isLoading && items.length === 0 ? <p className="muted">{t("payments.none")}</p> : null}
       {items.length ? (
+        <div className="scroll-window" data-testid="payments-window" ref={box} style={{ maxHeight: height }}>
         <table>
           <thead>
             <tr>
@@ -294,8 +329,10 @@ function PaymentsList() {
             ))}
           </tbody>
         </table>
+        </div>
       ) : null}
-    </Card>
+      </Card>
+    </>
   );
 }
 

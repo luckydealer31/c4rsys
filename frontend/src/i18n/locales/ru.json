@@ -1591,7 +1591,7 @@
     "submit_out": "Провести расход",
     "tab_accounts": "Кассы и счета",
     "tab_articles": "Статьи",
-    "tab_money": "Деньги",
+    "tab_money": "Платежи",
     "what": "Запись",
     "kind_transfer": "Перевод",
     "transfer_title": "Перевод между счетами",
@@ -1612,9 +1612,7 @@
     "kind_deposit": "Возврат залога",
     "total_currency": "Показать итог в",
     "make_document": "Документ",
-    "filter_all_articles": "Все статьи",
-    "tab_drafts": "Черновики расходов",
-    "filter_all": "Все"
+    "tab_drafts": "Черновики расходов"
   },
   "moves": {
     "actual_end": "Фактическое окончание",
@@ -1766,7 +1764,6 @@
     "receive": "Принять",
     "receive_title": "Оплата от клиента",
     "received": "Платёж № {{number}} принят: {{amount}} {{currency}}.",
-    "title": "Платежи",
     "unallocated": "не распределён",
     "when": "Дата и время",
     "without_order": "Без заказа",
