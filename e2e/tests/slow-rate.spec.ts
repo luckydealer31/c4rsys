@@ -96,6 +96,19 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
     });
   }
   await page.reload();
+  // An account with money is not archived; the refusal goes when the editing is cancelled.
+  const bank = accountRows.filter({ hasText: "Bank USD" });
+  await ok(page, "POST", `/c/${s.cmp}/cash-accounts/${((await bank.getByRole("link").getAttribute("href")) ?? "").split("/").pop()}/opening`, {
+    amount: "10",
+    currency: "USD",
+  });
+  await page.reload();
+  await bank.getByRole("button", { name: t("common.edit"), exact: true }).click();
+  const refused = accountRows.filter({ has: page.getByRole("textbox", { name: t("cash.name"), exact: true }) });
+  await refused.getByRole("button", { name: t("cash.archive"), exact: true }).click();
+  await expect(refused.locator(".error")).toBeVisible();
+  await refused.getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  await expect(bank.locator(".error")).toHaveCount(0);
   await wallet.getByRole("link", { name: t("money.open_records"), exact: true }).click();
   await expect(opened.locator("tbody tr")).toHaveCount(2);
   await expect(opened.getByText(t("money.opening"), { exact: true })).toHaveCount(0);

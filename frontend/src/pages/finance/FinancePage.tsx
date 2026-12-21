@@ -530,6 +530,10 @@ function AccountRow({
                 icon="close"
                 label={t("common.cancel")}
                 onClick={() => {
+                  // What the editing was answered with goes with it (customer's remark of
+                  // 21.12.2026: the refusal to archive stayed in the line).
+                  rename.clearError();
+                  archive.clearError();
                   setName(account.name);
                   setEditing(false);
                 }}
