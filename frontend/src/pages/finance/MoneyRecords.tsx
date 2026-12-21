@@ -1,12 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Link, useParams } from "react-router";
 
+import type { ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { CashAccount, Payment } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
+import { CardWindow, LinkWindows } from "../../components/CardWindow";
 import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
-import { useCan, useCompany } from "../../layout/CompanyShell";
+import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { useArticleName, useArticles } from "./Articles";
@@ -161,9 +164,63 @@ export function MoneyRecordForm({ accounts }: { accounts: CashAccount[] }) {
   );
 }
 
+const ACCOUNT_LINK = /\/c\/[^/]+\/finance\/accounts\/([0-9a-f-]{36})$/;
+
+/** «Records» of an account opens them in a window over the list — or on a page of their own,
+ * where the user has set so in the profile, as a rental and an order (customer's remark of
+ * 21.12.2026). */
+export function AccountWindows({ children }: { children: ReactNode }) {
+  return (
+    <LinkWindows pattern={ACCOUNT_LINK} render={(id, onClose) => <AccountRecordsView key={id} id={id} onClose={onClose} />}>
+      {children}
+    </LinkWindows>
+  );
+}
+
+export function AccountRecordsPage() {
+  const { id = "" } = useParams();
+  return <AccountRecordsView id={id} />;
+}
+
+/** The records of an account: on their page, or — with `onClose` — in a window whose contents
+ * are scrolled while the title stands still. */
+function AccountRecordsView({ id, onClose }: { id: string; onClose?: () => void }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const accounts = useCashAccounts();
+  const account = accounts.data?.cash_accounts.find((a) => a.id === id);
+  const title = account ? `${account.name} · ${account.currency}` : t("money.open_records");
+  const body = account ? (
+    <AccountRecords account={account} />
+  ) : accounts.isLoading ? (
+    <Loading />
+  ) : (
+    <ErrorMessage error={accounts.error as ApiError} />
+  );
+  if (onClose) {
+    return (
+      <CardWindow title={title} tab={t("money.open_records")} onClose={onClose}>
+        {body}
+      </CardWindow>
+    );
+  }
+  return (
+    <div className="page">
+      <Card title={title}>
+        <div className="actions" style={{ marginTop: 0 }}>
+          <Link className="button secondary" to={companyPath(company, "/finance?tab=accounts")}>
+            {t("money.close")}
+          </Link>
+        </div>
+        {body}
+      </Card>
+    </div>
+  );
+}
+
 /** Balance and posted records of one account (§ 17.2.1); the initial balance is entered once
  * as a separate record (§ 22.1.7). */
-export function AccountRecords({ account, onClose }: { account: CashAccount; onClose: () => void }) {
+function AccountRecords({ account }: { account: CashAccount }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -184,12 +241,7 @@ export function AccountRecords({ account, onClose }: { account: CashAccount; onC
   const hasOpening = records.some((r) => r.kind === "opening" && !r.reversed_by_id);
 
   return (
-    <Card title={`${account.name} · ${account.currency}`}>
-      <div className="actions" style={{ marginTop: 0 }}>
-        <button type="button" className="secondary" onClick={onClose}>
-          {t("money.close")}
-        </button>
-      </div>
+    <div className="stack account-records">
       {data.isLoading ? <Loading /> : null}
       {data.data ? (
         <p>
@@ -250,7 +302,7 @@ export function AccountRecords({ account, onClose }: { account: CashAccount; onC
           }}
         />
       ) : null}
-    </Card>
+    </div>
   );
 }
 

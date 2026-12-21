@@ -2045,7 +2045,7 @@
     "username_none": "Not set. It is optional: c4rsys ID is enough for invitations.",
     "username_set": "Set username",
     "cards_open": "Cards open",
-    "cards_open_hint": "A rental, a booking, an order, a service and a trip: in a window over the page or on a page of their own.",
+    "cards_open_hint": "A rental, a booking, an order, a service, a trip and the records of an account: in a window over the page or on a page of their own.",
     "cards_window": "In a window",
     "cards_page": "On a page"
   },

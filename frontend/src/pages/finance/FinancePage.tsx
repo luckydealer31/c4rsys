@@ -18,7 +18,7 @@ import { Articles, useArticleName, useArticles } from "./Articles";
 import { RelinkAllocation } from "./Corrections";
 import { CashReceipt, usePayments } from "./CashReceipt";
 import { ExpenseDrafts } from "./ExpenseDrafts";
-import { AccountRecords, MoneyRecordForm } from "./MoneyRecords";
+import { AccountWindows, MoneyRecordForm } from "./MoneyRecords";
 import { SectionSearch } from "../search/SearchPage";
 import { Settlements } from "./Settlements";
 import { TransferForm } from "./Transfers";
@@ -305,7 +305,6 @@ export function CashAccountsEditor({ creation = true, q = "" }: { creation?: boo
   const { t } = useTranslation();
   const can = useCan();
   const accounts = useCashAccounts();
-  const [opened, setOpened] = useState<string | null>(null);
   // The search of the section: by the name (agent's choice, not confirmed).
   const needle = q.trim().toLowerCase();
   const found = (accounts.data?.cash_accounts ?? []).filter((a) => !needle || a.name.toLowerCase().includes(needle));
@@ -333,9 +332,8 @@ export function CashAccountsEditor({ creation = true, q = "" }: { creation?: boo
     );
   };
   const withBalance = list.some((a) => a.balance !== undefined);
-  const openedAccount = list.find((a) => a.id === opened);
   return (
-    <>
+    <AccountWindows>
       {/* On the tab «Cash desks and accounts» the name is not said twice, and the common balance
           stands above the list: the currency, then the balance in it (customer's remarks of
           20.12.2026). The setup of the company has no such tab, the card keeps its name there. */}
@@ -362,22 +360,15 @@ export function CashAccountsEditor({ creation = true, q = "" }: { creation?: boo
                   account={account}
                   editable={can("finance.cash_account.manage")}
                   withBalance={withBalance}
-                  onOpen={account.balance !== undefined ? () => setOpened(account.id) : undefined}
+                  records={account.balance !== undefined}
                 />
               ))}
             </tbody>
           </table>
         )}
       </Card>
-      {openedAccount ? (
-        <AccountRecords
-          key={openedAccount.id}
-          account={openedAccount}
-          onClose={() => setOpened(null)}
-        />
-      ) : null}
       {creation && can("finance.cash_account.manage") ? <CreateAccount /> : null}
-    </>
+    </AccountWindows>
   );
 }
 
@@ -462,12 +453,14 @@ function AccountRow({
   account,
   editable,
   withBalance,
-  onOpen,
+  records,
 }: {
   account: CashAccount;
   editable: boolean;
   withBalance: boolean;
-  onOpen?: () => void;
+  /** The records of the account may be opened: in a window or on their page, as the user has
+   * set in the profile (customer's remark of 21.12.2026). */
+  records: boolean;
 }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -499,10 +492,10 @@ function AccountRow({
       <td>
         <div className="row-actions">
           {account.state === "archived" ? <span className="badge">{t("cash.archived")}</span> : null}
-          {onOpen && !editing ? (
-            <button type="button" className="secondary small" style={{ padding: "4px 10px" }} onClick={onOpen}>
+          {records && !editing ? (
+            <Link className="button secondary small records-link" to={companyPath(company, `/finance/accounts/${account.id}`)}>
               {t("money.open_records")}
-            </button>
+            </Link>
           ) : null}
           {account.state === "archived" || !editable ? null : editing ? (
             <>
@@ -526,18 +519,21 @@ function AccountRow({
                   setEditing(false);
                 }}
               />
-            </>
-          ) : (
-            <>
-              <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(true)} />
+              {/* «To the archive» stands only while the account is being edited (customer's
+                  remark of 21.12.2026). */}
               <IconButton
                 icon="archive"
                 label={t("cash.archive")}
                 onClick={async () => {
-                  if ((await archive.run({ expected_version: account.version })) !== null) await refresh();
+                  if ((await archive.run({ expected_version: account.version })) !== null) {
+                    setEditing(false);
+                    await refresh();
+                  }
                 }}
               />
             </>
+          ) : (
+            <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(true)} />
           )}
         </div>
       </td>

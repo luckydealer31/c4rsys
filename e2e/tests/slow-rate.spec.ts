@@ -65,4 +65,30 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   await expect(accountRows.first()).toContainText(t("cash.type_bank"));
   await expect(heads.locator(".sort-arrow")).toHaveCount(1);
   await expect(page.locator(".head-pop")).toHaveCount(0);
+
+  // «Records» opens the records of the account in a window over the list; the same address is
+  // a page of its own. «To the archive» stands only while the account is being edited
+  // (customer's remarks of 21.12.2026).
+  const wallet = accountRows.filter({ hasText: "Wallet THB" });
+  await expect(wallet.getByRole("button", { name: t("cash.archive"), exact: true })).toHaveCount(0);
+  const recordsLink = wallet.getByRole("link", { name: t("money.open_records"), exact: true });
+  const address = await recordsLink.getAttribute("href");
+  await recordsLink.click();
+  const opened = page.getByRole("dialog");
+  await expect(opened.getByRole("heading", { name: "Wallet THB · THB" })).toBeVisible();
+  await expect(opened).toContainText(`${t("money.balance")}: 0.00 THB`);
+  await expect(page).toHaveURL(/finance\?tab=accounts$/);
+  await page.keyboard.press("Escape");
+  await expect(opened).toHaveCount(0);
+  await page.goto(address ?? "");
+  await expect(page.getByRole("heading", { name: "Wallet THB · THB" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("link", { name: t("money.close"), exact: true }).click();
+  await wallet.getByRole("button", { name: t("common.edit"), exact: true }).click();
+  // The name is a field now, the line is found by it.
+  const edited = accountRows.filter({ has: page.getByRole("textbox", { name: t("cash.name"), exact: true }) });
+  await expect(edited.getByRole("button", { name: t("cash.archive"), exact: true })).toBeVisible();
+  await edited.getByRole("button", { name: t("cash.archive"), exact: true }).click();
+  await expect(page.getByRole("button", { name: t("cash.archive"), exact: true })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: t("cash.name"), exact: true })).toHaveCount(0);
 });

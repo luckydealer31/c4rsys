@@ -48,6 +48,7 @@ import { TaskPage, TasksPage } from "./pages/tasks/TasksPage";
 import { DocumentPrintPage, TemplatePage, TemplatesPage } from "./pages/documents/Templates";
 import { DeliveryServicesPage } from "./pages/trips/DeliveryMoney";
 import { NewTripPage, TripPage, TripsPage } from "./pages/trips/TripsPage";
+import { AccountRecordsPage } from "./pages/finance/MoneyRecords";
 import { NewAccountPage } from "./pages/finance/NewAccountPage";
 import { FinancePage } from "./pages/finance/FinancePage";
 import { OrderPage, OrdersPage } from "./pages/orders/OrdersPage";
@@ -262,6 +263,7 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
         <Route path="warehouse/purchases/:id" element={<PurchasePage />} />
         <Route path="finance" element={<FinancePage />} />
         <Route path="finance/accounts/new" element={<NewAccountPage />} />
+        <Route path="finance/accounts/:id" element={<AccountRecordsPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="company/apps" element={<AppsPage />} />
         <Route path="company/tags" element={<TagsPage />} />
