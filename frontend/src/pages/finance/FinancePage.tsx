@@ -7,9 +7,7 @@ import { useApi } from "../../api/queries";
 import type { AccountsTotal, CashAccount, Client, Payment } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Icon } from "../../components/icons";
-import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components/ui";
-import { useKept } from "../../components/kept";
-import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
+import { Card, ErrorMessage, Field, IconButton, Loading, SortArrow } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { FinanceTabs } from "../../layout/CompanyTabs";
 import { currencies, formatMoment } from "../../time";
@@ -299,8 +297,7 @@ function PaymentsList() {
   );
 }
 
-const ACCOUNT_PICKS = ["name", "type", "currency"] as const;
-type AccountPick = (typeof ACCOUNT_PICKS)[number];
+type AccountSort = "name" | "type" | "currency";
 
 /** `creation` keeps the form of a new account under the list — the setup wizard uses it; in
  * «Finance» an account is created step by step from the button of the column. */
@@ -312,25 +309,29 @@ export function CashAccountsEditor({ creation = true, q = "" }: { creation?: boo
   // The search of the section: by the name (agent's choice, not confirmed).
   const needle = q.trim().toLowerCase();
   const found = (accounts.data?.cash_accounts ?? []).filter((a) => !needle || a.name.toLowerCase().includes(needle));
-  // The accounts are chosen by the name, the type and the currency in the heads of the columns,
-  // as in the other lists; the choice is kept between the visits (customer's remark of 20.12.2026).
-  const company = useCompany();
-  const [kept, keep] = useKept<Partial<Record<AccountPick, string[]>>>(`accounts:${company.public_id}`, {});
-  const offered = Object.fromEntries(
-    ACCOUNT_PICKS.map((pick) => [pick, [...new Set(found.map((a) => a[pick]))].sort((a, b) => a.localeCompare(b))]),
-  ) as Record<AccountPick, string[]>;
-  const chosen = Object.fromEntries(
-    ACCOUNT_PICKS.map((pick) => [pick, (kept[pick] ?? []).filter((one) => offered[pick].includes(one))]),
-  ) as Record<AccountPick, string[]>;
-  const list = found.filter((a) => ACCOUNT_PICKS.every((pick) => !chosen[pick].length || chosen[pick].includes(a[pick])));
-  const pickHead = (pick: AccountPick, label: string, labelOf?: (value: string) => string) =>
-    offered[pick].length < 2 ? (
-      <th>{label}</th>
-    ) : (
-      <HeadMenu label={label} sorted={null} narrowed={chosen[pick].length > 0}>
-        <Ticks values={offered[pick]} chosen={chosen[pick]} onChange={(next) => keep({ ...kept, [pick]: next })} labelOf={labelOf} />
-      </HeadMenu>
+  // A press on the head of «Name», «Type» or «Currency» puts the list in the alphabet, the next
+  // press turns it over; nothing is chosen there (customer's remark of 21.12.2026). The type is
+  // ordered by its shown name. Until a head is pressed the list stands as it came.
+  const [sort, setSort] = useState<{ by: AccountSort; desc: boolean } | null>(null);
+  const shown = (a: CashAccount, by: AccountSort) => (by === "type" ? t(`cash.type_${a.type}`) : a[by]);
+  const list = sort
+    ? [...found].sort((a, b) => shown(a, sort.by).localeCompare(shown(b, sort.by)) * (sort.desc ? -1 : 1))
+    : found;
+  const sortHead = (by: AccountSort, label: string) => {
+    const mine = sort?.by === by;
+    return (
+      <th aria-sort={mine ? (sort.desc ? "descending" : "ascending") : undefined}>
+        <button
+          type="button"
+          className="link number-sort moment-sort"
+          onClick={() => setSort({ by, desc: mine ? !sort.desc : false })}
+        >
+          <span>{label}</span>
+          {mine ? <SortArrow down={sort.desc} /> : null}
+        </button>
+      </th>
     );
+  };
   const withBalance = list.some((a) => a.balance !== undefined);
   const openedAccount = list.find((a) => a.id === opened);
   return (
@@ -347,9 +348,9 @@ export function CashAccountsEditor({ creation = true, q = "" }: { creation?: boo
           <table>
             <thead>
               <tr>
-                {pickHead("name", t("cash.name"))}
-                {pickHead("type", t("cash.type"), (type) => t(`cash.type_${type}`))}
-                {pickHead("currency", t("cash.currency"))}
+                {sortHead("name", t("cash.name"))}
+                {sortHead("type", t("cash.type"))}
+                {sortHead("currency", t("cash.currency"))}
                 {withBalance ? <th>{t("money.balance")}</th> : null}
                 <th />
               </tr>

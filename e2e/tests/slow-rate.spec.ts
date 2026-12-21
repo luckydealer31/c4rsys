@@ -42,18 +42,27 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   await expect(amount).toHaveValue("123456");
   await expect(amount).toBeFocused();
 
-  // The accounts are chosen by the currency in the head of its column; the choice of the
-  // currency of the common balance looks a button (customer's remarks of 20.12.2026).
-  await ok(page, "POST", `/c/${s.cmp}/cash-accounts`, { name: "Касса THB", type: "cash", currency: "THB" });
+  // A press on a head of the accounts puts them in the alphabet, the next press turns the list
+  // over, and only that head carries the arrow; the choice of the currency of the common
+  // balance looks a button (customer's remarks of 20 and 21.12.2026).
+  await ok(page, "POST", `/c/${s.cmp}/cash-accounts`, { name: "Wallet THB", type: "bank", currency: "THB" });
   await page.goto(`${s.base}/finance?tab=accounts`);
   const accountRows = page.locator("section.card tbody tr");
   await expect(accountRows).toHaveCount(2);
   await expect(page.getByTestId("accounts-total").locator(".pick-button select")).toBeVisible();
-  await page.locator("thead").getByRole("button", { name: t("cash.currency"), exact: true }).click();
-  await page.locator(".head-pop").getByRole("checkbox", { name: "USD", exact: true }).check();
-  await expect(accountRows).toHaveCount(1);
-  await expect(accountRows).toContainText("Bank USD");
-  await page.locator(".head-pop").getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
-  await page.keyboard.press("Escape");
-  await expect(accountRows).toHaveCount(2);
+  const heads = page.locator("section.card thead");
+  await expect(heads.locator(".sort-arrow")).toHaveCount(0);
+  const currencyHead = heads.getByRole("button", { name: t("cash.currency"), exact: true });
+  await currencyHead.click();
+  await expect(accountRows.first()).toContainText("Wallet THB");
+  await currencyHead.click();
+  await expect(accountRows.first()).toContainText("Bank USD");
+  await heads.getByRole("button", { name: t("cash.name"), exact: true }).click();
+  await expect(accountRows.first()).toContainText("Bank USD");
+  await heads.getByRole("button", { name: t("cash.name"), exact: true }).click();
+  await expect(accountRows.first()).toContainText("Wallet THB");
+  await heads.getByRole("button", { name: t("cash.type"), exact: true }).click();
+  await expect(accountRows.first()).toContainText(t("cash.type_bank"));
+  await expect(heads.locator(".sort-arrow")).toHaveCount(1);
+  await expect(page.locator(".head-pop")).toHaveCount(0);
 });
