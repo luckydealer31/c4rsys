@@ -280,6 +280,7 @@ function AccountRecords({ account }: { account: CashAccount }) {
       ) : null}
       {documentFor ? (
         <MakeDocument
+          asked
           objectType="payment"
           objectId={documentFor}
           onDone={async () => {

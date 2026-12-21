@@ -94,26 +94,30 @@ function ReverseForm({ record, onDone }: { record: Payment; onDone: () => void }
   const reverse = useCommand<Record<string, string>, unknown>(`/c/${company.public_id}/money-records/${record.id}/reverse`);
   return (
     <div className="stack">
-      <p className="muted">{t(record.kind === "transfer" ? "corrections.reverse_transfer_hint" : "corrections.reverse_hint")}</p>
-      <input placeholder={t("corrections.reason")} value={reason} onChange={(e) => setReason(e.target.value)} />
-      <ErrorMessage error={reverse.error} />
-      <div className="actions" style={{ marginTop: 0 }}>
-        <button
-          type="button"
-          disabled={!reason.trim() || reverse.pending}
-          onClick={async () => {
-            if ((await reverse.run({ reason })) !== null) {
-              await refresh();
-              onDone();
-            }
-          }}
-        >
-          {t("corrections.reverse_submit")}
-        </button>
-        <button type="button" className="secondary" onClick={onDone}>
-          {t("common.cancel")}
-        </button>
+      {/* The reason and the buttons stand in one line, the buttons at the right, where those of
+          the record stand; the hint is a text under them (customer's remark of 21.12.2026). */}
+      <div className="reverse-line">
+        <input placeholder={t("corrections.reason")} aria-label={t("corrections.reason")} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <div className="actions" style={{ marginTop: 0 }}>
+          <button
+            type="button"
+            disabled={!reason.trim() || reverse.pending}
+            onClick={async () => {
+              if ((await reverse.run({ reason })) !== null) {
+                await refresh();
+                onDone();
+              }
+            }}
+          >
+            {t("corrections.reverse_submit")}
+          </button>
+          <button type="button" className="secondary" onClick={onDone}>
+            {t("common.cancel")}
+          </button>
+        </div>
       </div>
+      <p className="muted">{t(record.kind === "transfer" ? "corrections.reverse_transfer_hint" : "corrections.reverse_hint")}</p>
+      <ErrorMessage error={reverse.error} />
     </div>
   );
 }

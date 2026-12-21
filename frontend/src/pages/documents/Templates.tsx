@@ -7,7 +7,7 @@ import { ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { CompanyDocument, DocumentTemplate } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
+import { Card, ErrorMessage, Field, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { useDocumentKinds, useKindName } from "./DocumentsPage";
 import { KindSigningCard, VersionSignatures } from "./Signing";
@@ -270,21 +270,68 @@ const TEMPLATE_SOURCE: Record<string, string> = {
 
 /** A document made by a template for a card: preview with the fields without data, then the
  * document with the values fixed (§ 18.2.1, § 18.2.4). */
-export function MakeDocument({ objectType, objectId, onDone }: { objectType: string; objectId: string; onDone: () => Promise<void> }) {
+export function MakeDocument({
+  objectType,
+  objectId,
+  onDone,
+  asked = false,
+}: {
+  objectType: string;
+  objectId: string;
+  onDone: () => Promise<void>;
+  /** The form is opened by a button: with no template to make the document by, a small window
+   * says so in place of an empty choice (customer's remark of 21.12.2026). */
+  asked?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const navigate = useNavigate();
+  const can = useCan();
   const list = useTemplates();
   const source = TEMPLATE_SOURCE[objectType];
   const lang = i18n.language.slice(0, 2);
   const options = (list.data?.templates ?? []).filter(
     (x) => x.source === source && x.state === "active" && (!x.system || x.language === lang),
   );
+  const [noneShown, setNoneShown] = useState(false);
   const [templateId, setTemplateId] = useState("");
   const [preview, setPreview] = useState<{ html: string; missing_required: string[]; missing_optional: string[] } | null>(null);
   const show = useCommand<Record<string, unknown>, { html: string; missing_required: string[]; missing_optional: string[] }>(`/c/${company.public_id}/documents/preview`);
   const make = useCommand<Record<string, unknown>, { document: CompanyDocument }>(`/c/${company.public_id}/documents/from-template`);
   if (!source) return null;
+  // With no template to make the document by, a small window in the middle says so, wherever
+  // the document is asked for (customer's remarks of 21.12.2026). Where the form stands on the
+  // page by itself, its button opens the window; «To the templates» is only for the one who
+  // may keep them; the buttons stand in the middle — «OK», then «To the templates».
+  if (list.data && options.length === 0) {
+    const closeNone = () => (asked ? void onDone() : setNoneShown(false));
+    return (
+      <>
+        {asked ? null : (
+          <div className="actions">
+            <button type="button" className="secondary" onClick={() => setNoneShown(true)}>
+              {t("documents.make")}
+            </button>
+          </div>
+        )}
+        {asked || noneShown ? (
+          <Modal centered title={t("documents.no_template_title")} onClose={closeNone}>
+            <p style={{ marginTop: 0 }}>{t(can("documents.templates") ? "documents.no_template_own" : "documents.no_template_ask")}</p>
+            <div className="actions centered-actions">
+              <button type="button" onClick={closeNone}>
+                {t("calendar.ok")}
+              </button>
+              {can("documents.templates") ? (
+                <Link className="button secondary" to={companyPath(company, "/documents/templates")}>
+                  {t("documents.no_template_open")}
+                </Link>
+              ) : null}
+            </div>
+          </Modal>
+        ) : null}
+      </>
+    );
+  }
 
   async function look(id: string) {
     setTemplateId(id);

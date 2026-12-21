@@ -1612,11 +1612,9 @@
     "kind_deposit": "Deposit refund",
     "total_currency": "Show the total in",
     "make_document": "Document",
-    "filter_from": "From",
-    "filter_to": "To",
-    "filter_all_accounts": "All desks and accounts",
     "filter_all_articles": "All articles",
-    "tab_drafts": "Drafts of expenses"
+    "tab_drafts": "Drafts of expenses",
+    "filter_all": "All"
   },
   "moves": {
     "actual_end": "Actual end",
@@ -4543,7 +4541,11 @@
     "scope_save": "Save the scope",
     "scope_cancel": "Cancel",
     "from_date": "from {{date}}",
-    "until_date": "until {{date}}"
+    "until_date": "until {{date}}",
+    "no_template_title": "No template",
+    "no_template_own": "There is no template for this document. Make one in the templates of documents.",
+    "no_template_ask": "There is no template for this document. Ask the one who has the right to the templates to make it.",
+    "no_template_open": "To the templates"
   },
   "document_fields": {
     "company__name": "Company name",

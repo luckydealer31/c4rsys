@@ -7,10 +7,11 @@ import { useApi } from "../../api/queries";
 import type { AccountsTotal, CashAccount, Client, Payment } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Icon } from "../../components/icons";
+import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
 import { Card, ErrorMessage, Field, IconButton, Loading, SortArrow } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { FinanceTabs } from "../../layout/CompanyTabs";
-import { currencies, formatMoment } from "../../time";
+import { currencies, formatMoment, toLocalInput } from "../../time";
 import { clientName } from "../clients/ClientsPage";
 import { useOrders } from "../orders/OrdersPage";
 import { ClientFinder } from "../rentals/IssuePage";
@@ -197,11 +198,15 @@ function PaymentsList() {
   const articleName = new Map((articles.data?.articles ?? []).map((a) => [a.id, nameOf(a)]));
   // Filters of the list (decision of 11.11.2026): dates, account, article. A day is counted in
   // the time zone of the company, as the list shows it.
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  // The account and the article are chosen first, one of each, by buttons of the look of the
+  // currency of the balance; the days stand after them in the calendar of the rentals and the
+  // trips — alone until a day is chosen — and are kept between the visits (customer's remarks
+  // of 21.12.2026).
+  const [from, to, setDates] = useStoredDates(`c4r.dates.${company.public_id}.money`);
   const [account, setAccount] = useState("");
   const [article, setArticle] = useState("");
   const zone = company.timezone ?? "UTC";
+  const today = toLocalInput(new Date(), zone).slice(0, 10);
   // A record that is not posted yet has no day and passes the filter of dates.
   const dayOf = (moment: string | null) =>
     moment ? new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(moment)) : "";
@@ -214,31 +219,28 @@ function PaymentsList() {
   );
   return (
     <Card title={t("payments.title")}>
-      <div className="list-bar">
-        <label className="inline-field">
-          {t("money.filter_from")}
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="inline-field">
-          {t("money.filter_to")}
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </label>
-        <select value={account} onChange={(e) => setAccount(e.target.value)} aria-label={t("payments.account")}>
-          <option value="">{t("money.filter_all_accounts")}</option>
-          {(accounts.data?.cash_accounts ?? []).map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-        <select value={article} onChange={(e) => setArticle(e.target.value)} aria-label={t("money.article")}>
-          <option value="">{t("money.filter_all_articles")}</option>
-          {(articles.data?.articles ?? []).map((a) => (
-            <option key={a.id} value={a.id}>
-              {nameOf(a)}
-            </option>
-          ))}
-        </select>
+      <div className="list-bar money-bar">
+        <span className="pick-button">
+          <select value={account} onChange={(e) => setAccount(e.target.value)} aria-label={t("payments.account")}>
+            <option value="">{t("money.filter_all")}</option>
+            {(accounts.data?.cash_accounts ?? []).map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </span>
+        <span className="pick-button">
+          <select value={article} onChange={(e) => setArticle(e.target.value)} aria-label={t("money.article")}>
+            <option value="">{t("money.filter_all_articles")}</option>
+            {(articles.data?.articles ?? []).map((a) => (
+              <option key={a.id} value={a.id}>
+                {nameOf(a)}
+              </option>
+            ))}
+          </select>
+        </span>
+        <PeriodControl from={from} to={to} today={today} onDates={setDates} />
       </div>
       {payments.isLoading ? <Loading /> : null}
       {!payments.isLoading && items.length === 0 ? <p className="muted">{t("payments.none")}</p> : null}

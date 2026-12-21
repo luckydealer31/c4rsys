@@ -123,6 +123,31 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   expect((await splitForm.boundingBox())?.width ?? 0).toBeGreaterThan(900);
   const parts = splitForm.locator(".split-rows .row");
   expect((await parts.nth(0).boundingBox())?.y).toBe((await parts.nth(1).boundingBox())?.y);
+  await splitForm.getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  // The reversal: the reason and its buttons in one line, the buttons at the right, the hint
+  // under them (customer's remark of 21.12.2026).
+  await opened.getByRole("button", { name: t("corrections.reverse"), exact: true }).first().click();
+  const reverseForm = opened.locator("tr.record-form");
+  const reason = await reverseForm.getByRole("textbox", { name: t("corrections.reason"), exact: true }).boundingBox();
+  const submit = await reverseForm.getByRole("button", { name: t("corrections.reverse_submit"), exact: true }).boundingBox();
+  const hint = await reverseForm.getByText(t("corrections.reverse_hint"), { exact: true }).boundingBox();
+  expect(Math.abs((reason?.y ?? 0) + (reason?.height ?? 0) / 2 - (submit?.y ?? 0) - (submit?.height ?? 0) / 2)).toBeLessThan(4);
+  expect(reason?.width ?? 0).toBeGreaterThan(500);
+  expect(submit?.x ?? 0).toBeGreaterThan((reason?.x ?? 0) + (reason?.width ?? 0));
+  expect(hint?.y ?? 0).toBeGreaterThan((reason?.y ?? 0) + (reason?.height ?? 0) - 1);
+  await reverseForm.getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  // With no template «Document» says so in a small window in place of an empty choice.
+  await opened.getByRole("button", { name: t("money.make_document"), exact: true }).first().click();
+  const noTemplate = page.locator("dialog.modal-centered").filter({ hasText: t("documents.no_template_own") });
+  await expect(noTemplate.getByRole("heading", { name: t("documents.no_template_title") })).toBeVisible();
+  // «OK», then «To the templates»; the two stand in the middle of the window.
+  const okBox = await noTemplate.getByRole("button", { name: t("calendar.ok"), exact: true }).boundingBox();
+  const toBox = await noTemplate.getByRole("link", { name: t("documents.no_template_open"), exact: true }).boundingBox();
+  const winBox = await noTemplate.boundingBox();
+  expect(okBox?.x ?? 0).toBeLessThan(toBox?.x ?? 0);
+  expect(Math.abs(((okBox?.x ?? 0) + (toBox?.x ?? 0) + (toBox?.width ?? 0)) / 2 - (winBox?.x ?? 0) - (winBox?.width ?? 0) / 2)).toBeLessThan(6);
+  await noTemplate.getByRole("button", { name: t("calendar.ok"), exact: true }).click();
+  await expect(noTemplate).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(opened).toHaveCount(0);
   await page.goto(address ?? "");
@@ -141,4 +166,30 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   await edited.getByRole("button", { name: t("cash.archive"), exact: true }).click();
   await expect(page.getByRole("button", { name: t("cash.archive"), exact: true })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: t("cash.name"), exact: true })).toHaveCount(0);
+
+  // «Money»: the account and the article are chosen by buttons of the look of the currency of
+  // the balance, one of each; after them stands the calendar of the days — alone until a day
+  // is chosen; the chosen days are kept between the visits.
+  await page.goto(`${s.base}/finance?tab=money`);
+  const moneyBar = page.locator(".money-bar");
+  const byAccount = moneyBar.locator(".pick-button").getByLabel(t("payments.account"), { exact: true });
+  const byArticle = moneyBar.locator(".pick-button").getByLabel(t("money.article"), { exact: true });
+  const days = moneyBar.getByRole("button", { name: t("period.choose"), exact: true });
+  await expect(byAccount.locator("option").first()).toHaveText(t("money.filter_all"));
+  await expect(byArticle.locator("option").first()).toHaveText(t("money.filter_all_articles"));
+  await expect(moneyBar.locator('input[type="date"]')).toHaveCount(0);
+  expect((await byAccount.boundingBox())?.x ?? 0).toBeLessThan((await byArticle.boundingBox())?.x ?? 0);
+  expect((await byArticle.boundingBox())?.x ?? 0).toBeLessThan((await days.boundingBox())?.x ?? 0);
+  const moneyRows = page.locator("section.card tbody tr");
+  await expect(moneyRows).toHaveCount(3);
+  await byAccount.selectOption({ label: "Bank USD" });
+  await expect(moneyRows).toHaveCount(1);
+  await byAccount.selectOption({ label: "Wallet THB" });
+  await expect(moneyRows).toHaveCount(2);
+  await days.click();
+  await page.getByRole("dialog", { name: t("period.choose") }).getByRole("button", { name: t("calendar.ok"), exact: true }).click();
+  await expect(days).not.toHaveAttribute("data-from", "");
+  const chosenDay = await days.getAttribute("data-from");
+  await page.reload();
+  await expect(moneyBar.getByRole("button", { name: t("period.choose"), exact: true })).toHaveAttribute("data-from", chosenDay ?? "");
 });

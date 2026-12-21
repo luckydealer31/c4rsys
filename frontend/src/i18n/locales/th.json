@@ -1612,11 +1612,9 @@
     "kind_deposit": "คืนมัดจำ",
     "total_currency": "แสดงยอดรวมเป็น",
     "make_document": "เอกสาร",
-    "filter_from": "ตั้งแต่",
-    "filter_to": "ถึง",
-    "filter_all_accounts": "ทุกบัญชี",
     "filter_all_articles": "ทุกรายการ",
-    "tab_drafts": "ร่างค่าใช้จ่าย"
+    "tab_drafts": "ร่างค่าใช้จ่าย",
+    "filter_all": "ทั้งหมด"
   },
   "moves": {
     "actual_end": "Actual end",
@@ -4543,7 +4541,11 @@
     "scope_save": "บันทึกขอบเขต",
     "scope_cancel": "ยกเลิก",
     "from_date": "ตั้งแต่ {{date}}",
-    "until_date": "ถึง {{date}}"
+    "until_date": "ถึง {{date}}",
+    "no_template_title": "ไม่มีแม่แบบ",
+    "no_template_own": "ไม่มีแม่แบบสำหรับเอกสารนี้ โปรดสร้างในแม่แบบเอกสาร",
+    "no_template_ask": "ไม่มีแม่แบบสำหรับเอกสารนี้ โปรดขอให้ผู้ที่มีสิทธิ์จัดการแม่แบบสร้างให้",
+    "no_template_open": "ไปที่แม่แบบ"
   },
   "document_fields": {
     "company__name": "ชื่อบริษัท",
