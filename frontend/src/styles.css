@@ -1789,7 +1789,19 @@ table.fit { width: auto; }
    17.12.2026). */
 .modal > .modal-body:has(> .trip-scroll) { display: flex; flex-direction: column; overflow: hidden; }
 .modal-body > .trip-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.row-actions .records-link { padding: 4px 10px; font-size: 0.9rem; text-decoration: none; }
+.row-actions .records-link { padding: 4px 10px; font-size: 0.9rem; text-decoration: none; white-space: nowrap; }
+/* The records of an account: a wider window — a line has its buttons; the buttons are small and
+   stand in one line; what a button opens lies under the line across the whole list, the parts
+   of a split side by side (customer's remarks of 21.12.2026). */
+/* The cross stands outside the window, at its right: room is left for it. */
+@media (min-width: 900px) { .modal-wide:has(.account-records) { width: min(1240px, calc(100vw - 112px)); } }
+.account-records .record-line .actions { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
+.account-records .record-line .actions button { padding: 4px 10px; font-size: 0.9rem; white-space: nowrap; }
+.account-records tr.record-form > td { background: var(--bg); padding: 12px; }
+.account-records .split-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 8px 24px; }
+.account-records .split-rows .row { flex-wrap: nowrap; }
+.account-records .split-rows .row > input { flex: 0 0 120px; }
+.account-records .record-form .stack > input { max-width: 420px; }
 .trip-scroll.trip-journal thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: inset 0 -1px 0 var(--border); }
 
 /* The tags of a record in the line of the title of its window, at the right edge: the button

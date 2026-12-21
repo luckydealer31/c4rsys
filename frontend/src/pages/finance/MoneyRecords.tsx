@@ -13,7 +13,7 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { useArticleName, useArticles } from "./Articles";
-import { RecordActions } from "./Corrections";
+import { useRecordActions } from "./Corrections";
 import { MakeDocument } from "../documents/Templates";
 import { transferText, useCashAccounts } from "./FinancePage";
 
@@ -221,7 +221,7 @@ function AccountRecordsView({ id, onClose }: { id: string; onClose?: () => void 
 /** Balance and posted records of one account (§ 17.2.1); the initial balance is entered once
  * as a separate record (§ 22.1.7). */
 function AccountRecords({ account }: { account: CashAccount }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const articles = useArticles();
@@ -237,8 +237,8 @@ function AccountRecords({ account }: { account: CashAccount }) {
   // § 18.1.6 (block 16 B): a settlement document made from one record.
   const [documentFor, setDocumentFor] = useState<string | null>(null);
   const queryClient = useQueryClient();
-  // A reversed initial balance may be entered again (§ 22.1.7).
-  const hasOpening = records.some((r) => r.kind === "opening" && !r.reversed_by_id);
+  // The initial balance is offered only while the account has no records at all (customer's
+  // remark of 21.12.2026): after the first one there is nothing to begin from.
 
   return (
     <div className="stack account-records">
@@ -248,7 +248,7 @@ function AccountRecords({ account }: { account: CashAccount }) {
           {t("money.balance")}: <strong>{data.data.cash_account.balance} {account.currency}</strong>
         </p>
       ) : null}
-      {data.data && !hasOpening && account.state === "active" && can("finance.cash_account.manage") ? (
+      {data.data && records.length === 0 && account.state === "active" && can("finance.cash_account.manage") ? (
         <OpeningForm account={account} />
       ) : null}
       {data.data && records.length === 0 ? <p className="muted">{t("money.no_records")}</p> : null}
@@ -266,28 +266,14 @@ function AccountRecords({ account }: { account: CashAccount }) {
           </thead>
           <tbody>
             {records.map((r) => (
-              <tr key={r.id}>
-                <td>№ {r.number}</td>
-                <td>{formatMoment(r.posted_at, company.timezone ?? "UTC", i18n.language)}</td>
-                <td>
-                  {t(`money.kind_${r.kind}`)}
-                  {r.article_id ? ` · ${articleName.get(r.article_id) ?? "…"}` : ""}
-                  {r.transfer ? ` · ${transferText(t, r, accountName)}` : ""}
-                </td>
-                <td className={r.direction === "out" ? "negative" : undefined}>
-                  {r.direction === "out" ? "−" : "+"}
-                  {r.amount}
-                </td>
-                <td>{r.note}</td>
-                <td>
-                  <RecordActions record={r} />
-                  {can("documents.create") ? (
-                    <button type="button" className="link" onClick={() => setDocumentFor(documentFor === r.id ? null : r.id)}>
-                      {t("money.make_document")}
-                    </button>
-                  ) : null}
-                </td>
-              </tr>
+              <RecordRow
+                key={r.id}
+                record={r}
+                what={`${t(`money.kind_${r.kind}`)}${r.article_id ? ` · ${articleName.get(r.article_id) ?? "…"}` : ""}${
+                  r.transfer ? ` · ${transferText(t, r, accountName)}` : ""
+                }`}
+                onDocument={can("documents.create") ? () => setDocumentFor(documentFor === r.id ? null : r.id) : undefined}
+              />
             ))}
           </tbody>
         </table>
@@ -303,6 +289,49 @@ function AccountRecords({ account }: { account: CashAccount }) {
         />
       ) : null}
     </div>
+  );
+}
+
+/** A record of an account: its line, and under it — across the whole list — what a button of
+ * the line opens. */
+function RecordRow({
+  record,
+  what,
+  onDocument,
+}: {
+  record: Payment;
+  what: string;
+  onDocument?: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const company = useCompany();
+  const { line, form } = useRecordActions(
+    record,
+    onDocument ? (
+      <button type="button" className="secondary" onClick={onDocument}>
+        {t("money.make_document")}
+      </button>
+    ) : null,
+  );
+  return (
+    <>
+      <tr>
+        <td className="number-col">№ {record.number}</td>
+        <td>{formatMoment(record.posted_at, company.timezone ?? "UTC", i18n.language)}</td>
+        <td>{what}</td>
+        <td className={record.direction === "out" ? "negative" : undefined}>
+          {record.direction === "out" ? "−" : "+"}
+          {record.amount}
+        </td>
+        <td>{record.note}</td>
+        <td>{line}</td>
+      </tr>
+      {form ? (
+        <tr className="record-form">
+          <td colSpan={6}>{form}</td>
+        </tr>
+      ) : null}
+    </>
   );
 }
 

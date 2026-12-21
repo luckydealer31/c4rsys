@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Client, Payment } from "../../api/types";
@@ -25,8 +25,11 @@ function useRefreshMoney() {
 }
 
 /** Actions with a posted record: reversal with a reason (§ 23.2.7) and split of an expense
- * between vehicles and orders (§ 17.3.3). The record itself never changes. */
-export function RecordActions({ record }: { record: Payment }) {
+ * between vehicles and orders (§ 17.3.3). The record itself never changes. `line` stands in the
+ * line of the record — its marks and small buttons, `extra` among them; `form` — what a pressed
+ * button opens — is drawn by the list under the line, across its whole width (customer's remark
+ * of 21.12.2026: it stood in one narrow column). */
+export function useRecordActions(record: Payment, extra?: ReactNode): { line: ReactNode; form: ReactNode } {
   const { t } = useTranslation();
   const can = useCan();
   const [mode, setMode] = useState<"" | "reverse" | "split" | "client">("");
@@ -40,8 +43,8 @@ export function RecordActions({ record }: { record: Payment }) {
     record.allocations.every((a) => a.state !== "active");
   const splittable =
     can("finance.payout") && record.direction === "out" && (record.kind === "manual" || record.kind === "supplier") && !record.reversed_by_id;
-  return (
-    <div className="stack">
+  const line = (
+    <div className="stack record-line">
       {record.reversed_by_id ? <span className="badge">{t("corrections.reversed")}</span> : null}
       {record.kind === "reversal" && record.reason ? <span className="muted">{record.reason}</span> : null}
       {record.client_changed ? <span className="muted">{t("corrections.client_changed")}</span> : null}
@@ -67,13 +70,20 @@ export function RecordActions({ record }: { record: Payment }) {
               {t("corrections.change_client")}
             </button>
           ) : null}
+          {extra}
         </div>
       ) : null}
-      {mode === "reverse" ? <ReverseForm record={record} onDone={() => setMode("")} /> : null}
-      {mode === "split" ? <SplitForm record={record} onDone={() => setMode("")} /> : null}
-      {mode === "client" ? <ClientForm record={record} onDone={() => setMode("")} /> : null}
     </div>
   );
+  const form =
+    mode === "reverse" ? (
+      <ReverseForm record={record} onDone={() => setMode("")} />
+    ) : mode === "split" ? (
+      <SplitForm record={record} onDone={() => setMode("")} />
+    ) : mode === "client" ? (
+      <ClientForm record={record} onDone={() => setMode("")} />
+    ) : null;
+  return { line, form };
 }
 
 function ReverseForm({ record, onDone }: { record: Payment; onDone: () => void }) {
@@ -191,6 +201,7 @@ function SplitForm({ record, onDone }: { record: Payment; onDone: () => void }) 
   return (
     <div className="stack">
       <p className="muted">{t("corrections.split_hint")}</p>
+      <div className="split-rows">
       {rows.map((row, index) => (
         <div className="row" key={index}>
           <select value={row.object} onChange={(e) => update(index, { object: e.target.value })}>
@@ -213,6 +224,7 @@ function SplitForm({ record, onDone }: { record: Payment; onDone: () => void }) 
           <input inputMode="decimal" value={row.amount} onChange={(e) => update(index, { amount: e.target.value.replace(",", ".") })} />
         </div>
       ))}
+      </div>
       <p>{t("corrections.left", { amount: left.toFixed(2), currency: record.currency })}</p>
       <ErrorMessage error={save.error} />
       <div className="actions" style={{ marginTop: 0 }}>

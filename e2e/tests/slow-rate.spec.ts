@@ -78,6 +78,38 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   await expect(opened.getByRole("heading", { name: "Wallet THB · THB" })).toBeVisible();
   await expect(opened).toContainText(`${t("money.balance")}: 0.00 THB`);
   await expect(page).toHaveURL(/finance\?tab=accounts$/);
+  // The initial balance is offered only while the account has no records.
+  await expect(opened.getByText(t("money.opening"), { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(opened).toHaveCount(0);
+  const walletId = (address ?? "").split("/").pop() ?? "";
+  const articles = (await ok(page, "GET", `/c/${s.cmp}/finance-articles`)).articles as { id: string; kind: string; state: string }[];
+  for (const [direction, kind] of [["in", "income"], ["out", "expense"]] as const) {
+    await ok(page, "POST", `/c/${s.cmp}/money-records`, {
+      direction,
+      cash_account_id: walletId,
+      amount: "500",
+      currency: "THB",
+      article_id: articles.find((a) => a.kind === kind && a.state === "active")?.id,
+      location_id: null,
+      note: "",
+    });
+  }
+  await page.reload();
+  await wallet.getByRole("link", { name: t("money.open_records"), exact: true }).click();
+  await expect(opened.locator("tbody tr")).toHaveCount(2);
+  await expect(opened.getByText(t("money.opening"), { exact: true })).toHaveCount(0);
+  // The window is wider than a usual wide one; «Document» is a button; what «Split» opens lies
+  // under the line across the whole list.
+  expect((await opened.boundingBox())?.width ?? 0).toBeGreaterThan(1000);
+  await expect(opened.getByRole("button", { name: t("money.make_document"), exact: true })).toHaveCount(2);
+  await opened.getByRole("button", { name: t("corrections.split_action"), exact: true }).click();
+  await expect(page.locator(".modal-out-cross button")).toBeInViewport({ ratio: 1 });
+  const splitForm = opened.locator("tr.record-form");
+  await expect(splitForm).toBeVisible();
+  expect((await splitForm.boundingBox())?.width ?? 0).toBeGreaterThan(900);
+  const parts = splitForm.locator(".split-rows .row");
+  expect((await parts.nth(0).boundingBox())?.y).toBe((await parts.nth(1).boundingBox())?.y);
   await page.keyboard.press("Escape");
   await expect(opened).toHaveCount(0);
   await page.goto(address ?? "");
@@ -88,6 +120,11 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   // The name is a field now, the line is found by it.
   const edited = accountRows.filter({ has: page.getByRole("textbox", { name: t("cash.name"), exact: true }) });
   await expect(edited.getByRole("button", { name: t("cash.archive"), exact: true })).toBeVisible();
+  // It is a button with its word and stands before «Save».
+  await expect(edited.getByRole("button", { name: t("cash.archive"), exact: true })).toHaveText(t("cash.archive"));
+  expect((await edited.getByRole("button", { name: t("cash.archive"), exact: true }).boundingBox())?.x ?? 0).toBeLessThan(
+    (await edited.getByRole("button", { name: t("common.save"), exact: true }).boundingBox())?.x ?? 0,
+  );
   await edited.getByRole("button", { name: t("cash.archive"), exact: true }).click();
   await expect(page.getByRole("button", { name: t("cash.archive"), exact: true })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: t("cash.name"), exact: true })).toHaveCount(0);

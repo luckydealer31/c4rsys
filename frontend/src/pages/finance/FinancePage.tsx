@@ -499,6 +499,21 @@ function AccountRow({
           ) : null}
           {account.state === "archived" || !editable ? null : editing ? (
             <>
+              {/* «To the archive» stands only while the account is being edited, before «Save»
+                  and «Cancel», and is a button with its word, as «Records» (customer's remarks
+                  of 21.12.2026). */}
+              <button
+                type="button"
+                className="secondary small records-link"
+                onClick={async () => {
+                  if ((await archive.run({ expected_version: account.version })) !== null) {
+                    setEditing(false);
+                    await refresh();
+                  }
+                }}
+              >
+                {t("cash.archive")}
+              </button>
               <IconButton
                 icon="check"
                 primary
@@ -517,18 +532,6 @@ function AccountRow({
                 onClick={() => {
                   setName(account.name);
                   setEditing(false);
-                }}
-              />
-              {/* «To the archive» stands only while the account is being edited (customer's
-                  remark of 21.12.2026). */}
-              <IconButton
-                icon="archive"
-                label={t("cash.archive")}
-                onClick={async () => {
-                  if ((await archive.run({ expected_version: account.version })) !== null) {
-                    setEditing(false);
-                    await refresh();
-                  }
                 }}
               />
             </>
