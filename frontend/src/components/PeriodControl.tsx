@@ -6,6 +6,8 @@ import { Icon } from "./icons";
 import { useDismiss } from "./useDismiss";
 
 const DAY = 86_400_000;
+/** The width of the window of the calendar, as the styles set it. */
+const POP_WIDTH = 330;
 const utc = (date: string) => new Date(`${date}T00:00:00Z`).getTime();
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
@@ -54,7 +56,16 @@ export function PeriodControl({
 }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
+  // The window of the calendar opens to the left of the control; where there is no room for it
+  // there — the control stands at the left edge — it opens to the right, so that it never goes
+  // over the edge of the screen (customer's remark of 22.12.2026).
+  const [toRight, setToRight] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const toggle = () => {
+    const box = root.current?.getBoundingClientRect();
+    if (!open && box) setToRight(box.right - POP_WIDTH < 8 && box.left + POP_WIDTH <= window.innerWidth - 8);
+    setOpen(!open);
+  };
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, root);
   const last = to || from;
@@ -82,7 +93,7 @@ export function PeriodControl({
         data-from={from}
         data-to={from ? last : ""}
         data-tip={open || from ? undefined : t("period.choose")}
-        onClick={() => setOpen(!open)}
+        onClick={toggle}
       >
         <Icon name="calendar" size={18} />
         {dates ? <span>{dates}</span> : null}
@@ -93,7 +104,7 @@ export function PeriodControl({
         </button>
       ) : null}
       {open ? (
-        <div className="popup period-pop" role="dialog" aria-label={t("period.choose")}>
+        <div className={`popup period-pop${toRight ? " to-right" : ""}`} role="dialog" aria-label={t("period.choose")}>
           {/* The calendar offers today whatever is chosen now: «OK» is today at once. */}
           <Calendar from={today} to={today} today={today} onOk={pick} onReset={() => pick("", "")} />
         </div>

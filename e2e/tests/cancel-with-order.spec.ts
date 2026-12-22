@@ -145,6 +145,9 @@ test("an order is cancelled with its only booking, or stays when the offer is sw
   const orderDays = page.getByTestId("orders-bar").getByRole("button", { name: t("period.choose"), exact: true });
   await expect(orderDays).toHaveAttribute("data-from", "");
   await orderDays.click();
+  // The control stands at the left edge: the calendar opens to the right and is whole on the
+  // screen (customer's remark of 22.12.2026).
+  await expect(page.getByRole("dialog", { name: t("period.choose") })).toBeInViewport({ ratio: 1 });
   await page.getByRole("dialog", { name: t("period.choose") }).getByRole("button", { name: t("calendar.ok"), exact: true }).click();
   await expect(orderDays).not.toHaveAttribute("data-from", "");
   await expect(page.getByTestId("orders-window").locator("tbody tr")).toHaveCount(3);
