@@ -259,6 +259,12 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   await ok(page, "POST", `/c/${s.cmp}/payments/cash`, { cash_account_id: third, client_id: s.client, amount: "700", currency: "THB", allocations: [], deposits: [] });
   await page.reload();
   await page.getByTestId("settlement-clients").getByRole("button").first().click();
+  // «Close» stands right of the name, small; what the balance is made of is under the «i».
+  const partyHead = page.locator(".party-head");
+  const [nameBox, closeBox] = [(await partyHead.getByRole("heading").boundingBox())!, (await partyHead.getByRole("button", { name: t("money.close"), exact: true }).boundingBox())!];
+  expect(closeBox.x).toBeGreaterThan(nameBox.x + nameBox.width - 1);
+  expect(Math.abs(closeBox.y + closeBox.height / 2 - nameBox.y - nameBox.height / 2)).toBeLessThan(8);
+  await expect(page.getByText(t("settlements.balance_hint"), { exact: true })).toBeHidden();
   const refundForm = page.locator("form", { has: page.getByRole("heading", { name: t("settlements.refund_title"), exact: true }) });
   const payFrom = refundForm.getByRole("combobox", { name: t("money.account"), exact: true });
   expect((await payFrom.boundingBox())?.width ?? 999).toBeLessThan(300);

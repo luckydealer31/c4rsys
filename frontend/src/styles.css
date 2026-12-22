@@ -971,6 +971,10 @@ button.calendar-day:hover:not(.edge) { background: color-mix(in srgb, var(--acce
 .corner-action { position: absolute; top: 12px; right: 12px; z-index: 1; }
 .card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: var(--gap); }
 .card-head h1 { margin: 0; }
+.party-head { align-items: center; }
+.party-head h2 { margin: 0; }
+/* The figures of the party stand apart from what follows them. */
+.party-head ~ dl.facts { margin-bottom: 16px; }
 .facts-columns { display: grid; gap: 8px 48px; }
 @media (min-width: 900px) { .facts-columns { grid-template-columns: 1fr 1fr; align-items: start; } }
 /* A file of a document shown in a window (decision of 13.11.2026). */

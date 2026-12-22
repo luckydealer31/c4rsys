@@ -3712,7 +3712,7 @@
     "debtor_party_client": "Долг клиента",
     "debtor_company_client": "Аванс клиента",
     "debtor_party_counterparty": "Долг контрагента",
-    "debtor_company_counterparty": "Задолженность перед контрагентом",
+    "debtor_company_counterparty": "Долг перед контрагентом",
     "entry_opening_party": "Начальный долг перед компанией",
     "entry_opening_company": "Начальный долг компании / аванс",
     "entry_return_credit_party": "Возврат поставщику",

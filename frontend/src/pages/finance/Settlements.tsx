@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { useApi } from "../../api/queries";
 import type { CashAccount, Client, Counterparty, Payment } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, FilterTabs, Loading } from "../../components/ui";
+import { Card, ErrorMessage, Field, FilterTabs, Info, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { currencies, formatMoment } from "../../time";
 import { clientName } from "../clients/ClientsPage";
@@ -302,9 +302,12 @@ function ClientCard({ clientId, name, onClose }: { clientId: string; name: strin
   const info = data.data;
 
   return (
-    <Card title={name}>
-      <div className="actions" style={{ marginTop: 0 }}>
-        <button type="button" className="secondary" onClick={onClose}>
+    <Card>
+      {/* «Close» is a small button right of the name; what the balance is made of is told under
+          the «i» beside it, not in a line under the figures (customer's remarks of 23.12.2026). */}
+      <div className="card-head party-head">
+        <h2>{name}</h2>
+        <button type="button" className="secondary small" onClick={onClose}>
           {t("money.close")}
         </button>
       </div>
@@ -316,12 +319,13 @@ function ClientCard({ clientId, name, onClose }: { clientId: string; name: strin
             <dd>{moneyText(info.available)}</dd>
             <dt>{t("settlements.unpaid")}</dt>
             <dd>{moneyText(info.unpaid)}</dd>
-            <dt>{t("settlements.balance")}</dt>
+            <dt>
+              {t("settlements.balance")} <Info text={t("settlements.balance_hint")} />
+            </dt>
             <dd>
               <strong>{moneyText(info.balance)}</strong>
             </dd>
           </dl>
-          <p className="muted">{t("settlements.balance_hint")}</p>
           {info.openings.length ? (
             <>
               <h3>{t("settlements.openings")}</h3>
@@ -684,14 +688,15 @@ export function SupplierCard({ counterpartyId, name, onClose }: { counterpartyId
   const info = data.data;
   const zone = company.timezone ?? "UTC";
   return (
-    <Card title={name}>
-      {onClose ? (
-        <div className="actions" style={{ marginTop: 0 }}>
-          <button type="button" className="secondary" onClick={onClose}>
+    <Card>
+      <div className="card-head party-head">
+        <h2>{name}</h2>
+        {onClose ? (
+          <button type="button" className="secondary small" onClick={onClose}>
             {t("money.close")}
           </button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
       {data.isLoading ? <Loading /> : null}
       {info ? (
         <>
