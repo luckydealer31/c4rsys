@@ -253,6 +253,26 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   await expect(page.locator("section.card h2")).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: t("rentals.find_client") })).toBeVisible();
   await expect(page.getByRole("combobox", { name: t("settlements.counterparty"), exact: true })).toHaveCount(0);
+  // The funds of a client are given back: what from and the account are chosen first, in short
+  // buttons; then the amount, and for an account in another currency the rate and the amount in
+  // its currency stand in the same line (customer's remarks of 22.12.2026).
+  await ok(page, "POST", `/c/${s.cmp}/payments/cash`, { cash_account_id: third, client_id: s.client, amount: "700", currency: "THB", allocations: [], deposits: [] });
+  await page.reload();
+  await page.getByTestId("settlement-clients").getByRole("button").first().click();
+  const refundForm = page.locator("form", { has: page.getByRole("heading", { name: t("settlements.refund_title"), exact: true }) });
+  const payFrom = refundForm.getByRole("combobox", { name: t("money.account"), exact: true });
+  expect((await payFrom.boundingBox())?.width ?? 999).toBeLessThan(300);
+  const sum = refundForm.getByRole("textbox", { name: t("payments.amount", { currency: "THB" }), exact: true });
+  await expect(refundForm.getByRole("textbox", { name: t("rates.rate"), exact: true })).toHaveCount(0);
+  await payFrom.selectOption({ label: "Bank USD · USD" });
+  const rateBox = refundForm.getByRole("textbox", { name: t("rates.rate"), exact: true });
+  const inUsd = refundForm.getByRole("textbox", { name: t("rates.equivalent", { currency: "USD" }), exact: true });
+  await expect(inUsd).toBeVisible();
+  const line = await Promise.all([sum, rateBox, inUsd].map((one) => one.boundingBox()));
+  expect(Math.max(...line.map((b) => b?.y ?? 0)) - Math.min(...line.map((b) => b?.y ?? 0))).toBeLessThan(4);
+  expect((await payFrom.boundingBox())?.y ?? 0).toBeLessThan(line[0]?.y ?? 0);
+  expect(line[2]?.width ?? 999).toBeLessThan(300);
+  await sum.fill("350");
   await subTabs.getByRole("button", { name: t("settlements.sub_suppliers"), exact: true }).click();
   await expect(page).toHaveURL(/sub=suppliers/);
   const finder = page.getByRole("combobox", { name: t("settlements.counterparty"), exact: true });

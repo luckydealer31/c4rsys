@@ -14,7 +14,7 @@ import { useOrders } from "../orders/OrdersPage";
 import { ClientFinder } from "../rentals/IssuePage";
 import { useArticleName, useArticles } from "./Articles";
 import { useCashAccounts } from "./FinancePage";
-import { RateField, effectiveRate, useRateSuggestion } from "./Rates";
+import { RateAmount, RateField, effectiveRate, useRateSuggestion } from "./Rates";
 
 type Money = Record<string, string>;
 
@@ -83,8 +83,11 @@ type SupplierSettlement = {
   }[];
 };
 
+/** A currency with nothing in it is not named: «24000.00 THB», not «0.00 RUB · 24000.00 THB»
+ * (customer's remark of 22.12.2026). */
 const moneyText = (money: Money) =>
   Object.entries(money)
+    .filter(([, amount]) => Number(amount) !== 0)
     .map(([currency, amount]) => `${amount} ${currency}`)
     .join(" · ") || "0";
 
@@ -508,8 +511,9 @@ function OffsetForm({ clientId, info }: { clientId: string; info: ClientSettleme
     <form className="stack" onSubmit={submit}>
       <h3>{t("settlements.offset_title")}</h3>
       <p className="muted">{t("settlements.offset_hint")}</p>
-      <div className="row">
+      <div className="row compact">
         <Field label={t("settlements.offset_target")}>
+          <span className="pick-button">
           <select value={target} onChange={(e) => setTarget(e.target.value)}>
             <option value="">—</option>
             {debts.map((o) => (
@@ -526,8 +530,10 @@ function OffsetForm({ clientId, info }: { clientId: string; info: ClientSettleme
               </option>
             ))}
           </select>
+          </span>
         </Field>
         <Field label={t("settlements.from_funds")}>
+          <span className="pick-button">
           <select value={fundsCurrency} onChange={(e) => setCurrency(e.target.value)}>
             {funds.map(([c, v]) => (
               <option key={c} value={c}>
@@ -535,12 +541,22 @@ function OffsetForm({ clientId, info }: { clientId: string; info: ClientSettleme
               </option>
             ))}
           </select>
-        </Field>
-        <Field label={t("payments.amount", { currency: fundsCurrency })}>
-          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(",", "."))} />
+          </span>
         </Field>
       </div>
-      {exchange && targetCurrency ? <RateField from={fundsCurrency} to={targetCurrency} manual={rate} onManual={setRate} /> : null}
+      <RateAmount
+        compact
+        from={fundsCurrency}
+        to={exchange ? targetCurrency : undefined}
+        amount={amount}
+        manual={rate}
+        onManual={setRate}
+        lead={
+          <Field label={t("payments.amount", { currency: fundsCurrency })}>
+            <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(",", "."))} />
+          </Field>
+        }
+      />
       <ErrorMessage error={create.error} />
       <div className="actions">
         <button type="submit" disabled={!target || !amount || !applied || create.pending}>
@@ -593,30 +609,47 @@ function RefundForm({ clientId, info }: { clientId: string; info: ClientSettleme
   return (
     <form className="stack" onSubmit={submit}>
       <h3>{t("settlements.refund_title")}</h3>
-      <div className="row">
+      {/* What is given back from and the account it is paid from are chosen first; then the
+          amount, and — when the account is in another currency — the rate and the amount in the
+          currency of the account, all in one line of short fields (customer's remarks of
+          22.12.2026). */}
+      <div className="row compact">
         <Field label={t("settlements.from_funds")}>
-          <select value={fundsCurrency} onChange={(e) => setCurrency(e.target.value)}>
-            {funds.map(([c, v]) => (
-              <option key={c} value={c}>
-                {v} {c}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t("payments.amount", { currency: fundsCurrency })}>
-          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(",", "."))} />
+          <span className="pick-button">
+            <select value={fundsCurrency} onChange={(e) => setCurrency(e.target.value)}>
+              {funds.map(([c, v]) => (
+                <option key={c} value={c}>
+                  {v} {c}
+                </option>
+              ))}
+            </select>
+          </span>
         </Field>
         <Field label={t("money.account")}>
-          <select value={account?.id ?? ""} onChange={(e) => setAccountId(e.target.value)}>
-            {accounts.map((a: CashAccount) => (
-              <option key={a.id} value={a.id}>
-                {a.name} · {a.currency}
-              </option>
-            ))}
-          </select>
+          <span className="pick-button">
+            <select value={account?.id ?? ""} onChange={(e) => setAccountId(e.target.value)}>
+              {accounts.map((a: CashAccount) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} · {a.currency}
+                </option>
+              ))}
+            </select>
+          </span>
         </Field>
       </div>
-      {exchange && account ? <RateField from={fundsCurrency} to={account.currency} manual={rate} onManual={setRate} /> : null}
+      <RateAmount
+        compact
+        from={fundsCurrency}
+        to={exchange ? account?.currency : undefined}
+        amount={amount}
+        manual={rate}
+        onManual={setRate}
+        lead={
+          <Field label={t("payments.amount", { currency: fundsCurrency })}>
+            <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(",", "."))} />
+          </Field>
+        }
+      />
       {amount && payout ? (
         <p>
           {t("settlements.refund_preview", {

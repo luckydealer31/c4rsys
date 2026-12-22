@@ -103,6 +103,7 @@ export function RateAmount({
   onManual,
   lead,
   exact,
+  compact = false,
 }: {
   from?: string;
   /** Not given — the amount is not exchanged: only the line with its field is drawn. */
@@ -115,6 +116,8 @@ export function RateAmount({
   lead?: ReactNode;
   /** The equivalent known without a rate — what came in is paid back: shown, not changed. */
   exact?: string;
+  /** Short fields that keep their width and do not stretch over the page. */
+  compact?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
@@ -195,7 +198,7 @@ export function RateAmount({
           {rated.may_override ? t("rates.enter_manual") : t("rates.no_right")}
         </p>
       )}
-      <div className="row">
+      <div className={compact ? "row compact" : "row"}>
         {lead}
         {exact !== undefined && to ? (
           <Field label={t("rates.equivalent", { currency: to })}>
