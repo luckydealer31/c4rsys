@@ -294,6 +294,16 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   const partyBox = await partyPick.boundingBox();
   const partyFrame = await page.locator(".pick-button", { has: partyPick }).boundingBox();
   expect(Math.abs((partyFrame?.width ?? 0) - (partyBox?.width ?? 0))).toBeLessThan(2);
+  // The button of the currency is as high as the fields of the amount and of the day beside it
+  // (customer's remark of 22.12.2026).
+  const heights = await Promise.all(
+    [
+      page.getByRole("combobox", { name: t("cash.currency"), exact: true }),
+      page.getByRole("textbox", { name: t("payments.amount", { currency: "" }).trim(), exact: true }),
+      page.getByLabel(t("settlements.as_of"), { exact: true }),
+    ].map(async (one) => (await one.boundingBox())?.height ?? 0),
+  );
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(3);
   await page.getByRole("button", { name: t("settlements.opening_submit"), exact: true }).click();
   await subTabs.getByRole("button", { name: t("settlements.sub_suppliers"), exact: true }).click();
   await expect(page.getByTestId("settlement-suppliers").locator("tbody tr")).toContainText(["Parts South"]);
