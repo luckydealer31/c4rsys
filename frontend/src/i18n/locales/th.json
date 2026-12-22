@@ -3659,8 +3659,6 @@
     "equivalent": "จำนวนเงิน, {{currency}}"
   },
   "settlements": {
-    "clients_title": "ลูกค้า: หนี้และเงินล่วงหน้า",
-    "suppliers_title": "คู่สัญญา: ยอดที่เราค้างชำระ",
     "none": "ไม่มีหนี้และเงินล่วงหน้า",
     "client": "ลูกค้า",
     "counterparty": "คู่สัญญา",
@@ -3672,8 +3670,6 @@
     "payable": "เราค้างชำระ",
     "payable_hint": "สินค้าที่รับ − การคืนที่ชำระแล้ว − การชำระเงิน ± หนี้ยกมา ติดลบ — ชำระล่วงหน้า",
     "incomplete": "บางรายการไม่ระบุต้นทุน",
-    "find_client": "เปิดลูกค้า:",
-    "open_counterparty": "เปิดคู่สัญญา",
     "openings": "ภาระยกมาและรายการ",
     "offsets": "การหักกลบ",
     "opening_debt": "หนี้ยกมา",
@@ -3724,7 +3720,9 @@
     "entry_cancellation_party": "การยกเลิก",
     "entry_cancellation_company": "การยกเลิก",
     "as_of": "ณ วันที่",
-    "opening_submit": "บันทึก"
+    "opening_submit": "บันทึก",
+    "sub_clients": "ลูกค้า",
+    "sub_suppliers": "คู่สัญญา"
   },
   "corrections": {
     "reversed": "กลับรายการแล้ว",

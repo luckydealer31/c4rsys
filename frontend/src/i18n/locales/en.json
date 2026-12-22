@@ -3659,8 +3659,6 @@
     "equivalent": "Amount, {{currency}}"
   },
   "settlements": {
-    "clients_title": "Clients: debts and advances",
-    "suppliers_title": "Counterparties: what we owe",
     "none": "Nobody owes and nothing is owed.",
     "client": "Client",
     "counterparty": "Counterparty",
@@ -3672,8 +3670,6 @@
     "payable": "We owe",
     "payable_hint": "Received goods − settled returns − payments ± initial debts. Negative — prepaid.",
     "incomplete": "cost of some goods is not given",
-    "find_client": "Open a client:",
-    "open_counterparty": "Open a counterparty",
     "openings": "Initial obligations and entries",
     "offsets": "Set-offs",
     "opening_debt": "Initial debt",
@@ -3724,7 +3720,9 @@
     "entry_cancellation_party": "Cancellation",
     "entry_cancellation_company": "Cancellation",
     "as_of": "As of",
-    "opening_submit": "Record"
+    "opening_submit": "Record",
+    "sub_clients": "Clients",
+    "sub_suppliers": "Counterparties"
   },
   "corrections": {
     "reversed": "Reversed",

@@ -3659,8 +3659,6 @@
     "equivalent": "Сумма, {{currency}}"
   },
   "settlements": {
-    "clients_title": "Клиенты: долги и авансы",
-    "suppliers_title": "Контрагенты: что мы должны",
     "none": "Долгов и авансов нет.",
     "client": "Клиент",
     "counterparty": "Контрагент",
@@ -3672,8 +3670,6 @@
     "payable": "Мы должны",
     "payable_hint": "Принятый товар − оформленные возвраты − оплаты ± начальные долги. Минус — предоплата.",
     "incomplete": "стоимость части товара не указана",
-    "find_client": "Открыть клиента:",
-    "open_counterparty": "Открыть контрагента",
     "openings": "Начальные обязательства и записи",
     "offsets": "Зачёты",
     "opening_debt": "Начальный долг",
@@ -3724,7 +3720,9 @@
     "entry_cancellation_party": "Отмена",
     "entry_cancellation_company": "Отмена",
     "as_of": "На дату",
-    "opening_submit": "Внести"
+    "opening_submit": "Внести",
+    "sub_clients": "Клиенты",
+    "sub_suppliers": "Контрагенты"
   },
   "corrections": {
     "reversed": "Сторнировано",

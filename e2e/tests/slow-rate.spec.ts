@@ -240,4 +240,41 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   ]);
   const middles = boxes.map((b) => (b?.y ?? 0) + (b?.height ?? 0) / 2);
   expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(4);
+
+  // «Settlements» are three tabs under the tabs — the clients, the counterparties and the
+  // initial debts — one at a time; a counterparty is found by its name, as a client is; the
+  // fields of the initial debt are short (customer's remarks of 22.12.2026).
+  for (const [name, phone] of [["Garage North", "+66 81 111 0001"], ["Parts South", "+66 81 111 0002"]]) {
+    await ok(page, "POST", `/c/${s.cmp}/counterparties`, { kind: "company", company_name: name, contacts: [{ kind: "phone", value: phone }] });
+  }
+  await page.goto(`${s.base}/finance?tab=settlements`);
+  const subTabs = page.getByRole("group", { name: t("money.tab_settlements"), exact: true });
+  await expect(subTabs.getByRole("button")).toHaveText([t("settlements.sub_clients"), t("settlements.sub_suppliers"), t("settlements.opening_title")]);
+  await expect(page.locator("section.card h2")).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: t("rentals.find_client") })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: t("settlements.counterparty"), exact: true })).toHaveCount(0);
+  await subTabs.getByRole("button", { name: t("settlements.sub_suppliers"), exact: true }).click();
+  await expect(page).toHaveURL(/sub=suppliers/);
+  const finder = page.getByRole("combobox", { name: t("settlements.counterparty"), exact: true });
+  await expect(page.getByRole("combobox", { name: t("rentals.find_client") })).toHaveCount(0);
+  await finder.fill("north");
+  const offered = page.locator("#counterparty-suggest").getByRole("button");
+  await expect(offered).toHaveText(["Garage North"]);
+  await offered.click();
+  await expect(page.getByRole("heading", { name: "Garage North", exact: true })).toBeVisible();
+  await subTabs.getByRole("button", { name: t("settlements.opening_title"), exact: true }).click();
+  const partyPick = page.getByRole("combobox", { name: t("settlements.party"), exact: true });
+  expect((await partyPick.boundingBox())?.width ?? 999).toBeLessThan(260);
+  await partyPick.selectOption("counterparty");
+  await page.getByRole("combobox", { name: t("settlements.counterparty"), exact: true }).fill("parts");
+  await page.locator("#counterparty-suggest").getByRole("button", { name: "Parts South", exact: true }).click();
+  await page.getByRole("combobox", { name: t("settlements.who_owes"), exact: true }).selectOption("company");
+  await page.getByRole("textbox", { name: t("payments.amount", { currency: "" }).trim(), exact: true }).fill("250");
+  // The arrow of a choice stands in its button, not apart from it.
+  const partyBox = await partyPick.boundingBox();
+  const partyFrame = await page.locator(".pick-button", { has: partyPick }).boundingBox();
+  expect(Math.abs((partyFrame?.width ?? 0) - (partyBox?.width ?? 0))).toBeLessThan(2);
+  await page.getByRole("button", { name: t("settlements.opening_submit"), exact: true }).click();
+  await subTabs.getByRole("button", { name: t("settlements.sub_suppliers"), exact: true }).click();
+  await expect(page.getByTestId("settlement-suppliers").locator("tbody tr")).toContainText(["Parts South"]);
 });

@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { useApi } from "../../api/queries";
 import type { CashAccount, Client, Counterparty, Payment } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
+import { Card, ErrorMessage, Field, FilterTabs, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { currencies, formatMoment } from "../../time";
 import { clientName } from "../clients/ClientsPage";
@@ -98,8 +98,12 @@ function useRefreshSettlements() {
   };
 }
 
+type Sub = "clients" | "suppliers" | "opening";
+
 /** Settlements with parties (§ 17.2.3): who owes the company and whom the company owes, with
- * the client's and the supplier's cards. */
+ * the client's and the supplier's cards. The clients, the counterparties and the initial debts
+ * are tabs under the tabs, one at a time; a counterparty is found by its name as a client is,
+ * and not chosen from a list of all of them (customer's remarks of 22.12.2026). */
 export function Settlements({ q = "" }: { q?: string }) {
   const { t } = useTranslation();
   const can = useCan();
@@ -107,78 +111,108 @@ export function Settlements({ q = "" }: { q?: string }) {
   const lists = useApi<Lists>(["settlements", company.public_id], `/c/${company.public_id}/settlements`);
   const [client, setClient] = useState<{ id: string; name: string } | null>(null);
   const [supplier, setSupplier] = useState<{ id: string; name: string } | null>(null);
+  const [params, setParams] = useSearchParams();
+  // The initial debts are entered by those who have the right to (§ 17.2.14).
+  const subs: Sub[] = can("finance.settlement.manage") ? ["clients", "suppliers", "opening"] : ["clients", "suppliers"];
+  const sub: Sub = subs.find((key) => key === params.get("sub")) ?? "clients";
+  const show = (key: Sub) => {
+    const next = new URLSearchParams(params);
+    if (key === "clients") next.delete("sub");
+    else next.set("sub", key);
+    setParams(next);
+  };
   // The search of the section: by the name (agent's choice, not confirmed).
   const needle = q.trim().toLowerCase();
   const named = (row: { name: string }) => !needle || row.name.toLowerCase().includes(needle);
+  const clients = (lists.data?.clients ?? []).filter(named);
+  const suppliers = (lists.data?.counterparties ?? []).filter(named);
 
   return (
     <>
-      <Card title={t("settlements.clients_title")}>
-        {lists.isLoading ? <Loading /> : null}
-        {lists.data && lists.data.clients.length === 0 ? <p className="muted">{t("settlements.none")}</p> : null}
-        {lists.data?.clients.length ? (
-          <table>
-            <thead>
-              <tr>
-                <th>{t("settlements.client")}</th>
-                <th>{t("settlements.balance")}</th>
-                <th>{t("settlements.available")}</th>
-                <th>{t("settlements.unpaid")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lists.data.clients.filter(named).map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <button type="button" className="link" onClick={() => setClient(row)}>
-                      {row.name}
-                    </button>
-                  </td>
-                  <td>{moneyText(row.balance)}</td>
-                  <td>{moneyText(row.available)}</td>
-                  <td>{moneyText(row.unpaid)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : null}
-        <p className="muted">{t("settlements.find_client")}</p>
-        <ClientFinder onPick={(c: Client) => setClient({ id: c.id, name: clientName(c) })} />
-      </Card>
-      {client ? <ClientCard key={client.id} clientId={client.id} name={client.name} onClose={() => setClient(null)} /> : null}
-
-      <Card title={t("settlements.suppliers_title")}>
-        {lists.data && lists.data.counterparties.length === 0 ? <p className="muted">{t("settlements.none")}</p> : null}
-        {lists.data?.counterparties.length ? (
-          <table>
-            <thead>
-              <tr>
-                <th>{t("settlements.counterparty")}</th>
-                <th>{t("settlements.payable")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lists.data.counterparties.filter(named).map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <button type="button" className="link" onClick={() => setSupplier(row)}>
-                      {row.name}
-                    </button>
-                  </td>
-                  <td>
-                    {moneyText(row.payable)}
-                    {row.incomplete ? ` · ${t("settlements.incomplete")}` : ""}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : null}
-        <SupplierPicker onPick={setSupplier} />
-      </Card>
-      {supplier ? <SupplierCard key={supplier.id} counterpartyId={supplier.id} name={supplier.name} onClose={() => setSupplier(null)} /> : null}
-
-      {can("finance.settlement.manage") ? <OpeningForm /> : null}
+      <div className="tabs-bar">
+        <FilterTabs
+          label={t("money.tab_settlements")}
+          items={subs.map((key) => [key, t(key === "opening" ? "settlements.opening_title" : `settlements.sub_${key}`)])}
+          value={sub}
+          onChange={show}
+        />
+      </div>
+      {sub === "clients" ? (
+        <>
+          <Card>
+            <div className="finder-line">
+              <ClientFinder onPick={(c: Client) => setClient({ id: c.id, name: clientName(c) })} />
+            </div>
+            {lists.isLoading ? <Loading /> : null}
+            {lists.data && clients.length === 0 ? <p className="muted">{t("settlements.none")}</p> : null}
+            {clients.length ? (
+              <table data-testid="settlement-clients">
+                <thead>
+                  <tr>
+                    <th>{t("settlements.client")}</th>
+                    <th>{t("settlements.balance")}</th>
+                    <th>{t("settlements.available")}</th>
+                    <th>{t("settlements.unpaid")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {clients.map((row) => (
+                    <tr key={row.id}>
+                      <td>
+                        <button type="button" className="link" onClick={() => setClient(row)}>
+                          {row.name}
+                        </button>
+                      </td>
+                      <td>{moneyText(row.balance)}</td>
+                      <td>{moneyText(row.available)}</td>
+                      <td>{moneyText(row.unpaid)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+          </Card>
+          {client ? <ClientCard key={client.id} clientId={client.id} name={client.name} onClose={() => setClient(null)} /> : null}
+        </>
+      ) : null}
+      {sub === "suppliers" ? (
+        <>
+          <Card>
+            <div className="finder-line">
+              <CounterpartyFinder onPick={(found) => found && setSupplier(found)} />
+            </div>
+            {lists.isLoading ? <Loading /> : null}
+            {lists.data && suppliers.length === 0 ? <p className="muted">{t("settlements.none")}</p> : null}
+            {suppliers.length ? (
+              <table data-testid="settlement-suppliers">
+                <thead>
+                  <tr>
+                    <th>{t("settlements.counterparty")}</th>
+                    <th>{t("settlements.payable")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {suppliers.map((row) => (
+                    <tr key={row.id}>
+                      <td>
+                        <button type="button" className="link" onClick={() => setSupplier(row)}>
+                          {row.name}
+                        </button>
+                      </td>
+                      <td>
+                        {moneyText(row.payable)}
+                        {row.incomplete ? ` · ${t("settlements.incomplete")}` : ""}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+          </Card>
+          {supplier ? <SupplierCard key={supplier.id} counterpartyId={supplier.id} name={supplier.name} onClose={() => setSupplier(null)} /> : null}
+        </>
+      ) : null}
+      {sub === "opening" ? <OpeningForm /> : null}
     </>
   );
 }
@@ -191,26 +225,61 @@ function useCounterparties() {
   );
 }
 
-function SupplierPicker({ onPick }: { onPick: (value: { id: string; name: string }) => void }) {
+type Found = { id: string; name: string };
+
+/** A counterparty is found as a client is: a short field, and under it those whose name has
+ * what is typed. The field keeps the name of the one chosen; typing anew takes the choice away. */
+function CounterpartyFinder({ onPick }: { onPick: (value: Found | null) => void }) {
   const { t } = useTranslation();
   const list = useCounterparties();
+  const [text, setText] = useState("");
+  const [open, setOpen] = useState(false);
+  const needle = text.trim().toLowerCase();
+  const matches = (list.data?.counterparties ?? []).filter((c) => c.name.toLowerCase().includes(needle));
+  const shown = open && list.data !== undefined;
   return (
-    <Field label={t("settlements.open_counterparty")}>
-      <select
-        value=""
-        onChange={(e) => {
-          const found = list.data?.counterparties.find((c) => c.id === e.target.value);
-          if (found) onPick({ id: found.id, name: found.name });
-        }}
-      >
-        <option value="">—</option>
-        {(list.data?.counterparties ?? []).map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
-    </Field>
+    <div className="row compact">
+      <div className="suggest w-wide">
+        <Field label={t("settlements.counterparty")}>
+          <input
+            value={text}
+            autoComplete="off"
+            role="combobox"
+            aria-expanded={shown}
+            aria-controls="counterparty-suggest"
+            onFocus={() => setOpen(true)}
+            onBlur={() => setOpen(false)}
+            onChange={(e) => {
+              setText(e.target.value);
+              setOpen(true);
+              onPick(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setOpen(false);
+            }}
+          />
+        </Field>
+        {shown ? (
+          // The press must not take the focus from the field: the list would close before the click.
+          <div id="counterparty-suggest" className="suggest-list" onMouseDown={(e) => e.preventDefault()}>
+            {matches.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  setText(c.name);
+                  onPick({ id: c.id, name: c.name });
+                }}
+              >
+                {c.name}
+              </button>
+            ))}
+            {matches.length === 0 ? <div className="muted small suggest-empty">{t("search.nothing")}</div> : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -842,7 +911,6 @@ function OpeningForm() {
   const { t } = useTranslation();
   const company = useCompany();
   const refresh = useRefreshSettlements();
-  const counterparties = useCounterparties();
   const [party, setParty] = useState<"client" | "counterparty">("client");
   const [client, setClient] = useState<Client | null>(null);
   const [form, setForm] = useState({
@@ -874,33 +942,33 @@ function OpeningForm() {
   }
 
   return (
-    <Card title={t("settlements.opening_title")}>
+    <Card>
       <p className="muted">{t("settlements.opening_hint")}</p>
       <form className="stack" onSubmit={submit}>
-        <div className="row">
+        {/* Short fields in the look of the other choices of the section, and not lines over the
+            whole page (customer's remark of 22.12.2026). */}
+        <div className="row compact">
           <Field label={t("settlements.party")}>
-            <select value={party} onChange={(e) => setParty(e.target.value as "client" | "counterparty")}>
-              <option value="client">{t("settlements.client")}</option>
-              <option value="counterparty">{t("settlements.counterparty")}</option>
-            </select>
-          </Field>
-          {party === "counterparty" ? (
-            <Field label={t("settlements.counterparty")}>
-              <select value={form.counterparty} onChange={(e) => setForm({ ...form, counterparty: e.target.value })}>
-                <option value="">—</option>
-                {(counterparties.data?.counterparties ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+            <span className="pick-button">
+              <select
+                value={party}
+                onChange={(e) => {
+                  setParty(e.target.value as "client" | "counterparty");
+                  setForm({ ...form, counterparty: "" });
+                }}
+              >
+                <option value="client">{t("settlements.client")}</option>
+                <option value="counterparty">{t("settlements.counterparty")}</option>
               </select>
-            </Field>
-          ) : null}
+            </span>
+          </Field>
           <Field label={t("settlements.who_owes")}>
-            <select value={form.debtor} onChange={(e) => setForm({ ...form, debtor: e.target.value })}>
-              <option value="party">{t(`settlements.debtor_party_${party}`)}</option>
-              <option value="company">{t(`settlements.debtor_company_${party}`)}</option>
-            </select>
+            <span className="pick-button">
+              <select value={form.debtor} onChange={(e) => setForm({ ...form, debtor: e.target.value })}>
+                <option value="party">{t(`settlements.debtor_party_${party}`)}</option>
+                <option value="company">{t(`settlements.debtor_company_${party}`)}</option>
+              </select>
+            </span>
           </Field>
         </div>
         {party === "client" ? (
@@ -914,19 +982,23 @@ function OpeningForm() {
           ) : (
             <ClientFinder onPick={setClient} />
           )
-        ) : null}
-        <div className="row">
+        ) : (
+          <CounterpartyFinder onPick={(found) => setForm((now) => ({ ...now, counterparty: found?.id ?? "" }))} />
+        )}
+        <div className="row compact">
           <Field label={t("payments.amount", { currency: "" })}>
             <input inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(",", ".") })} />
           </Field>
           <Field label={t("cash.currency")}>
-            <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>
-              {currencies().map((code) => (
-                <option key={code} value={code}>
-                  {code}
-                </option>
-              ))}
-            </select>
+            <span className="pick-button">
+              <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>
+                {currencies().map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </select>
+            </span>
           </Field>
           <Field label={t("settlements.as_of")}>
             <input type="date" value={form.as_of} onChange={(e) => setForm({ ...form, as_of: e.target.value })} />

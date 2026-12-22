@@ -678,7 +678,9 @@ tr.opens { cursor: pointer; }
 .total-bar .stack { gap: 6px; }
 select.total-currency { width: auto; }
 /* A choice that looks a button: the word and, behind a line, the arrow. */
-.pick-button { position: relative; display: inline-flex; }
+.pick-button { position: relative; display: inline-flex; width: fit-content; }
+/* A finder over the list it opens from: the list stands apart from it. */
+.finder-line { margin-bottom: 14px; }
 .pick-button select { appearance: none; -webkit-appearance: none; width: auto; padding: 6px 44px 6px 12px; font-weight: 600; cursor: pointer; }
 .pick-button select:hover { border-color: var(--accent); }
 .pick-button::before { content: ""; position: absolute; right: 32px; top: 1px; bottom: 1px; border-left: 1px solid var(--border); pointer-events: none; }
