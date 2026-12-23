@@ -689,8 +689,30 @@ select.total-currency { width: auto; }
 .finder-line { margin-bottom: 14px; }
 .pick-button select { appearance: none; -webkit-appearance: none; width: auto; padding: 6px 44px 6px 12px; font-weight: 600; cursor: pointer; }
 .pick-button select:hover { border-color: var(--accent); }
-.pick-button::before { content: ""; position: absolute; right: 32px; top: 1px; bottom: 1px; border-left: 1px solid var(--border); pointer-events: none; }
-.pick-button::after { content: ""; position: absolute; right: 11px; top: 50%; margin-top: -2px; border: 5px solid transparent; border-top: 6px solid var(--muted); border-bottom: 0; pointer-events: none; }
+/* Every field with a list that drops has the look of the choice button: the line and the
+   arrow at its right edge, drawn on the field itself (customer's decision of 23.12.2026). */
+select:not([multiple]):not([size]) {
+  appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer; text-overflow: ellipsis;
+  background-image:
+    linear-gradient(to top right, transparent 50%, var(--muted) 50%),
+    linear-gradient(to top left, transparent 50%, var(--muted) 50%),
+    linear-gradient(var(--border), var(--border));
+  background-repeat: no-repeat;
+  background-size: 5px 6px, 5px 6px, 1px 100%;
+  background-position: right 16px top calc(50% + 1px), right 11px top calc(50% + 1px), right 32px top;
+}
+select:not([multiple]):not([size]):hover:not(:disabled) { border-color: var(--accent); }
+select:disabled { cursor: default; }
+/* A date of a form: the field shows the day and opens the common calendar. */
+.date-field { position: relative; }
+.date-field-button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text);
+  font: inherit; font-variant-numeric: tabular-nums; min-height: 0; cursor: pointer; }
+.date-field-button:hover { border-color: var(--accent); }
+.date-field-button svg { color: var(--accent); flex: none; }
+.date-field-button > span { min-height: 1.45em; }
+.pick-button::before { display: none; content: ""; position: absolute; right: 32px; top: 1px; bottom: 1px; border-left: 1px solid var(--border); pointer-events: none; }
+.pick-button::after { display: none; content: ""; position: absolute; right: 11px; top: 50%; margin-top: -2px; border: 5px solid transparent; border-top: 6px solid var(--muted); border-bottom: 0; pointer-events: none; }
 /* A short list gives room to the choice opened in the head of its column. */
 .scroll-window:has(.head-pop) { min-height: 380px; }
 .scroll-window > table > thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
@@ -797,6 +819,7 @@ tr.markable { cursor: pointer; }
 .period-control > button + button { border-left: 1px solid var(--border); }
 .period-pop { right: 0; top: calc(100% + 6px); width: 330px; padding: 12px; gap: 6px; }
 .period-pop.to-right { right: auto; left: 0; }
+.period-pop.to-top { top: auto; bottom: calc(100% + 6px); }
 .period-ready { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; }
 .period-ready .toggle-chip[aria-pressed="true"] { color: var(--accent); font-weight: 600; }
 .period-label { font-size: 0.85rem; color: var(--muted); }

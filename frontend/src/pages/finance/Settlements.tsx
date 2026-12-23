@@ -8,11 +8,12 @@ import type { CashAccount, Client, Counterparty, Payment } from "../../api/types
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, FilterTabs, Info, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
-import { currencies, formatMoment } from "../../time";
+import { currencies, formatMoment, toLocalInput } from "../../time";
 import { clientName } from "../clients/ClientsPage";
 import { useOrders } from "../orders/OrdersPage";
 import { ClientFinder } from "../rentals/IssuePage";
 import { useListOverWindow } from "../../components/floating";
+import { DateField } from "../../components/PeriodControl";
 import { useArticleName, useArticles } from "./Articles";
 import { useCashAccounts } from "./FinancePage";
 import { RateAmount, RateField, effectiveRate, useRateSuggestion } from "./Rates";
@@ -978,6 +979,8 @@ function OpeningForm() {
     as_of: new Date().toISOString().slice(0, 10),
     note: "",
   });
+  // The day that is today in the time zone of the company, marked in the calendar.
+  const today = toLocalInput(new Date(), company.timezone ?? "UTC").slice(0, 10);
   const create = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}/settlement-entries`);
   const partyId = party === "client" ? client?.id : form.counterparty;
 
@@ -1058,7 +1061,7 @@ function OpeningForm() {
             </span>
           </Field>
           <Field label={t("settlements.as_of")}>
-            <input type="date" value={form.as_of} onChange={(e) => setForm({ ...form, as_of: e.target.value })} />
+            <DateField label={t("settlements.as_of")} value={form.as_of} today={today} onChange={(day) => setForm({ ...form, as_of: day })} />
           </Field>
           <Field label={t("money.note")}>
             <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />

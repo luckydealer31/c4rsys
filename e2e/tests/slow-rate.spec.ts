@@ -421,6 +421,18 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
     ].map(async (one) => (await one.boundingBox())?.height ?? 0),
   );
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(3);
+  // The day is chosen in the common calendar, not in the one of the browser (customer's remark
+  // of 23.12.2026): the field opens it, «OK» sets the day and closes it.
+  await expect(page.locator('input[type="date"]')).toHaveCount(0);
+  const dayField = page.getByRole("button", { name: t("settlements.as_of"), exact: true });
+  await expect(dayField.locator("svg")).toHaveCount(1);
+  const dayBefore = await dayField.getAttribute("data-value");
+  await dayField.click();
+  const dayWindow = page.getByRole("dialog", { name: t("period.choose") });
+  await expect(dayWindow).toBeInViewport({ ratio: 1 });
+  await dayWindow.getByRole("button", { name: t("calendar.ok"), exact: true }).click();
+  await expect(dayWindow).toHaveCount(0);
+  await expect(dayField).toHaveAttribute("data-value", dayBefore ?? "");
   await page.getByRole("button", { name: t("settlements.opening_submit"), exact: true }).click();
   await subTabs.getByRole("button", { name: t("settlements.sub_suppliers"), exact: true }).click();
   await expect(page.getByTestId("settlement-suppliers").locator("tbody tr")).toContainText(["Parts South"]);

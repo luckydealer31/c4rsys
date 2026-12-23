@@ -8,6 +8,8 @@ import { useDismiss } from "./useDismiss";
 const DAY = 86_400_000;
 /** The width of the window of the calendar, as the styles set it. */
 const POP_WIDTH = 330;
+/** The height of that window with a month of six weeks, with room to spare. */
+const POP_HEIGHT = 400;
 const utc = (date: string) => new Date(`${date}T00:00:00Z`).getTime();
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
@@ -107,6 +109,70 @@ export function PeriodControl({
         <div className={`popup period-pop${toRight ? " to-right" : ""}`} role="dialog" aria-label={t("period.choose")}>
           {/* The calendar offers today whatever is chosen now: «OK» is today at once. */}
           <Calendar from={today} to={today} today={today} onOk={pick} onReset={() => pick("", "")} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** One date of a form, chosen in our calendar (customer's remark of 23.12.2026: the calendar of
+ * the browser looked unlike the one of the lists). The field shows the date and the calendar of
+ * the common look with its moving icon; a press opens the calendar, «OK» sets the day. `value`
+ * is a day («2026-11-20»). */
+export function DateField({
+  value,
+  onChange,
+  today,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  today: string;
+  label: string;
+}) {
+  const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [toLeft, setToLeft] = useState(false);
+  // Where there is no room under the field, the calendar opens over it.
+  const [toTop, setToTop] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, close, root);
+  const toggle = () => {
+    const box = root.current?.getBoundingClientRect();
+    if (!open && box) {
+      setToLeft(box.left + POP_WIDTH > window.innerWidth - 8 && box.right - POP_WIDTH >= 8);
+      setToTop(box.bottom + POP_HEIGHT > window.innerHeight - 8 && box.top - POP_HEIGHT >= 8);
+    }
+    setOpen(!open);
+  };
+  const shown = value
+    ? new Intl.DateTimeFormat(i18n.language, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(utc(value))
+    : "";
+  return (
+    <div className="date-field" ref={root}>
+      <button type="button" className="date-field-button" aria-label={label} aria-expanded={open} data-value={value} onClick={toggle}>
+        <span>{shown}</span>
+        <Icon name="calendar" size={18} />
+      </button>
+      {open ? (
+        // A press on the free place of the calendar is not a press on the field around it.
+        <div
+          className={`popup period-pop${toLeft ? "" : " to-right"}${toTop ? " to-top" : ""}`}
+          role="dialog"
+          aria-label={t("period.choose")}
+          onClick={(e) => e.preventDefault()}
+        >
+          <Calendar
+            single
+            from={value || today}
+            to={value || today}
+            today={today}
+            onOk={(day) => {
+              onChange(day);
+              close();
+            }}
+          />
         </div>
       ) : null}
     </div>
