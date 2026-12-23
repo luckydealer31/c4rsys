@@ -1,6 +1,6 @@
 # Runtime dependencies as ranges. Every build installs the exact versions of requirements.lock
 # (pip install -c requirements.lock); refresh it as README, «Фиксация версий», says.
-Django>=6.1.2,<6.2
+Django>=6.1.4,<6.2
 psycopg[binary]>=3.2,<4
 dj-database-url>=2.2,<4
 argon2-cffi>=23.1,<30
