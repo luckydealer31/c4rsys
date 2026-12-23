@@ -2373,6 +2373,8 @@ export type DocumentTemplate = {
   content: string;
   /** The text laid out, with the fields marked; only of one template asked by its id. */
   html?: string;
+  /** What keeps it from being deleted; with `html`. */
+  held_by?: "requirement" | "documents" | null;
   required_fields: string[];
   signers: Record<string, boolean>;
   state: "active" | "archived";

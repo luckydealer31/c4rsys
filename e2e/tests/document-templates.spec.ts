@@ -21,8 +21,13 @@ test("the language of the starting templates is that of the interface and is cha
 
   // The list: each template once, in Russian as the interface.
   await page.goto(`${s.base}/documents/templates`);
+  const tab = (key: string) => page.getByRole("tab", { name: t(`documents.${key}`), exact: true });
+  await expect(tab("own_templates")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText(t("documents.no_own_templates"))).toBeVisible();
+  await page.getByRole("link", { name: t("documents.to_starting"), exact: true }).click();
+  await expect(tab("starting_templates")).toHaveAttribute("aria-selected", "true");
   const language = page.getByLabel(t("documents.template_language"), { exact: true });
-  const starting = page.locator(".card").filter({ has: page.getByRole("heading", { name: t("documents.starting_templates"), exact: true }) });
+  const starting = page.locator(".card");
   await expect(language).toHaveValue("ru");
   await expect(starting.locator("tbody tr")).toHaveCount(15);
   await expect(starting.getByRole("link", { name: CONTRACT.ru, exact: true })).toBeVisible();
@@ -93,7 +98,71 @@ test("the language of the starting templates is that of the interface and is cha
 
   // The interface in English: the templates are in English by themselves.
   await ok(page, "PATCH", "/me", { language: "en" });
-  await page.goto(`${s.base}/documents/templates`);
+  await page.goto(`${s.base}/documents/templates?tab=starting`);
   await expect(page.locator(".bar-pick select")).toHaveValue("en");
   await expect(page.getByRole("link", { name: CONTRACT.en, exact: true })).toBeVisible();
+});
+
+// Customer's remark of 24.12.2026: a template of the company did not go away once it was made.
+// One never used is deleted; one that documents were made by goes to the archive and back.
+test("a template of the company is deleted, or put into the archive when it was used", async ({ page }) => {
+  await waitForServer(page);
+  await registerUser(page, uniqueEmail("owntemplates"), "Анна", "Петрова");
+  const s = await createCompany(page);
+  const { templates } = (await ok(page, "GET", `/c/${s.cmp}/document-templates`)) as { templates: { id: string; title: string }[] };
+  const copyOf = async (title: string) =>
+    ((await ok(page, "POST", `/c/${s.cmp}/document-templates`, { copy_from: templates.find((x) => x.title === title)!.id })).template as { id: string }).id;
+  await copyOf(CONTRACT.ru);
+  const used = await copyOf(SUPPLIER.ru);
+  const party = (await ok(page, "POST", `/c/${s.cmp}/counterparties`, {
+    kind: "company",
+    company_name: "Garage Ltd",
+    contacts: [{ kind: "email", value: "g@x.example" }],
+  })).counterparty as { id: string };
+  await ok(page, "POST", `/c/${s.cmp}/documents/from-template`, { template_id: used, source_id: party.id });
+
+  await page.goto(`${s.base}/documents/templates`);
+  const row = (title: string) => page.getByRole("row").filter({ hasText: title });
+  const press = (place: Locator, key: string) => place.getByRole("button", { name: t(`documents.${key}`), exact: true }).click();
+  const window = page.locator("dialog.modal-centered");
+  await expect(page.locator("tbody tr")).toHaveCount(2);
+
+  // The search of the section narrows the list by the name.
+  const search = page.getByRole("searchbox");
+  await search.fill("аренды");
+  await search.press("Enter");
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await search.fill("");
+  await expect(page.locator("tbody tr")).toHaveCount(2);
+
+  // On a phone the buttons of a row are on the screen.
+  const wide = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const key of ["own_edit", "own_delete"]) {
+    const at = (await row(CONTRACT.ru).getByRole("button", { name: t(`documents.${key}`), exact: true }).boundingBox())!;
+    expect(at.x).toBeGreaterThanOrEqual(0);
+    expect(at.x + at.width).toBeLessThanOrEqual(390);
+  }
+  await page.setViewportSize(wide);
+
+  // Never used: deleted for good, after a question.
+  await press(row(CONTRACT.ru), "own_delete");
+  await expect(window).toContainText(t("documents.delete_ask", { name: CONTRACT.ru }));
+  await press(window, "own_delete");
+  await expect(window).toHaveCount(0);
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+
+  // Used: opened by «Edit», and there put into the archive; it leaves the list, is found with
+  // the archive shown, and comes back.
+  await press(row(SUPPLIER.ru), "own_edit");
+  await expect(page.locator("textarea")).toBeVisible();
+  await press(page.locator("form"), "delete_template");
+  await expect(window).toContainText(t("documents.delete_kept", { name: SUPPLIER.ru }));
+  await press(window, "archive_button");
+  await expect(page).toHaveURL(/documents\/templates\?tab=own$/);
+  await expect(page.getByText(t("documents.no_own_templates"))).toBeVisible();
+  await page.getByLabel(t("documents.show"), { exact: true }).selectOption("all");
+  await expect(row(SUPPLIER.ru)).toContainText(t("documents.archived"));
+  await press(row(SUPPLIER.ru), "restore_template");
+  await expect(row(SUPPLIER.ru)).not.toContainText(t("documents.archived"));
 });

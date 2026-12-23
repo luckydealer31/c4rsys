@@ -329,7 +329,7 @@ export function VersionSignatures({ documentId, version }: { documentId: string;
 }
 
 /** Allowed ways of signing of each kind (§ 18.4.2). */
-export function KindSigningCard() {
+export function KindSigningCard({ q = "" }: { /** The search of the section: by the name of the kind. */ q?: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -342,11 +342,12 @@ export function KindSigningCard() {
   );
   const change = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}/document-kinds/signing`);
   const editable = can("documents.templates");
+  const named = (id: string) => kindName(kinds.data?.kinds.find((k) => k.id === id)).toLowerCase().includes(q.toLowerCase());
   return (
-    <Card title={t("documents.kind_methods")}>
+    <Card>
       <table>
         <tbody>
-          {(query.data?.kinds ?? []).map((x) => (
+          {(query.data?.kinds ?? []).filter((x) => named(x.kind_id)).map((x) => (
             <tr key={x.kind_id}>
               <td>{kindName(kinds.data?.kinds.find((k) => k.id === x.kind_id))}</td>
               <td>

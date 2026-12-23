@@ -74,7 +74,7 @@ test("one line of one height stands under the tabs of a section on every tab", a
   // «Productivity», the company and the settings have the same line (customer's decision of
   // 23.12.2026): one look in every section, even where the line is empty for now.
   const productivity = ["/dashboards", "/tasks"];
-  const own = ["/company", "/documents", "/company/tags", "/company/apps"];
+  const own = ["/company", "/company/tags", "/company/apps"];
   const settings = ["/settings"];
   for (const section of [finance, rentals, productivity, own, settings]) {
     const lines = [];
@@ -93,7 +93,7 @@ test("one line of one height stands under the tabs of a section on every tab", a
 
   // The lists of the garage and of the contacts have tabs of their own in that line: it is of
   // the same height and stands right under the tabs of the section.
-  for (const path of ["/vehicles", "/clients"]) {
+  for (const path of ["/vehicles", "/clients", "/documents", "/documents/templates"]) {
     await page.goto(`${s.base}${path}`);
     const second = page.locator(".tabs-bar.second");
     await expect(second).toBeVisible();
@@ -139,12 +139,25 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await page.goto(`${s.base}/documents`);
   await expect(page.getByRole("heading", { name: t("nav.documents"), exact: true })).toHaveCount(0);
   await expect(bar.getByRole("combobox", { name: t("documents.show"), exact: true }).locator("option:checked")).toHaveText(t("documents.show_active"));
-  // The line holds the choice of the list and the way to the templates; the button at its right
-  // end adds a document in a window, and under the line is the list alone.
-  const templates = bar.locator(".list-bar").getByRole("link", { name: t("documents.templates"), exact: true });
-  await expect(templates).toBeVisible();
+  // «Documents» and «Templates» are tabs of the line under the tabs of the company, and the
+  // open one has a line of its own under it (customer's decision of 24.12.2026): the choice of
+  // the list and, at the right end, the button that adds a document in a window; the same place
+  // holds the tabs of the templates. Under the line is the list alone.
+  const pages = page.locator(".tabs-bar.second");
+  await expect(pages.getByRole("tab")).toHaveText([t("nav.documents"), t("documents.templates")]);
+  const [pagesAt, thirdAt] = [(await pages.boundingBox())!, (await bar.boundingBox())!];
+  expect(Math.abs(thirdAt.y - (pagesAt.y + pagesAt.height))).toBeLessThan(1);
+  expect(Math.abs(thirdAt.height - HEIGHT)).toBeLessThan(1);
+  await pages.getByRole("tab", { name: t("documents.templates"), exact: true }).click();
+  await expect(bar.getByRole("tab")).toHaveText([t("documents.own_templates"), t("documents.starting_templates"), t("documents.kind_methods")]);
+  for (const name of ["documents.own_templates", "documents.starting_templates", "documents.kind_methods"]) {
+    await bar.getByRole("tab", { name: t(name), exact: true }).click();
+    const at = (await bar.boundingBox())!;
+    expect(Math.abs(at.y - thirdAt.y), name).toBeLessThan(1);
+    expect(Math.abs(at.height - HEIGHT), name).toBeLessThan(1);
+  }
+  await pages.getByRole("tab", { name: t("nav.documents"), exact: true }).click();
   const addDocument = bar.locator(".section-actions").getByRole("button", { name: t("documents.new"), exact: true });
-  expect(await templates.evaluate((el) => getComputedStyle(el).height)).toBe(await addDocument.evaluate((el) => getComputedStyle(el).height));
   await expect(page.getByLabel(t("documents.title"))).toHaveCount(0);
   await expect(page.locator("form.stack")).toHaveCount(0);
   await addDocument.click();

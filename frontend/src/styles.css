@@ -1905,6 +1905,16 @@ table.fit { width: auto; }
 .name-edit .records-link { padding: 4px 10px; font-size: 0.9rem; white-space: nowrap; }
 @media (max-width: 760px) { .name-edit { flex-wrap: wrap; } }
 .row-actions .records-link { padding: 4px 10px; font-size: 0.9rem; text-decoration: none; white-space: nowrap; }
+/* The templates of documents on a phone: the name on its own line, what it is under it, then
+   the buttons — «Edit», «Delete», «Copy» are always on the screen. */
+@media (max-width: 760px) {
+  .template-list, .template-list tbody { display: block; }
+  .template-list tr { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .template-list tr:last-child { border-bottom: 0; }
+  .template-list td { padding: 0; border: 0; }
+  .template-list td:first-child, .template-list .template-actions { flex: 1 0 100%; }
+  .template-list .row-actions { justify-content: flex-start; padding-top: 4px; }
+}
 /* The records of an account: a wider window — a line has its buttons; the buttons are small and
    stand in one line; what a button opens lies under the line across the whole list, the parts
    of a split side by side (customer's remarks of 21.12.2026). */

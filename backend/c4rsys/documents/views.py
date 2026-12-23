@@ -545,7 +545,7 @@ def template_list(request: HttpRequest, cmp: str) -> JsonResponse:
     return run_and_respond(request, "document_template.create", actor, payload, handler)
 
 
-@require_http_methods(["GET", "PATCH"])
+@require_http_methods(["GET", "PATCH", "DELETE"])
 def template_detail(request: HttpRequest, cmp: str, template_id: UUID) -> JsonResponse:
     context, actor = _actor(request, cmp)
     if request.method == "GET":
@@ -556,10 +556,25 @@ def template_detail(request: HttpRequest, cmp: str, template_id: UUID) -> JsonRe
             raise errors.permission_denied("documents.create")
         found = templates.get(context.company.id, template_id)
         return JsonResponse(
-            {"template": {**_template_payload(found), "html": templates.outline(found)}}
+            {
+                "template": {
+                    **_template_payload(found),
+                    "html": templates.outline(found),
+                    # The page asks it before it offers to delete.
+                    "held_by": templates.held_by(found),
+                }
+            }
         )
     if not _anywhere(actor, "documents.templates"):
         raise errors.permission_denied("documents.templates")
+    if request.method == "DELETE":
+
+        def delete(ctx: CommandContext) -> CommandResult:
+            templates.delete(ctx, context.company.id, template_id)
+            return CommandResult(200, {"deleted": str(template_id)})
+
+        target = {"template_id": str(template_id)}
+        return run_and_respond(request, "document_template.delete", actor, target, delete)
     data = parse_json(request)
     expected_version = get_int(data, "expected_version")
     archived = data.get("archived")

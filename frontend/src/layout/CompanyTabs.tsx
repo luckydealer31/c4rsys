@@ -58,11 +58,13 @@ export function useCompanyTabs(): StripTab[] {
   );
   // Decision Р-6: the registry of documents for whoever may see or add them.
   const documents = can("documents.view") || can("documents.upload");
+  // «Documents» and «Templates» are tabs in it, in the user's order (decision of 24.12.2026).
+  const documentsHome = useSectionHome("documents", [["documents", "", "/documents"], ["templates", "", "/documents/templates"]], "/documents");
   const tabs: [string, string, string][] = [
     ["about", t("company.tab_about"), "/company"],
     ...(garage ? [["garage", t("company.tab_garage"), "/vehicles"] as [string, string, string]] : []),
     ["contacts", t("company.tab_contacts"), "/clients"],
-    ...(documents ? [["documents", t("nav.documents"), "/documents"] as [string, string, string]] : []),
+    ...(documents ? [["documents", t("nav.documents"), documentsHome] as [string, string, string]] : []),
     // The tags of the company and the user's own (decision of 17.11.2026): seen by everybody.
     ["tags", t("company.tab_tags"), "/company/tags"],
     // The applications of the company (decision of 16.11.2026) are switched on by whoever may

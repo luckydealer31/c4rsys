@@ -19,13 +19,14 @@ from datetime import date
 from typing import Any
 from uuid import UUID
 
-from django.db.models import Q, QuerySet
+from django.db import IntegrityError, transaction
+from django.db.models import ProtectedError, Q, QuerySet
 from django.utils import timezone
 
 from c4rsys.companies import staff
 from c4rsys.companies.models import Company
 from c4rsys.documents import fields, services
-from c4rsys.documents.models import Document, DocumentTemplate
+from c4rsys.documents.models import Document, DocumentRequirement, DocumentTemplate
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
 
@@ -300,10 +301,52 @@ def change(ctx: CommandContext, t: DocumentTemplate, data: TemplateData) -> Docu
     return t
 
 
+def held_by(t: DocumentTemplate) -> str | None:
+    """What keeps a template from being deleted (§ 24.4.6): a list of the required documents
+    (§ 18.4.1), or the documents made by it, which refer to it (§ 18.5.2)."""
+    if DocumentRequirement.objects.filter(template=t).exists():
+        return "requirement"
+    if Document.objects.filter(template=t).exists():
+        return "documents"
+    return None
+
+
+def delete(ctx: CommandContext, company_id: UUID, template_id: UUID) -> None:
+    """A company's template nothing refers to is deleted; one that documents were made by is
+    only put into the archive (§ 24.4.6; customer's remark of 24.12.2026)."""
+    t = (
+        DocumentTemplate.objects.select_for_update()
+        .filter(company_id=company_id, pk=template_id)
+        .first()
+    )
+    if t is None:
+        raise errors.not_found()
+    held = held_by(t)
+    if held == "requirement":
+        raise errors.business_rule("TEMPLATE_REQUIRED")
+    if held is not None:
+        raise errors.business_rule("TEMPLATE_HAS_DOCUMENTS")
+    before = snapshot(t)
+    try:
+        with transaction.atomic():
+            t.delete()
+    except (ProtectedError, IntegrityError) as exc:
+        raise errors.business_rule("TEMPLATE_HAS_DOCUMENTS") from exc
+    ctx.audit(
+        "document_template.deleted",
+        object_type="document_template",
+        object_id=template_id,
+        before=before,
+    )
+
+
 def set_archived(ctx: CommandContext, t: DocumentTemplate, archived: bool) -> DocumentTemplate:
     target = DocumentTemplate.State.ARCHIVED if archived else DocumentTemplate.State.ACTIVE
     if t.state == target:
         raise errors.business_rule("NOTHING_CHANGED")
+    # A required document could no longer be made: the rental would stop at it (§ 18.4.1).
+    if archived and held_by(t) == "requirement":
+        raise errors.business_rule("TEMPLATE_REQUIRED")
     t.state = target
     t.version += 1
     t.save(update_fields=["state", "version", "updated_at"])

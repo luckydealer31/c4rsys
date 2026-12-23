@@ -9,8 +9,8 @@ import type { CompanyDocument, DocumentKind } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
-import { CompanyTabs } from "../../layout/CompanyTabs";
 import { BarPick, SubBar } from "../../layout/SubBar";
+import { DocumentTabs } from "./DocumentTabs";
 import { SigningBadge, SigningCard } from "./Signing";
 import { MakeDocument } from "./Templates";
 import { SectionSearch } from "../search/SearchPage";
@@ -41,7 +41,6 @@ function useRefresh() {
 /** The registry of company documents with the warnings of terms (§ 18.1.10, § 18.1.13). */
 export function DocumentsPage() {
   const { t } = useTranslation();
-  const company = useCompany();
   const can = useCan();
   const [filter, setFilter] = useState<"" | "warnings=1" | "archived=1">("");
   // § 2.8.3: by the number or the id and a part of the title.
@@ -50,7 +49,7 @@ export function DocumentsPage() {
   const [adding, setAdding] = useState(false);
   return (
     <div className="page full">
-      <CompanyTabs
+      <DocumentTabs
         current="documents"
         end={
           <div className="section-end">
@@ -59,8 +58,8 @@ export function DocumentsPage() {
         }
       />
       {/* No heading — the tab names the page. In the line under the tabs stand the choice of the
-          list and the way to the templates; at its right end — the button that adds a document,
-          in a window; under the line is the list alone (customer's remarks of 23.12.2026). */}
+          list and, at its right end, the button that adds a document, in a window; under the
+          line is the list alone (customer's remarks of 23.12.2026). */}
       <SubBar
         main={
           <div className="list-bar">
@@ -69,9 +68,6 @@ export function DocumentsPage() {
               <option value="warnings=1">{t("documents.show_warnings")}</option>
               <option value="archived=1">{t("documents.show_all")}</option>
             </BarPick>
-            <Link className="button secondary" to={companyPath(company, "/documents/templates")}>
-              {t("documents.templates")}
-            </Link>
           </div>
         }
         end={can("documents.upload") ? (

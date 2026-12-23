@@ -12,7 +12,7 @@ from django.test import Client
 from c4rsys.documents.models import DocumentTemplate
 from c4rsys.rentals import issue as issue_module
 from tests.accounts.helpers import post
-from tests.companies.helpers import key
+from tests.companies.helpers import hire, key
 from tests.rentals.scenario import NOW, Scenario, issue
 
 pytestmark = pytest.mark.django_db
@@ -157,3 +157,89 @@ def test_values_are_escaped(owner: Client, s: Scenario) -> None:
     content = _content(d)
     assert "<script>" not in content and "&lt;script&gt;" in content
     assert "<strong>Name:</strong>" in content
+
+
+def _copy(client: Client, s: Scenario, code: str) -> dict[str, Any]:
+    body = {"copy_from": _template(client, s, code)["id"]}
+    own: dict[str, Any] = post(client, f"/api/c/{s.cmp}/document-templates", body, key()).json()[
+        "template"
+    ]
+    return own
+
+
+def _held_by(client: Client, s: Scenario, template_id: str) -> str | None:
+    found = client.get(f"/api/c/{s.cmp}/document-templates/{template_id}").json()["template"]
+    held: str | None = found["held_by"]
+    return held
+
+
+def _delete(client: Client, s: Scenario, template_id: str) -> Any:
+    return client.delete(
+        f"/api/c/{s.cmp}/document-templates/{template_id}",
+        data={},
+        content_type="application/json",
+        headers=key(),
+    )
+
+
+def _archive(client: Client, s: Scenario, t: dict[str, Any], archived: bool, version: int) -> Any:
+    return client.patch(
+        f"/api/c/{s.cmp}/document-templates/{t['id']}",
+        data={"archived": archived, "expected_version": version},
+        content_type="application/json",
+        headers=key(),
+    )
+
+
+def test_unused_template_is_deleted(owner: Client, s: Scenario) -> None:
+    # Customer's remark of 24.12.2026, § 24.4.6: what was never used is deleted.
+    own = _copy(owner, s, "rental_contract")
+    assert _held_by(owner, s, own["id"]) is None
+    assert _delete(owner, s, own["id"]).status_code == 200
+    assert not DocumentTemplate.objects.filter(pk=own["id"]).exists()
+    assert _delete(owner, s, own["id"]).status_code == 404
+    # A starting template is not the company's: it is not deleted.
+    starter = _template(owner, s, "rental_contract")
+    assert _delete(owner, s, starter["id"]).status_code == 404
+    assert DocumentTemplate.objects.filter(pk=starter["id"]).exists()
+
+
+def test_used_template_goes_to_the_archive_only(owner: Client, s: Scenario) -> None:
+    rental = issue(owner, s).json()["rental"]
+    own = _copy(owner, s, "rental_contract")
+    d = _make(owner, s, own["id"], rental["id"]).json()["document"]
+    assert _held_by(owner, s, own["id"]) == "documents"
+    refused = _delete(owner, s, own["id"])
+    assert refused.json()["error"]["code"] == "TEMPLATE_HAS_DOCUMENTS"
+    assert _archive(owner, s, own, True, 1).status_code == 200
+    # No new document by it; the one made stays as it was.
+    stopped = _make(owner, s, own["id"], rental["id"])
+    assert stopped.json()["error"]["code"] == "TEMPLATE_ARCHIVED"
+    kept = owner.get(f"/api/c/{s.cmp}/documents/{d['id']}").json()["document"]
+    assert _content(kept) == _content(d)
+    assert _archive(owner, s, own, False, 2).status_code == 200
+    assert _make(owner, s, own["id"], rental["id"]).status_code == 201
+
+
+def test_required_template_is_neither_deleted_nor_archived(owner: Client, s: Scenario) -> None:
+    # § 18.4.1: the rental would ask for a document that can no longer be made.
+    own = _copy(owner, s, "rental_contract")
+    required = post(
+        owner,
+        f"/api/c/{s.cmp}/document-requirements",
+        {"stage": "before_issue", "need": "present", "template_id": own["id"]},
+        key(),
+    )
+    assert required.status_code == 201, required.content
+    assert _held_by(owner, s, own["id"]) == "requirement"
+    assert _delete(owner, s, own["id"]).json()["error"]["code"] == "TEMPLATE_REQUIRED"
+    assert _archive(owner, s, own, True, 1).json()["error"]["code"] == "TEMPLATE_REQUIRED"
+
+
+def test_only_who_keeps_templates_deletes_them(owner: Client, s: Scenario) -> None:
+    own = _copy(owner, s, "rental_contract")
+    viewer, _ = hire(
+        owner, s.cmp, "viewer@example.com", [{"type": "grant", "permission": "documents.view"}]
+    )
+    assert _delete(viewer, s, own["id"]).status_code == 403
+    assert DocumentTemplate.objects.filter(pk=own["id"]).exists()
