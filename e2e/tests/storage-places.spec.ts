@@ -115,7 +115,27 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   // A quarter of the line, the same on every tab.
   expect(Math.abs(shown.at.width - shown.bar.width / 4)).toBeLessThan(3);
   await expect(page.locator(".card").getByRole("combobox")).toHaveCount(0);
+  // The name of a choice (customer's decision of 23.12.2026): «All» says for itself that nothing
+  // is narrowed and stands alone; a particular value has the name of the choice before it,
+  // inside the button, which keeps its place and its width.
+  const show = line.getByRole("combobox", { name: t("operations.filter"), exact: true });
+  const caption = line.locator(".pick-caption");
+  await expect(caption).toHaveCount(0);
+  await show.selectOption("in_transit");
+  await expect(caption).toHaveText(`${t("operations.filter")}:`);
+  const [captionAt, showAt] = [(await caption.boundingBox())!, (await show.boundingBox())!];
+  expect(Math.abs(showAt.x - shown.at.x)).toBeLessThan(1);
+  expect(Math.abs(showAt.width - shown.at.width)).toBeLessThan(1);
+  expect(captionAt.x).toBeGreaterThan(showAt.x + 8);
+  expect(Math.abs(captionAt.y + captionAt.height / 2 - (showAt.y + showAt.height / 2))).toBeLessThan(2);
+  // The value begins behind the name.
+  expect(await show.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))).toBeGreaterThan(captionAt.width + 12);
+  await show.selectOption("");
+  await expect(caption).toHaveCount(0);
+  expect(await show.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))).toBeLessThan(14);
   await page.goto(`${s.base}/warehouse?tab=reserves`);
+  // A reserve is always in one of the states: the choice is always named.
+  await expect(line.locator(".pick-caption")).toHaveText(`${t("reserves.state")}:`);
   const stateAt = await inLine(line.getByRole("combobox", { name: t("reserves.state"), exact: true }));
   expect(Math.abs(stateAt.at.x - stateAt.bar.x)).toBeLessThan(2);
   expect(Math.abs(stateAt.at.width - shown.at.width)).toBeLessThan(1);
@@ -127,6 +147,35 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await newReserve.click();
   await expect(page.getByRole("heading", { name: t("reserves.new"), exact: true })).toBeVisible();
   await expect(newReserve).toHaveAttribute("aria-pressed", "true");
+  // A date with its time (customer's decision of 23.12.2026): not the field of the browser but
+  // ours — the day and the time are typed in the two parts of one field, or chosen in our
+  // calendar, which has the hours and the minutes under the days.
+  await expect(page.locator('input[type="datetime-local"]')).toHaveCount(0);
+  const term = page.locator(".date-field.with-time").filter({ has: page.getByLabel(t("reserves.expires_at")) });
+  await expect(term).toHaveAttribute("data-value", "");
+  await term.locator("input").first().fill("05.03.2027");
+  // A day without a time is not a moment yet.
+  await expect(term).toHaveAttribute("data-value", "");
+  await term.locator("input.time-part").fill("9:30");
+  await expect(term).toHaveAttribute("data-value", "2027-03-05T09:30");
+  await expect(term.locator("input.time-part")).toHaveValue("09:30");
+  await term.getByRole("button", { name: t("moment.choose"), exact: true }).click();
+  const momentWindow = term.getByRole("dialog", { name: t("moment.choose") });
+  await expect(momentWindow.getByRole("combobox", { name: t("moment.hours"), exact: true })).toHaveValue("09");
+  await expect(momentWindow.getByRole("combobox", { name: t("moment.minutes"), exact: true })).toHaveValue("30");
+  await momentWindow.getByRole("combobox", { name: t("moment.hours"), exact: true }).selectOption("18");
+  await momentWindow.getByRole("combobox", { name: t("moment.minutes"), exact: true }).selectOption("45");
+  const twelfth = new Intl.DateTimeFormat("ru", { dateStyle: "long", timeZone: "UTC" }).format(Date.UTC(2027, 2, 12));
+  await momentWindow.getByRole("button", { name: twelfth, exact: true }).click();
+  await momentWindow.getByRole("button", { name: t("calendar.ok"), exact: true }).click();
+  await expect(momentWindow).toHaveCount(0);
+  await expect(term).toHaveAttribute("data-value", "2027-03-12T18:45");
+  await expect(term.locator("input").first()).toHaveValue("12.03.2027");
+  // «Reset» takes the moment away.
+  await term.getByRole("button", { name: t("moment.choose"), exact: true }).click();
+  await momentWindow.getByRole("button", { name: t("calendar.reset"), exact: true }).click();
+  await expect(term).toHaveAttribute("data-value", "");
+  await expect(term.locator("input.time-part")).toHaveValue("");
   await newReserve.click();
   await expect(page.getByRole("heading", { name: t("reserves.new"), exact: true })).toHaveCount(0);
   await page.goto(`${s.base}/warehouse?tab=inventory`);

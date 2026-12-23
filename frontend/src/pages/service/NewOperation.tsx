@@ -14,6 +14,7 @@ import { ClientFinder } from "../rentals/IssuePage";
 import { useLocations } from "../settings/LocationsPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { serviceLocations, useContractors, useServicePosts, useServiceWorks, workTerms, zoneOf } from "./hooks";
+import { MomentField } from "../../components/MomentField";
 
 /** A service operation in an order: the vehicle and the reason first; the client is taken from
  * the order; the works now or after the diagnostics (§ 16.1.6). A new order is made for the
@@ -174,10 +175,10 @@ export function NewServiceOperationPage() {
           </Field>
           <div className="row">
             <Field label={t("service.planned_start")}>
-              <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+              <MomentField value={start} onChange={setStart} />
             </Field>
             <Field label={t("service.planned_end")}>
-              <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+              <MomentField value={end} onChange={setEnd} />
             </Field>
             {external ? null : (
               <Field label={t("service.post")} hint={t("service.post_optional")}>

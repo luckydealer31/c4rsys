@@ -26,6 +26,7 @@ import {
 } from "./IssueRules";
 import { OrderOffer, useOrderOffer } from "../orders/CancelWith";
 import { usePeriodCount } from "./period";
+import { MomentField } from "../../components/MomentField";
 
 type VehicleTariff = { id: string; name: string; currency: string; unit: string };
 type RentalResponse = { rental: Rental };
@@ -306,12 +307,11 @@ export function BookingPage({ mode = "booking" }: { mode?: "booking" | "rental" 
             ) : null}
             <div className="row compact">
               <Field label={t("bookings.planned_start")} hint={zoneShort(zone)} hintTitle={zone}>
-                <input
-                  type="datetime-local"
+                <MomentField
                   value={start}
-                  onChange={(e) => {
-                    setStart(e.target.value);
-                    void recount(units ? "units" : "end", { start: e.target.value });
+                  onChange={(moment) => {
+                    setStart(moment);
+                    void recount(units ? "units" : "end", { start: moment });
                   }}
                 />
               </Field>
@@ -331,12 +331,11 @@ export function BookingPage({ mode = "booking" }: { mode?: "booking" | "rental" 
                 </div>
               ) : null}
               <Field label={t("rentals.planned_end")}>
-                <input
-                  type="datetime-local"
+                <MomentField
                   value={end}
-                  onChange={(e) => {
-                    setEnd(e.target.value);
-                    void recount("end", { end: e.target.value });
+                  onChange={(moment) => {
+                    setEnd(moment);
+                    void recount("end", { end: moment });
                   }}
                 />
               </Field>
@@ -694,10 +693,10 @@ function EditBooking({ rental, onDone }: FormProps) {
     <form onSubmit={submit}>
       <div className="row">
         <Field label={t("bookings.planned_start")} hint={zoneShort(zone)} hintTitle={zone}>
-          <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+          <MomentField value={start} onChange={setStart} />
         </Field>
         <Field label={t("rentals.planned_end")} hint={zoneShort(zone)} hintTitle={zone}>
-          <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+          <MomentField value={end} onChange={setEnd} />
         </Field>
       </div>
       <Availability
@@ -877,7 +876,7 @@ function AutoCancel({ rental, onDone }: FormProps) {
       }}
     >
       <Field label={t("bookings.auto_cancel_at")} hint={zoneShort(zone)} hintTitle={zone}>
-        <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+        <MomentField value={at} onChange={setAt} />
       </Field>
       <ErrorMessage error={save.error} />
       <div className="actions">

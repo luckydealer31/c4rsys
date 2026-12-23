@@ -16,6 +16,7 @@ import { employeeName, useEmployees } from "../settings/EmployeesPage";
 import { useLocations } from "../settings/LocationsPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { DateField } from "../../components/PeriodControl";
+import { MomentField } from "../../components/MomentField";
 
 type Done = () => Promise<void>;
 type OrderResponse = { order: Order };
@@ -351,10 +352,10 @@ export function RentalProposals({ order, onDone }: { order: Order; onDone: Done 
           </div>
           <div className="row">
             <Field label={t("bookings.planned_start")} hint={zoneShort(zone)} hintTitle={zone}>
-              <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+              <MomentField value={start} onChange={setStart} />
             </Field>
             <Field label={t("rentals.planned_end")} hint={zoneShort(zone)} hintTitle={zone}>
-              <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+              <MomentField value={end} onChange={setEnd} />
             </Field>
           </div>
           <ErrorMessage error={add.error} />

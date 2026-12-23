@@ -7,6 +7,7 @@ import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { deviceTimeZone, formatMoment, fromLocalInput, toLocalInput } from "../../time";
+import { MomentField } from "../../components/MomentField";
 
 export type Approval = {
   id: string;
@@ -137,7 +138,7 @@ function ApprovalActions({
             </select>
           </Field>
           <Field label={t("approvals.answered_at")}>
-            <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+            <MomentField value={at} onChange={setAt} />
           </Field>
           <Field label={t("approvals.comment")}>
             <input value={comment} onChange={(e) => setComment(e.target.value)} />

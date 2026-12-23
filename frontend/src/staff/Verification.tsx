@@ -9,6 +9,7 @@ import { useCommand } from "../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../components/ui";
 import { ReasonForm, useWhen } from "./common";
 import { OperationalDisputeCard, type OperationalDispute } from "./Vehicles";
+import { MomentField } from "../components/MomentField";
 
 type Party = { type: "user" | "company"; public_id: string; name: string } | null;
 type Dispute = {
@@ -178,7 +179,7 @@ function DisputeCard({ dispute: d }: { dispute: Dispute }) {
           </Field>
           {kind === "transfer" ? (
             <Field label={t("staff.verify_effective_at")} hint={t("staff.verify_effective_at_hint")}>
-              <input type="datetime-local" value={moment} onChange={(e) => setMoment(e.target.value)} />
+              <MomentField value={moment} onChange={setMoment} />
             </Field>
           ) : null}
           <Field label={t("staff.ticket_number")}>

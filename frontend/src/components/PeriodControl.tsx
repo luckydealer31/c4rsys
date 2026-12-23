@@ -7,9 +7,9 @@ import { useDismiss } from "./useDismiss";
 
 const DAY = 86_400_000;
 /** The width of the window of the calendar, as the styles set it. */
-const POP_WIDTH = 330;
+export const POP_WIDTH = 330;
 /** The height of that window with a month of six weeks, with room to spare. */
-const POP_HEIGHT = 400;
+export const POP_HEIGHT = 400;
 const utc = (date: string) => new Date(`${date}T00:00:00Z`).getTime();
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
@@ -117,7 +117,7 @@ export function PeriodControl({
 
 /** How a day is written in the language: the order of its parts, the sign between them and
  * the shift of the year (the Buddhist year of the Thai calendar). */
-function dayFormat(language: string) {
+export function dayFormat(language: string) {
   const format = new Intl.DateTimeFormat(language, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
   const parts = format.formatToParts(Date.UTC(2001, 1, 3));
   const order = parts.filter((x) => x.type === "day" || x.type === "month" || x.type === "year").map((x) => x.type);
@@ -127,7 +127,7 @@ function dayFormat(language: string) {
 
 /** A typed day read into «2026-11-20»: written as the language writes it, with any sign
  * between the parts, or as «2026-11-20» itself. Not a day — null. */
-function readDay(text: string, language: string): string | null {
+export function readDay(text: string, language: string): string | null {
   const value = text.trim();
   let year: number, month: number, day: number;
   const plain = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);

@@ -32,6 +32,7 @@ import {
   zoneOf,
 } from "./hooks";
 import { TagsLine } from "../tags/Tags";
+import { MomentField } from "../../components/MomentField";
 
 type Result = { operation: ServiceOperation };
 
@@ -179,7 +180,7 @@ function Accept({ op, zone }: { op: ServiceOperation; zone: string }) {
       <p className="muted small">{t("service.accept_hint")}</p>
       <form className="row" onSubmit={submit}>
         <Field label={t("service.accepted_at")}>
-          <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+          <MomentField value={at} onChange={setAt} />
         </Field>
         <PostSelect posts={posts} value={postId} onChange={setPostId} />
         <div className="actions">
@@ -241,10 +242,10 @@ function Plan({ op, zone }: { op: ServiceOperation; zone: string }) {
     <Card title={t("service.plan_title")}>
       <form className="row" onSubmit={submit}>
         <Field label={t("service.planned_start")}>
-          <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+          <MomentField value={start} onChange={setStart} />
         </Field>
         <Field label={t("service.planned_end")}>
-          <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+          <MomentField value={end} onChange={setEnd} />
         </Field>
         <PostSelect posts={posts} value={postId} onChange={setPostId} />
         <div className="actions">
@@ -767,10 +768,10 @@ function JobForm({
         {t("service.correct_hint")}
       </p>,
       <Field key="start" label={t("service.actual_start")}>
-        <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} />
+        <MomentField value={startAt} onChange={setStartAt} />
       </Field>,
       <Field key="end" label={t("service.actual_end")}>
-        <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+        <MomentField value={at} onChange={setAt} />
       </Field>,
     );
     if (job.state === "done") {
@@ -792,7 +793,7 @@ function JobForm({
   if (mode === "start" || mode === "complete" || mode === "terminate") {
     fields.push(
       <Field key="at" label={mode === "start" ? t("service.actual_start") : t("service.actual_end")}>
-        <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+        <MomentField value={at} onChange={setAt} />
       </Field>,
     );
   }
@@ -1142,7 +1143,7 @@ function Handovers({ op, zone }: { op: ServiceOperation; zone: string }) {
             </select>
           </Field>
           <Field label={t("service.handed_at")}>
-            <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+            <MomentField value={at} onChange={setAt} />
           </Field>
           <div className="actions">
             <button type="submit" className="secondary" disabled={hand.pending || !contractorId || (kind === "part" && !description.trim())}>
@@ -1171,7 +1172,7 @@ function ReturnHandover({ handoverId, version, zone }: { handoverId: string; ver
       }}
     >
       <Field label={t("service.returned")}>
-        <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+        <MomentField value={at} onChange={setAt} />
       </Field>
       <div className="actions">
         <button type="submit" className="secondary small" disabled={back.pending}>

@@ -9,6 +9,7 @@ import { fromLocalInput, toLocalInput, zoneShort } from "../../time";
 import { useContractors } from "../service/hooks";
 import { useEmployees } from "../settings/EmployeesPage";
 import { useLocations } from "../settings/LocationsPage";
+import { MomentField } from "../../components/MomentField";
 
 export type Details = {
   performed_at: string; // datetime-local in `zone`; "" — not changed
@@ -138,12 +139,7 @@ export function DetailsFields({
     <div className="stack">
       {planned ? null : (
         <Field label={t("inspections.performed_at")} hint={t("inspections.performed_at_hint", { zone: zoneShort(zone) })}>
-          <input
-            type="datetime-local"
-            max={now}
-            value={value.performed_at || toLocalInput(initialMoment, zone)}
-            onChange={(e) => set({ performed_at: e.target.value })}
-          />
+          <MomentField max={now} value={value.performed_at || toLocalInput(initialMoment, zone)} onChange={(moment) => set({ performed_at: moment })} />
         </Field>
       )}
       <Field label={t("inspections.place")}>

@@ -714,8 +714,15 @@ select:disabled { cursor: default; }
   background: transparent; color: var(--accent); min-height: 0; cursor: pointer; }
 .date-field-button:hover:not(:disabled) { background: var(--bg); }
 .date-field.disabled { opacity: 0.6; }
+/* A date with its time: the time is typed in its own part of the field, behind a line; the
+   calendar has the hours and the minutes over its buttons. */
+.date-field.with-time { min-width: 208px; }
+.date-field > input.time-part { flex: 0 0 64px; padding-left: 4px; padding-right: 4px; border-left: 1px solid var(--border); border-radius: 0; text-align: center; }
+.date-field.invalid { border-color: var(--danger); }
+.calendar-time { display: flex; align-items: center; gap: 6px; }
+.calendar-time > span:first-child { margin-right: auto; }
+.calendar-time select { width: 82px; padding-top: 6px; padding-bottom: 6px; }
 .float-field > .date-field > input { padding-top: 19px; padding-bottom: 5px; }
-.moment-field > .date-field { width: auto; flex: 1 1 150px; min-width: 0; }
 .pick-button::before { display: none; content: ""; position: absolute; right: 32px; top: 1px; bottom: 1px; border-left: 1px solid var(--border); pointer-events: none; }
 .pick-button::after { display: none; content: ""; position: absolute; right: 11px; top: 50%; margin-top: -2px; border: 5px solid transparent; border-top: 6px solid var(--muted); border-bottom: 0; pointer-events: none; }
 /* A short list gives room to the choice opened in the head of its column. */
@@ -828,8 +835,6 @@ tr.markable { cursor: pointer; }
 .period-ready { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; }
 .period-ready .toggle-chip[aria-pressed="true"] { color: var(--accent); font-weight: 600; }
 .period-label { font-size: 0.85rem; color: var(--muted); }
-.period-pop .moment-field { display: grid; grid-template-columns: minmax(0, 1fr) 110px; }
-.period-pop .moment-field input { width: 100%; }
 .schedule-date { width: auto; white-space: nowrap; }
 .schedule-picker { position: relative; }
 .schedule-nav { flex-wrap: nowrap; }
@@ -939,8 +944,6 @@ button.calendar-day:hover:not(.edge) { background: color-mix(in srgb, var(--acce
 }
 @media (max-width: 760px) { .period-control { margin-left: 0; } .period-pop { right: auto; left: 0; max-width: calc(100vw - 32px); } }
 /* A moment as a date and a time side by side. */
-.moment-field { display: inline-flex; gap: 4px; }
-.moment-field input { width: auto; }
 .inline-field { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; color: var(--muted); }
 .side-actions button { justify-content: flex-start; padding: 6px 10px; font-size: 0.9rem; text-align: left; }
 .side-actions button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -1942,3 +1945,5 @@ table.fit { width: auto; }
    112px; a percent would be of the room the buttons leave, and differ from tab to tab. */
 .sub-bar .bar-pick { flex: 0 1 max(180px, calc(25vw - 28px)); width: auto; }
 .sub-bar .list-bar .bar-pick select { width: 100%; }
+/* The name of a choice before its particular value, inside the button. */
+.pick-caption { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); white-space: nowrap; pointer-events: none; }

@@ -33,6 +33,7 @@ import {
 } from "./IssueRules";
 import { useListOverWindow } from "../../components/floating";
 import { usePeriodCount } from "./period";
+import { MomentField } from "../../components/MomentField";
 
 type VehicleTariff = { id: string; name: string; currency: string; unit: string; ranges: TariffRange[] };
 
@@ -338,13 +339,12 @@ function IssueForm({
             ) : null}
             <div className="row compact">
               <Field label={t(converting ? "bookings.planned_start" : "rentals.actual_start")} hint={zoneShort(zone)} hintTitle={zone}>
-                <input
-                  type="datetime-local"
+                <MomentField
                   value={from}
-                  onChange={(e) => {
-                    if (converting) setPlannedStart(e.target.value);
-                    else setStart(e.target.value);
-                    void recount(units ? "units" : "end", { start: e.target.value });
+                  onChange={(moment) => {
+                    if (converting) setPlannedStart(moment);
+                    else setStart(moment);
+                    void recount(units ? "units" : "end", { start: moment });
                   }}
                 />
               </Field>
@@ -364,12 +364,11 @@ function IssueForm({
                 </div>
               ) : null}
               <Field label={t("rentals.planned_end")}>
-                <input
-                  type="datetime-local"
+                <MomentField
                   value={plannedEnd}
-                  onChange={(e) => {
-                    setPlannedEnd(e.target.value);
-                    void recount("end", { end: e.target.value });
+                  onChange={(moment) => {
+                    setPlannedEnd(moment);
+                    void recount("end", { end: moment });
                   }}
                 />
               </Field>

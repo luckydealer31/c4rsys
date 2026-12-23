@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 const DAY = 86_400_000;
@@ -18,6 +18,7 @@ export function Calendar({
   onOk,
   onReset,
   single = false,
+  extra,
 }: {
   from: string;
   to: string;
@@ -28,6 +29,8 @@ export function Calendar({
   onReset?: () => void;
   /** Only one date may be chosen. */
   single?: boolean;
+  /** What is chosen with the date — its time — shown over the buttons. */
+  extra?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const [first, setFirst] = useState(from);
@@ -132,6 +135,7 @@ export function Calendar({
         })}
       </div>
       <div className="muted small calendar-chosen">{chosen || t("calendar.pick")}</div>
+      {extra}
       <div className="calendar-foot">
         {onReset ? (
           <button type="button" className="link small" onClick={onReset}>

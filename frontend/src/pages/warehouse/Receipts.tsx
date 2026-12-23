@@ -25,6 +25,7 @@ import { DocumentReading } from "./Recognition";
 import { PlaceSelect } from "./Places";
 import { parseTags, useMoney, useQuantity } from "./Stock";
 import { DateField } from "../../components/PeriodControl";
+import { MomentField } from "../../components/MomentField";
 
 /** Receipts of the warehouses the employee may see, drafts and posted (§ 11.2.7, § 11.6.2). */
 export function ReceiptsList() {
@@ -338,11 +339,7 @@ function ReceiptEditor({ receipt }: { receipt?: Receipt }) {
             </select>
           </Field>
           <Field label={t("receipts.received_at")}>
-            <input
-              type="datetime-local"
-              value={head.received_at}
-              onChange={(e) => setHead({ ...head, received_at: e.target.value })}
-            />
+            <MomentField value={head.received_at} onChange={(moment) => setHead({ ...head, received_at: moment })} />
           </Field>
         </div>
         {usable.length === 0 && storages.data ? <p className="alert warn">{t("warehouse.no_storages")}</p> : null}

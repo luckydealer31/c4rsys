@@ -23,9 +23,13 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await expect(win.locator("label.field").filter({ has: page.getByText(t("trips.vehicle"), { exact: true }) }).locator("select")).toHaveValue(s.vehicle);
   // The end in the past — it has happened: the actual times instead of the plan, the driver is
   // needed, the employee is the first in the list.
-  const dates = win.locator('input[type="datetime-local"]');
+  // A date with its time is one field of ours: the whole moment may be put into its first part.
+  await expect(win.locator('input[type="datetime-local"]')).toHaveCount(0);
+  const moments = win.locator(".date-field.with-time");
+  const dates = { nth: (i: number) => moments.nth(i).locator("input").first() };
   const ago = (value: string, hours: number) => new Date(Date.parse(`${value}:00Z`) - hours * 3600_000).toISOString().slice(0, 16);
-  const planned = await dates.nth(0).inputValue();
+  const planned = (await moments.nth(0).getAttribute("data-value")) ?? "";
+  expect(planned).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
   const setPast = async () => {
     await dates.nth(0).fill(ago(planned, 3));
     await dates.nth(1).fill(ago(planned, 2));

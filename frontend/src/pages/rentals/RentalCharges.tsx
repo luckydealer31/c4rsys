@@ -7,6 +7,7 @@ import { ErrorMessage, Field } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment, fromLocalInput, toLocalInput, zoneShort } from "../../time";
 import { unitShort } from "../tariffs/TariffsPage";
+import { MomentField } from "../../components/MomentField";
 
 type Props = { rental: Rental; onDone: (next?: Rental) => Promise<void> };
 
@@ -89,7 +90,7 @@ export function FreeTime({ rental, onDone }: Props) {
         <form onSubmit={submit}>
           <div className="row">
             <Field label={t("charges.free_start")} hint={zoneShort(zone)} hintTitle={zone}>
-              <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+              <MomentField value={start} onChange={setStart} />
             </Field>
             <Field label={t("charges.free_by")}>
               <select value={by} onChange={(e) => setBy(e.target.value as "units" | "end")}>
@@ -103,7 +104,7 @@ export function FreeTime({ rental, onDone }: Props) {
               </Field>
             ) : (
               <Field label={t("charges.free_end")} hint={zoneShort(zone)} hintTitle={zone}>
-                <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+                <MomentField value={end} onChange={setEnd} />
               </Field>
             )}
             <Field label={t("bookings.comment")}>

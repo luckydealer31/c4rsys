@@ -9,6 +9,7 @@ import { ErrorMessage, Field } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { fromLocalInput, toLocalInput } from "../../time";
 import { OPERATION_KEYS } from "./hooks";
+import { MomentField } from "../../components/MomentField";
 
 function useRefresh() {
   const queryClient = useQueryClient();
@@ -97,7 +98,7 @@ export function MaterialExtras({ op, material, zone }: { op: ServiceOperation; m
       {installing ? (
         <div className="row">
           <Field label={t("parts.installed_at")}>
-            <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+            <MomentField value={at} onChange={setAt} />
           </Field>
           <Field label={t("parts.odometer")} hint={t("parts.odometer_hint")}>
             <input inputMode="decimal" value={odometer} onChange={(e) => setOdometer(e.target.value)} />
@@ -184,7 +185,7 @@ export function RemovePart({ op, job, zone }: { op: ServiceOperation; job: Servi
           </select>
         </Field>
         <Field label={t("parts.removed_at")}>
-          <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+          <MomentField value={at} onChange={setAt} />
         </Field>
         <Field label={t("parts.odometer")} hint={t("parts.odometer_hint")}>
           <input inputMode="decimal" value={odometer} onChange={(e) => setOdometer(e.target.value)} />

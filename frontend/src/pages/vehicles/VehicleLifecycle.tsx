@@ -13,6 +13,7 @@ import { useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment, fromLocalInput, toLocalInput } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { NO_OWNER, OwnerCardPicker, ownerBody, type OwnerValue } from "./OwnerCardPicker";
+import { MomentField } from "../../components/MomentField";
 
 /** Block 12, part Б: the lifecycle of the vehicle card (ТЗ § 8.1.6, § 8.2.3–8.2.13, § 8.3, § 8.4.2,
  * § 8.7.5–8.7.6, § 8.8). */
@@ -207,10 +208,10 @@ function RestrictionForm({
           <input value={comment} onChange={(e) => setComment(e.target.value)} />
         </Field>
         <Field label={t("vehicles.restriction_starts_at")} hint={t("vehicles.restriction_starts_hint")}>
-          <input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+          <MomentField value={startsAt} onChange={setStartsAt} />
         </Field>
         <Field label={t("vehicles.restriction_ends_at")} hint={t("vehicles.restriction_ends_hint")}>
-          <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+          <MomentField value={endsAt} onChange={setEndsAt} />
         </Field>
       </div>
       <fieldset>

@@ -27,6 +27,7 @@ import { clientName } from "../clients/ClientsPage";
 import { useLocations } from "../settings/LocationsPage";
 import { unitShort, useTariffs } from "../tariffs/TariffsPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
+import { MomentField } from "../../components/MomentField";
 
 type Priced = Pick<ExtraService, "pricing" | "unit" | "price" | "currency">;
 
@@ -426,10 +427,10 @@ function LineSettings({ line, onDone, terms = false }: LineProps & { terms?: boo
             {own ? (
               <>
                 <Field label={t("services.period_start")} hint={zoneShort(zone)} hintTitle={zone}>
-                  <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+                  <MomentField value={start} onChange={setStart} />
                 </Field>
                 <Field label={t("services.period_end")} hint={zoneShort(zone)} hintTitle={zone}>
-                  <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+                  <MomentField value={end} onChange={setEnd} />
                 </Field>
               </>
             ) : null}
@@ -543,7 +544,7 @@ function LineFreeTime({ line, onDone }: LineProps) {
       >
         <div className="row">
           <Field label={t("charges.free_start")} hint={zoneShort(zone)} hintTitle={zone}>
-            <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+            <MomentField value={start} onChange={setStart} />
           </Field>
           <Field label={t("charges.free_units", { unit })}>
             <input value={units} inputMode="numeric" onChange={(e) => setUnits(e.target.value.replace(/\D/g, ""))} />
@@ -898,10 +899,10 @@ function StandaloneFields({
         {chosen?.pricing === "time" ? (
           <>
             <Field label={t("services.period_start")} hint={zoneShort(zone)} hintTitle={zone}>
-              <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+              <MomentField value={start} onChange={setStart} />
             </Field>
             <Field label={t("services.period_end")} hint={zoneShort(zone)} hintTitle={zone}>
-              <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+              <MomentField value={end} onChange={setEnd} />
             </Field>
           </>
         ) : null}

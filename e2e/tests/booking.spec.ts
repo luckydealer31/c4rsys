@@ -30,7 +30,7 @@ test("a booking is issued by its own screen", async ({ page }) => {
   const units = page.getByLabel(t("bookings.units", { unit: t("tariffs.short_day") }));
   await expect(units).toHaveValue("1");
   await units.fill("3");
-  await expect(page.getByLabel(t("rentals.planned_end"))).toHaveValue(bangkok(4, "10:00"));
+  await expect(page.locator(".date-field.with-time").filter({ has: page.getByLabel(t("rentals.planned_end")) })).toHaveAttribute("data-value", bangkok(4, "10:00"));
   await page.getByLabel(t("rentals.planned_end")).fill(bangkok(2, "10:00"));
   await expect(units).toHaveValue("1");
   await page.getByRole("combobox", { name: t("rentals.issue_location"), exact: true }).selectOption({ label: "Пхукет" });

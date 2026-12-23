@@ -16,6 +16,7 @@ import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 import { APPLICATIONS, KINDS_OF, useRefreshInspections, useTemplates } from "./data";
 import { DetailsFields, detailsBody, emptyDetails, type Details } from "./Fields";
 import { useInspectionZone } from "./InspectionPage";
+import { MomentField } from "../../components/MomentField";
 
 export function NewInspectionPage() {
   const { t } = useTranslation();
@@ -172,7 +173,7 @@ export function NewInspectionPage() {
             </label>
             {planned ? (
               <Field label={t("inspections.planned_at")}>
-                <input type="datetime-local" value={plannedAt} onChange={(e) => setPlannedAt(e.target.value)} />
+                <MomentField value={plannedAt} onChange={setPlannedAt} />
               </Field>
             ) : null}
           </div>

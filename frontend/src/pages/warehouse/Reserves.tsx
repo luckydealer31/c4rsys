@@ -9,10 +9,11 @@ import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
 import { Icon } from "../../components/icons";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
-import { InSubBar } from "../../layout/SubBar";
+import { BarPick, InSubBar } from "../../layout/SubBar";
 import { useReasonName, useReasons } from "./Operations";
 import { StockAdder } from "./Sales";
 import { useQuantity } from "./Stock";
+import { MomentField } from "../../components/MomentField";
 
 function useWarehouses() {
   const company = useCompany();
@@ -71,15 +72,14 @@ export function ReservesList() {
       ) : null}
       <InSubBar>
         <div className="list-bar">
-          <span className="pick-button bar-pick">
-            <select value={state} onChange={(e) => setState(e.target.value)} aria-label={t("reserves.state")}>
-              {["active", "used", "released", "expired"].map((s) => (
-                <option key={s} value={s}>
-                  {t(`reserves.state_${s}`)}
-                </option>
-              ))}
-            </select>
-          </span>
+          {/* There is no «all» among the states: one of them is always chosen, and named. */}
+          <BarPick label={t("reserves.state")} captioned value={state} onChange={setState}>
+            {["active", "used", "released", "expired"].map((s) => (
+              <option key={s} value={s}>
+                {t(`reserves.state_${s}`)}
+              </option>
+            ))}
+          </BarPick>
         </div>
       </InSubBar>
       {can("warehouse.reserve") && adding ? (
@@ -89,7 +89,7 @@ export function ReservesList() {
                 <input value={comment} onChange={(e) => setComment(e.target.value)} />
               </Field>
               <Field label={t("reserves.expires_at")} hint={t("reserves.expires_hint")}>
-                <input type="datetime-local" value={expires} onChange={(e) => setExpires(e.target.value)} />
+                <MomentField value={expires} onChange={setExpires} />
               </Field>
             </div>
             <StockAdder

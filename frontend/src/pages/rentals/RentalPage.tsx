@@ -29,6 +29,7 @@ import { LinkedTasks } from "../tasks/TasksPage";
 import { LinkedDocuments } from "../documents/DocumentsPage";
 import { RentalInspectionsCard } from "../inspections/Blocks";
 import { TagsLine } from "../tags/Tags";
+import { MomentField } from "../../components/MomentField";
 
 type RentalResponse = { rental: Rental };
 
@@ -443,7 +444,7 @@ function ReturnForm({ rental, onDone }: { rental: Rental; onDone: (next?: Rental
       </div>
       <div className="row">
         <Field label={t("rentals.actual_end")} hint={zoneShort(zone)} hintTitle={zone}>
-          <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+          <MomentField value={end} onChange={setEnd} />
         </Field>
         <Field label={t("rentals.odometer", { unit: "" })} hint={t("rentals.readings_later")}>
           <input value={odometer} inputMode="decimal" onChange={(e) => setOdometer(e.target.value)} />

@@ -3435,7 +3435,7 @@
     "submit_write_off": "Write off",
     "submit_repack": "Repack",
     "none": "No operations yet.",
-    "filter": "Show",
+    "filter": "Status",
     "filter_all": "All",
     "details": "Details",
     "from": "From",
@@ -6986,7 +6986,11 @@
   },
   "moment": {
     "date": "date",
-    "time": "time"
+    "time": "time",
+    "at": "Time",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "choose": "Choose the date and the time"
   },
   "period": {
     "title": "Period",

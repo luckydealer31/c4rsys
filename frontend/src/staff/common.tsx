@@ -6,6 +6,7 @@ import { api, ApiError } from "../api/client";
 import { useCommand } from "../api/useCommand";
 import { ErrorMessage, Field } from "../components/ui";
 import { deviceTimeZone, formatMoment } from "../time";
+import { MomentField } from "../components/MomentField";
 
 export type PrivilegedSession = {
   id: string;
@@ -194,7 +195,7 @@ export function BlockForm({
         <input value={disclosed} onChange={(e) => setDisclosed(e.target.value)} />
       </Field>
       <Field label={t("staff.block_ends_at")} hint={t("staff.block_ends_at_hint")}>
-        <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+        <MomentField value={endsAt} onChange={setEndsAt} />
       </Field>
       {can("block.notice_defer") ? (
         <Field label={t("staff.notice_defer_reason")} hint={t("staff.notice_defer_hint")}>

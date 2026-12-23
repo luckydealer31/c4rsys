@@ -51,6 +51,7 @@ import { useServiceOperations } from "../service/hooks";
 import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 import { APPLICATIONS, KINDS, KINDS_OF, stateBadge, usePositionName, useRefreshInspections } from "./data";
 import { PhotoInput, VideoInput } from "./Media";
+import { MomentField } from "../../components/MomentField";
 
 const MOTORCYCLE_TYPES = ["motorcycle", "moped"];
 
@@ -470,11 +471,12 @@ function NewDraftForm({
               </Field>
             )}
             <Field label={t("inspections.performed_at")} hint={t("inspections.performed_at_hint", { zone: zoneShort(zone) })}>
-              <input
-                type="datetime-local"
+              <MomentField
                 max={now}
                 value={toLocalInput(new Date(data.performedAt), zone)}
-                onChange={(e) => e.target.value && set({ performedAt: fromLocalInput(e.target.value, zone) })}
+                onChange={(moment) => {
+                  if (moment) set({ performedAt: fromLocalInput(moment, zone) });
+                }}
               />
             </Field>
             <p className="muted small">{t("offline.place_later")}</p>

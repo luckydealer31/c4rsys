@@ -25,6 +25,7 @@ import { useLocations } from "../settings/LocationsPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { PriceFields, TripExpenses, TripPrice, useDeliveryServices } from "./DeliveryMoney";
 import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
+import { MomentField } from "../../components/MomentField";
 
 const FINAL: Delivery["state"][] = ["completed", "cancelled", "annulled"];
 const TRIP_STATES: string[] = ["planned", "in_transit", "completed", "cancelled", "annulled"];
@@ -722,10 +723,10 @@ export function NewTripForm({
               </>
             )}
             <Field label={t(done ? "trips.actual_start" : "trips.planned_start")} hint={zoneShort(zone)} hintTitle={zone}>
-              <input type="datetime-local" value={start} onChange={(e) => moveStart(e.target.value)} />
+              <MomentField value={start} onChange={moveStart} />
             </Field>
             <Field label={t(done ? "trips.actual_end" : "trips.planned_end")} hint={zoneShort(zone)} hintTitle={zone}>
-              <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+              <MomentField value={end} onChange={setEnd} />
             </Field>
             {done && toOther ? (
               <Field label={t("trips.result")}>
@@ -1214,7 +1215,7 @@ function PlannedActions({ d, own, zone, cancelNow }: { d: Delivery; own: boolean
         <Card title={t("trips.start")}>
           <div className="row">
             <Field label={t("trips.actual_start")} hint={zoneShort(zone)} hintTitle={zone}>
-              <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+              <MomentField value={at} onChange={setAt} />
             </Field>
             <div className="actions">
               <button type="button" disabled={start.pending} onClick={() => run(start, { actual_start: fromLocalInput(at, zone) })}>
@@ -1308,7 +1309,7 @@ function RunningActions({ d, own, zone, endNow }: { d: Delivery; own: boolean; z
       <Card title={t("trips.finish")}>
         <div className="row trip-end">
           <Field label={t("trips.actual_end")} hint={zoneShort(zone)} hintTitle={zone}>
-            <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
+            <MomentField value={at} onChange={setAt} />
           </Field>
           <Field label={t("trips.result")}>
             <select value={result} onChange={(e) => setResult(e.target.value)}>
@@ -1388,11 +1389,11 @@ function RunningEdit({ d, zone, onDone }: { d: Delivery; zone: string; onDone: (
     <Card>
       <div className="row">
         <Field label={t("trips.actual_start")} hint={zoneShort(zone)} hintTitle={zone}>
-          <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+          <MomentField value={start} onChange={setStart} />
         </Field>
         {d.planned_end ? (
           <Field label={t("trips.planned_end")} hint={zoneShort(zone)} hintTitle={zone}>
-            <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <MomentField value={end} onChange={setEnd} />
           </Field>
         ) : null}
         {mayAssign ? (
@@ -1558,10 +1559,10 @@ function Corrections({ d, zone, onDone }: { d: Delivery; zone: string; onDone: (
       {d.charged !== undefined && d.charged !== null ? <p className="small">{t("trips.charged", { amount: Number(d.charged), currency: d.currency ?? "" })}</p> : null}
       <div className="row">
         <Field label={t("trips.actual_start")} hint={zoneShort(zone)} hintTitle={zone}>
-          <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+          <MomentField value={start} onChange={setStart} />
         </Field>
         <Field label={t("trips.actual_end")} hint={zoneShort(zone)} hintTitle={zone}>
-          <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+          <MomentField value={end} onChange={setEnd} />
         </Field>
         <Field label={t("trips.result")}>
           <select value={result} onChange={(e) => setResult(e.target.value)}>

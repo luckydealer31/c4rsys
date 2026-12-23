@@ -8,6 +8,7 @@ import { ErrorMessage, Field } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { fromLocalInput, toLocalInput, zoneShort } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
+import { MomentField } from "../../components/MomentField";
 
 type Done = (next?: Rental) => Promise<void>;
 
@@ -47,7 +48,7 @@ export function ExtendForm({ rental, onDone }: { rental: Rental; onDone: Done })
       {rental.overdue ? <p className="alert warn">{t("changes.overdue_cost")}</p> : null}
       <div className="row">
         <Field label={t("changes.new_planned_end")} hint={zoneShort(zone)} hintTitle={zone}>
-          <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+          <MomentField value={end} onChange={setEnd} />
         </Field>
         <Field label={t("changes.consent_comment")}>
           <input
@@ -188,10 +189,10 @@ export function CorrectionForm({ rental, onDone }: { rental: Rental; onDone: Don
       <p className="alert warn">{t("changes.reopened")}</p>
       <div className="row">
         <Field label={t("rentals.actual_start")} hint={zoneShort(zone)} hintTitle={zone}>
-          <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+          <MomentField value={start} onChange={setStart} />
         </Field>
         <Field label={t("rentals.actual_end")} hint={zoneShort(zone)} hintTitle={zone}>
-          <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+          <MomentField value={end} onChange={setEnd} />
         </Field>
       </div>
       <div className="row">

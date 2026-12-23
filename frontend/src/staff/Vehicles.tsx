@@ -8,6 +8,7 @@ import { useApi } from "../api/queries";
 import { useCommand } from "../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../components/ui";
 import { useStaffCan, useWhen } from "./common";
+import { MomentField } from "../components/MomentField";
 
 type ConflictSummary = {
   id: string;
@@ -715,13 +716,13 @@ function OwnershipRow({
           >
             <div className="row">
               <Field label={t("staff.ownership_start")}>
-                <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+                <MomentField value={start} onChange={setStart} />
               </Field>
               <label className="small">
                 <input type="checkbox" checked={startApprox} onChange={(e) => setStartApprox(e.target.checked)} /> {t("staff.approx")}
               </label>
               <Field label={t("staff.ownership_end")}>
-                <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+                <MomentField value={end} onChange={setEnd} />
               </Field>
               <label className="small">
                 <input type="checkbox" checked={endApprox} onChange={(e) => setEndApprox(e.target.checked)} /> {t("staff.approx")}
