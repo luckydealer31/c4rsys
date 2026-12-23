@@ -1864,14 +1864,23 @@ table.fit { width: auto; }
    17.12.2026). */
 .modal > .modal-body:has(> .trip-scroll) { display: flex; flex-direction: column; overflow: hidden; }
 .modal-body > .trip-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
-/* Cash desks and accounts: the name has all the free width, with its pencil beside it; the
-   type, the currency and the balance are as wide as what is written in them and stand by the
-   button of the records (customer's decision of 23.12.2026). */
-.accounts-table th:not(:first-child), .accounts-table td:not(:first-child) { width: 1%; white-space: nowrap; padding-left: 20px; }
-.accounts-table .amount-cell { text-align: right; font-variant-numeric: tabular-nums; }
+/* Cash desks and accounts: the name has a half of the table, with its pencil at the end of
+   its column; the other half is shared by the type, the currency, the balance — a wide one,
+   for a large amount — and the button of the records. All are written from the left, as their
+   headings are (customer's decisions of 23.12.2026). */
+.accounts-table { table-layout: fixed; width: 100%; }
+.accounts-table th:first-child, .accounts-table td:first-child { width: 50%; }
+.accounts-table th:not(:first-child), .accounts-table td:not(:first-child) { white-space: nowrap; padding-left: 20px; }
+.accounts-table th:nth-child(2), .accounts-table td:nth-child(2) { width: 17%; overflow: hidden; text-overflow: ellipsis; }
+.accounts-table th:nth-child(3), .accounts-table td:nth-child(3) { width: 8%; }
+.accounts-table .amount-cell { width: 14%; font-variant-numeric: tabular-nums; }
 .accounts-table td { vertical-align: middle; }
+@media (max-width: 760px) { .accounts-table { table-layout: auto; } .accounts-table th:first-child, .accounts-table td:first-child { width: auto; } }
+.name-edit > span { flex: 1 1 auto; min-width: 0; }
 .name-edit { display: flex; align-items: center; gap: 6px; }
-.name-edit > input { flex: 0 1 320px; min-width: 0; width: auto; }
+/* The field of the name fills its column up to the buttons, so «Cancel» stands where the
+   pencil stood and nothing jumps (customer's remark of 23.12.2026). */
+.name-edit > input { flex: 1 1 auto; min-width: 0; width: auto; }
 .name-edit .records-link { padding: 4px 10px; font-size: 0.9rem; white-space: nowrap; }
 @media (max-width: 760px) { .name-edit { flex-wrap: wrap; } }
 .row-actions .records-link { padding: 4px 10px; font-size: 0.9rem; text-decoration: none; white-space: nowrap; }

@@ -109,8 +109,19 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   await expect(bankCells.first().getByRole("button", { name: t("common.edit"), exact: true })).toHaveCount(1);
   await expect(bankCells.last().getByRole("button")).toHaveCount(0);
   const [nameCell, balanceCell, recordsBox] = [(await bankCells.nth(0).boundingBox())!, (await bankCells.nth(3).boundingBox())!, (await bank.getByRole("link", { name: t("money.open_records"), exact: true }).boundingBox())!];
-  expect(nameCell.width).toBeGreaterThan(500);
-  expect(recordsBox.x - (balanceCell.x + balanceCell.width)).toBeLessThan(40);
+  // The name has a half of the table; the records stand in the last column, after the balance.
+  const tableBox = (await page.locator(".accounts-table").boundingBox())!;
+  expect(Math.abs(nameCell.width - tableBox.width / 2)).toBeLessThan(8);
+  expect(recordsBox.x).toBeGreaterThan(balanceCell.x + balanceCell.width - 1);
+  // The pencil stands at the end of the column of the name; the balance is written from the
+  // left, under its heading, in a wide column.
+  const pencilBox = (await bankCells.first().getByRole("button", { name: t("common.edit"), exact: true }).boundingBox())!;
+  expect(nameCell.x + nameCell.width - (pencilBox.x + pencilBox.width)).toBeLessThan(24);
+  const balanceHead = (await page.locator(".accounts-table th").nth(3).boundingBox())!;
+  expect(Math.abs(balanceHead.x - balanceCell.x)).toBeLessThan(2);
+  expect(await bankCells.nth(3).evaluate((cell) => getComputedStyle(cell).textAlign)).toMatch(/left|start/);
+  expect(await page.locator(".accounts-table th").nth(3).evaluate((cell) => getComputedStyle(cell).textAlign)).toMatch(/left|start/);
+  expect(balanceCell.width).toBeGreaterThan(140);
   // The words of the line stand at one height.
   const [nameText, typeCell] = [(await bankCells.nth(0).locator("span").first().boundingBox())!, (await bankCells.nth(1).boundingBox())!];
   expect(Math.abs(nameText.y + nameText.height / 2 - typeCell.y - typeCell.height / 2)).toBeLessThan(4);
@@ -118,6 +129,13 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   const refused = accountRows.filter({ has: page.getByRole("textbox", { name: t("cash.name"), exact: true }) });
   // «To the archive», «Save» and «Cancel» stand beside the field of the name.
   await expect(refused.locator("td").first().getByRole("button")).toHaveCount(3);
+  // «Cancel» stands where the pencil stood; «Save» and «To the archive» stand left of it.
+  const cancelBox = (await refused.getByRole("button", { name: t("common.cancel"), exact: true }).boundingBox())!;
+  expect(Math.abs(cancelBox.x - pencilBox.x)).toBeLessThan(2);
+  expect(Math.abs(cancelBox.y - pencilBox.y)).toBeLessThan(6);
+  const saveBox = (await refused.getByRole("button", { name: t("common.save"), exact: true }).boundingBox())!;
+  expect(saveBox.x).toBeLessThan(cancelBox.x);
+  expect((await refused.getByRole("button", { name: t("cash.archive"), exact: true }).boundingBox())!.x).toBeLessThan(saveBox.x);
   await refused.getByRole("button", { name: t("cash.archive"), exact: true }).click();
   await expect(refused.locator(".error")).toBeVisible();
   await refused.getByRole("button", { name: t("common.cancel"), exact: true }).click();
