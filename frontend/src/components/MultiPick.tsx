@@ -75,9 +75,10 @@ export function MultiPick({
     : options;
   return (
     <div className={search ? "multi-pick wide" : "multi-pick"} ref={root}>
-      <button type="button" className="secondary multi-pick-button" aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}>
+      {/* The look of every choice: the word and, behind a line, the arrow (customer's remark of
+          23.12.2026). */}
+      <button type="button" className="multi-pick-button" aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}>
         {chosen.size === 0 ? all : (only ?? count(chosen.size))}
-        <span aria-hidden="true">▾</span>
       </button>
       {open ? (
         <div className="popup multi-pick-pop" role="dialog" aria-label={label}>

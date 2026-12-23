@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { createCompany, registerUser, uniqueEmail, waitForServer } from "../lib/api";
+import { t } from "../lib/i18n";
 
 // Customer's decision of 23.12.2026: under the tabs of a section stands one line of one height
 // on every tab, closed by a rule across the whole page; a button, a choice or a calendar stands
@@ -8,6 +9,18 @@ import { createCompany, registerUser, uniqueEmail, waitForServer } from "../lib/
 // the same place whatever the tab shows, and nothing jumps when the tab is changed.
 
 const HEIGHT = 57;
+
+/** Where the words of each stand: the middle of their text, not of the box around it. */
+function wordsMiddles(controls: Locator) {
+  return controls.evaluateAll((els) =>
+    els.map((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const r = range.getBoundingClientRect();
+      return r.top + r.height / 2;
+    }),
+  );
+}
 
 async function lineOf(page: Page, path: string) {
   await page.goto(path);
@@ -31,11 +44,17 @@ async function lineOf(page: Page, path: string) {
       }),
   );
   for (const middle of middles) expect(Math.abs(middle - (box.y + (HEIGHT - 1) / 2)), path).toBeLessThan(2);
-  // The tabs of the second level stand on the lower rule.
+  // The tabs of the second level stand on the lower rule, and their words in the middle of the
+  // line, at the height of the switch and the buttons beside them — no stairs (customer's
+  // remark of 23.12.2026).
   const second = bar.locator(".tabs");
   if (await second.count()) {
     const at = (await second.first().boundingBox())!;
     expect(Math.abs(at.y + at.height - (box.y + HEIGHT - 1)), path).toBeLessThan(1.5);
+    for (const middle of await wordsMiddles(bar.locator(".tabs button")))
+      expect(Math.abs(middle - (box.y + (HEIGHT - 1) / 2)), path).toBeLessThan(2);
+    for (const middle of await wordsMiddles(bar.locator(".switch")))
+      expect(Math.abs(middle - (box.y + (HEIGHT - 1) / 2)), path).toBeLessThan(2);
   }
   return { box, controls: middles.length };
 }
@@ -71,5 +90,43 @@ test("one line of one height stands under the tabs of a section on every tab", a
     const [tabs, box] = [(await page.locator(".tabs-bar").first().boundingBox())!, (await second.boundingBox())!];
     expect(Math.abs(box.y - (tabs.y + tabs.height)), path).toBeLessThan(1);
     expect(Math.abs(box.height - HEIGHT), path).toBeLessThan(1);
+    // Their words too stand in the middle of the line.
+    for (const middle of await wordsMiddles(second.locator(".tabs button")))
+      expect(Math.abs(middle - (box.y + (HEIGHT - 1) / 2)), path).toBeLessThan(2);
   }
+
+  // The buttons that begin a record are of one look and stand at the right end of the line
+  // (customer's remark of 23.12.2026): «New order» is not filled, «Add a receipt» is not at the left.
+  await page.goto(`${s.base}/orders`);
+  const line = page.getByTestId("sub-bar");
+  const newOrder = page.getByTestId("new-order");
+  await expect(line.locator(".section-actions").getByTestId("new-order")).toBeVisible();
+  const lookOf = (control: Locator) =>
+    control.evaluate((el) => {
+      const c = getComputedStyle(el);
+      return [c.backgroundColor, c.color, c.borderTopColor, c.paddingTop, c.paddingLeft, c.fontSize, c.height].join(" | ");
+    });
+  const [lineAt, orderAt] = [(await line.boundingBox())!, (await newOrder.boundingBox())!];
+  expect(Math.abs(orderAt.x + orderAt.width - (lineAt.x + lineAt.width))).toBeLessThan(2);
+  await expect(newOrder.locator("svg")).toHaveCount(1);
+  await expect(newOrder).not.toContainText("+");
+  await page.mouse.move(640, 600);
+  const orderLook = await lookOf(newOrder);
+  await page.goto(`${s.base}/finance?tab=drafts`);
+  const receipt = line.locator(".section-actions label.button");
+  await expect(receipt).toContainText(t("drafts.add"));
+  const receiptAt = (await receipt.boundingBox())!;
+  expect(Math.abs(receiptAt.x + receiptAt.width - (lineAt.x + lineAt.width))).toBeLessThan(2);
+  expect(await lookOf(receipt)).toBe(orderLook);
+  await page.goto(`${s.base}/finance?tab=money`);
+  expect(await lookOf(line.locator(".section-actions").locator("button, a.button").first())).toBe(orderLook);
+
+  // The name of a section, shown beside its icon in the menu, lies over the page, not under
+  // its lists (customer's remark of 23.12.2026).
+  await page.goto(`${s.base}/rentals?tab=rentals`);
+  await expect(line).toBeVisible();
+  expect(Number(await page.locator(".rail").evaluate((el) => getComputedStyle(el).zIndex))).toBeGreaterThan(20);
+  await page.locator(".rail-item.active").hover();
+  await page.goto(`${s.base}/rentals?tab=catalog`);
+  await expect(line.locator(".tabs")).toBeVisible();
 });

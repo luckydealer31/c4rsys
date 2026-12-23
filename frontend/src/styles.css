@@ -160,7 +160,7 @@ th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
   padding: 10px 0;
 }
 .rail { display: flex; flex-direction: column; align-items: center; gap: 6px;
-  position: sticky; top: 66px; }
+  position: sticky; top: 66px; z-index: 25; }
 .rail-item {
   position: relative; display: inline-flex; align-items: center; justify-content: center;
   width: 44px; height: 44px; border-radius: 10px; color: var(--muted); text-decoration: none;
@@ -779,7 +779,21 @@ tr.markable { cursor: pointer; }
 .stock-block h3 { margin: 4px 0 6px; font-size: 1rem; }
 /* A list with marks: all, one or several. */
 .multi-pick { position: relative; }
-.multi-pick-button { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+/* Its button has the look of every choice — the field of a list that drops: the word and,
+   behind a line, the arrow (customer's remark of 23.12.2026). */
+button.multi-pick-button {
+  display: block; width: 100%; padding: 6px 44px 6px 12px; border: 1px solid var(--border); border-radius: 6px;
+  background-color: var(--surface); color: var(--text); font: inherit; font-weight: 600; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  background-image:
+    linear-gradient(to top right, transparent 50%, var(--muted) 50%),
+    linear-gradient(to top left, transparent 50%, var(--muted) 50%),
+    linear-gradient(var(--border), var(--border));
+  background-repeat: no-repeat;
+  background-size: 5px 6px, 5px 6px, 1px 100%;
+  background-position: right 16px top calc(50% + 1px), right 11px top calc(50% + 1px), right 32px top;
+}
+button.multi-pick-button:hover { border-color: var(--accent); }
 .multi-pick-pop { left: 0; top: calc(100% + 6px); width: 260px; max-height: 320px; overflow-y: auto; padding: 10px; gap: 6px; }
 .multi-pick-pop label.check { margin-right: 0; min-height: 28px; }
 .actions.centered-actions { justify-content: center; }
@@ -1601,7 +1615,6 @@ tr.limited > td:not(:last-child) { opacity: 0.5; }
 /* A list with marks that is searched: wider, the field stays at the top while the list scrolls. */
 .multi-pick.wide .multi-pick-pop { width: 380px; }
 .multi-pick-search { position: sticky; top: 0; width: 100%; }
-.multi-pick.wide .multi-pick-button { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .multi-pick-pop:focus { outline: none; }
 .multi-pick-typed { position: sticky; top: 0; background: var(--surface, #fff); font-weight: 600; padding: 2px 0 4px; border-bottom: 1px solid var(--border); }
 
@@ -1938,6 +1951,13 @@ table.fit { width: auto; }
   .sub-bar-main { flex-basis: 100%; }
   .sub-bar > .section-actions, .sub-bar-end { margin-left: 0; flex-wrap: wrap; }
 }
+/* The tabs of the line stand at the height of what is beside them (customer's remark of
+   23.12.2026): the word in the middle of the line, as the switch and the buttons, and the mark
+   of the open tab on the lower edge of the line. */
+.sub-bar-main > .tabs-bar, .tabs-bar.second { align-items: stretch; }
+.sub-bar-main > .tabs-bar > .tabs, .tabs-bar.second > .tabs { align-items: stretch; }
+.sub-bar-main > .tabs-bar > .tabs button, .tabs-bar.second > .tabs button { padding-top: 2px; padding-bottom: 0; }
+.tabs-bar.second > .tabs-order { align-self: center; margin-bottom: 0; }
 /* With no tabs before them, the filters begin at the left edge of the line. */
 .sub-bar-main > .tabs-bar > .tabs-after:first-child { margin-left: 0; }
 /* A choice in the line under the tabs: a quarter of the line wide, whatever stands at its right
@@ -1945,4 +1965,6 @@ table.fit { width: auto; }
    112px; a percent would be of the room the buttons leave, and differ from tab to tab. */
 .sub-bar .bar-pick { flex: 0 1 max(180px, calc(25vw - 28px)); width: auto; }
 .sub-bar .list-bar .bar-pick select { width: 100%; }
+/* A list with marks is as wide as every choice of the line. */
+.sub-bar .multi-pick { flex: 0 1 max(180px, calc(25vw - 28px)); min-width: 0; }
 /* The name of a choice before its particular value, inside the button. */

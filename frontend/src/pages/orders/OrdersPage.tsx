@@ -285,11 +285,13 @@ export function OrdersPage() {
           </Switch>
           <PeriodControl from={from} to={to} today={today} onDates={setDates} />
         </div>
-        <div className="bar-end">
-          {can("order.create") ? <NewOrder /> : null}
-        </div>
       </div>
         }
+        end={can("order.create") ? (
+          <div className="section-actions">
+            <NewOrder />
+          </div>
+        ) : null}
       />
       {emptyOnly ? <CancelEmpty orders={listed} /> : null}
       <Card>

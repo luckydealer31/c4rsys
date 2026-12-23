@@ -58,6 +58,18 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   const [stockLineAt, allItemsAt] = [(await stockLine.boundingBox())!, (await allItems.boundingBox())!];
   expect(Math.abs(stockLineAt.height - 57)).toBeLessThan(1);
   expect(Math.abs(allItemsAt.y + allItemsAt.height / 2 - (stockLineAt.y + 28))).toBeLessThan(2);
+  // The list with marks has the look of every choice of the line (customer's remark of
+  // 23.12.2026): a white field with the line and the arrow, a quarter of the line wide.
+  const lookOf = (control: typeof allItems) =>
+    control.evaluate((el) => {
+      const c = getComputedStyle(el);
+      return [c.backgroundColor, c.color, c.borderTopColor, c.borderTopWidth, c.borderRadius, c.fontWeight, c.fontSize, c.paddingLeft, c.paddingRight, c.backgroundImage, c.backgroundPosition, c.height].join(" | ");
+    });
+  await page.mouse.move(640, 600);
+  const itemsLook = await lookOf(allItems);
+  await expect(allItems).not.toContainText("▾");
+  expect(Math.abs(allItemsAt.width - stockLineAt.width / 4)).toBeLessThan(3);
+  expect(Math.abs(allItemsAt.x - stockLineAt.x)).toBeLessThan(2);
   // The place tags are among the columns the arrow of the heading opens (customer's decision
   // of 20.11.2026).
   await page.getByRole("button", { name: t("stock.more_columns"), exact: true }).click();
@@ -115,6 +127,10 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   // A quarter of the line, the same on every tab.
   expect(Math.abs(shown.at.width - shown.bar.width / 4)).toBeLessThan(3);
   await expect(page.locator(".card").getByRole("combobox")).toHaveCount(0);
+  // The pointer stands away: under it the frame of a field is of the accent.
+  await page.mouse.move(640, 600);
+  expect(await lookOf(line.getByRole("combobox", { name: t("operations.filter"), exact: true }))).toBe(itemsLook);
+  expect(Math.abs(shown.at.width - allItemsAt.width)).toBeLessThan(1);
   // The button of a choice holds the chosen value alone (customer's decision of 23.12.2026): the
   // name of the choice is written neither before the value nor anywhere in the line.
   const show = line.getByRole("combobox", { name: t("operations.filter"), exact: true });

@@ -1,3 +1,4 @@
+import { Icon } from "../../components/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -63,12 +64,12 @@ export function ExpenseDrafts({ accounts, q = "" }: { accounts: CashAccount[]; q
   const busy = uploading || add.pending;
   return (
     <>
-      {/* The button stands in the line of the section, with the other filters and buttons
-          (customer's decision of 23.12.2026: one line on every tab). */}
-      <InSubBar>
-      <div className="list-bar">
+      {/* The button stands in the line of the section, at its right end, as every button that
+          begins a record (customer's decision and remark of 23.12.2026). */}
+      <InSubBar end>
+      <div className="section-actions">
         <label className={`button secondary${busy ? " disabled" : ""}`}>
-          {busy ? t("drafts.reading") : t("drafts.add")}
+          <Icon name="plus" size={16} /> {busy ? t("drafts.reading") : t("drafts.add")}
           <input
             type="file"
             hidden
