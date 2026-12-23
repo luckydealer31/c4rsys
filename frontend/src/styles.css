@@ -1937,3 +1937,8 @@ table.fit { width: auto; }
 }
 /* With no tabs before them, the filters begin at the left edge of the line. */
 .sub-bar-main > .tabs-bar > .tabs-after:first-child { margin-left: 0; }
+/* A choice in the line under the tabs: a quarter of the line wide, whatever stands at its right
+   end (customer's remark of 23.12.2026). The line is the page without the menu and the margins,
+   112px; a percent would be of the room the buttons leave, and differ from tab to tab. */
+.sub-bar .bar-pick { flex: 0 1 max(180px, calc(25vw - 28px)); width: auto; }
+.sub-bar .list-bar .bar-pick select { width: 100%; }

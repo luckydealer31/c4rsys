@@ -99,6 +99,49 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await archive.uncheck();
   await expect(page.locator("table tbody tr")).toHaveCount(1);
 
+  // The operations, the reserves and the inventories (customer's remarks of 23.12.2026): the
+  // filter of a list stands in the line under the tabs, a quarter of it wide, and the button
+  // that begins a record at its right end; the tables hold nothing but their lines.
+  const inLine = async (control: ReturnType<typeof line.getByRole>) => {
+    await expect(control).toBeVisible();
+    const [at, bar] = [(await control.boundingBox())!, (await line.boundingBox())!];
+    expect(Math.abs(bar.height - 57)).toBeLessThan(1);
+    expect(Math.abs(at.y + at.height / 2 - (bar.y + 28))).toBeLessThan(2);
+    return { at, bar };
+  };
+  await page.goto(`${s.base}/warehouse?tab=operations`);
+  const shown = await inLine(line.getByRole("combobox", { name: t("operations.filter"), exact: true }));
+  expect(Math.abs(shown.at.x - shown.bar.x)).toBeLessThan(2);
+  // A quarter of the line, the same on every tab.
+  expect(Math.abs(shown.at.width - shown.bar.width / 4)).toBeLessThan(3);
+  await expect(page.locator(".card").getByRole("combobox")).toHaveCount(0);
+  await page.goto(`${s.base}/warehouse?tab=reserves`);
+  const stateAt = await inLine(line.getByRole("combobox", { name: t("reserves.state"), exact: true }));
+  expect(Math.abs(stateAt.at.x - stateAt.bar.x)).toBeLessThan(2);
+  expect(Math.abs(stateAt.at.width - shown.at.width)).toBeLessThan(1);
+  const newReserve = line.getByRole("button", { name: t("reserves.new"), exact: true });
+  const reserveAt = await inLine(newReserve);
+  expect(Math.abs(reserveAt.at.x + reserveAt.at.width - (reserveAt.bar.x + reserveAt.bar.width))).toBeLessThan(2);
+  await expect(page.locator(".card").getByRole("combobox")).toHaveCount(0);
+  await expect(page.locator(".page > .actions, .page .actions button.primary")).toHaveCount(0);
+  await newReserve.click();
+  await expect(page.getByRole("heading", { name: t("reserves.new"), exact: true })).toBeVisible();
+  await expect(newReserve).toHaveAttribute("aria-pressed", "true");
+  await newReserve.click();
+  await expect(page.getByRole("heading", { name: t("reserves.new"), exact: true })).toHaveCount(0);
+  await page.goto(`${s.base}/warehouse?tab=inventory`);
+  const newCount = line.getByRole("button", { name: t("inventory.new_title"), exact: true });
+  const countAt = await inLine(newCount);
+  expect(Math.abs(countAt.at.x + countAt.at.width - (countAt.bar.x + countAt.bar.width))).toBeLessThan(2);
+  await expect(page.locator(".card").getByRole("combobox")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: t("inventory.new_title"), exact: true })).toHaveCount(0);
+  await newCount.click();
+  const countWindow = page.getByRole("dialog", { name: t("inventory.new_title") });
+  await expect(countWindow.getByRole("combobox", { name: t("receipts.warehouse"), exact: true })).toBeVisible();
+  await expect(countWindow.getByRole("button", { name: t("inventory.start"), exact: true })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(countWindow).toHaveCount(0);
+
   // The places of a unit are chosen, not written: a new one is typed by whoever may make it.
   await page.goto(`${s.base}/warehouse/items/${item.id}`);
   // The form of the item: no note of the category, and applicability asks for the type of the
@@ -418,7 +461,9 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await page.getByRole("tab", { name: t("warehouse.tab_items"), exact: true }).click();
   await expect(side.getByRole("link", { name: t("warehouse.create_item") })).toBeVisible();
   await page.getByRole("tab", { name: t("warehouse.tab_reserves"), exact: true }).click();
-  await expect(side).toHaveCount(0);
+  // The reserves have their button there too (customer's remark of 23.12.2026); no link.
+  await expect(side.getByRole("button", { name: t("reserves.new"), exact: true })).toBeVisible();
+  await expect(side.getByRole("link")).toHaveCount(0);
 
   // The warehouses of the stock (customer's decisions of 20.11.2026): with two of them a list
   // with marks appears — all, one or several. With all it is one list with the column of the

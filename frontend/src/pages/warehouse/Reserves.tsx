@@ -7,7 +7,9 @@ import { useApi } from "../../api/queries";
 import type { PartInstallation, Storage, StockReserve, Vehicle, VehicleMaterialCosts } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
+import { Icon } from "../../components/icons";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
+import { InSubBar } from "../../layout/SubBar";
 import { useReasonName, useReasons } from "./Operations";
 import { StockAdder } from "./Sales";
 import { useQuantity } from "./Stock";
@@ -55,8 +57,32 @@ export function ReservesList() {
   if (!can("warehouse.view")) return <p className="muted">{t("warehouse.no_access")}</p>;
   return (
     <>
+      {/* The button stands at the right end of the line under the tabs, as the buttons of the
+          other tabs do, and the state is chosen at its left end (customer's remarks of
+          23.12.2026). */}
       {can("warehouse.reserve") ? (
-        adding ? (
+        <InSubBar end>
+          <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+            <button type="button" className="secondary" aria-pressed={adding} onClick={() => setAdding(!adding)}>
+              <Icon name="plus" size={16} /> {t("reserves.new")}
+            </button>
+          </div>
+        </InSubBar>
+      ) : null}
+      <InSubBar>
+        <div className="list-bar">
+          <span className="pick-button bar-pick">
+            <select value={state} onChange={(e) => setState(e.target.value)} aria-label={t("reserves.state")}>
+              {["active", "used", "released", "expired"].map((s) => (
+                <option key={s} value={s}>
+                  {t(`reserves.state_${s}`)}
+                </option>
+              ))}
+            </select>
+          </span>
+        </div>
+      </InSubBar>
+      {can("warehouse.reserve") && adding ? (
           <Card title={t("reserves.new")}>
             <div className="row">
               <Field label={t("reserves.comment")} hint={t("reserves.comment_hint")}>
@@ -81,24 +107,8 @@ export function ReservesList() {
               }}
             />
           </Card>
-        ) : (
-          <div className="actions" style={{ marginTop: 0, marginBottom: 16 }}>
-            <button type="button" onClick={() => setAdding(true)}>
-              {t("reserves.new")}
-            </button>
-          </div>
-        )
       ) : null}
       <Card>
-        <Field label={t("reserves.state")}>
-          <select value={state} onChange={(e) => setState(e.target.value)}>
-            {["active", "used", "released", "expired"].map((s) => (
-              <option key={s} value={s}>
-                {t(`reserves.state_${s}`)}
-              </option>
-            ))}
-          </select>
-        </Field>
         {reserves.isLoading ? <Loading /> : null}
         {reserves.data?.reserves.length === 0 ? <p className="muted">{t("reserves.none")}</p> : null}
         {reserves.data?.reserves.length ? (

@@ -17,6 +17,7 @@ import type {
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
+import { InSubBar } from "../../layout/SubBar";
 import { ItemPicker } from "./Receipts";
 import { useMoney, useQuantity } from "./Stock";
 
@@ -75,14 +76,20 @@ export function OperationsList() {
   if (!can("warehouse.view")) return <p className="muted">{t("warehouse.no_access")}</p>;
   return (
     <>
+      {/* The filter stands in the line under the tabs, a quarter of it wide, not across the
+          table (customer's remark of 23.12.2026). */}
+      <InSubBar>
+        <div className="list-bar">
+          <span className="pick-button bar-pick">
+            <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label={t("operations.filter")}>
+              <option value="">{t("operations.filter_all")}</option>
+              <option value="in_transit">{t("operations.state_in_transit")}</option>
+              <option value="discrepancy">{t("operations.state_discrepancy")}</option>
+            </select>
+          </span>
+        </div>
+      </InSubBar>
       <Card>
-        <Field label={t("operations.filter")}>
-          <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
-            <option value="">{t("operations.filter_all")}</option>
-            <option value="in_transit">{t("operations.state_in_transit")}</option>
-            <option value="discrepancy">{t("operations.state_discrepancy")}</option>
-          </select>
-        </Field>
         {list.isLoading ? <Loading /> : null}
         {list.data?.operations.length === 0 ? <p className="muted">{t("operations.none")}</p> : null}
         {list.data?.operations.length ? (

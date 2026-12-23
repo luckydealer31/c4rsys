@@ -6,8 +6,10 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useApi } from "../../api/queries";
 import type { Inventory, ItemBrief, Storage, WarehouseItem } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
+import { Icon } from "../../components/icons";
+import { Card, ErrorMessage, Field, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
+import { InSubBar } from "../../layout/SubBar";
 import { ItemPicker } from "./Receipts";
 import { useQuantity } from "./Stock";
 
@@ -31,11 +33,30 @@ export function InventoriesList() {
   const [contextId, setContextId] = useState("");
   const create = useCommand<{ context_id: string }, { inventory: Inventory }>(`/c/${company.public_id}/warehouse/inventories`);
   const chosen = contextId || (warehouses.length === 1 ? (warehouses[0]?.context_id ?? "") : "");
+  const [starting, setStarting] = useState(false);
   if (!can("warehouse.view")) return <p className="muted">{t("warehouse.no_access")}</p>;
   return (
     <>
+      {/* The button stands at the right end of the line under the tabs; pressed, it asks in a
+          window which warehouse is counted (customer's remark of 23.12.2026). */}
       {can("warehouse.count") ? (
-        <Card title={t("inventory.new_title")}>
+        <InSubBar end>
+          <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+            <button type="button" className="secondary" onClick={() => setStarting(true)}>
+              <Icon name="plus" size={16} /> {t("inventory.new_title")}
+            </button>
+          </div>
+        </InSubBar>
+      ) : null}
+      {can("warehouse.count") && starting ? (
+        <Modal
+          title={t("inventory.new_title")}
+          info={t("inventory.hint")}
+          onClose={() => {
+            create.clearError();
+            setStarting(false);
+          }}
+        >
           <div className="row">
             <Field label={t("receipts.warehouse")}>
               <select value={chosen} onChange={(e) => setContextId(e.target.value)}>
@@ -47,9 +68,11 @@ export function InventoriesList() {
                 ))}
               </select>
             </Field>
+          </div>
+          <ErrorMessage error={create.error} />
+          <div className="actions">
             <button
               type="button"
-              style={{ alignSelf: "end", flex: "0 0 auto" }}
               disabled={!chosen || create.pending}
               onClick={async () => {
                 const result = await create.run({ context_id: chosen });
@@ -59,9 +82,7 @@ export function InventoriesList() {
               {t("inventory.start")}
             </button>
           </div>
-          <p className="muted small">{t("inventory.hint")}</p>
-          <ErrorMessage error={create.error} />
-        </Card>
+        </Modal>
       ) : null}
       <Card>
         {list.isLoading ? <Loading /> : null}
