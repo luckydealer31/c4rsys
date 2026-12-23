@@ -4,7 +4,6 @@ import { Link, useSearchParams } from "react-router";
 
 import { useApi } from "../../api/queries";
 import type { WarehouseItem } from "../../api/types";
-import { Icon } from "../../components/icons";
 import { RowSearch } from "../../components/RowSearch";
 import { Card, Loading, Switch } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -80,7 +79,7 @@ export function WarehousePage() {
             <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
               {allowed.map(([, path, label]) => (
                 <Link key={path} className="button secondary" to={companyPath(company, path)}>
-                  <Icon name="plus" size={16} /> {label}
+                  {label}
                 </Link>
               ))}
             </div>

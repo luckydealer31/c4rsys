@@ -1,4 +1,3 @@
-import { Icon } from "../../components/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -69,7 +68,7 @@ export function ExpenseDrafts({ accounts, q = "" }: { accounts: CashAccount[]; q
       <InSubBar end>
       <div className="section-actions">
         <label className={`button secondary${busy ? " disabled" : ""}`}>
-          <Icon name="plus" size={16} /> {busy ? t("drafts.reading") : t("drafts.add")}
+          {busy ? t("drafts.reading") : t("drafts.add")}
           <input
             type="file"
             hidden

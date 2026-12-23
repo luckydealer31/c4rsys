@@ -6,7 +6,6 @@ import { Link, useSearchParams } from "react-router";
 import { useApi } from "../../api/queries";
 import type { AccountsTotal, CashAccount, Client, Payment } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Icon } from "../../components/icons";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
 import { Card, ErrorMessage, Field, IconButton, Loading, Modal, SortArrow } from "../../components/ui";
 import { useCardsInWindow } from "../../components/kept";
@@ -119,7 +118,7 @@ export function FinancePage() {
           {allowed.map(([, action, label]) =>
             action.startsWith("/") ? (
               <Link key={action} className="button secondary" to={companyPath(company, action)}>
-                <Icon name="plus" size={16} /> {label}
+                {label}
               </Link>
             ) : (
               <button
@@ -129,7 +128,7 @@ export function FinancePage() {
                 aria-pressed={doing === action}
                 onClick={() => open(doing === action ? "" : action)}
               >
-                <Icon name="plus" size={16} /> {label}
+                {label}
               </button>
             ),
           )}

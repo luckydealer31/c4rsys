@@ -6,7 +6,6 @@ import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } 
 import { useApi } from "../../api/queries";
 import type { RentalSummary, Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Icon } from "../../components/icons";
 import { Card, CopyId, ErrorMessage, Field, IconButton, Info, Loading, Modal } from "../../components/ui";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -268,7 +267,7 @@ export function VehiclesPage() {
           <div className="garage-end" role="group" aria-label={t("vehicles.actions_title")} data-testid="garage-side">
             {allowed.map(([, path, label]) => (
               <Link key={path} className="button secondary" to={companyPath(company, path)}>
-                <Icon name="plus" size={16} /> {label}
+                {label}
               </Link>
             ))}
           </div>

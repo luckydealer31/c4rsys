@@ -44,6 +44,11 @@ async function lineOf(page: Page, path: string) {
       }),
   );
   for (const middle of middles) expect(Math.abs(middle - (box.y + (HEIGHT - 1) / 2)), path).toBeLessThan(2);
+  // A button that begins a record carries its words alone, with no plus before them (customer's
+  // remark of 23.12.2026: «New rental» says for itself that something is added).
+  await expect(bar.locator(".section-actions :is(button, a.button, label.button) svg"), path).toHaveCount(0);
+  for (const words of await bar.locator(".section-actions :is(button, a.button, label.button)").allInnerTexts())
+    expect(words.trim().startsWith("+"), path).toBe(false);
   // The tabs of the second level stand on the lower rule, and their words in the middle of the
   // line, at the height of the switch and the buttons beside them — no stairs (customer's
   // remark of 23.12.2026).
@@ -90,6 +95,7 @@ test("one line of one height stands under the tabs of a section on every tab", a
     const [tabs, box] = [(await page.locator(".tabs-bar").first().boundingBox())!, (await second.boundingBox())!];
     expect(Math.abs(box.y - (tabs.y + tabs.height)), path).toBeLessThan(1);
     expect(Math.abs(box.height - HEIGHT), path).toBeLessThan(1);
+    await expect(second.locator(":is(button, a.button):not(.icon-button, [role=tab]) svg"), path).toHaveCount(0);
     // Their words too stand in the middle of the line.
     for (const middle of await wordsMiddles(second.locator(".tabs button")))
       expect(Math.abs(middle - (box.y + (HEIGHT - 1) / 2)), path).toBeLessThan(2);
@@ -108,7 +114,7 @@ test("one line of one height stands under the tabs of a section on every tab", a
     });
   const [lineAt, orderAt] = [(await line.boundingBox())!, (await newOrder.boundingBox())!];
   expect(Math.abs(orderAt.x + orderAt.width - (lineAt.x + lineAt.width))).toBeLessThan(2);
-  await expect(newOrder.locator("svg")).toHaveCount(1);
+  await expect(newOrder.locator("svg")).toHaveCount(0);
   await expect(newOrder).not.toContainText("+");
   await page.mouse.move(640, 600);
   const orderLook = await lookOf(newOrder);

@@ -1,4 +1,3 @@
-import { Icon } from "../../components/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -58,9 +57,10 @@ export function NewOrder() {
 
   return (
     <>
-      {/* The look of every button that begins a record (customer's remark of 23.12.2026). */}
+      {/* The look of every button that begins a record, with no plus before its words (customer's
+          remarks of 23.12.2026). */}
       <button type="button" className="secondary" data-testid="new-order" onClick={() => setOpen(true)}>
-        <Icon name="plus" size={16} /> {t("orders.new")}
+        {t("orders.new")}
       </button>
       {open && !newClient ? (
         <Modal title={t("orders.new")} onClose={close} centered>

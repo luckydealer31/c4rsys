@@ -7,7 +7,6 @@ import { useApi } from "../../api/queries";
 import type { PartInstallation, Storage, StockReserve, Vehicle, VehicleMaterialCosts } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
-import { Icon } from "../../components/icons";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { BarPick, InSubBar } from "../../layout/SubBar";
 import { useReasonName, useReasons } from "./Operations";
@@ -65,7 +64,7 @@ export function ReservesList() {
         <InSubBar end>
           <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
             <button type="button" className="secondary" aria-pressed={adding} onClick={() => setAdding(!adding)}>
-              <Icon name="plus" size={16} /> {t("reserves.new")}
+              {t("reserves.new")}
             </button>
           </div>
         </InSubBar>

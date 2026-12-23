@@ -6,7 +6,6 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useApi } from "../../api/queries";
 import type { Inventory, ItemBrief, Storage, WarehouseItem } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Icon } from "../../components/icons";
 import { Card, ErrorMessage, Field, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { InSubBar } from "../../layout/SubBar";
@@ -43,7 +42,7 @@ export function InventoriesList() {
         <InSubBar end>
           <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
             <button type="button" className="secondary" onClick={() => setStarting(true)}>
-              <Icon name="plus" size={16} /> {t("inventory.new_title")}
+              {t("inventory.new_title")}
             </button>
           </div>
         </InSubBar>

@@ -67,6 +67,9 @@ test("storage places are a list of the warehouse", async ({ page }) => {
     });
   await page.mouse.move(640, 600);
   const itemsLook = await lookOf(allItems);
+  // The buttons that begin a record carry no plus (customer's remark of 23.12.2026).
+  await expect(stockLine.locator(".section-actions a.button")).not.toHaveCount(0);
+  await expect(stockLine.locator(".section-actions :is(button, a.button) svg")).toHaveCount(0);
   await expect(allItems).not.toContainText("▾");
   expect(Math.abs(allItemsAt.width - stockLineAt.width / 4)).toBeLessThan(3);
   expect(Math.abs(allItemsAt.x - stockLineAt.x)).toBeLessThan(2);
