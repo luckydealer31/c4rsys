@@ -66,9 +66,16 @@ export function CompanyPage() {
           </div>
         }
       />
-      {/* The buttons of the page stand at the right end of the line under the tabs, as on every
-          tab, with no plus (customer's remarks of 23.12.2026). */}
+      {/* The name and the id of the company stand in the line under the tabs (customer's remark
+          of 23.12.2026); the buttons of the page — at its right end, as on every tab, with no
+          plus. */}
       <SubBar
+        main={
+          <div className="bar-title">
+            <h1>{company.display_name}</h1>
+            <span className="muted">{company.public_id}</span>
+          </div>
+        }
         end={mayAdd || mayLinks ? (
           <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
             {mayAdd ? (
@@ -93,22 +100,17 @@ export function CompanyPage() {
       ) : null}
       <div>
         <div>
-          {/* With a logo the card is wide and the logo takes its right part; without one the
-              card is narrower (decision of 14.11.2026). */}
-          <div style={{ maxWidth: company.logo ? 1000 : 640 }}>
+          {/* The card is three quarters of the page wide and holds what is known of the company:
+              its description, the filled fields and, at the right, its logo, large (customer's
+              remark of 23.12.2026; the width and the size are the agent's choice). The name and
+              the id are in the line above. */}
+          <div className="company-wide">
             <Card>
-              <div style={{ display: "flex", gap: 20, alignItems: "flex-start" }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="profile-head">
-                    {company.logo ? null : <Avatar file={null} name={company.display_name} size={72} square />}
-                    <div>
-                      <h1 style={{ margin: 0 }}>{company.display_name}</h1>
-                      <div className="muted">{company.public_id}</div>
-                    </div>
-                  </div>
+              <div className="company-card">
+                <div className="company-facts">
                   {company.description ? <p>{company.description}</p> : null}
                   {filled.length ? (
-                    <dl className="facts" style={{ marginTop: 16 }}>
+                    <dl className="facts">
                       {filled.map(([label, value], index) => (
                         <div key={index} style={{ display: "contents" }}>
                           <dt>{label}</dt>
@@ -118,7 +120,7 @@ export function CompanyPage() {
                     </dl>
                   ) : null}
                 </div>
-                {company.logo ? <Avatar file={company.logo} name={company.display_name} size={220} square /> : null}
+                {company.logo ? <Avatar file={company.logo} name={company.display_name} size={320} square /> : null}
                 {/* Three dots, one above another, in the right corner of the card, to the right
                     of the logo: they open «Edit» and «Leave the company» (customer's decisions
                     of 04.12.2026). «Edit» opens the data of the company in a window; leaving

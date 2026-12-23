@@ -4379,7 +4379,7 @@
     "file": "Файл",
     "file_hint": "PDF, DOCX, XLSX до 2 МБ; фото JPEG, PNG, WebP до 5 МБ",
     "valid_until": "Действует до",
-    "warn_days": "Предупредить за, дней",
+    "warn_days": "Предупредить до окончания за, дней",
     "upload_button": "Добавить",
     "number": "Документ № {{number}}",
     "scope": "Доступ",

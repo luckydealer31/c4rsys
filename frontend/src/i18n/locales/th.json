@@ -4379,7 +4379,7 @@
     "file": "ไฟล์",
     "file_hint": "PDF, DOCX, XLSX ไม่เกิน 2 MB; รูป JPEG, PNG, WebP ไม่เกิน 5 MB",
     "valid_until": "ใช้ได้ถึง",
-    "warn_days": "เตือนก่อน, วัน",
+    "warn_days": "เตือนก่อนหมดอายุ, วัน",
     "upload_button": "เพิ่ม",
     "number": "เอกสาร {{number}}",
     "scope": "การเข้าถึง",

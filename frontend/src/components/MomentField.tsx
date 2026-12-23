@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { ContextType, Location, Schedule } from "../api/types";
 import { Calendar } from "./Calendar";
 import { Icon } from "./icons";
-import { POP_HEIGHT, POP_WIDTH, dayFormat, readDay } from "./PeriodControl";
+import { POP_HEIGHT, POP_WIDTH, dayFormat, readDay, useWholePop } from "./PeriodControl";
 import { useDismiss } from "./useDismiss";
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -104,6 +104,7 @@ export function MomentField({
     }
   };
 
+  const pop = useWholePop(root, open);
   const now = new Date();
   const current = today ?? new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())).toISOString().slice(0, 10);
   const toggle = () => {
@@ -182,6 +183,7 @@ export function MomentField({
       {open ? (
         // A press on the free place of the calendar is not a press on the field around it.
         <div
+          ref={pop}
           className={`popup period-pop${toLeft ? "" : " to-right"}${toTop ? " to-top" : ""}`}
           role="dialog"
           aria-label={t("moment.choose")}

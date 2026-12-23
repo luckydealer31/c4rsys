@@ -86,7 +86,7 @@ export function DocumentsPage() {
       />
       <DocumentList query={query} />
       {adding ? (
-        <Modal title={t("documents.new")} onClose={() => setAdding(false)}>
+        <Modal roomy title={t("documents.new")} onClose={() => setAdding(false)}>
           <UploadDocument bare onDone={() => setAdding(false)} />
         </Modal>
       ) : null}
@@ -179,37 +179,70 @@ function UploadDocument({ target, bare = false, onDone }: { target?: LinkTarget;
       onDone?.();
     }
   }
+  const name = (
+    <Field label={t("documents.title")}>
+      <input value={title} onChange={(e) => setTitle(e.target.value)} />
+    </Field>
+  );
+  const kind = (
+    <Field label={t("documents.kind")}>
+      <select value={kindId} onChange={(e) => setKindId(e.target.value)}>
+        <option value="">—</option>
+        {(kinds.data?.kinds ?? []).map((k) => (
+          <option key={k.id} value={k.id}>
+            {kindName(k)}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+  const day = (
+    <Field label={t("documents.date")}>
+      <DateField value={date} onChange={(value) => setDate(value)} />
+    </Field>
+  );
+  const chosen = (
+    <Field label={t("documents.file")} hint={t("documents.file_hint")}>
+      <input type="file" accept=".pdf,.docx,.xlsx,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+    </Field>
+  );
+  const term = (
+    <>
+      <Field label={t("documents.valid_until")}>
+        <DateField value={validUntil} onChange={(value) => setValidUntil(value)} />
+      </Field>
+      <Field label={t("documents.warn_days")}>
+        <input inputMode="numeric" value={warnDays} onChange={(e) => setWarnDays(e.target.value)} />
+      </Field>
+    </>
+  );
   const form = (
       <form className="stack" onSubmit={submit}>
-        <div className={bare ? "row thirds" : "row"}>
-          <Field label={t("documents.title")}>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} />
-          </Field>
-          <Field label={t("documents.kind")}>
-            <select value={kindId} onChange={(e) => setKindId(e.target.value)}>
-              <option value="">—</option>
-              {(kinds.data?.kinds ?? []).map((k) => (
-                <option key={k.id} value={k.id}>
-                  {kindName(k)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label={t("documents.date")}>
-            <DateField value={date} onChange={(day) => setDate(day)} />
-          </Field>
-        </div>
-        <Field label={t("documents.file")} hint={t("documents.file_hint")}>
-          <input type="file" accept=".pdf,.docx,.xlsx,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        </Field>
-        <div className={bare ? "row halves" : "row"}>
-          <Field label={t("documents.valid_until")}>
-            <DateField value={validUntil} onChange={(day) => setValidUntil(day)} />
-          </Field>
-          <Field label={t("documents.warn_days")}>
-            <input inputMode="numeric" value={warnDays} onChange={(e) => setWarnDays(e.target.value)} />
-          </Field>
-        </div>
+        {bare ? (
+          // In the window (customer's remark of 23.12.2026): the kind and the name share the
+          // first line, the date and the file the second, the term and its warning the third.
+          <>
+            <div className="row halves">
+              {kind}
+              {name}
+            </div>
+            <div className="row halves">
+              {day}
+              {chosen}
+            </div>
+            <div className="row halves">{term}</div>
+          </>
+        ) : (
+          <>
+            <div className="row">
+              {name}
+              {kind}
+              {day}
+            </div>
+            {chosen}
+            <div className="row">{term}</div>
+          </>
+        )}
         <ErrorMessage error={uploadError ?? create.error} />
         <div className="actions">
           <button type="submit" disabled={create.pending || !title.trim() || !kindId || !file}>

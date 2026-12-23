@@ -124,6 +124,17 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(page.getByRole("heading", { name: t("nav.tasks"), exact: true })).toHaveCount(0);
   await page.goto(`${s.base}/company`);
   await expect(bar.locator(".section-actions").getByRole("button", { name: t("locations.create_title"), exact: true })).toBeVisible();
+  // The name and the id of the company stand in the line; its card is three quarters of the
+  // page wide and does not repeat them (customer's remark of 23.12.2026).
+  await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Тест Аренда");
+  await expect(bar.locator(".bar-title")).toContainText(/CMP-[A-Z0-9]+/);
+  const about = page.locator(".company-wide .card");
+  await expect(about.getByRole("heading")).toHaveCount(0);
+  await expect(about).not.toContainText("CMP-");
+  const [aboutAt, barAt] = [(await about.boundingBox())!, (await bar.boundingBox())!];
+  expect(Math.abs(aboutAt.width - barAt.width * 0.75)).toBeLessThan(3);
+  const titleAt = (await bar.locator(".bar-title h1").boundingBox())!;
+  expect(Math.abs(titleAt.y + titleAt.height / 2 - (barAt.y + 28))).toBeLessThan(3);
   await expect(page.locator(".side-actions")).toHaveCount(0);
   await page.goto(`${s.base}/documents`);
   await expect(page.getByRole("heading", { name: t("nav.documents"), exact: true })).toHaveCount(0);
@@ -137,14 +148,43 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(page.getByLabel(t("documents.title"))).toHaveCount(0);
   await expect(page.locator("form.stack")).toHaveCount(0);
   await addDocument.click();
-  const adding = page.getByRole("dialog");
+  const adding = page.locator("dialog.modal");
   await expect(adding).toContainText(t("documents.new"));
   await expect(adding.getByLabel(t("documents.title"))).toBeVisible();
-  const [nameAt, kindAt, dayAt] = await Promise.all(
-    ["documents.title", "documents.kind", "documents.date"].map(async (key) => (await adding.locator(".field").filter({ hasText: t(key) }).first().boundingBox())!),
+  // The window is roomy; the kind and the name share its first line, the date and the file the
+  // second, the term and its warning the third (customer's remark of 23.12.2026).
+  expect((await adding.boundingBox())!.width).toBeGreaterThan(700);
+  const fieldAt = async (key: string) => (await adding.locator(".field").filter({ hasText: t(key) }).first().boundingBox())!;
+  const [kindAt, nameAt, dayAt, fileAt, untilAt, warnAt] = await Promise.all(
+    ["documents.kind", "documents.title", "documents.date", "documents.file", "documents.valid_until", "documents.warn_days"].map(fieldAt),
   );
-  expect(Math.abs(nameAt.width - kindAt.width)).toBeLessThan(2);
-  expect(Math.abs(kindAt.width - dayAt.width)).toBeLessThan(2);
+  for (const [left, right] of [[kindAt, nameAt], [dayAt, fileAt], [untilAt, warnAt]]) {
+    expect(Math.abs(left.y - right.y)).toBeLessThan(2);
+    expect(left.x).toBeLessThan(right.x);
+    expect(Math.abs(left.width - right.width)).toBeLessThan(2);
+  }
+  expect(kindAt.y).toBeLessThan(dayAt.y);
+  expect(dayAt.y).toBeLessThan(untilAt.y);
+  // The calendar of a field of a window is shown whole, over the page, not cut by the window.
+  for (const [index, key] of ["documents.date", "documents.valid_until"].entries()) {
+    const opener = adding.locator(".field").filter({ hasText: t(key) }).first().getByRole("button", { name: t("period.choose") });
+    await opener.click();
+    const pop = adding.locator(".period-pop");
+    await expect(pop).toBeVisible();
+    const whole = await pop.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const inside = (x: number, y: number) => el.contains(document.elementFromPoint(x, y));
+      return {
+        onScreen: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+        corners: [inside(box.left + 3, box.top + 3), inside(box.right - 3, box.top + 3), inside(box.left + 3, box.bottom - 3), inside(box.right - 3, box.bottom - 3)],
+        width: Math.round(box.width),
+      };
+    });
+    expect(whole).toEqual({ onScreen: true, corners: [true, true, true, true], width: 330 });
+    await opener.click();
+    await expect(pop).toHaveCount(0);
+  }
+  await expect(adding).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(adding).toHaveCount(0);
   await page.goto(`${s.base}/company/tags`);

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Calendar } from "./Calendar";
@@ -150,6 +150,35 @@ export function readDay(text: string, language: string): string | null {
  * day may be typed, as the language writes it, or chosen: the button opens the calendar, «OK»
  * sets the day, «Reset» takes it away unless the day is `required`. `value` is a day
  * («2026-11-20») or empty. */
+/** In a window the calendar of a field would be cut by the scrolled body of the window
+ * (customer's remark of 23.12.2026): there it is laid over the page itself — beside its field,
+ * whole, inside the screen — and follows the field when the window is scrolled. */
+export function useWholePop(root: RefObject<HTMLElement | null>, open: boolean) {
+  const pop = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = pop.current;
+    const field = root.current;
+    if (!open || !el || !field || !field.closest(".modal-body")) return;
+    const place = () => {
+      const box = field.getBoundingClientRect();
+      const [width, height] = [el.offsetWidth, el.offsetHeight];
+      const left = Math.max(8, Math.min(box.left, window.innerWidth - width - 8));
+      const under = box.bottom + 6;
+      const over = box.top - 6 - height;
+      const top = under + height <= window.innerHeight - 8 ? under : over >= 8 ? over : Math.max(8, window.innerHeight - height - 8);
+      Object.assign(el.style, { position: "fixed", left: `${left}px`, top: `${top}px`, right: "auto", bottom: "auto" });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, root]);
+  return pop;
+}
+
 export function DateField({
   value,
   onChange,
@@ -179,6 +208,7 @@ export function DateField({
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, root);
+  const pop = useWholePop(root, open);
   const now = new Date();
   const current = today ?? iso(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   const toggle = () => {
@@ -222,6 +252,7 @@ export function DateField({
       {open ? (
         // A press on the free place of the calendar is not a press on the field around it.
         <div
+          ref={pop}
           className={`popup period-pop${toLeft ? "" : " to-right"}${toTop ? " to-top" : ""}`}
           role="dialog"
           aria-label={t("period.choose")}

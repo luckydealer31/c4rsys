@@ -4379,7 +4379,7 @@
     "file": "File",
     "file_hint": "PDF, DOCX, XLSX up to 2 MB; photos JPEG, PNG, WebP up to 5 MB",
     "valid_until": "Valid until",
-    "warn_days": "Warn, days before",
+    "warn_days": "Warn before the end, days",
     "upload_button": "Add",
     "number": "Document No. {{number}}",
     "scope": "Access",

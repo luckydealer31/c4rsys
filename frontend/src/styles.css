@@ -1965,6 +1965,23 @@ table.fit { width: auto; }
    112px; a percent would be of the room the buttons leave, and differ from tab to tab. */
 .sub-bar .bar-pick { flex: 0 1 max(180px, calc(25vw - 28px)); width: auto; }
 .sub-bar .list-bar .bar-pick select { width: 100%; }
+/* «About the company» (customer's remark of 23.12.2026): the name and the id stand in the line
+   under the tabs; the card is three quarters of the page wide, its logo large at the right. */
+.bar-title { display: flex; align-items: baseline; gap: 12px; align-self: center; padding: 8px 0; }
+.bar-title h1 { margin: 0; min-width: 0; font-size: 1.25rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-title .muted { flex: none; }
+.company-wide { max-width: 75%; }
+.company-card { display: flex; gap: 24px; align-items: flex-start; }
+.company-facts { flex: 1 1 0; min-width: 0; }
+.company-facts > :first-child { margin-top: 0; }
+.company-facts > p + dl { margin-top: 16px; }
+.company-card > .avatar { flex: none; max-width: 40%; height: auto !important; aspect-ratio: 1; object-fit: cover; }
+@media (max-width: 900px) { .company-wide { max-width: none; } }
+@media (max-width: 760px) {
+  .company-card { flex-wrap: wrap; }
+  .company-facts { flex-basis: calc(100% - 60px); }
+  .company-card > .avatar { order: 2; max-width: 100%; }
+}
 /* A button beside a choice of the line is of the size of the buttons at its right end. */
 .sub-bar .list-bar > .button { padding: 6px 12px; font-size: 0.9rem; white-space: nowrap; }
 /* A list with marks is as wide as every choice of the line. */
