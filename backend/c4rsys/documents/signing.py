@@ -31,7 +31,7 @@ from c4rsys.accounts import mail, security
 from c4rsys.accounts import otp as account_codes
 from c4rsys.accounts import services as accounts
 from c4rsys.companies.models import Company, Employment
-from c4rsys.documents import services
+from c4rsys.documents import services, signed_pdf
 from c4rsys.documents.models import (
     Document,
     DocumentSigner,
@@ -338,6 +338,7 @@ def _decide(
     signer.comment = comment
     signer.version += 1
     signer.save()
+    signed_pdf.after_answer(signer)
 
 
 def _decision_after(signer: DocumentSigner) -> dict[str, Any]:
@@ -506,6 +507,7 @@ def paper(
     signer.entered_at = now
     signer.version += 1
     signer.save()
+    signed_pdf.after_answer(signer)
     ctx.audit(
         "document.paper_signature_entered",
         object_type="document",
@@ -567,6 +569,7 @@ def on_screen(
     signer.presented_session_id = ctx.actor.session_id
     signer.version += 1
     signer.save()
+    signed_pdf.after_answer(signer)
     ctx.audit(
         f"document.{'signed' if decision == 'sign' else 'signing_declined'}",
         object_type="document",
@@ -656,6 +659,9 @@ def link_decide(token: str, code: str, decision: str, comment: str) -> SigningIn
     if decision not in ("sign", "decline"):
         raise errors.validation_error("decision")
     with transaction.atomic():
+        # The document first, as every other answer does: two last signers at one moment wait for
+        # each other, so the second one sees that everyone has signed.
+        Document.objects.select_for_update().get(pk=by_token(token).signer.document_id)
         invitation = by_token(token, lock=True)
         signer = invitation.signer
         d = signer.document

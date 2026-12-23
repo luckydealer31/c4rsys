@@ -96,7 +96,8 @@ def upload(request: HttpRequest) -> JsonResponse:
     uses it (profile photo, company logo, inspection)."""
     user, session = require_user(request)
     purpose = request.GET.get("purpose", "")
-    if purpose not in StoredFile.Purpose.values:
+    # A signed document is made by the system only (decision П-1), never uploaded.
+    if purpose not in StoredFile.Purpose.values or purpose == services.SIGNED_DOCUMENT:
         raise errors.validation_error("purpose")
     several = request.FILES.getlist("file")
     uploaded = several[0] if several else None

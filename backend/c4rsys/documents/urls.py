@@ -7,6 +7,7 @@ urlpatterns = [
     path("c/<str:cmp>/documents", views.document_list),
     path("c/<str:cmp>/documents/preview", views.document_preview),
     path("c/<str:cmp>/documents/from-template", views.document_from_template),
+    path("c/<str:cmp>/documents/check-signed", views.signed_pdf_check),
     path("c/<str:cmp>/document-fields", views.field_catalog),
     path("c/<str:cmp>/document-templates", views.template_list),
     path("c/<str:cmp>/document-templates/<uuid:template_id>", views.template_detail),
@@ -22,6 +23,7 @@ urlpatterns = [
     path("c/<str:cmp>/documents/<uuid:document_id>/remake", views.document_remake),
     path("c/<str:cmp>/document-kinds/signing", views.kind_signing),
     path("c/<str:cmp>/documents/<uuid:document_id>/signing", views.document_signing),
+    path("c/<str:cmp>/documents/<uuid:document_id>/signed-pdf", views.signed_pdf_retry),
     path(
         "c/<str:cmp>/documents/<uuid:document_id>/signers/<uuid:signer_id>/code", views.signer_code
     ),

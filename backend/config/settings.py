@@ -129,6 +129,14 @@ C4R_FILES_ROOT = os.environ.get("C4R_FILES_ROOT", str(BASE_DIR / "var" / "files"
 # share, so the outside check writes to the people on duty (80 %: PROPOSAL, агент, не подтверждено).
 C4R_DISK_ALERT_PERCENT = int(os.environ.get("C4R_DISK_ALERT_PERCENT", "80"))
 
+# The electronic seal of a signed document (decision П-7 of 24.12.2026): the key with its
+# certificate (PKCS#12, base64) and the password of it, made by `manage.py make_seal_key`. Kept
+# with the other secrets of the server, never in the database or the repository. Without them a
+# development copy makes a key of its own; a server makes no sealed PDF until they are set.
+C4R_SEAL_KEY = os.environ.get("C4R_SEAL_KEY", "")
+C4R_SEAL_PASSWORD = os.environ.get("C4R_SEAL_PASSWORD", "")
+C4R_SEAL_DEV_FILE = str(BASE_DIR / "var" / "seal" / "dev.p12") if DEBUG else ""
+
 # Inspection videos (decision В-8.1): checked by ffprobe and compressed by ffmpeg on the server.
 # "thread" — the compression starts right after the upload is committed; "off" — only
 # `manage.py process_videos` compresses them. Uploads above FILE_UPLOAD_MAX_MEMORY_SIZE go to a

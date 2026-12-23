@@ -106,6 +106,7 @@ scp -r root@80.64.17.211:/var/backups/c4rsys/$(ssh root@80.64.17.211 'ls /var/ba
    - Sentry DSN;
    - ключи Turnstile;
    - ключ курсов валют;
+   - ключ печати подписанных документов (`C4R_SEAL_KEY`, `C4R_SEAL_PASSWORD`); без копии — новый, см. `deploy/README.md`;
    - адреса сайтов (`C4R_SITE_ADDRESS`, `DJANGO_ALLOWED_HOSTS` и прочие, по образцу `deploy/env.prod.example`).
 3. `./scripts/deploy.sh`, затем `bash deploy/backup-timer.sh`.
 4. Перенесите копию на новый сервер и восстановите её:
@@ -117,6 +118,7 @@ scp -r root@80.64.17.211:/var/backups/c4rsys/$(ssh root@80.64.17.211 'ls /var/ba
 6. При взломе смените всё:
    - пароли и ключи в `.env.prod` (bootstrap создаёт новые сам);
    - ключи AWS, Turnstile и Sentry;
+   - ключ печати подписанных документов;
    - SSH-ключи;
    - попросите пользователей сменить пароли.
 

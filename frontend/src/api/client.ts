@@ -8,6 +8,8 @@
  * - A lost session is announced so the interface can return to the login screen.
  */
 
+import type { SignedPdfCheck } from "./types";
+
 export type ErrorBody = {
   error: {
     code: string;
@@ -108,15 +110,17 @@ export async function uploadFile(
   const body = new FormData();
   if (Array.isArray(file)) file.forEach((page, n) => body.append("file", page, `${n + 1}.jpg`));
   else body.append("file", file);
+  const data = await sendForm<{ file: { id: string } }>(`/files?purpose=${purpose}`, body, { "Idempotency-Key": idempotencyKey });
+  return data.file;
+}
+
+/** A form with files. */
+async function sendForm<T>(path: string, body: FormData, headers: Record<string, string> = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api/files?purpose=${purpose}`, {
+    response = await fetch(`/api${path}`, {
       method: "POST",
-      headers: {
-        Accept: "application/json",
-        "X-CSRFToken": await csrfToken(),
-        "Idempotency-Key": idempotencyKey,
-      },
+      headers: { Accept: "application/json", "X-CSRFToken": await csrfToken(), ...headers },
       credentials: "same-origin",
       body,
     });
@@ -127,7 +131,14 @@ export async function uploadFile(
   if (!response.ok) {
     throw new ApiError(response.status, (data as ErrorBody | null)?.error ?? null);
   }
-  return (data as { file: { id: string } }).file;
+  return data as T;
+}
+
+/** Asks whether a file is a signed document of the company and unchanged; it is not kept. */
+export async function checkSigned(companyId: string, file: File): Promise<SignedPdfCheck> {
+  const body = new FormData();
+  body.append("file", file);
+  return (await sendForm<{ check: SignedPdfCheck }>(`/c/${companyId}/documents/check-signed`, body)).check;
 }
 
 /** The longest side of a page in dots: enough to read a document, light enough to send ten. */

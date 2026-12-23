@@ -29,6 +29,8 @@ class StoredFile(models.Model):
         INSPECTION_VIDEO = "inspection_video"
         # A signature drawn on the screen of an employee's device (§ 10.2.2, § 18.4.2).
         DOCUMENT_SIGNATURE = "document_signature"
+        # The sealed PDF of a signed version of a document, made by the system (decision П-1).
+        SIGNED_DOCUMENT = "signed_document"
         # A version of a global document of a vehicle, uploaded by its owner (§ 8.2.3).
         VEHICLE_DOCUMENT = "vehicle_document"
         # A photo or a PDF of a paper of a vehicle, read to fill the card of a new vehicle

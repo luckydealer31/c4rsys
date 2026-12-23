@@ -178,6 +178,9 @@ def inspection_video_type(head: bytes) -> str:
 
 
 DOCUMENT_SIGNATURE = "document_signature"
+SIGNED_DOCUMENT = "signed_document"
+# «Uploaded by» of a file the system made itself: no user, so nobody reads it as its uploader.
+SYSTEM = UUID(int=0)
 
 
 def signature_type(content: bytes) -> str:

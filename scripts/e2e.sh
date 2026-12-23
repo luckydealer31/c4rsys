@@ -12,7 +12,13 @@ if [ "${1:-}" = "prod" ]; then
   compose="docker compose -p c4rsys-prodcheck -f docker-compose.prod.yml -f deploy/prod-check.yml"
   trap '$compose --profile e2e down -v --remove-orphans' EXIT
   echo "== e2e on the test server build"
-  $compose up -d --build --wait db backend web
+  $compose build backend web
+  # A key of the seal of signed documents for this run only (decision П-7).
+  seal="$($compose run --rm --no-deps -T backend python manage.py make_seal_key)"
+  C4R_SEAL_KEY="$(printf '%s\n' "$seal" | sed -n 's/^C4R_SEAL_KEY=//p')"
+  C4R_SEAL_PASSWORD="$(printf '%s\n' "$seal" | sed -n 's/^C4R_SEAL_PASSWORD=//p')"
+  export C4R_SEAL_KEY C4R_SEAL_PASSWORD
+  $compose up -d --wait db backend web
 else
   compose="docker compose -p c4rsys-e2e -f docker-compose.yml -f docker-compose.e2e.yml"
   trap '$compose --profile e2e down -v --remove-orphans' EXIT

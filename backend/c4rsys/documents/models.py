@@ -402,6 +402,51 @@ class DocumentSigner(models.Model):
         return f"{self.role} {self.name}"
 
 
+class SignedPdf(models.Model):
+    """The sealed PDF of a version signed by everyone: the content, the signing record and the
+    electronic seal (decisions П-1, П-2 of 24.12.2026). One per version; made after the last
+    signature is saved, so a failure here never undoes a signature. A made file is not changed."""
+
+    class State(models.TextChoices):
+        MAKING = "making"
+        READY = "ready"
+        FAILED = "failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    document = models.ForeignKey(Document, on_delete=models.PROTECT, related_name="signed_pdfs")
+    document_version = models.OneToOneField(
+        DocumentVersion, on_delete=models.PROTECT, related_name="signed_pdf"
+    )
+    state = models.CharField(max_length=10, choices=State.choices, default=State.MAKING)
+    file = models.ForeignKey(
+        "files.StoredFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    # SHA-256 of the signed content, printed in the signing record.
+    content_sha256 = models.CharField(max_length=64, blank=True, default="")
+    # SHA-256 of the certificate of the seal: a replaced key does not hide what sealed the file.
+    certificate = models.CharField(max_length=64, blank=True, default="")
+    attempts = models.PositiveSmallIntegerField(default=0)
+    last_error = models.CharField(max_length=100, blank=True, default="")
+    created_at = models.DateTimeField(default=now)
+    made_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "document_signed_pdf"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(state="ready")
+                | Q(file__isnull=False, made_at__isnull=False)
+                & ~Q(content_sha256="")
+                & ~Q(certificate=""),
+                name="document_signed_pdf_ready_has_file",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.document_version_id}: {self.state}"
+
+
 class SigningInvitation(models.Model):
     """A personal link to sign one version, to the email of the signer's working card; it has a
     term, may be revoked and is used once (§ 18.3.8–18.3.10). Only the hash of the token is kept."""

@@ -105,6 +105,9 @@ def config(json_lines: bool, level: str) -> dict[str, Any]:
             "django": {"handlers": [], "level": level, "propagate": True},
             # The answers of runserver are logged by c4rsys.request instead.
             "django.server": {"handlers": [], "level": "WARNING", "propagate": True},
+            # The steps of making a PDF (c4rsys.documents.signed_pdf): dozens of lines per file.
+            "weasyprint": {"level": "ERROR"},
+            "fontTools": {"level": "ERROR"},
         },
     }
 

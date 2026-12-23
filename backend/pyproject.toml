@@ -25,7 +25,7 @@ exclude = ["migrations/"]
 django_settings_module = "config.settings"
 
 [[tool.mypy.overrides]]
-module = ["dj_database_url"]
+module = ["dj_database_url", "weasyprint.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

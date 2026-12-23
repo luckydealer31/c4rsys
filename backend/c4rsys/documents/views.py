@@ -17,7 +17,15 @@ from c4rsys.companies import access
 from c4rsys.companies import services as companies
 from c4rsys.companies.models import Company
 from c4rsys.companies.views import run_and_respond
-from c4rsys.documents import fields, inspection_act, requirements, services, signing, templates
+from c4rsys.documents import (
+    fields,
+    inspection_act,
+    requirements,
+    services,
+    signed_pdf,
+    signing,
+    templates,
+)
 from c4rsys.documents.models import Document, DocumentLink, DocumentTemplate
 from c4rsys.files import services as files
 from c4rsys.platform import audit, errors
@@ -165,6 +173,7 @@ def _document_payload(d: Document, *, detail: bool = False) -> dict[str, Any]:
         "source_id": str(d.source_id) if d.source_id else None,
     }
     if detail:
+        sealed = signed_pdf.of_versions(d)
         result["links"] = [
             {"id": str(x.id), "object_type": x.object_type, "object_id": str(x.object_id)}
             for x in services.links_of(d)
@@ -178,6 +187,7 @@ def _document_payload(d: Document, *, detail: bool = False) -> dict[str, Any]:
                 "note": v.note,
                 "content": v.content,
                 "created_at": v.created_at.isoformat(),
+                "signed_pdf": signed_pdf.payload(sealed.get(v.id)),
             }
             for v in services.versions_of(d)
         ]
@@ -736,6 +746,46 @@ def _signing_payload(d: Document, actor: Actor) -> dict[str, Any]:
             for role, x, name in signing.party_candidates(d)
         ],
     }
+
+
+@require_POST
+def signed_pdf_retry(request: HttpRequest, cmp: str, document_id: UUID) -> JsonResponse:
+    """Asks again for the PDF of a signed version that was not made (decision П-2)."""
+
+    def action(ctx: CommandContext | None, d: Any, data: dict[str, Any]) -> None:
+        number = get_int(data, "version_number")
+        if ctx is not None:
+            signed_pdf.retry(ctx, d, number)
+
+    return _command(
+        request,
+        cmp,
+        document_id,
+        "documents.upload",
+        "document.signed_pdf_retry",
+        action,
+        ("version_number",),
+    )
+
+
+@require_POST
+def signed_pdf_check(request: HttpRequest, cmp: str) -> JsonResponse:
+    """Whether a file someone holds is the signed document made here and unchanged. Nothing is
+    kept or changed, so it is no command. The document is named to those who may view it."""
+    context, actor = _actor(request, cmp)
+    if not _anywhere(actor, "documents.view"):
+        raise errors.permission_denied("documents.view")
+    uploaded = request.FILES.get("file")
+    if uploaded is None:
+        raise errors.validation_error("file", code="FIELD_REQUIRED")
+    if (uploaded.size or 0) > files.MAX_DOCUMENT_BYTES:
+        raise files.too_large(files.MAX_DOCUMENT_BYTES)
+    result, version = signed_pdf.check(context.company.id, uploaded.read())
+    d = version.document if version is not None else None
+    if version is None or d is None or not services.can(actor, "documents.view", d):
+        return JsonResponse({"check": {"result": result, "document": None}})
+    named = {"id": str(d.id), "number": d.number, "title": d.title, "version": version.number}
+    return JsonResponse({"check": {"result": result, "document": named}})
 
 
 def _people(data: dict[str, Any]) -> list[signing.Person]:

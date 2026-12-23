@@ -184,10 +184,11 @@ services:
       - files_data:/data/files
     # Decision В-8.1: inspection videos whose compression was interrupted are compressed again;
     # the files volume is shared with the backend for that (and for the removal of imports).
+    # Decision П-2: the PDF of a signed document that was not made at once is made here.
     # A shell as the first process ignores the stop signal; init passes it on, so a deploy does
     # not wait 10 s for each loop (audit item 47).
     init: true
-    command: sh -c "while true; do python manage.py run_task_schedule; python manage.py run_notifications; python manage.py remove_import_files; python manage.py remove_old_auth_records; python manage.py remove_old_idempotency_records; python manage.py process_videos; python manage.py heartbeat schedule; sleep 300; done"
+    command: sh -c "while true; do python manage.py run_task_schedule; python manage.py run_notifications; python manage.py remove_import_files; python manage.py remove_old_auth_records; python manage.py remove_old_idempotency_records; python manage.py process_videos; python manage.py seal_documents; python manage.py heartbeat schedule; sleep 300; done"
     healthcheck:
       disable: true
     depends_on:

@@ -11,6 +11,7 @@ import { Card, ErrorMessage, Field, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { BarPick, SubBar } from "../../layout/SubBar";
 import { DocumentTabs } from "./DocumentTabs";
+import { SignedPdfCard } from "./SignedPdf";
 import { SigningBadge, SigningCard } from "./Signing";
 import { MakeDocument } from "./Templates";
 import { SectionSearch } from "../search/SearchPage";
@@ -407,6 +408,7 @@ export function DocumentPage() {
         </Card>
       ) : null}
       <SigningCard d={d} />
+      <SignedPdfCard d={d} onDone={refresh} />
       <Card title={t("documents.versions")}>
         {(d.versions ?? []).map((v) => (
           <div key={v.number} className="small">
@@ -418,6 +420,14 @@ export function DocumentPage() {
             ) : (
               <Link to={companyPath(company, `/documents/${d.id}/print/${v.number}`)}>{t("documents.open_content")}</Link>
             )}
+            {v.signed_pdf?.file_id ? (
+              <>
+                {" · "}
+                <a href={`/api/files/${v.signed_pdf.file_id}`} target="_blank" rel="noreferrer">
+                  {t("documents.signed_pdf")}
+                </a>
+              </>
+            ) : null}
             {v.valid_until ? ` · ${t("documents.valid_until")}: ${v.valid_until}` : ""}
             {v.note ? ` · ${v.note}` : ""}
           </div>

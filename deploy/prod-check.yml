@@ -10,6 +10,9 @@ services:
       C4R_CABINET_HOSTS: cabinet.localhost
       C4R_MAIL_MODE: console
       C4R_ALLOW_CONSOLE_MAIL: "1"
+      # Made by scripts/e2e.sh for the run.
+      C4R_SEAL_KEY: ${C4R_SEAL_KEY:-}
+      C4R_SEAL_PASSWORD: ${C4R_SEAL_PASSWORD:-}
   web:
     environment:
       # Caddy issues certificates of its own local authority for *.localhost names.

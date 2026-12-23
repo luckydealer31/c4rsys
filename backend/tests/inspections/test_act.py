@@ -1,12 +1,18 @@
 """The act of inspection and the signature on the screen (ТЗ § 10.2.2, § 18.1.8, § 18.4; customer's
 decision В-8.3 of 30.10.2026; part О6)."""
 
+import base64
+import io
+from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import pytest
 from django.test import Client
+from pyhanko.pdf_utils.reader import PdfFileReader
 
-from c4rsys.documents.models import DocumentSigner
+from c4rsys.documents import services
+from c4rsys.documents.models import DocumentSigner, SignedPdf
 from tests.accounts.helpers import post
 from tests.companies.helpers import hire, key
 from tests.files.helpers import PNG, upload
@@ -15,6 +21,10 @@ from tests.inspections.helpers import code, created, ok
 from tests.rentals.scenario import NOW, Scenario, issue
 
 pytestmark = pytest.mark.django_db
+
+DRAWN = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
 
 
 def _issued(client: Client, s: Scenario) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -173,6 +183,34 @@ def test_signature_on_screen_keeps_image_version_and_presenter(owner: Client, s:
     assert stranger.get(f"/api/files/{signer['signature_file_id']}").status_code == 404
     again = _on_screen(owner, s, d, decision="sign", consent=True, file_id=file_id)
     assert code(again) == "SIGNER_ALREADY_ANSWERED"
+
+
+def test_drawn_signature_is_in_the_sealed_pdf_and_the_pdf_in_the_export(
+    owner: Client,
+    s: Scenario,
+    settings: Any,
+    tmp_path: Path,
+    django_capture_on_commit_callbacks: Any,
+) -> None:
+    """Decisions П-1, П-2 of 24.12.2026."""
+    settings.C4R_SEAL_KEY = ""
+    settings.C4R_SEAL_DEV_FILE = str(tmp_path / "seal" / "dev.p12")
+    _, inspection = _issued(owner, s)
+    d = _made(owner, s, inspection)
+    with django_capture_on_commit_callbacks(execute=True):
+        file_id = _signature(owner, DRAWN).json()["file"]["id"]
+        signed = _on_screen(owner, s, d, decision="sign", consent=True, file_id=file_id)
+    assert signed.status_code == 200, signed.content
+    item = SignedPdf.objects.select_related("file", "document").get()
+    assert item.state == "ready" and item.file is not None
+    content = owner.get(f"/api/files/{item.file.id}").content
+    pages = PdfFileReader(io.BytesIO(content)).root["/Pages"]["/Kids"]
+    pictures = pages[len(pages) - 1].get_object()["/Resources"]["/XObject"].values()
+    assert [x.get_object()["/Subtype"] for x in pictures] == ["/Image"]
+
+    with mock.patch.object(services, "can", return_value=True):
+        packed = dict(services.files_for_export(None, item.company_id))
+    assert packed[f"{item.document.number}/v1_signed.pdf"] == content
 
 
 def test_refusal_on_screen_is_kept(owner: Client, s: Scenario) -> None:

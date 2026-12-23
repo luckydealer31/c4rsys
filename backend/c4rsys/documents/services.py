@@ -505,7 +505,7 @@ def file_reader(user_id: UUID, item: Any) -> bool:
     reads only the file of the version shown in the personal cabinet (Б-2)."""
     from c4rsys.companies import access
     from c4rsys.companies.models import Employment
-    from c4rsys.documents.models import DocumentSigner
+    from c4rsys.documents.models import DocumentSigner, SignedPdf
     from c4rsys.platform.commands import Actor
 
     version = DocumentVersion.objects.select_related("document").filter(file_id=item.id).first()
@@ -514,7 +514,8 @@ def file_reader(user_id: UUID, item: Any) -> bool:
         .filter(Q(paper_file_id=item.id) | Q(signature_file_id=item.id))
         .first()
     )
-    holder = version or scan
+    signed = SignedPdf.objects.select_related("document").filter(file_id=item.id).first()
+    holder = version or scan or signed
     if holder is None:
         return False
     d = holder.document
@@ -537,7 +538,7 @@ def journal_file_read(user_id: UUID, item: Any, kind: str) -> None:
     """§ 24.4.1: a download of a document's file through the files API, in the company's journal
     with the employee who read it (or the client from the cabinet)."""
     from c4rsys.companies.models import Employment
-    from c4rsys.documents.models import DocumentSigner
+    from c4rsys.documents.models import DocumentSigner, SignedPdf
     from c4rsys.platform import audit
     from c4rsys.platform.commands import Actor
 
@@ -547,6 +548,13 @@ def journal_file_read(user_id: UUID, item: Any, kind: str) -> None:
         .filter(Q(paper_file_id=item.id) | Q(signature_file_id=item.id))
         .first()
     )
+    signed = (
+        SignedPdf.objects.select_related("document", "document_version")
+        .filter(file_id=item.id)
+        .first()
+    )
+    if signed is not None:
+        version = signed.document_version
     holder = version or scan
     if holder is None:
         return
@@ -598,10 +606,10 @@ def safe_file_name(name: str, fallback: str) -> str:
 
 def files_for_export(actor: Any, company_id: UUID) -> Iterator[tuple[str, bytes]]:
     """Files of the documents the employee may view, for the full export (§ 22.6.1, § 18.5.4):
-    every version and the scans of paper signatures, named by the document number. The files
-    are read one by one, as the archive takes them."""
+    every version, the scans of paper signatures and the sealed PDFs, named by the document
+    number. The files are read one by one, as the archive takes them."""
     from c4rsys.companies import access
-    from c4rsys.documents.models import DocumentSigner
+    from c4rsys.documents.models import DocumentSigner, SignedPdf
     from c4rsys.files.models import StoredFile
 
     resolver = access.RightsResolver()
@@ -621,6 +629,12 @@ def files_for_export(actor: Any, company_id: UUID) -> Iterator[tuple[str, bytes]
             item = StoredFile.objects.filter(pk=str(signer.signature_file_id)).first()
             if item is not None:
                 yield f"{d.number}/screen_signature_{signer.id}.png", files.content(item)
+        for signed in SignedPdf.objects.filter(document=d, file__isnull=False).select_related(
+            "file", "document_version"
+        ):
+            if signed.file is not None:
+                name = f"v{signed.document_version.number}_signed.pdf"
+                yield f"{d.number}/{name}", files.content(signed.file)
 
 
 def vehicle_copies(company_id: UUID, card_id: UUID) -> list[dict[str, Any]]:

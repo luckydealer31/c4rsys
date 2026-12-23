@@ -2300,12 +2300,22 @@ export type CompanyDocument = {
   archive_reason: string;
   current_version: { number: number; file_id: string | null; file_name: string; has_content: boolean } | null;
   links?: { id: string; object_type: string; object_id: string }[];
-  versions?: { number: number; file_id: string | null; file_name: string; valid_until: string | null; note: string; content: string; created_at: string }[];
+  versions?: { number: number; file_id: string | null; file_name: string; valid_until: string | null; note: string; content: string; created_at: string; signed_pdf: SignedPdf | null }[];
   template_id: string | null;
   template_version: number | null;
   signing: { state: "none" | "pending" | "signed" | "declined"; version: number | null };
   source_type: string | null;
   source_id: string | null;
+};
+
+/** The sealed PDF of a version signed by everyone (decision П-1 of 24.12.2026). */
+export type SignedPdf = { state: "making" | "ready" | "failed"; file_id: string | null; made_at: string | null };
+
+/** What a file someone holds is (decisions П-1, П-2). */
+export type SignedPdfCheck = {
+  result: "same" | "changed" | "foreign" | "not_sealed";
+  /** The document of the same file, for those who may view it. */
+  document: { id: string; number: number; title: string; version: number } | null;
 };
 
 /** A signer of one version of a document (§ 18.3.3–18.3.7). */
