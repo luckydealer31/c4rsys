@@ -195,6 +195,104 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   await page.keyboard.press("Escape");
   await expect(recordWindow).toHaveCount(0);
   await expect(page).not.toHaveURL(/do=/);
+  // The forms of the three buttons (customer's remarks of 23.12.2026): the choices are buttons of
+  // the common look in one line with the amount; the clients found are seen inside the window.
+  const oneLine = async (boxes: ({ y: number } | null)[]) => {
+    for (const box of boxes) expect(Math.abs((box?.y ?? -99) - (boxes[0]?.y ?? 0))).toBeLessThan(3);
+  };
+  const actions = page.locator(".section-actions");
+  const win = page.getByRole("dialog");
+  await actions.getByRole("button", { name: t("money.record_title"), exact: true }).click();
+  await expect(win.locator("select")).toHaveCount(4);
+  await expect(win.locator(".pick-button select")).toHaveCount(4);
+  await expect(win.getByText(t("money.location_hint"), { exact: true })).toBeHidden();
+  // The operation and the article by halves; under them the account, the amount and the
+  // location by thirds; the note has a line of its own — every line as wide as the window.
+  const box = async (role: "combobox" | "textbox", name: string | RegExp) =>
+    (await win.getByRole(role, { name, exact: typeof name === "string" }).boundingBox())!;
+  const [operation, article] = [await box("combobox", t("money.direction")), await box("combobox", t("money.article"))];
+  const [account3, amount3, location3] = [await box("combobox", t("money.account")), await box("textbox", /USD|THB/), await box("combobox", new RegExp(t("money.location")))];
+  const recordNote = await box("textbox", t("money.note"));
+  await oneLine([operation, article]);
+  await oneLine([account3, amount3, location3]);
+  expect(account3.y).toBeGreaterThan(operation.y + 20);
+  expect(recordNote.y).toBeGreaterThan(account3.y + 20);
+  expect(Math.abs(operation.width - article.width)).toBeLessThan(2);
+  for (const one of [amount3, location3]) expect(Math.abs(one.width - account3.width)).toBeLessThan(2);
+  expect(account3.x).toBeLessThan(amount3.x);
+  expect(amount3.x).toBeLessThan(location3.x);
+  const lineEnd = recordNote.x + recordNote.width;
+  expect(recordNote.width).toBeGreaterThan(500);
+  for (const last of [article, location3]) expect(Math.abs(last.x + last.width - lineEnd)).toBeLessThan(2);
+  await page.keyboard.press("Escape");
+  // A transfer needs two active accounts.
+  await ok(page, "POST", `/c/${s.cmp}/cash-accounts`, { name: "Safe THB", type: "cash", currency: "THB" });
+  await page.reload();
+  await actions.getByRole("button", { name: t("money.transfer_title"), exact: true }).click();
+  await expect(win.locator("select")).toHaveCount(2);
+  await expect(win.locator(".pick-button select")).toHaveCount(2);
+  // Between accounts of different currencies the rate and the amount that arrives stand under
+  // the amount, before the note.
+  await win.getByRole("combobox", { name: t("money.transfer_from"), exact: true }).selectOption({ label: "Bank USD · USD" });
+  await win.getByRole("combobox", { name: t("money.transfer_to"), exact: true }).selectOption({ label: "Safe THB · THB" });
+  const transferRate = win.getByRole("textbox", { name: t("rates.rate"), exact: true });
+  await expect(transferRate).toBeVisible();
+  const arrives = win.getByRole("textbox", { name: t("rates.equivalent", { currency: "THB" }), exact: true });
+  const [transferSent, transferRateBox, transferArrivesBox] = [(await win.getByRole("textbox", { name: t("payments.amount", { currency: "USD" }), exact: true }).boundingBox())!, (await transferRate.boundingBox())!, (await arrives.boundingBox())!];
+  expect(Math.abs(transferArrivesBox.x - transferSent.x)).toBeLessThan(2);
+  expect(transferRateBox.y).toBeGreaterThan(transferSent.y + 20);
+  expect(transferRateBox.x).toBeLessThan(transferArrivesBox.x);
+  // The note of a transfer keeps a line of its own.
+  expect((await win.getByRole("textbox", { name: t("money.note"), exact: true }).boundingBox())?.width ?? 0).toBeGreaterThan(500);
+  await page.keyboard.press("Escape");
+  await actions.getByRole("button", { name: t("payments.receive_title"), exact: true }).click();
+  await win.getByRole("combobox").fill("Петр");
+  const found = win.locator(".suggest-list button").first();
+  await expect(found).toBeVisible();
+  await expect(found).toBeInViewport({ ratio: 1 });
+  // The list lies over the window, which stays small: nothing covers the found client, and the
+  // list is wider than its field.
+  const [bodyBox, foundBox] = [(await win.locator(".modal-body").boundingBox())!, (await found.boundingBox())!];
+  expect(bodyBox.height).toBeLessThan(260);
+  expect(foundBox.width).toBeGreaterThan(280);
+  expect(
+    await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest(".suggest-list")), [
+      foundBox.x + foundBox.width / 2,
+      foundBox.y + foundBox.height - 3,
+    ]),
+  ).toBe(true);
+  await found.click();
+  await expect(win.locator("select")).toHaveCount(2);
+  await expect(win.locator(".pick-button select")).toHaveCount(2);
+  await oneLine([
+    await win.getByRole("combobox", { name: t("payments.order"), exact: true }).boundingBox(),
+    await win.getByRole("combobox", { name: t("payments.account"), exact: true }).boundingBox(),
+    await win.getByRole("textbox", { name: /USD|THB/ }).boundingBox(),
+  ]);
+  // An order charged in another currency: the amount goes to the line of the rate.
+  const orderPick = win.getByRole("combobox", { name: t("payments.order"), exact: true });
+  if ((await orderPick.locator("option").count()) > 1) {
+    await orderPick.selectOption({ index: 1 });
+    await win.getByRole("combobox", { name: t("payments.account"), exact: true }).selectOption({ label: "Bank USD · USD" });
+    // The amount stays in the line of the order and the account; under the account and the
+    // amount stand the rate and the amount in the currency of the order.
+    const rateField = win.getByRole("textbox", { name: t("rates.rate"), exact: true });
+    await expect(rateField).toBeVisible();
+    const paid = win.getByRole("textbox", { name: t("payments.amount", { currency: "USD" }), exact: true });
+    await oneLine([await orderPick.boundingBox(), await paid.boundingBox()]);
+    const pairs = [
+      [win.getByRole("combobox", { name: t("payments.account"), exact: true }), rateField],
+      [paid, win.getByRole("textbox", { name: t("rates.equivalent", { currency: "THB" }), exact: true })],
+    ];
+    for (const [upper, lower] of pairs) {
+      const [a, b] = [(await upper.boundingBox())!, (await lower.boundingBox())!];
+      expect(Math.abs(a.x - b.x)).toBeLessThan(2);
+      expect(Math.abs(a.width - b.width)).toBeLessThan(2);
+      expect(b.y).toBeGreaterThan(a.y + 20);
+    }
+  }
+  await page.keyboard.press("Escape");
+  await expect(win).toHaveCount(0);
   await expect(moneyBar.locator('input[type="date"]')).toHaveCount(0);
   expect((await byAccount.boundingBox())?.x ?? 0).toBeLessThan((await byArticle.boundingBox())?.x ?? 0);
   expect((await byArticle.boundingBox())?.x ?? 0).toBeLessThan((await days.boundingBox())?.x ?? 0);
@@ -288,6 +386,19 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   await expect(offered).toHaveText(["Garage North"]);
   await offered.click();
   await expect(page.getByRole("heading", { name: "Garage North", exact: true })).toBeVisible();
+  // What «We owe» is made of and what a payment without a receipt is are under the «i».
+  await expect(page.getByText(t("settlements.payable_hint"), { exact: true })).toBeHidden();
+  await expect(page.getByText(t("settlements.link_hint"), { exact: true })).toBeHidden();
+  // «We owe»: the name, the «i» and the figure, with no colon; the choices of the payment form
+  // are short buttons of the common look, not fields across the page.
+  const owe = page.locator("dl.facts dt", { hasText: t("settlements.payable") });
+  await expect(owe).not.toContainText(":");
+  const payForm = page.locator("form", { has: page.getByRole("heading", { name: t("settlements.supplier_payment_title") }) });
+  await expect(payForm.locator("select")).toHaveCount(4);
+  await expect(payForm.locator(".pick-button select")).toHaveCount(4);
+  for (const box of await payForm.locator(".pick-button").all()) {
+    expect((await box.boundingBox())!.width).toBeLessThan(320);
+  }
   await subTabs.getByRole("button", { name: t("settlements.opening_title"), exact: true }).click();
   const partyPick = page.getByRole("combobox", { name: t("settlements.party"), exact: true });
   expect((await partyPick.boundingBox())?.width ?? 999).toBeLessThan(260);

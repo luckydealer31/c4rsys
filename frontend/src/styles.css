@@ -683,6 +683,8 @@ select.total-currency { width: auto; }
    it is not the caption of the field (customer's remark of 22.12.2026). */
 .field > span.pick-button { display: flex; font-size: inherit; color: inherit; margin-bottom: 0; }
 .field > .pick-button select { padding-top: 8px; padding-bottom: 8px; font-size: inherit; }
+/* A choice button in a form is not made as wide as the longest line of its list. */
+.field > .pick-button select { max-width: 260px; text-overflow: ellipsis; }
 /* A finder over the list it opens from: the list stands apart from it. */
 .finder-line { margin-bottom: 14px; }
 .pick-button select { appearance: none; -webkit-appearance: none; width: auto; padding: 6px 44px 6px 12px; font-weight: 600; cursor: pointer; }
@@ -1796,6 +1798,21 @@ table.fit { width: auto; }
    or a wide window — the cross stays inside, in the corner. */
 .modal { overflow: visible; }
 .modal > .modal-body { max-height: inherit; overflow: auto; border-radius: var(--radius); }
+/* The list of found records of a field inside a window lies over the window: the window stays
+   small, the list is seen whole and is scrolled when long (customer's remark of 23.12.2026).
+   Its place is set by `useListOverWindow`. */
+.suggest-list.over-window { position: fixed; right: auto; margin-top: 4px; z-index: 60; }
+/* In a window the fields of a line share its whole width equally: three by a third, two by a
+   half — a line of two in thirds leaves the last third free; a choice button fills its place
+   (customer's decision of 23.12.2026). Outside a window these lines stay short fields. */
+.modal .row.thirds, .modal .row.halves { display: grid; gap: 12px; align-items: start; }
+.modal .row.thirds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.modal .row.halves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.modal .row.thirds > .field > .pick-button, .modal .row.halves > .field > .pick-button { width: 100%; }
+.modal .row.thirds > .field > .pick-button select, .modal .row.halves > .field > .pick-button select { width: 100%; max-width: none; min-width: 0; }
+.modal .row.thirds.tail > :first-child { grid-column-start: 2; }
+@media (max-width: 560px) { .modal .row.thirds.tail > :first-child { grid-column-start: 1; } }
+@media (max-width: 560px) { .modal .row.thirds, .modal .row.halves { grid-template-columns: minmax(0, 1fr); } }
 .modal-out-cross { position: absolute; top: -6px; left: calc(100% + 8px); z-index: 2; }
 .modal-out-cross .icon-button { color: #fff; }
 @media (max-width: 640px) {

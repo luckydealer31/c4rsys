@@ -94,32 +94,55 @@ export function MoneyRecordForm({
         <p className="muted">{t("money.no_accounts")}</p>
       ) : (
         <form className="stack" onSubmit={submit}>
-          <div className="row">
+          {/* The operation and the article by halves; the account, the amount and the location
+              by thirds; the note has a line of its own (customer's decision of 23.12.2026). */}
+          <div className="row compact halves">
             <Field label={t("money.direction")}>
-              <select
-                value={form.direction}
-                onChange={(e) =>
-                  setForm({ ...form, direction: e.target.value as "in" | "out", article_id: "" })
-                }
-              >
-                {directions.map((d) => (
-                  <option key={d} value={d}>
-                    {t(`money.direction_${d}`)}
-                  </option>
-                ))}
-              </select>
+              <span className="pick-button">
+                <select
+                  value={form.direction}
+                  onChange={(e) =>
+                    setForm({ ...form, direction: e.target.value as "in" | "out", article_id: "" })
+                  }
+                >
+                  {directions.map((d) => (
+                    <option key={d} value={d}>
+                      {t(`money.direction_${d}`)}
+                    </option>
+                  ))}
+                </select>
+              </span>
             </Field>
+            <Field label={t("money.article")}>
+              <span className="pick-button">
+                <select
+                  value={form.article_id}
+                  onChange={(e) => setForm({ ...form, article_id: e.target.value })}
+                >
+                  <option value="">—</option>
+                  {offered.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {nameOf(a)}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </Field>
+          </div>
+          <div className="row compact thirds">
             <Field label={t("money.account")}>
-              <select
-                value={form.cash_account_id}
-                onChange={(e) => setForm({ ...form, cash_account_id: e.target.value })}
-              >
-                {active.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} · {a.currency}
-                  </option>
-                ))}
-              </select>
+              <span className="pick-button">
+                <select
+                  value={form.cash_account_id}
+                  onChange={(e) => setForm({ ...form, cash_account_id: e.target.value })}
+                >
+                  {active.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} · {a.currency}
+                    </option>
+                  ))}
+                </select>
+              </span>
             </Field>
             <Field label={t("payments.amount", { currency: account?.currency ?? "" })}>
               <input
@@ -128,34 +151,23 @@ export function MoneyRecordForm({
                 onChange={(e) => setForm({ ...form, amount: e.target.value.replace(",", ".") })}
               />
             </Field>
+            <Field label={t("money.location")} info={t("money.location_hint")}>
+              <span className="pick-button">
+                <select
+                  value={form.location_id}
+                  onChange={(e) => setForm({ ...form, location_id: e.target.value })}
+                >
+                  <option value="">—</option>
+                  {(locations.data?.locations ?? []).map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </Field>
           </div>
           <div className="row">
-            <Field label={t("money.article")}>
-              <select
-                value={form.article_id}
-                onChange={(e) => setForm({ ...form, article_id: e.target.value })}
-              >
-                <option value="">—</option>
-                {offered.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {nameOf(a)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={t("money.location")} hint={t("money.location_hint")}>
-              <select
-                value={form.location_id}
-                onChange={(e) => setForm({ ...form, location_id: e.target.value })}
-              >
-                <option value="">—</option>
-                {(locations.data?.locations ?? []).map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
             <Field label={t("money.note")}>
               <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
             </Field>

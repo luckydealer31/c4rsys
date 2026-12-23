@@ -31,6 +31,7 @@ import {
   type ExceptionValue,
   type PlaceValue,
 } from "./IssueRules";
+import { useListOverWindow } from "../../components/floating";
 import { usePeriodCount } from "./period";
 
 type VehicleTariff = { id: string; name: string; currency: string; unit: string; ranges: TariffRange[] };
@@ -568,6 +569,7 @@ export function ClientFinder({
   const matches = text.trim().length >= 2 ? found : null;
   // With «Create a client» the list opens at once, before anything is typed.
   const shown = open && (matches !== null || creating !== null);
+  const listRef = useListOverWindow<HTMLDivElement>(shown);
 
   return (
     <div className="stack">
@@ -598,7 +600,7 @@ export function ClientFinder({
           </Field>
           {shown ? (
             // The press must not take the focus from the field: the list would close before the click.
-            <div id="client-suggest" className="suggest-list" onMouseDown={(e) => e.preventDefault()}>
+            <div id="client-suggest" ref={listRef} className="suggest-list" onMouseDown={(e) => e.preventDefault()}>
               {(matches ?? []).map(({ client }) => (
                 <button
                   key={client.id}

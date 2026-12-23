@@ -180,33 +180,37 @@ function Receipt({ bare, onDone }: { bare: boolean; onDone: () => void }) {
     onDone();
   }
 
+  // The order stands in one line with the account and the amount.
+  const orderField = (
+    <Field label={t("payments.order")}>
+      <span className="pick-button">
+        <select value={orderId} onChange={(e) => setOrderId(e.target.value)}>
+          <option value="">{t("payments.without_order")}</option>
+          {open.map((o) => (
+            <option key={o.id} value={o.id}>
+              № {o.number}
+            </option>
+          ))}
+        </select>
+      </span>
+    </Field>
+  );
+
   return (
     <>
       <Card title={bare ? undefined : t("payments.receive_title")}>
         {client ? (
-          <>
-            <p>
-              <strong>{clientName(client)}</strong>{" "}
-              <button type="button" className="secondary" onClick={() => setClient(null)}>
-                {t("rentals.change_client")}
-              </button>
-            </p>
-            <Field label={t("payments.order")}>
-              <select value={orderId} onChange={(e) => setOrderId(e.target.value)}>
-                <option value="">{t("payments.without_order")}</option>
-                {open.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    № {o.number}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </>
+          <p>
+            <strong>{clientName(client)}</strong>{" "}
+            <button type="button" className="secondary small" onClick={() => setClient(null)}>
+              {t("rentals.change_client")}
+            </button>
+          </p>
         ) : (
           <ClientFinder onPick={setClient} />
         )}
       </Card>
-      {client ? <CashReceipt bare={bare} key={`${client.id}-${orderId}`} clientId={client.id} order={order} onDone={refresh} /> : null}
+      {client ? <CashReceipt bare={bare} key={`${client.id}-${orderId}`} clientId={client.id} order={order} onDone={refresh} lead={orderField} /> : null}
     </>
   );
 }

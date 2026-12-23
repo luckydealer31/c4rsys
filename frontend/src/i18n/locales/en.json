@@ -1598,7 +1598,6 @@
     "transfer_from": "From",
     "transfer_to": "To",
     "transfer_submit": "Transfer",
-    "transfer_arrives": "Arrives ≈ {{amount}} {{currency}}.",
     "transfer_to_account": "to «{{account}}»: {{amount}} {{currency}}",
     "transfer_from_account": "from «{{account}}»: {{amount}} {{currency}}",
     "rate_applied": "rate {{rate}}",

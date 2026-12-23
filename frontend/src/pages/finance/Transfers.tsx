@@ -6,7 +6,7 @@ import type { CashAccount } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
-import { RateField, effectiveRate, useRateSuggestion } from "./Rates";
+import { RateAmount, effectiveRate, useRateSuggestion } from "./Rates";
 
 /** A transfer between own accounts (§ 17.1.6): the amount leaves the source account in its
  * currency and arrives in the currency of the target account by the applied rate. Neither income
@@ -37,7 +37,6 @@ export function TransferForm({
   if (!can("finance.transfer") || active.length < 2) return null;
 
   const rate = exchange ? effectiveRate(suggestion.data, chosen.rate) : "1";
-  const arriving = rate && chosen.amount ? (Number(chosen.amount) * Number(rate)).toFixed(2) : "";
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -61,30 +60,34 @@ export function TransferForm({
   return (
     <Card title={bare ? undefined : t("money.transfer_title")}>
       <form className="stack" onSubmit={submit}>
-        <div className="row">
+        <div className="row compact thirds">
           <Field label={t("money.transfer_from")}>
-            <select
-              value={from?.id ?? ""}
-              onChange={(e) => setForm({ ...chosen, from: e.target.value, rate: "" })}
-            >
-              {active.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} · {a.currency}
-                </option>
-              ))}
-            </select>
+            <span className="pick-button">
+              <select
+                value={from?.id ?? ""}
+                onChange={(e) => setForm({ ...chosen, from: e.target.value, rate: "" })}
+              >
+                {active.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} · {a.currency}
+                  </option>
+                ))}
+              </select>
+            </span>
           </Field>
           <Field label={t("money.transfer_to")}>
-            <select
-              value={to?.id ?? ""}
-              onChange={(e) => setForm({ ...chosen, to: e.target.value, rate: "" })}
-            >
-              {others.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} · {a.currency}
-                </option>
-              ))}
-            </select>
+            <span className="pick-button">
+              <select
+                value={to?.id ?? ""}
+                onChange={(e) => setForm({ ...chosen, to: e.target.value, rate: "" })}
+              >
+                {others.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} · {a.currency}
+                  </option>
+                ))}
+              </select>
+            </span>
           </Field>
           <Field label={t("payments.amount", { currency: from?.currency ?? "" })}>
             <input
@@ -93,21 +96,26 @@ export function TransferForm({
               onChange={(e) => setForm({ ...chosen, amount: e.target.value.replace(",", ".") })}
             />
           </Field>
-          <Field label={t("money.note")}>
-            <input value={chosen.note} onChange={(e) => setForm({ ...chosen, note: e.target.value })} />
-          </Field>
         </div>
+        {/* Between accounts of different currencies two fields come under the amount: the rate
+            and the amount that arrives, in the currency of the target account (customer's
+            decision of 23.12.2026). */}
         {exchange && from && to ? (
-          <RateField
+          <RateAmount
+            compact
+            tail
             from={from.currency}
             to={to.currency}
+            amount={chosen.amount}
             manual={chosen.rate}
             onManual={(value) => setForm({ ...chosen, rate: value })}
           />
         ) : null}
-        {exchange && arriving ? (
-          <p>{t("money.transfer_arrives", { amount: arriving, currency: to?.currency ?? "" })}</p>
-        ) : null}
+        <div className="row">
+          <Field label={t("money.note")}>
+            <input value={chosen.note} onChange={(e) => setForm({ ...chosen, note: e.target.value })} />
+          </Field>
+        </div>
         <ErrorMessage error={transfer.error} />
         <div className="actions">
           <button type="submit" disabled={!chosen.amount || !to || !rate || transfer.pending}>

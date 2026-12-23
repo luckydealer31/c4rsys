@@ -1598,7 +1598,6 @@
     "transfer_from": "Откуда",
     "transfer_to": "Куда",
     "transfer_submit": "Перевести",
-    "transfer_arrives": "Поступит ≈ {{amount}} {{currency}}.",
     "transfer_to_account": "в «{{account}}»: {{amount}} {{currency}}",
     "transfer_from_account": "из «{{account}}»: {{amount}} {{currency}}",
     "rate_applied": "курс {{rate}}",

@@ -12,6 +12,7 @@ import { currencies, formatMoment } from "../../time";
 import { clientName } from "../clients/ClientsPage";
 import { useOrders } from "../orders/OrdersPage";
 import { ClientFinder } from "../rentals/IssuePage";
+import { useListOverWindow } from "../../components/floating";
 import { useArticleName, useArticles } from "./Articles";
 import { useCashAccounts } from "./FinancePage";
 import { RateAmount, RateField, effectiveRate, useRateSuggestion } from "./Rates";
@@ -240,6 +241,7 @@ function CounterpartyFinder({ onPick }: { onPick: (value: Found | null) => void 
   const needle = text.trim().toLowerCase();
   const matches = (list.data?.counterparties ?? []).filter((c) => c.name.toLowerCase().includes(needle));
   const shown = open && list.data !== undefined;
+  const listRef = useListOverWindow<HTMLDivElement>(shown);
   return (
     <div className="row compact">
       <div className="suggest w-wide">
@@ -264,7 +266,7 @@ function CounterpartyFinder({ onPick }: { onPick: (value: Found | null) => void 
         </Field>
         {shown ? (
           // The press must not take the focus from the field: the list would close before the click.
-          <div id="counterparty-suggest" className="suggest-list" onMouseDown={(e) => e.preventDefault()}>
+          <div id="counterparty-suggest" ref={listRef} className="suggest-list" onMouseDown={(e) => e.preventDefault()}>
             {matches.map((c) => (
               <button
                 key={c.id}
@@ -700,11 +702,18 @@ export function SupplierCard({ counterpartyId, name, onClose }: { counterpartyId
       {data.isLoading ? <Loading /> : null}
       {info ? (
         <>
-          <p>
-            {t("settlements.payable")}: <strong>{moneyText(info.payable)}</strong>
-            {info.incomplete ? ` · ${t("settlements.incomplete")}` : ""}
-          </p>
-          <p className="muted">{t("settlements.payable_hint")}</p>
+          {/* What the figure is made of is told under the «i»; the line is set like the
+              client's «Settlement balance»: name, «i», figure, no colon (customer's remarks of
+              23.12.2026). */}
+          <dl className="facts">
+            <dt>
+              {t("settlements.payable")} <Info text={t("settlements.payable_hint")} />
+            </dt>
+            <dd>
+              <strong>{moneyText(info.payable)}</strong>
+              {info.incomplete ? ` · ${t("settlements.incomplete")}` : ""}
+            </dd>
+          </dl>
           {info.receipts.length ? (
             <>
               <h3>{t("settlements.receipts")}</h3>
@@ -878,48 +887,58 @@ function SupplierPaymentForm({
   return (
     <form className="stack" onSubmit={submit}>
       <h3>{t("settlements.supplier_payment_title")}</h3>
-      <div className="row">
+      {/* Short fields and the choice buttons of the common look, as in the refund to a client
+          (customer's remark of 23.12.2026). */}
+      <div className="row compact">
         <Field label={t("money.direction")}>
-          <select value={direction} onChange={(e) => setForm({ ...form, direction: e.target.value })}>
-            {directions.map((d) => (
-              <option key={d} value={d}>
-                {t(`settlements.supplier_${d}`)}
-              </option>
-            ))}
-          </select>
+          <span className="pick-button">
+            <select value={direction} onChange={(e) => setForm({ ...form, direction: e.target.value })}>
+              {directions.map((d) => (
+                <option key={d} value={d}>
+                  {t(`settlements.supplier_${d}`)}
+                </option>
+              ))}
+            </select>
+          </span>
         </Field>
         <Field label={t("money.account")}>
-          <select value={account?.id ?? ""} onChange={(e) => setForm({ ...form, account: e.target.value, receipt: "" })}>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} · {a.currency}
-              </option>
-            ))}
-          </select>
+          <span className="pick-button">
+            <select value={account?.id ?? ""} onChange={(e) => setForm({ ...form, account: e.target.value, receipt: "" })}>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} · {a.currency}
+                </option>
+              ))}
+            </select>
+          </span>
         </Field>
         <Field label={t("payments.amount", { currency: account?.currency ?? "" })}>
           <input inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(",", ".") })} />
         </Field>
       </div>
-      <div className="row">
+      <div className="row compact">
         <Field label={t("money.article")}>
-          <select value={article} onChange={(e) => setForm({ ...form, article: e.target.value })}>
-            {articles.map((a) => (
-              <option key={a.id} value={a.id}>
-                {nameOf(a)}
-              </option>
-            ))}
-          </select>
+          <span className="pick-button">
+            <select value={article} onChange={(e) => setForm({ ...form, article: e.target.value })}>
+              {articles.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {nameOf(a)}
+                </option>
+              ))}
+            </select>
+          </span>
         </Field>
-        <Field label={t("settlements.link_receipt")} hint={t("settlements.link_hint")}>
-          <select value={form.receipt} onChange={(e) => setForm({ ...form, receipt: e.target.value })}>
-            <option value="">{t("settlements.on_account")}</option>
-            {linkable.map((r) => (
-              <option key={r.id} value={r.id}>
-                № {r.number} · {t("settlements.to_pay", { amount: r.to_pay, currency: r.currency })}
-              </option>
-            ))}
-          </select>
+        <Field label={t("settlements.link_receipt")} info={t("settlements.link_hint")}>
+          <span className="pick-button">
+            <select value={form.receipt} onChange={(e) => setForm({ ...form, receipt: e.target.value })}>
+              <option value="">{t("settlements.on_account")}</option>
+              {linkable.map((r) => (
+                <option key={r.id} value={r.id}>
+                  № {r.number} · {t("settlements.to_pay", { amount: r.to_pay, currency: r.currency })}
+                </option>
+              ))}
+            </select>
+          </span>
         </Field>
         <Field label={t("money.note")}>
           <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />

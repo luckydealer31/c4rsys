@@ -104,6 +104,7 @@ export function RateAmount({
   lead,
   exact,
   compact = false,
+  tail = false,
 }: {
   from?: string;
   /** Not given — the amount is not exchanged: only the line with its field is drawn. */
@@ -118,6 +119,9 @@ export function RateAmount({
   exact?: string;
   /** Short fields that keep their width and do not stretch over the page. */
   compact?: boolean;
+  /** The rate and the equivalent alone, in a line under the amount: in a window they stand
+   * under the second and the third of the three fields above. */
+  tail?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
@@ -198,7 +202,7 @@ export function RateAmount({
           {rated.may_override ? t("rates.enter_manual") : t("rates.no_right")}
         </p>
       )}
-      <div className={compact ? "row compact" : "row"}>
+      <div className={compact ? (tail ? "row compact thirds tail" : "row compact thirds") : "row"}>
         {lead}
         {exact !== undefined && to ? (
           <Field label={t("rates.equivalent", { currency: to })}>

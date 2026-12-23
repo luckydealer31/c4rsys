@@ -85,13 +85,15 @@ test("a booking is issued by its own screen", async ({ page }) => {
   await expect(equivalent).toHaveValue("3650.00");
   await equivalent.fill("3700");
   await expect(rate).toHaveValue("37");
-  // The amount, the rate and the equivalent stand in one line of a wider window.
-  const tops = await Promise.all(
-    [payment.getByLabel(t("payments.amount", { currency: "USD" })), rate, equivalent].map(
-      async (field) => (await field.boundingBox())?.y,
-    ),
+  // The amount stands in the line of the account; the rate and the equivalent stand in one
+  // line under it, the equivalent under the amount (customer's decision of 23.12.2026, in place
+  // of the one line of three of 16.11.2026).
+  const [paidBox, rateBox, equivalentBox] = await Promise.all(
+    [payment.getByLabel(t("payments.amount", { currency: "USD" })), rate, equivalent].map(async (field) => (await field.boundingBox())!),
   );
-  expect(new Set(tops).size).toBe(1);
+  expect(rateBox.y).toBe(equivalentBox.y);
+  expect(rateBox.y).toBeGreaterThan(paidBox.y + 20);
+  expect(Math.abs(equivalentBox.x - paidBox.x)).toBeLessThan(2);
   await payment.getByRole("button", { name: t("payments.receive"), exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // 100 USD by 37 settle 3 700 THB of the 1 000 owed: the order shows what was paid.

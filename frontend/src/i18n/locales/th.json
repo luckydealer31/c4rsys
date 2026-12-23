@@ -1598,7 +1598,6 @@
     "transfer_from": "จาก",
     "transfer_to": "ไปยัง",
     "transfer_submit": "โอน",
-    "transfer_arrives": "จะได้รับ ≈ {{amount}} {{currency}}",
     "transfer_to_account": "ไปยัง «{{account}}»: {{amount}} {{currency}}",
     "transfer_from_account": "จาก «{{account}}»: {{amount}} {{currency}}",
     "rate_applied": "อัตรา {{rate}}",

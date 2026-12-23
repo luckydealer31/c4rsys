@@ -29,6 +29,7 @@ export function CashReceipt({
   onDone,
   bare = false,
   prefer,
+  lead,
 }: {
   clientId: string;
   order: Order | null;
@@ -37,6 +38,8 @@ export function CashReceipt({
   bare?: boolean;
   /** The currency of the charges to settle first, when the order has several. */
   prefer?: string;
+  /** A field that stands first in the line of the account — the order in the list of payments. */
+  lead?: ReactNode;
 }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -123,53 +126,65 @@ export function CashReceipt({
       ) : null}
     </>
   );
+  const rated = Boolean(exchange && order && account && orderCurrency);
   const Frame = bare ? Bare : Card;
   return (
     <Frame title={t("payments.receive_title")}>
       {usable.length === 0 ? <p className="muted">{t("payments.no_accounts")}</p> : null}
       <form className="stack" onSubmit={submit}>
-        {/* The account and what the money settles in one line; below, in one line again, the
-            amount, the rate and the amount in the currency of the charges — either of the last
-            two may be changed (decisions of 16.11.2026). No notes around them. */}
-        <div className="row">
+        {/* What is chosen — the order, the account, what the money settles — and the amount in
+            one line of short fields, the choices as buttons of the common look (customer's
+            remarks of 23.12.2026). */}
+        <div className="row compact thirds">
+          {lead}
           <Field label={t("payments.account")}>
-            <select value={account?.id ?? ""} onChange={(e) => setAccountId(e.target.value)}>
-              {usable.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} · {a.currency}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {order && orderCurrencies.length > 1 ? (
-            <Field label={t("payments.settle_currency")}>
-              <select
-                value={orderCurrency ?? ""}
-                onChange={(e) => {
-                  setTarget(e.target.value);
-                  setAmount(null);
-                  setAllocation(null);
-                  setManualRate("");
-                }}
-              >
-                {orderCurrencies.map((code) => (
-                  <option key={code} value={code}>
-                    {t("payments.settle_option", { currency: code, amount: order.amounts[code]?.to_pay ?? "0" })}
+            <span className="pick-button">
+              <select value={account?.id ?? ""} onChange={(e) => setAccountId(e.target.value)}>
+                {usable.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} · {a.currency}
                   </option>
                 ))}
               </select>
+            </span>
+          </Field>
+          {order && orderCurrencies.length > 1 ? (
+            <Field label={t("payments.settle_currency")}>
+              <span className="pick-button">
+                <select
+                  value={orderCurrency ?? ""}
+                  onChange={(e) => {
+                    setTarget(e.target.value);
+                    setAmount(null);
+                    setAllocation(null);
+                    setManualRate("");
+                  }}
+                >
+                  {orderCurrencies.map((code) => (
+                    <option key={code} value={code}>
+                      {t("payments.settle_option", { currency: code, amount: order.amounts[code]?.to_pay ?? "0" })}
+                    </option>
+                  ))}
+                </select>
+              </span>
             </Field>
           ) : null}
+          {amountFields}
         </div>
-        {/* One line in every case: the field of the amount keeps its place while the rate comes. */}
-        <RateAmount
-          lead={amountFields}
-          from={account?.currency}
-          to={exchange && order && account && orderCurrency ? orderCurrency : undefined}
-          amount={allocationValue}
-          manual={manualRate}
-          onManual={setManualRate}
-        />
+        {/* The amount always stands in the line of the account. When it is exchanged, two fields
+            come under it: the rate and the amount in the currency of the charges (customer's
+            decision of 23.12.2026). */}
+        {rated ? (
+          <RateAmount
+            compact
+            tail={Boolean(lead)}
+            from={account?.currency}
+            to={orderCurrency}
+            amount={allocationValue}
+            manual={manualRate}
+            onManual={setManualRate}
+          />
+        ) : null}
         <div className="row">
           <Field label={t("payments.note")}>
             <input value={note} onChange={(e) => setNote(e.target.value)} />
