@@ -198,6 +198,22 @@ def estimated_for_orders(company_id: UUID, order_ids: list[UUID]) -> dict[UUID, 
     return result
 
 
+def estimate_lines(company_id: UUID, order_id: UUID) -> list[tuple[str, UUID, str, Decimal]]:
+    """The same estimate by work and material (§ 12.1.6)."""
+    if orders.chargeable_client(order_id) is not None:
+        return []
+    works = [
+        (str(SOURCE), job.id, job.currency_id, job.price)
+        for job in ServiceJob.objects.filter(
+            company_id=company_id, order_id=order_id, price__isnull=False
+        )
+        .exclude(state=Job.CANCELLED)
+        .order_by("created_at", "id")
+        if job.price is not None
+    ]
+    return works + materials.estimate_lines(company_id, order_id)
+
+
 # --- The order sees its operations (§ 12.1.9) ----------------------------------------------------
 
 

@@ -160,6 +160,27 @@ def estimated_many(company_id: UUID, order_ids: list[UUID]) -> dict[UUID, dict[s
     return result
 
 
+def estimate_lines(company_id: UUID, order_id: UUID) -> list[tuple[str, UUID, str, Decimal]]:
+    """The same estimate by material (§ 12.1.6)."""
+    return [
+        (
+            SOURCE,
+            m.id,
+            m.currency_id,
+            round_money(m.price * m.quantity / m.price_per, m.currency.minor_units),
+        )
+        for m in ServiceMaterial.objects.select_related("currency")
+        .filter(
+            company_id=company_id,
+            order_id=order_id,
+            price__isnull=False,
+            removed_at__isnull=True,
+        )
+        .order_by("created_at")
+        if m.price is not None
+    ]
+
+
 def unsettled(job_ids: list[UUID]) -> bool:
     return any(s.outstanding > 0 for s in states_of(of_jobs(job_ids)))
 

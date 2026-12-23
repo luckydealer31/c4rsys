@@ -223,6 +223,21 @@ def estimated_for_orders(company_id: UUID, order_ids: list[UUID]) -> dict[UUID, 
     return result
 
 
+def estimate_lines(company_id: UUID, order_id: UUID) -> list[tuple[str, UUID, str, Decimal]]:
+    """The same estimate by delivery (§ 12.1.6)."""
+    if orders.chargeable_client(order_id) is not None:
+        return []
+    return [
+        (SOURCE, d.id, d.currency_id, d.price)
+        for d in Delivery.objects.filter(
+            company_id=company_id, order_id=order_id, price__isnull=False
+        )
+        .exclude(state=Delivery.State.CANCELLED)
+        .order_by("number")
+        if d.price is not None and d.currency_id is not None
+    ]
+
+
 def history(delivery_id: UUID) -> list[tuple[str, str]]:
     return [("charge_entry", str(c)) for c in charge_ids_for_source(SOURCE, delivery_id)]
 

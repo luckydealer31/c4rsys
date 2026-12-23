@@ -25,6 +25,7 @@ FIELDS: dict[str, str] = {
     "company.address": "",
     "company.phone": "",
     "company.email": "",
+    "company.registration": "",
     "document.number": "",
     "document.date": "",
     "employee.full_name": "",
@@ -34,6 +35,12 @@ FIELDS: dict[str, str] = {
     "client.phone": "client",
     "client.email": "client",
     "client.birth_date": "client",
+    # What a contract names of its party (§ 6.2.12–6.2.13, § 18.2.6). PROPOSAL (agent): the codes.
+    "client.id_document": "client",
+    "client.driver_license": "client",
+    "client.address": "client",
+    "client.registration": "client",
+    "client.representative": "client",
     "vehicle.name": "vehicle",
     "vehicle.make": "vehicle",
     "vehicle.model": "vehicle",
@@ -41,6 +48,7 @@ FIELDS: dict[str, str] = {
     "vehicle.vin": "vehicle",
     "vehicle.plate": "vehicle",
     "vehicle.color": "vehicle",
+    "rental.number": "rental",
     "rental.booking_number": "rental",
     "rental.start": "rental",
     "rental.planned_end": "rental",
@@ -50,6 +58,9 @@ FIELDS: dict[str, str] = {
     "rental.deposit": "rental",
     "rental.issue_place": "rental",
     "rental.return_place": "rental",
+    "rental.planned_return_place": "rental",
+    "rental.mileage_limit": "rental",
+    "rental.overage_price": "rental",
     "inspection.issue_odometer": "rental",
     "inspection.issue_fuel": "rental",
     "inspection.return_odometer": "rental",
@@ -58,9 +69,14 @@ FIELDS: dict[str, str] = {
     "order.charged": "order",
     "order.paid": "order",
     "order.balance": "order",
+    # The cost of the whole composition: charged, or estimated in a preliminary order (§ 12.1.6).
+    "order.cost": "order",
     "service.number": "service",
     "service.reason": "service",
     "service.total": "service",
+    "service.accepted_at": "service",
+    "service.planned_end": "service",
+    "service.finished_at": "service",
     "delivery.number": "delivery",
     "delivery.from": "delivery",
     "delivery.to": "delivery",
@@ -87,12 +103,16 @@ FIELDS: dict[str, str] = {
     "counterparty.email": "counterparty",
     "counterparty.registration": "counterparty",
     "counterparty.address": "counterparty",
+    "counterparty.representative": "counterparty",
+    "counterparty.bank_details": "counterparty",
     # A settlement record: payment, deposit, set-off, refund (§ 18.1.6; decision Р-3).
     # PROPOSAL (agent): the codes below.
     "payment.number": "payment",
     "payment.date": "payment",
     "payment.kind": "payment",
     "payment.amount": "payment",
+    # The same amount without the sign of the direction, for a receipt.
+    "payment.total": "payment",
     "payment.method": "payment",
     "payment.account": "payment",
     "payment.payer": "payment",
@@ -105,8 +125,12 @@ FIELDS: dict[str, str] = {
 # table code -> its columns.
 TABLES: dict[str, tuple[str, ...]] = {
     "order.lines": ("name", "amount"),
+    # What the order consists of and its cost, by name (§ 12.1.6).
+    "order.composition": ("name", "amount"),
     "rental.charges": ("name", "amount"),
     "service.works": ("name", "executor", "price"),
+    # Every work of the operation that is not cancelled, done or not.
+    "service.planned_works": ("name", "executor", "price"),
     "service.materials": ("name", "quantity", "amount"),
     "inspection.damages": ("zone", "description", "state"),
     # Photos by the positions of the template: names and counts; the images stay in the
@@ -191,6 +215,29 @@ LABELS = {
     "delivery": {"en": "Delivery", "ru": "Доставка", "th": "การส่งรถ"},
     "damage": {"en": "Damage", "ru": "Повреждение", "th": "ความเสียหาย"},
 }
+# Words of the terms of a contract in the language of the template.
+TERM_LABELS = {
+    "passport": {"en": "passport", "ru": "паспорт", "th": "หนังสือเดินทาง"},
+    "national_id": {
+        "en": "identity card",
+        "ru": "удостоверение личности",
+        "th": "บัตรประจำตัวประชาชน",
+    },
+    "issued_on": {"en": "issued on", "ru": "выдан", "th": "ออกเมื่อ"},
+    "issued_by": {"en": "issued by", "ru": "кем выдан:", "th": "ออกโดย"},
+    "valid_until": {"en": "valid until", "ru": "действует до", "th": "ใช้ได้ถึง"},
+    "categories": {"en": "categories", "ru": "категории", "th": "ประเภท"},
+    "registration_number": {"en": "reg. No.", "ru": "рег. №", "th": "เลขทะเบียน"},
+    "tax_number": {"en": "tax No.", "ru": "налоговый №", "th": "เลขประจำตัวผู้เสียภาษี"},
+    "basis": {"en": "acting on the basis of:", "ru": "основание:", "th": "ตามอำนาจ:"},
+    "unlimited": {"en": "unlimited", "ru": "без ограничений", "th": "ไม่จำกัด"},
+    "km": {"en": "km", "ru": "км", "th": "กม."},
+    "mi": {"en": "mi", "ru": "миль", "th": "ไมล์"},
+    "minute": {"en": "minute", "ru": "минута", "th": "นาที"},
+    "hour": {"en": "hour", "ru": "час", "th": "ชั่วโมง"},
+    "day": {"en": "day", "ru": "сутки", "th": "วัน"},
+    "month": {"en": "month", "ru": "месяц", "th": "เดือน"},
+}
 DISCOUNT = {"en": "Discount", "ru": "Скидка", "th": "ส่วนลด"}
 PAYMENT_LABELS = {
     "kind_payment": {"en": "Payment received", "ru": "Поступление оплаты", "th": "รับชำระเงิน"},
@@ -218,6 +265,13 @@ PAYMENT_LABELS = {
 }
 
 
+def _term(key: str, language: str) -> str:
+    found = TERM_LABELS.get(key)
+    if found is None:
+        return key
+    return found.get(language) or found["en"]
+
+
 def _payment_label(key: str, language: str, fallback: str) -> str:
     found = PAYMENT_LABELS.get(key)
     if found is None:
@@ -239,6 +293,8 @@ class Values:
     tables: dict[str, list[dict[str, str]]] = field(default_factory=dict)
     links: list[tuple[str, UUID]] = field(default_factory=list)
     location_id: UUID | None = None
+    language: str = "en"
+    zone: str = ""
 
 
 def _money(amount: Decimal | None, currency: str | None) -> str:
@@ -257,6 +313,50 @@ def _moment(value: datetime | None, zone: str) -> str:
     return timezone.localtime(value, ZoneInfo(zone or "UTC")).strftime("%d.%m.%Y %H:%M")
 
 
+def _iso_day(value: Any) -> str:
+    """A date kept as text in a card («2026-12-23») as documents show dates."""
+    try:
+        return _day(date.fromisoformat(str(value))) if value else ""
+    except ValueError:
+        return ""
+
+
+def _one_line(value: str) -> str:
+    return ", ".join(x.strip() for x in value.splitlines() if x.strip())
+
+
+def _paper(paper: dict[str, Any] | None, language: str) -> str:
+    """An identity document or a driving licence of a card in one line."""
+    if not paper:
+        return ""
+    kind = str(paper.get("type") or "")
+    parts = [
+        " ".join(
+            x
+            for x in (
+                _term(kind, language) if kind in TERM_LABELS else "",
+                str(paper.get("number") or ""),
+            )
+            if x
+        )
+    ]
+    if paper.get("categories"):
+        parts.append(f"{_term('categories', language)} {', '.join(paper['categories'])}")
+    if issued := _iso_day(paper.get("issued_on")):
+        parts.append(f"{_term('issued_on', language)} {issued}")
+    if paper.get("issued_by"):
+        parts.append(f"{_term('issued_by', language)} {paper['issued_by']}")
+    if until := _iso_day(paper.get("expires_on")):
+        parts.append(f"{_term('valid_until', language)} {until}")
+    return ", ".join(x for x in parts if x)
+
+
+def _representative(name: str, basis: str, language: str) -> str:
+    if name and basis:
+        return f"{name}, {_term('basis', language)} {basis}"
+    return name
+
+
 def _set(values: Values, code: str, value: Any) -> None:
     text = "" if value is None else str(value)
     if text:
@@ -269,6 +369,11 @@ def _company(values: Values, company: Company, number: int | None, on: date, aut
     _set(values, "company.address", company.legal_address or company.actual_address)
     _set(values, "company.phone", company.phone)
     _set(values, "company.email", company.email)
+    _set(
+        values,
+        "company.registration",
+        ", ".join(f"{x.get('type')} {x.get('value')}" for x in company.identifiers or []),
+    )
     _set(values, "document.number", number)
     _set(values, "document.date", _day(on))
     _set(values, "employee.full_name", author)
@@ -300,6 +405,31 @@ def _client(values: Values, company_id: UUID, client_id: UUID | None) -> None:
     )
     _set(values, "client.full_name", name)
     _set(values, "client.birth_date", _day(card.birth_date))
+    language = values.language
+    _set(values, "client.id_document", _paper(card.id_document, language))
+    _set(values, "client.driver_license", _paper(card.driver_license, language))
+    if card.kind == "company":
+        address = card.legal_address or card.actual_address or card.address
+    else:
+        address = card.registration_address or card.residence_address or card.address
+    _set(values, "client.address", address)
+    _set(
+        values,
+        "client.registration",
+        ", ".join(
+            f"{_term(key, language)} {number}"
+            for key, number in (
+                ("registration_number", card.registration_number),
+                ("tax_number", card.tax_number),
+            )
+            if number
+        ),
+    )
+    _set(
+        values,
+        "client.representative",
+        _representative(card.signatory_name, card.signatory_basis, language),
+    )
     for contact in card.contacts.all():
         _set(
             values,
@@ -318,6 +448,12 @@ def _counterparty(values: Values, company_id: UUID, counterparty_id: UUID | None
     _set(values, "counterparty.full_name", counterparties.display_name(card))
     _set(values, "counterparty.registration", card.registration)
     _set(values, "counterparty.address", card.address)
+    _set(
+        values,
+        "counterparty.representative",
+        _representative(card.signatory_name, card.signatory_basis, values.language),
+    )
+    _set(values, "counterparty.bank_details", _one_line(card.bank_details))
     for contact in card.contacts.all():
         code = f"counterparty.{contact.kind}"
         if code in FIELDS:
@@ -338,6 +474,7 @@ def _payment(values: Values, company: Company, record_id: UUID, language: str) -
     _set(values, "payment.kind", _payment_label(f"kind_{found.kind}", language, found.kind))
     sign = "−" if found.direction == "out" else ""
     _set(values, "payment.amount", sign + _money(found.amount, found.currency))
+    _set(values, "payment.total", _money(found.amount, found.currency))
     if found.method:
         _set(
             values,
@@ -398,6 +535,67 @@ def _vehicle(values: Values, company_id: UUID, card_id: UUID | None) -> None:
         values.location_id = card.accounting_location_id
 
 
+def _estimate_lines(company_id: UUID, order_id: UUID) -> list[tuple[str, UUID, str, Decimal]]:
+    """The cost of the operations not charged yet, one line for each (§ 12.1.7, З2)."""
+    from c4rsys.delivery import money as delivery
+    from c4rsys.rentals import billing
+    from c4rsys.service import operations
+
+    return [
+        *billing.estimate_lines(company_id, order_id),
+        *operations.estimate_lines(company_id, order_id),
+        *delivery.estimate_lines(company_id, order_id),
+    ]
+
+
+def _operation_names(values: Values, company_id: UUID, order_id: UUID) -> dict[str, str]:
+    """The operations of an order as the client is shown them (decision Б-1): the vehicle with
+    its period, the work, the part, the goods."""
+    from c4rsys.orders import services as orders
+
+    def moment(value: str | None) -> str:
+        return _moment(datetime.fromisoformat(value), values.zone) if value else ""
+
+    names: dict[str, str] = {}
+    for item in orders.operations_for_client(company_id, order_id):
+        names.update(item.get("names") or {str(item["id"]): str(item.get("title") or "")})
+        if item.get("type") == "rental":
+            period = " – ".join(x for x in (moment(item["start"]), moment(item["end"])) if x)
+            names[str(item["id"])] = ", ".join(x for x in (item["vehicle"], period) if x)
+    return names
+
+
+def _composition(
+    values: Values,
+    order: Any,
+    charged: dict[tuple[str, UUID], Decimal],
+    currencies: dict[tuple[str, UUID], str],
+) -> None:
+    """What the order consists of and its cost (§ 12.1.6): the charges of an order in work, the
+    estimate of a preliminary one, which charges nothing (§ 12.1.7)."""
+    lines = [
+        (source_type, source_id, currencies[(source_type, source_id)], amount)
+        for (source_type, source_id), amount in charged.items()
+    ] or _estimate_lines(order.company_id, order.id)
+    names = _operation_names(values, order.company_id, order.id) if lines else {}
+    totals: dict[str, Decimal] = {}
+    rows = []
+    for source_type, source_id, currency, amount in lines:
+        totals[currency] = totals.get(currency, Decimal(0)) + amount
+        if amount == 0:
+            continue
+        label = _label(source_type, values.language)
+        name = names.get(str(source_id))
+        rows.append(
+            {
+                "name": f"{label}: {name}" if name else label,
+                "amount": _money(amount, currency),
+            }
+        )
+    values.tables["order.composition"] = rows
+    _set(values, "order.cost", ", ".join(_money(v, c) for c, v in sorted(totals.items())))
+
+
 def _order(values: Values, company_id: UUID, order_id: UUID, language: str) -> None:
     from c4rsys.finance.models import ChargeEntry
     from c4rsys.orders import services as orders
@@ -426,8 +624,25 @@ def _order(values: Values, company_id: UUID, order_id: UUID, language: str) -> N
             {"name": label, "amount": _money(amount, currencies[(source_type, source_id)])}
         )
     values.tables["order.lines"] = lines
+    _composition(values, order, rows, currencies)
     if order.client_id is not None:
         _client(values, company_id, order.client_id)
+
+
+def _mileage_terms(values: Values, snapshot: dict[str, Any], language: str) -> None:
+    """The mileage of the tariff as agreed at the issue (§ 13.4.1, § 13.6.1)."""
+    terms = snapshot.get("vehicle_terms") or {}
+    mileage = terms.get("mileage") or {}
+    unit = _term(str(terms.get("mileage_unit") or ""), language)
+    if mileage.get("mode") == "unlimited":
+        _set(values, "rental.mileage_limit", _term("unlimited", language))
+    elif mileage.get("included_per_unit"):
+        per = _term(str(snapshot.get("unit") or ""), language)
+        limit = _number(Decimal(str(mileage["included_per_unit"])))
+        _set(values, "rental.mileage_limit", f"{limit} {unit} / {per}")
+        if mileage.get("overage_price"):
+            price = _money(Decimal(str(mileage["overage_price"])), snapshot.get("currency"))
+            _set(values, "rental.overage_price", f"{price} / {unit}")
 
 
 def _rental(values: Values, company_id: UUID, rental_id: UUID, language: str) -> None:
@@ -438,6 +653,7 @@ def _rental(values: Values, company_id: UUID, rental_id: UUID, language: str) ->
     rental = rentals.get_rental(company_id, rental_id)
     values.links.append(("rental", rental.id))
     zone = _location(values, company_id, rental.issue_location_id) or rental.calc_timezone
+    _set(values, "rental.number", rental.number)
     _set(values, "rental.booking_number", rental.booking_number)
     _set(values, "rental.start", _moment(rental.actual_start or rental.planned_start, zone))
     _set(values, "rental.planned_end", _moment(rental.planned_end, zone))
@@ -454,9 +670,12 @@ def _rental(values: Values, company_id: UUID, rental_id: UUID, language: str) ->
             "rental.deposit",
             _money(Decimal(str(deposit.get("amount"))), snapshot.get("currency")),
         )
+    _mileage_terms(values, snapshot, language)
     issue_place = rental.issue_place_note or rental.issue_place_address
     _set(values, "rental.issue_place", issue_place or values.fields.get("location.name"))
     _set(values, "rental.return_place", rental.return_place_note)
+    if rental.planned_return_location is not None:
+        _set(values, "rental.planned_return_place", rental.planned_return_location.name)
     for kind in ("issue", "return"):
         inspection = inspections.readings_of_rental(rental.id, kind)
         if inspection is None:
@@ -505,16 +724,19 @@ def _service(values: Values, company_id: UUID, operation_id: UUID) -> None:
 
     op = operations.get_operation(company_id, operation_id)
     values.links.append(("service_operation", op.id))
-    _location(values, company_id, op.location_id)
+    zone = _location(values, company_id, op.location_id) or values.zone
     _set(values, "service.number", op.number)
     _set(values, "service.reason", op.reason)
+    _set(values, "service.accepted_at", _moment(op.accepted_at, zone))
+    _set(values, "service.planned_end", _moment(op.planned_end, zone))
+    _set(values, "service.finished_at", _moment(op.finished_at, zone))
     jobs = operations.jobs_of(op)
     names = staff.employee_names(company_id, {j.executor_id for j in jobs if j.executor_id})
     parties = counterparties.names(company_id, {j.contractor_id for j in jobs if j.contractor_id})
     done = [j for j in jobs if j.state in ("done", "terminated")]
     total = sum((j.price or Decimal(0) for j in done), Decimal(0))
-    rows = []
-    for j in done:
+
+    def row(j: Any) -> dict[str, str]:
         executor = (
             names.get(j.executor_id)
             if j.executor_id
@@ -522,14 +744,14 @@ def _service(values: Values, company_id: UUID, operation_id: UUID) -> None:
             if j.contractor_id
             else ""
         )
-        rows.append(
-            {
-                "name": str(j.snapshot.get("name", "")),
-                "executor": executor or "",
-                "price": _money(j.price, j.currency_id),
-            }
-        )
-    values.tables["service.works"] = rows
+        return {
+            "name": str(j.snapshot.get("name", "")),
+            "executor": executor or "",
+            "price": _money(j.price, j.currency_id),
+        }
+
+    values.tables["service.works"] = [row(j) for j in done]
+    values.tables["service.planned_works"] = [row(j) for j in jobs if j.state != "cancelled"]
     parts = []
     for state in materials.states_of(materials.of_jobs([j.id for j in jobs])):
         if state.consumed <= 0:
@@ -685,7 +907,7 @@ def collect(
     language: str,
 ) -> Values:
     """Values of every field the source gives; the links of the document follow them."""
-    values = Values()
+    values = Values(language=language, zone=company.timezone)
     _company(values, company, number, on, author)
     if source_id is None:
         return values

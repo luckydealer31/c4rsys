@@ -240,6 +240,18 @@ def estimated_for_orders(company_id: UUID, order_ids: list[UUID]) -> dict[UUID, 
     return result
 
 
+def estimate_lines(company_id: UUID, order_id: UUID) -> list[tuple[str, UUID, str, Decimal]]:
+    """The same estimate by line (§ 12.1.6)."""
+    result: list[tuple[str, UUID, str, Decimal]] = []
+    for line in ExtraServiceLine.objects.filter(company_id=company_id, order_id=order_id).order_by(
+        "created_at"
+    ):
+        price = price_of(line)
+        if price is not None and price.kind != "current":
+            result.append((SOURCE, line.id, price.currency, price.amount))
+    return result
+
+
 # --- Reading ------------------------------------------------------------------------------------
 
 

@@ -69,7 +69,7 @@ def test_act_is_a_snapshot_of_the_saved_inspection(owner: Client, s: Scenario) -
     rental, inspection = _issued(owner, s)
     d = _made(owner, s, inspection)
     content = d["versions"][0]["content"]
-    assert "Vehicle inspection act No." in content
+    assert "Vehicle inspection certificate No." in content
     assert "At the issue" in content and "10000 km" in content
     assert "<th>Zone</th>" in content
     links = {(x["object_type"], x["object_id"]) for x in d["links"]}

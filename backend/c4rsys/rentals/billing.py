@@ -122,6 +122,21 @@ def estimated_for_order(company_id: UUID, order_id: UUID) -> dict[str, Decimal]:
     return estimated_for_orders(company_id, [order_id])[order_id]
 
 
+def estimate_lines(company_id: UUID, order_id: UUID) -> list[tuple[str, UUID, str, Decimal]]:
+    """The same estimate by operation, for a printed preliminary order (§ 12.1.6): the source,
+    its id, the currency and the amount of each rental and additional service."""
+    if orders.chargeable_client(order_id) is not None:
+        return []
+    result: list[tuple[str, UUID, str, Decimal]] = []
+    for rental in Rental.objects.filter(company_id=company_id, order_id=order_id).order_by(
+        "created_at"
+    ):
+        found = base_calculation(rental)
+        if found is not None:
+            result.append((SOURCE, rental.id, found[1].currency, found[1].base_amount))
+    return result + extra_lines.estimate_lines(company_id, order_id)
+
+
 def estimated_for_orders(company_id: UUID, order_ids: list[UUID]) -> dict[UUID, dict[str, Decimal]]:
     """The same for many orders in one reading of the rentals (audit item 14)."""
     result: dict[UUID, dict[str, Decimal]] = {order_id: {} for order_id in order_ids}

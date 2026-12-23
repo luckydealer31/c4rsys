@@ -849,11 +849,16 @@ def client_orders(
     return query.order_by("-created_at")
 
 
+def operations_for_client(company_id: UUID, order_id: UUID) -> list[dict[str, Any]]:
+    """The operations of an order as the modules describe them for the client (decision Б-1)."""
+    return [item for p in registry.client_view for item in p(company_id, order_id)]
+
+
 def client_view(order: Order) -> dict[str, Any]:
     """What the client sees of an order: its operations as the modules describe them for the
     client, the charges by source and the amounts. No employees, internal comments, costs or
     expenses of the company (decision Б-1)."""
-    operations = [item for p in registry.client_view for item in p(order.company_id, order.id)]
+    operations = operations_for_client(order.company_id, order.id)
     names: dict[str, str] = {}
     for item in operations:
         names.update(item.pop("names", {}))

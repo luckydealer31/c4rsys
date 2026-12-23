@@ -43,8 +43,8 @@ def _content(d: dict[str, Any]) -> str:
 
 
 def test_starting_templates_in_three_languages(owner: Client, s: Scenario) -> None:
-    # Seven starting templates, the act of inspection among them (decision В-8.3).
-    assert DocumentTemplate.objects.filter(company__isnull=True).count() == 24
+    # Fifteen starting templates, the act of inspection among them (decision В-8.3).
+    assert DocumentTemplate.objects.filter(company__isnull=True).count() == 45
     contract = _template(owner, s, "rental_contract", "th")
     assert contract["system"] and contract["source"] == "rental"
 
@@ -67,7 +67,8 @@ def test_contract_by_template_fixes_values_and_links(owner: Client, s: Scenario)
     # Empty optional fields stay empty in the made document (§ 18.2.1).
     assert "{{" not in _content(d) and "missing" not in _content(d)
     assert {x["object_type"] for x in d["links"]} == {"rental", "client", "vehicle", "order"}
-    assert d["locations"] == [s.location] and d["template_version"] == 1
+    # The texts of 23.12.2026 are the second version of the starting contract (§ 18.5.2).
+    assert d["locations"] == [s.location] and d["template_version"] == 2
     # § 18.2.4: a later change of the client card does not rewrite the document.
     owner.patch(
         f"/api/c/{s.cmp}/clients/{s.client}",

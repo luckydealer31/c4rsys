@@ -48,8 +48,10 @@ SOURCES_OF = {
 }
 TABLE_SOURCES = {
     "order.lines": "order",
+    "order.composition": "order",
     "rental.charges": "rental",
     "service.works": "service",
+    "service.planned_works": "service",
     "service.materials": "service",
     "inspection.damages": "inspection",
     "inspection.photos": "inspection",
