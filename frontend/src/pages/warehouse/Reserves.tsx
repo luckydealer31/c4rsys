@@ -73,7 +73,7 @@ export function ReservesList() {
       <InSubBar>
         <div className="list-bar">
           {/* There is no «all» among the states: one of them is always chosen, and named. */}
-          <BarPick label={t("reserves.state")} captioned value={state} onChange={setState}>
+          <BarPick label={t("reserves.state")} value={state} onChange={setState}>
             {["active", "used", "released", "expired"].map((s) => (
               <option key={s} value={s}>
                 {t(`reserves.state_${s}`)}

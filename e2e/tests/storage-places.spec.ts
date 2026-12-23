@@ -115,28 +115,24 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   // A quarter of the line, the same on every tab.
   expect(Math.abs(shown.at.width - shown.bar.width / 4)).toBeLessThan(3);
   await expect(page.locator(".card").getByRole("combobox")).toHaveCount(0);
-  // The name of a choice (customer's decision of 23.12.2026): «All» says for itself that nothing
-  // is narrowed and stands alone; a particular value has the name of the choice before it,
-  // inside the button, which keeps its place and its width.
+  // The button of a choice holds the chosen value alone (customer's decision of 23.12.2026): the
+  // name of the choice is written neither before the value nor anywhere in the line.
   const show = line.getByRole("combobox", { name: t("operations.filter"), exact: true });
-  const caption = line.locator(".pick-caption");
-  await expect(caption).toHaveCount(0);
+  const wordsOf = async () => (await line.locator(".sub-bar-main").innerText()).trim();
   await show.selectOption("in_transit");
-  await expect(caption).toHaveText(`${t("operations.filter")}:`);
-  const [captionAt, showAt] = [(await caption.boundingBox())!, (await show.boundingBox())!];
+  await expect(show.locator("option:checked")).toHaveText(t("operations.state_in_transit"));
+  await expect(line.locator(".pick-caption")).toHaveCount(0);
+  expect(await wordsOf()).not.toContain(t("operations.filter"));
+  const showAt = (await show.boundingBox())!;
   expect(Math.abs(showAt.x - shown.at.x)).toBeLessThan(1);
   expect(Math.abs(showAt.width - shown.at.width)).toBeLessThan(1);
-  expect(captionAt.x).toBeGreaterThan(showAt.x + 8);
-  expect(Math.abs(captionAt.y + captionAt.height / 2 - (showAt.y + showAt.height / 2))).toBeLessThan(2);
-  // The value begins behind the name.
-  expect(await show.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))).toBeGreaterThan(captionAt.width + 12);
-  await show.selectOption("");
-  await expect(caption).toHaveCount(0);
   expect(await show.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))).toBeLessThan(14);
+  await show.selectOption("");
   await page.goto(`${s.base}/warehouse?tab=reserves`);
-  // A reserve is always in one of the states: the choice is always named.
-  await expect(line.locator(".pick-caption")).toHaveText(`${t("reserves.state")}:`);
+  await expect(line.locator(".pick-caption")).toHaveCount(0);
   const stateAt = await inLine(line.getByRole("combobox", { name: t("reserves.state"), exact: true }));
+  await expect(line.getByRole("combobox", { name: t("reserves.state"), exact: true }).locator("option:checked")).toHaveText(t("reserves.state_active"));
+  expect(await wordsOf()).not.toContain(t("reserves.state"));
   expect(Math.abs(stateAt.at.x - stateAt.bar.x)).toBeLessThan(2);
   expect(Math.abs(stateAt.at.width - shown.at.width)).toBeLessThan(1);
   const newReserve = line.getByRole("button", { name: t("reserves.new"), exact: true });

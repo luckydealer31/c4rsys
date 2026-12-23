@@ -1946,4 +1946,3 @@ table.fit { width: auto; }
 .sub-bar .bar-pick { flex: 0 1 max(180px, calc(25vw - 28px)); width: auto; }
 .sub-bar .list-bar .bar-pick select { width: 100%; }
 /* The name of a choice before its particular value, inside the button. */
-.pick-caption { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); white-space: nowrap; pointer-events: none; }

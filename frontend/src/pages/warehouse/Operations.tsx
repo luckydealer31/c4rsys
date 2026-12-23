@@ -80,7 +80,7 @@ export function OperationsList() {
           table (customer's remark of 23.12.2026). */}
       <InSubBar>
         <div className="list-bar">
-          <BarPick label={t("operations.filter")} captioned={filter !== ""} value={filter} onChange={(value) => setFilter(value as typeof filter)}>
+          <BarPick label={t("operations.filter")} value={filter} onChange={(value) => setFilter(value as typeof filter)}>
             <option value="">{t("operations.filter_all")}</option>
             <option value="in_transit">{t("operations.state_in_transit")}</option>
             <option value="discrepancy">{t("operations.state_discrepancy")}</option>
