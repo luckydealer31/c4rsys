@@ -128,7 +128,25 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await page.goto(`${s.base}/documents`);
   await expect(page.getByRole("heading", { name: t("nav.documents"), exact: true })).toHaveCount(0);
   await expect(bar.getByRole("combobox", { name: t("documents.show"), exact: true }).locator("option:checked")).toHaveText(t("documents.show_active"));
-  await expect(bar.locator(".section-actions").getByRole("link", { name: t("documents.templates"), exact: true })).toBeVisible();
+  // The line holds the choice of the list and the way to the templates; the button at its right
+  // end adds a document in a window, and under the line is the list alone.
+  const templates = bar.locator(".list-bar").getByRole("link", { name: t("documents.templates"), exact: true });
+  await expect(templates).toBeVisible();
+  const addDocument = bar.locator(".section-actions").getByRole("button", { name: t("documents.new"), exact: true });
+  expect(await templates.evaluate((el) => getComputedStyle(el).height)).toBe(await addDocument.evaluate((el) => getComputedStyle(el).height));
+  await expect(page.getByLabel(t("documents.title"))).toHaveCount(0);
+  await expect(page.locator("form.stack")).toHaveCount(0);
+  await addDocument.click();
+  const adding = page.getByRole("dialog");
+  await expect(adding).toContainText(t("documents.new"));
+  await expect(adding.getByLabel(t("documents.title"))).toBeVisible();
+  const [nameAt, kindAt, dayAt] = await Promise.all(
+    ["documents.title", "documents.kind", "documents.date"].map(async (key) => (await adding.locator(".field").filter({ hasText: t(key) }).first().boundingBox())!),
+  );
+  expect(Math.abs(nameAt.width - kindAt.width)).toBeLessThan(2);
+  expect(Math.abs(kindAt.width - dayAt.width)).toBeLessThan(2);
+  await page.keyboard.press("Escape");
+  await expect(adding).toHaveCount(0);
   await page.goto(`${s.base}/company/tags`);
   await expect(bar.locator(".section-actions").getByRole("button", { name: t("tags.new"), exact: true })).toBeVisible();
   await expect(bar.locator(".section-actions").getByRole("button", { name: t("tags.group_new"), exact: true })).toBeVisible();

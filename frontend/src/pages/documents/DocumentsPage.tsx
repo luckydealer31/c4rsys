@@ -7,7 +7,7 @@ import { ApiError, uploadFile } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { CompanyDocument, DocumentKind } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
+import { Card, ErrorMessage, Field, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
 import { BarPick, SubBar } from "../../layout/SubBar";
@@ -47,6 +47,7 @@ export function DocumentsPage() {
   // § 2.8.3: by the number or the id and a part of the title.
   const [q, setQ] = useState("");
   const query = [filter, q ? `q=${encodeURIComponent(q)}` : ""].filter(Boolean).join("&");
+  const [adding, setAdding] = useState(false);
   return (
     <div className="page full">
       <CompanyTabs
@@ -57,9 +58,9 @@ export function DocumentsPage() {
           </div>
         }
       />
-      {/* No heading — the tab names the page; the choice of the list stands in the line under
-          the tabs at the left, the way to the templates at its right end (customer's remark of
-          23.12.2026). */}
+      {/* No heading — the tab names the page. In the line under the tabs stand the choice of the
+          list and the way to the templates; at its right end — the button that adds a document,
+          in a window; under the line is the list alone (customer's remarks of 23.12.2026). */}
       <SubBar
         main={
           <div className="list-bar">
@@ -68,18 +69,27 @@ export function DocumentsPage() {
               <option value="warnings=1">{t("documents.show_warnings")}</option>
               <option value="archived=1">{t("documents.show_all")}</option>
             </BarPick>
-          </div>
-        }
-        end={
-          <div className="section-actions">
             <Link className="button secondary" to={companyPath(company, "/documents/templates")}>
               {t("documents.templates")}
             </Link>
           </div>
         }
+        end={can("documents.upload") ? (
+          <div className="section-actions">
+            {/* «New document», as the other buttons that begin a record (customer's remark of
+                23.12.2026); the window it opens has the same name. */}
+            <button type="button" className="secondary" onClick={() => setAdding(true)}>
+              {t("documents.new")}
+            </button>
+          </div>
+        ) : null}
       />
       <DocumentList query={query} />
-      {can("documents.upload") ? <UploadDocument /> : null}
+      {adding ? (
+        <Modal title={t("documents.new")} onClose={() => setAdding(false)}>
+          <UploadDocument bare onDone={() => setAdding(false)} />
+        </Modal>
+      ) : null}
     </div>
   );
 }
@@ -125,7 +135,7 @@ function DocumentList({ query, target }: { query: string; target?: LinkTarget })
 }
 
 /** A ready document, scan or photo (§ 18.1.3), optionally linked to a card. */
-function UploadDocument({ target }: { target?: LinkTarget }) {
+function UploadDocument({ target, bare = false, onDone }: { target?: LinkTarget; /** In a window: no card of its own. */ bare?: boolean; onDone?: () => void }) {
   const { t } = useTranslation();
   const company = useCompany();
   const refresh = useRefresh();
@@ -166,12 +176,12 @@ function UploadDocument({ target }: { target?: LinkTarget }) {
       setValidUntil("");
       setWarnDays("");
       await refresh();
+      onDone?.();
     }
   }
-  return (
-    <Card title={t("documents.upload")}>
+  const form = (
       <form className="stack" onSubmit={submit}>
-        <div className="row">
+        <div className={bare ? "row thirds" : "row"}>
           <Field label={t("documents.title")}>
             <input value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
@@ -192,7 +202,7 @@ function UploadDocument({ target }: { target?: LinkTarget }) {
         <Field label={t("documents.file")} hint={t("documents.file_hint")}>
           <input type="file" accept=".pdf,.docx,.xlsx,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </Field>
-        <div className="row">
+        <div className={bare ? "row halves" : "row"}>
           <Field label={t("documents.valid_until")}>
             <DateField value={validUntil} onChange={(day) => setValidUntil(day)} />
           </Field>
@@ -207,8 +217,8 @@ function UploadDocument({ target }: { target?: LinkTarget }) {
           </button>
         </div>
       </form>
-    </Card>
   );
+  return bare ? form : <Card title={t("documents.upload")}>{form}</Card>;
 }
 
 /** Documents of a card: the same documents, seen through the link, by the rights on documents

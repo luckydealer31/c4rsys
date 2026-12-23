@@ -4539,7 +4539,8 @@
     "no_template_title": "No template",
     "no_template_own": "There is no template for this document. Make one in the templates of documents.",
     "no_template_ask": "There is no template for this document. Ask the one who has the right to the templates to make it.",
-    "no_template_open": "To the templates"
+    "no_template_open": "To the templates",
+    "new": "New document"
   },
   "document_fields": {
     "company__name": "Company name",

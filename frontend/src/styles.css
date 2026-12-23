@@ -1965,6 +1965,8 @@ table.fit { width: auto; }
    112px; a percent would be of the room the buttons leave, and differ from tab to tab. */
 .sub-bar .bar-pick { flex: 0 1 max(180px, calc(25vw - 28px)); width: auto; }
 .sub-bar .list-bar .bar-pick select { width: 100%; }
+/* A button beside a choice of the line is of the size of the buttons at its right end. */
+.sub-bar .list-bar > .button { padding: 6px 12px; font-size: 0.9rem; white-space: nowrap; }
 /* A list with marks is as wide as every choice of the line. */
 .sub-bar .multi-pick { flex: 0 1 max(180px, calc(25vw - 28px)); min-width: 0; }
 /* The name of a choice before its particular value, inside the button. */
