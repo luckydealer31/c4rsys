@@ -12,6 +12,7 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { price, useServiceWorks, useSystemWorks } from "./hooks";
+import { DateField } from "../../components/PeriodControl";
 
 type Rules = { unit: string; odometer: string | null; rules: MaintenanceRule[] };
 
@@ -244,13 +245,13 @@ function RuleForm({
       <p className="muted small">{t("service.rule_base_hint")}</p>
       <div className="row">
         <Field label={t("service.last_done_on")}>
-          <input type="date" value={lastOn} onChange={(e) => setLastOn(e.target.value)} />
+          <DateField value={lastOn} onChange={(day) => setLastOn(day)} />
         </Field>
         <Field label={t("service.last_done_odometer", { unit: unitLabel })}>
           <input inputMode="decimal" value={lastOdometer} onChange={(e) => setLastOdometer(e.target.value)} />
         </Field>
         <Field label={t("service.next_due_on")}>
-          <input type="date" value={nextOn} onChange={(e) => setNextOn(e.target.value)} />
+          <DateField value={nextOn} onChange={(day) => setNextOn(day)} />
         </Field>
         <Field label={t("service.next_due_odometer", { unit: unitLabel })}>
           <input inputMode="decimal" value={nextOdometer} onChange={(e) => setNextOdometer(e.target.value)} />

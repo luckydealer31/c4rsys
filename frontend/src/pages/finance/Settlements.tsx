@@ -1061,7 +1061,7 @@ function OpeningForm() {
             </span>
           </Field>
           <Field label={t("settlements.as_of")}>
-            <DateField label={t("settlements.as_of")} value={form.as_of} today={today} onChange={(day) => setForm({ ...form, as_of: day })} />
+            <DateField required value={form.as_of} today={today} onChange={(day) => setForm({ ...form, as_of: day })} />
           </Field>
           <Field label={t("money.note")}>
             <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />

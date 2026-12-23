@@ -14,6 +14,7 @@ import { deviceTimeZone, formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { ChecklistCard, DependenciesCard, GroupsTagsAdmin, GroupTagsCard, SeriesCard, TaskTagChip, useGroups, useTags, WEEKDAYS } from "./Extensions";
 import { SectionSearch } from "../search/SearchPage";
+import { DateField } from "../../components/PeriodControl";
 
 type Result = { task: WorkTask };
 export type TaskTarget = { objectType: string; objectId: string };
@@ -313,7 +314,7 @@ export function NewTask({ target, onDone }: { target?: TaskTarget; onDone?: () =
             </select>
           </Field>
           <Field label={t("tasks.due_date")} hint={t("tasks.due_hint")}>
-            <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <DateField value={dueDate} onChange={(day) => setDueDate(day)} />
           </Field>
           <Field label={t("tasks.due_time")}>
             <input type="time" value={dueTime} disabled={!dueDate} onChange={(e) => setDueTime(e.target.value)} />
@@ -347,7 +348,7 @@ export function NewTask({ target, onDone }: { target?: TaskTarget; onDone?: () =
           </Field>
           {frequency ? (
             <Field label={t("tasks.repeat_end")}>
-              <input type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
+              <DateField value={endsOn} onChange={(day) => setEndsOn(day)} />
             </Field>
           ) : null}
         </div>
@@ -621,7 +622,7 @@ export function TaskPage() {
           {x.can.manage || (x.is_mine && x.policy.executor_may_change_due) ? (
             <div className="row">
               <Field label={t("tasks.due_date")}>
-                <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                <DateField value={dueDate} onChange={(day) => setDueDate(day)} />
               </Field>
               <Field label={t("tasks.due_time")}>
                 <input type="time" value={dueTime} disabled={!dueDate} onChange={(e) => setDueTime(e.target.value)} />

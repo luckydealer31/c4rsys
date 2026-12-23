@@ -115,29 +115,72 @@ export function PeriodControl({
   );
 }
 
-/** One date of a form, chosen in our calendar (customer's remark of 23.12.2026: the calendar of
- * the browser looked unlike the one of the lists). The field shows the date and the calendar of
- * the common look with its moving icon; a press opens the calendar, «OK» sets the day. `value`
- * is a day («2026-11-20»). */
+/** How a day is written in the language: the order of its parts, the sign between them and
+ * the shift of the year (the Buddhist year of the Thai calendar). */
+function dayFormat(language: string) {
+  const format = new Intl.DateTimeFormat(language, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+  const parts = format.formatToParts(Date.UTC(2001, 1, 3));
+  const order = parts.filter((x) => x.type === "day" || x.type === "month" || x.type === "year").map((x) => x.type);
+  const shift = Number(parts.find((x) => x.type === "year")?.value ?? 2001) - 2001;
+  return { format, order, shift };
+}
+
+/** A typed day read into «2026-11-20»: written as the language writes it, with any sign
+ * between the parts, or as «2026-11-20» itself. Not a day — null. */
+function readDay(text: string, language: string): string | null {
+  const value = text.trim();
+  let year: number, month: number, day: number;
+  const plain = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (plain) [year, month, day] = [Number(plain[1]), Number(plain[2]), Number(plain[3])];
+  else {
+    const numbers = value.split(/\D+/).filter(Boolean);
+    const { order, shift } = dayFormat(language);
+    if (numbers.length !== 3 || order.length !== 3) return null;
+    const at = (type: string) => numbers[order.indexOf(type as (typeof order)[number])] ?? "";
+    if (at("year").length !== 4) return null;
+    [year, month, day] = [Number(at("year")) - shift, Number(at("month")), Number(at("day"))];
+  }
+  const moment = new Date(Date.UTC(year, month - 1, day));
+  if (year < 1000 || moment.getUTCFullYear() !== year || moment.getUTCMonth() !== month - 1 || moment.getUTCDate() !== day) return null;
+  return moment.toISOString().slice(0, 10);
+}
+
+/** One date of a form (customer's decisions of 23.12.2026: the calendar of the browser looked
+ * unlike ours — every date of the system is chosen in our calendar, with its moving icon). The
+ * day may be typed, as the language writes it, or chosen: the button opens the calendar, «OK»
+ * sets the day, «Reset» takes it away unless the day is `required`. `value` is a day
+ * («2026-11-20») or empty. */
 export function DateField({
   value,
   onChange,
   today,
   label,
+  required = false,
+  autoFocus = false,
+  disabled = false,
 }: {
   value: string;
   onChange: (value: string) => void;
-  today: string;
-  label: string;
+  /** The day marked as today; the day of the browser when not given. */
+  today?: string;
+  /** The name of the field for a screen reader, when no label stands around it. */
+  label?: string;
+  required?: boolean;
+  autoFocus?: boolean;
+  disabled?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const [toLeft, setToLeft] = useState(false);
   // Where there is no room under the field, the calendar opens over it.
   const [toTop, setToTop] = useState(false);
+  // What is being typed, until it is a whole day.
+  const [typed, setTyped] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, root);
+  const now = new Date();
+  const current = today ?? iso(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   const toggle = () => {
     const box = root.current?.getBoundingClientRect();
     if (!open && box) {
@@ -146,13 +189,34 @@ export function DateField({
     }
     setOpen(!open);
   };
-  const shown = value
-    ? new Intl.DateTimeFormat(i18n.language, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(utc(value))
-    : "";
+  const { format } = dayFormat(i18n.language);
+  const shown = value && !Number.isNaN(utc(value)) ? format.format(utc(value)) : "";
+  const sample = format.format(Date.UTC(2026, 11, 31)).replace(/\d/g, "_");
   return (
-    <div className="date-field" ref={root}>
-      <button type="button" className="date-field-button" aria-label={label} aria-expanded={open} data-value={value} onClick={toggle}>
-        <span>{shown}</span>
+    <div className={`date-field${disabled ? " disabled" : ""}`} ref={root} data-value={value}>
+      <input
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        autoFocus={autoFocus}
+        disabled={disabled}
+        aria-label={label}
+        placeholder={sample}
+        value={typed ?? shown}
+        onChange={(e) => {
+          const text = e.target.value;
+          const day = readDay(text, i18n.language);
+          if (day) {
+            setTyped(null);
+            onChange(day);
+          } else if (text.trim() === "" && !required) {
+            setTyped(null);
+            onChange("");
+          } else setTyped(text);
+        }}
+        onBlur={() => setTyped(null)}
+      />
+      <button type="button" className="date-field-button" aria-label={t("period.choose")} aria-expanded={open} disabled={disabled} onClick={toggle}>
         <Icon name="calendar" size={18} />
       </button>
       {open ? (
@@ -165,13 +229,23 @@ export function DateField({
         >
           <Calendar
             single
-            from={value || today}
-            to={value || today}
-            today={today}
+            from={value || current}
+            to={value || current}
+            today={current}
             onOk={(day) => {
+              setTyped(null);
               onChange(day);
               close();
             }}
+            onReset={
+              required
+                ? undefined
+                : () => {
+                    setTyped(null);
+                    onChange("");
+                    close();
+                  }
+            }
           />
         </div>
       ) : null}

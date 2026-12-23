@@ -12,6 +12,7 @@ import { useCan, useCompany } from "../../layout/CompanyShell";
 import { deviceTimeZone, formatMoment } from "../../time";
 import { useDocumentKinds, useKindName } from "./DocumentsPage";
 import { OnScreenSigning } from "./OnScreen";
+import { DateField } from "../../components/PeriodControl";
 
 type SigningResult = { signing: DocumentSigning };
 
@@ -280,7 +281,7 @@ function SignerRow({
             <input type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={(e) => setScan(e.target.files?.[0] ?? null)} />
           </Field>
           <Field label={t("documents.paper_signed_on")}>
-            <input type="date" value={signedOn} onChange={(e) => setSignedOn(e.target.value)} />
+            <DateField value={signedOn} onChange={(day) => setSignedOn(day)} />
           </Field>
           <div className="actions">
             <button type="button" className="secondary" disabled={paper.pending || !scan || !signedOn} onClick={() => void enterPaper()}>

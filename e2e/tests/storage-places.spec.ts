@@ -311,7 +311,7 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   const aside = page.locator(".order-aside");
   await aside.getByRole("button", { name: t("orders.payment_due_set"), exact: true }).click();
   const due = page.getByRole("dialog", { name: t("orders.payment_due") });
-  await due.locator("input[type=date]").fill("2020-01-01");
+  await due.locator(".date-field input").fill("2020-01-01");
   await due.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(aside).toContainText(t("orders.overdue"));
   const [valueAt, pencilAt] = [

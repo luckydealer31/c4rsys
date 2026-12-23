@@ -293,7 +293,7 @@ test("base example from registration to closing survives a restart", async ({ pa
   await expect(draft.getByRole("link", { name: t("drafts.receipt"), exact: true })).toBeVisible();
   await expect(draft.getByLabel(t("payments.amount", { currency: "THB" }))).toHaveValue("1250.5");
   // The expense takes the date of the receipt; a draft of another employee names its author.
-  await expect(draft.getByLabel(t("drafts.date"))).toHaveValue("2026-11-20");
+  await expect(draft.getByLabel(t("drafts.date"))).toHaveValue("20.11.2026");
   await expect(draft).toContainText(t("drafts.author", { name: "Иван Водитель" }));
   await expect(draft.getByLabel(t("money.location"))).toHaveCount(0);
   const recordIt = draft.getByRole("button", { name: t("drafts.record"), exact: true });
@@ -521,7 +521,7 @@ test("base example from registration to closing survives a restart", async ({ pa
   await expect(page.getByTestId("card-read")).toContainText("AB1234567");
   await expect(page.getByLabel(t("profile.last_name"), { exact: true })).toHaveValue("SOMCHAI");
   await further.click();
-  await expect(page.getByLabel(t("clients.birth_date"), { exact: true })).toHaveValue("1990-02-03");
+  await expect(page.getByLabel(t("clients.birth_date"), { exact: true })).toHaveValue("03.02.1990");
   await further.click();
   await contacts.locator("select").first().selectOption("phone");
   await contacts.getByLabel(t("clients.contact_value_phone")).fill("+66 80 000 1111");

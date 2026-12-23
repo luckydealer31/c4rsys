@@ -25,6 +25,7 @@ import { SupplierCard } from "../finance/Settlements";
 import { EndManagementModal } from "../vehicles/VehicleLifecycle";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { useLocations } from "../settings/LocationsPage";
+import { DateField } from "../../components/PeriodControl";
 
 type Draft = {
   kind: "person" | "company";
@@ -193,7 +194,7 @@ export function CounterpartyForm({
               <input value={draft.middle_name} onChange={set("middle_name")} />
             </Field>
             <Field label={t("clients.birth_date")}>
-              <input type="date" value={draft.birth_date} onChange={set("birth_date")} />
+              <DateField value={draft.birth_date} onChange={(day) => set("birth_date")({ target: { value: day } })} />
             </Field>
           </div>
         ) : (

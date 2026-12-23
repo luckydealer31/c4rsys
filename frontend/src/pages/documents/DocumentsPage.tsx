@@ -14,6 +14,7 @@ import { SigningBadge, SigningCard } from "./Signing";
 import { MakeDocument } from "./Templates";
 import { SectionSearch } from "../search/SearchPage";
 import { useLocations } from "../settings/LocationsPage";
+import { DateField } from "../../components/PeriodControl";
 
 type Result = { document: CompanyDocument };
 export type LinkTarget = { objectType: string; objectId: string };
@@ -178,7 +179,7 @@ function UploadDocument({ target }: { target?: LinkTarget }) {
             </select>
           </Field>
           <Field label={t("documents.date")}>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField value={date} onChange={(day) => setDate(day)} />
           </Field>
         </div>
         <Field label={t("documents.file")} hint={t("documents.file_hint")}>
@@ -186,7 +187,7 @@ function UploadDocument({ target }: { target?: LinkTarget }) {
         </Field>
         <div className="row">
           <Field label={t("documents.valid_until")}>
-            <input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+            <DateField value={validUntil} onChange={(day) => setValidUntil(day)} />
           </Field>
           <Field label={t("documents.warn_days")}>
             <input inputMode="numeric" value={warnDays} onChange={(e) => setWarnDays(e.target.value)} />
@@ -381,7 +382,7 @@ export function DocumentPage() {
               <input type="file" accept=".pdf,.docx,.xlsx,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             </Field>
             <Field label={t("documents.valid_until")}>
-              <input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+              <DateField value={validUntil} onChange={(day) => setValidUntil(day)} />
             </Field>
             <Field label={t("documents.note")}>
               <input value={note} onChange={(e) => setNote(e.target.value)} />

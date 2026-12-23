@@ -703,14 +703,19 @@ select:not([multiple]):not([size]) {
 }
 select:not([multiple]):not([size]):hover:not(:disabled) { border-color: var(--accent); }
 select:disabled { cursor: default; }
-/* A date of a form: the field shows the day and opens the common calendar. */
-.date-field { position: relative; }
-.date-field-button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text);
-  font: inherit; font-variant-numeric: tabular-nums; min-height: 0; cursor: pointer; }
-.date-field-button:hover { border-color: var(--accent); }
-.date-field-button svg { color: var(--accent); flex: none; }
-.date-field-button > span { min-height: 1.45em; }
+/* A date of a form: the day is typed or chosen in the common calendar, opened by the button
+   with the calendar at the right edge of the field. */
+.date-field { position: relative; display: flex; align-items: stretch; width: 100%; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--surface); font-variant-numeric: tabular-nums; }
+.date-field:focus-within { outline: 2px solid var(--accent); outline-offset: 0; }
+.date-field > input { flex: 1 1 auto; min-width: 0; width: auto; border: 0; background: transparent; outline: none; }
+.date-field > input:focus { outline: none; }
+.date-field-button { flex: none; display: inline-flex; align-items: center; padding: 0 10px; border: 0; border-radius: 0 6px 6px 0;
+  background: transparent; color: var(--accent); min-height: 0; cursor: pointer; }
+.date-field-button:hover:not(:disabled) { background: var(--bg); }
+.date-field.disabled { opacity: 0.6; }
+.float-field > .date-field > input { padding-top: 19px; padding-bottom: 5px; }
+.moment-field > .date-field { width: auto; flex: 1 1 150px; min-width: 0; }
 .pick-button::before { display: none; content: ""; position: absolute; right: 32px; top: 1px; bottom: 1px; border-left: 1px solid var(--border); pointer-events: none; }
 .pick-button::after { display: none; content: ""; position: absolute; right: 11px; top: 50%; margin-top: -2px; border: 5px solid transparent; border-top: 6px solid var(--muted); border-bottom: 0; pointer-events: none; }
 /* A short list gives room to the choice opened in the head of its column. */
@@ -1859,6 +1864,16 @@ table.fit { width: auto; }
    17.12.2026). */
 .modal > .modal-body:has(> .trip-scroll) { display: flex; flex-direction: column; overflow: hidden; }
 .modal-body > .trip-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+/* Cash desks and accounts: the name has all the free width, with its pencil beside it; the
+   type, the currency and the balance are as wide as what is written in them and stand by the
+   button of the records (customer's decision of 23.12.2026). */
+.accounts-table th:not(:first-child), .accounts-table td:not(:first-child) { width: 1%; white-space: nowrap; padding-left: 20px; }
+.accounts-table .amount-cell { text-align: right; font-variant-numeric: tabular-nums; }
+.accounts-table td { vertical-align: middle; }
+.name-edit { display: flex; align-items: center; gap: 6px; }
+.name-edit > input { flex: 0 1 320px; min-width: 0; width: auto; }
+.name-edit .records-link { padding: 4px 10px; font-size: 0.9rem; white-space: nowrap; }
+@media (max-width: 760px) { .name-edit { flex-wrap: wrap; } }
 .row-actions .records-link { padding: 4px 10px; font-size: 0.9rem; text-decoration: none; white-space: nowrap; }
 /* The records of an account: a wider window — a line has its buttons; the buttons are small and
    stand in one line; what a button opens lies under the line across the whole list, the parts

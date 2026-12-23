@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ProfileDocument } from "../../api/types";
 import { Field, IconButton } from "../../components/ui";
+import { DateField } from "../../components/PeriodControl";
 
 /** The documents of the profile (customer's remarks of 25–26.11.2026): the person adds those they
  * wish, choosing the kind of each — a passport, an ID card, a driving licence or another one;
@@ -124,10 +125,10 @@ export function DocumentsEditor({
             <input value={row.number} onChange={(e) => change(index, { number: e.target.value })} />
           </Field>
           <Field label={t("profile.document_issued_on")}>
-            <input type="date" value={row.issued_on} onChange={(e) => change(index, { issued_on: e.target.value })} />
+            <DateField value={row.issued_on} onChange={(day) => change(index, { issued_on: day })} />
           </Field>
           <Field label={t("profile.document_expires_on")}>
-            <input type="date" value={row.expires_on} onChange={(e) => change(index, { expires_on: e.target.value })} />
+            <DateField value={row.expires_on} onChange={(day) => change(index, { expires_on: day })} />
           </Field>
           <Field label={t("cards.issued_by")}>
             <input value={row.issued_by} onChange={(e) => change(index, { issued_by: e.target.value })} />

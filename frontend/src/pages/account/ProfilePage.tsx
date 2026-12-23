@@ -13,6 +13,7 @@ import { Card, ErrorMessage, Field, IconButton, Info, Loading } from "../../comp
 import { UI_LANGUAGES } from "../../i18n";
 import { deviceTimeZone } from "../../time";
 import { DocumentsEditor, documentKind, documentLine, documentsOf, draftsOf, type DocumentDraft } from "./ProfileDocuments";
+import { DateField } from "../../components/PeriodControl";
 
 /** Own profile (§ 2.1.4–2.1.6, § 2.2, § 2.3, § 2.7; decisions of 24.10.2026): a card to read,
  * changed by «Edit»; login email and cloud password; interface settings; sessions. */
@@ -198,11 +199,7 @@ function PersonalCard({ user }: { user: User }) {
         </div>
         <div className="row">
           <Field label={t("profile.birth_date")}>
-            <input
-              type="date"
-              value={form.birth_date}
-              onChange={(e) => set({ birth_date: e.target.value })}
-            />
+            <DateField value={form.birth_date} onChange={(day) => set({ birth_date: day })} />
           </Field>
           <Field label={t("profile.contact_email")} hint={t("profile.contact_email_hint")}>
             <input

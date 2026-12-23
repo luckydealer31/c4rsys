@@ -33,6 +33,7 @@ import { ClientBalanceCard, ClientInteractionsCard, DocumentsCard, Facts, MainCa
 import { ContactsEditor, contactLabel, contactsOf, phoneAndEmail, type ContactRow } from "./ContactsEditor";
 import { SectionSearch } from "../search/SearchPage";
 import { RowSearch } from "../../components/RowSearch";
+import { DateField } from "../../components/PeriodControl";
 
 export function clientName(client: Pick<Client, "kind" | "first_name" | "last_name" | "company_name">) {
   return client.kind === "company" ? client.company_name : `${client.first_name} ${client.last_name}`.trim();
@@ -494,7 +495,7 @@ export function ClientForm({ onCreated }: { onCreated?: (client: Client) => void
               <input value={draft.middle_name} onChange={set("middle_name")} />
             </Field>
             <Field label={t("clients.birth_date")}>
-              <input type="date" value={draft.birth_date} onChange={set("birth_date")} />
+              <DateField value={draft.birth_date} onChange={(day) => set("birth_date")({ target: { value: day } })} />
             </Field>
           </div>
         ) : (

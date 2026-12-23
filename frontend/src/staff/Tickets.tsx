@@ -8,6 +8,7 @@ import { useApi } from "../api/queries";
 import { useCommand } from "../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../components/ui";
 import { useWhen } from "./common";
+import { DateField } from "../components/PeriodControl";
 
 const STATES = ["new", "in_progress", "waiting", "closed"] as const;
 
@@ -75,7 +76,7 @@ export function TicketsPage() {
           >
             <div className="row">
               <Field label={t("staff.ticket_received_on")}>
-                <input type="date" value={form.received_on} onChange={(e) => setForm({ ...form, received_on: e.target.value })} />
+                <DateField value={form.received_on} onChange={(day) => setForm({ ...form, received_on: day })} />
               </Field>
               <Field label={t("staff.ticket_applicant")}>
                 <input value={form.applicant_name} onChange={(e) => setForm({ ...form, applicant_name: e.target.value })} />

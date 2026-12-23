@@ -9,6 +9,7 @@ import { useCommand } from "../../api/useCommand";
 import { ErrorMessage, Field, Info, Loading } from "../../components/ui";
 import { useCompany } from "../../layout/CompanyShell";
 import { useArticleName, useArticles } from "./Articles";
+import { DateField } from "../../components/PeriodControl";
 
 type Draft = {
   id: string;
@@ -173,7 +174,7 @@ function DraftCard({ draft, accounts }: { draft: Draft; accounts: CashAccount[] 
             </select>
           </Field>
           <Field label={t("drafts.date")}>
-            <input type="date" value={form.spent_on} onChange={(e) => setForm({ ...form, spent_on: e.target.value })} />
+            <DateField value={form.spent_on} onChange={(day) => setForm({ ...form, spent_on: day })} />
           </Field>
           <Field label={t("money.note")}>
             <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />

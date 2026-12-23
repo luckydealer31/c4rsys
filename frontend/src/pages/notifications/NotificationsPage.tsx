@@ -11,6 +11,7 @@ import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components
 import { Icon } from "../../components/icons";
 import { useDismiss } from "../../components/useDismiss";
 import { deviceTimeZone, formatMoment } from "../../time";
+import { DateField } from "../../components/PeriodControl";
 
 export type CentreNotification = {
   id: string;
@@ -292,10 +293,10 @@ export function NotificationsPage({ current = "" }: { current?: string }) {
           </select>
         </Field>
         <Field label={t("notifications.from")}>
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DateField value={from} onChange={(day) => setFrom(day)} />
         </Field>
         <Field label={t("notifications.to")}>
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <DateField value={to} onChange={(day) => setTo(day)} />
         </Field>
       </div>
       <label className="small">

@@ -15,6 +15,7 @@ import { ClientFinder } from "../rentals/IssuePage";
 import { employeeName, useEmployees } from "../settings/EmployeesPage";
 import { useLocations } from "../settings/LocationsPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
+import { DateField } from "../../components/PeriodControl";
 
 type Done = () => Promise<void>;
 type OrderResponse = { order: Order };
@@ -402,7 +403,7 @@ export function PaymentDueField({ order, onDone }: { order: Order; onDone: Done 
             }}
           >
             <Field label={t("orders.payment_due")} hint={t("orders.payment_due_hint")}>
-              <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+              <DateField value={dueOn} onChange={(day) => setDueOn(day)} />
             </Field>
             <ErrorMessage error={change.error} />
             <div className="actions">

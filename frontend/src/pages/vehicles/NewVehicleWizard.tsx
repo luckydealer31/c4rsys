@@ -14,6 +14,7 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { isMini } from "../../mini";
 import { countries } from "../settings/CompanyProfilePage";
 import { useLocations } from "../settings/LocationsPage";
+import { DateField } from "../../components/PeriodControl";
 
 const OTHER = "__other";
 
@@ -748,11 +749,7 @@ export function NewVehiclePage() {
                           <input value={d.issued_by} onChange={(e) => edit({ issued_by: e.target.value })} />
                         </Field>
                         <Field label={t("vehicles.document_valid_from")}>
-                          <input
-                            type="date"
-                            value={d.valid_from}
-                            onChange={(e) => edit({ valid_from: e.target.value })}
-                          />
+                          <DateField value={d.valid_from} onChange={(day) => edit({ valid_from: day })} />
                         </Field>
                       </div>
                     ) : null}

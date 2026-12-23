@@ -9,6 +9,7 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { useCategoryName, usePartCategories } from "./Categories";
 import { useMoney, useQuantity } from "./Stock";
 import { zoneShort } from "../../time";
+import { DateField } from "../../components/PeriodControl";
 
 type Unit = { id?: string; name: string; unit: string };
 type MoneyValue = { amount: string; incomplete: boolean };
@@ -64,10 +65,10 @@ export function WarehouseDashboard() {
       <Card title={t("dashboard.title")}>
         <div className="row">
           <Field label={t("dashboard.from")}>
-            <input type="date" value={filters.from || data?.filters.date_from || ""} onChange={set("from")} />
+            <DateField value={filters.from || data?.filters.date_from || ""} onChange={(day) => set("from")({ target: { value: day } })} />
           </Field>
           <Field label={t("dashboard.to")}>
-            <input type="date" value={filters.to || data?.filters.date_to || ""} onChange={set("to")} />
+            <DateField value={filters.to || data?.filters.date_to || ""} onChange={(day) => set("to")({ target: { value: day } })} />
           </Field>
           <Field label={t("receipts.warehouse")}>
             <select value={filters.context_id} onChange={set("context_id")}>

@@ -24,6 +24,7 @@ import { CounterpartyForm } from "../clients/Counterparties";
 import { DocumentReading } from "./Recognition";
 import { PlaceSelect } from "./Places";
 import { parseTags, useMoney, useQuantity } from "./Stock";
+import { DateField } from "../../components/PeriodControl";
 
 /** Receipts of the warehouses the employee may see, drafts and posted (§ 11.2.7, § 11.6.2). */
 export function ReceiptsList() {
@@ -668,10 +669,10 @@ function LineEditor({
                 <input value={line.lot_external_number} onChange={set("lot_external_number")} />
               </Field>
               <Field label={t("receipts.lot_production_date")}>
-                <input type="date" value={line.lot_production_date} onChange={set("lot_production_date")} />
+                <DateField value={line.lot_production_date} onChange={(day) => set("lot_production_date")({ target: { value: day } })} />
               </Field>
               <Field label={t("receipts.lot_expiry_date")}>
-                <input type="date" value={line.lot_expiry_date} onChange={set("lot_expiry_date")} />
+                <DateField value={line.lot_expiry_date} onChange={(day) => set("lot_expiry_date")({ target: { value: day } })} />
               </Field>
             </>
           ) : null}

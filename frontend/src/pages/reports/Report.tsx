@@ -13,6 +13,7 @@ import { useServicePosts, useSystemWorks } from "../service/hooks";
 import { useTariffs } from "../tariffs/TariffsPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { zoneShort } from "../../time";
+import { DateField } from "../../components/PeriodControl";
 
 export type ReportBlock = {
   code: string;
@@ -160,10 +161,10 @@ function FilterBar({
   return (
     <div className="row no-print">
       <Field label={t("reports.start")}>
-        <input type="date" value={value.start} onChange={(e) => onChange({ ...value, start: e.target.value })} />
+        <DateField value={value.start} onChange={(day) => onChange({ ...value, start: day })} />
       </Field>
       <Field label={t("reports.end")}>
-        <input type="date" value={value.end} onChange={(e) => onChange({ ...value, end: e.target.value })} />
+        <DateField value={value.end} onChange={(day) => onChange({ ...value, end: day })} />
       </Field>
       <Field label={t("reports.location")}>
         <select value={value.location} onChange={(e) => onChange({ ...value, location: e.target.value, context: "" })}>

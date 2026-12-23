@@ -103,8 +103,21 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
     currency: "USD",
   });
   await page.reload();
+  // The pencil stands by the name, not at the end of the line; the balance stands by the
+  // button of the records, and the name has the free width (customer's decision of 23.12.2026).
+  const bankCells = bank.locator("td");
+  await expect(bankCells.first().getByRole("button", { name: t("common.edit"), exact: true })).toHaveCount(1);
+  await expect(bankCells.last().getByRole("button")).toHaveCount(0);
+  const [nameCell, balanceCell, recordsBox] = [(await bankCells.nth(0).boundingBox())!, (await bankCells.nth(3).boundingBox())!, (await bank.getByRole("link", { name: t("money.open_records"), exact: true }).boundingBox())!];
+  expect(nameCell.width).toBeGreaterThan(500);
+  expect(recordsBox.x - (balanceCell.x + balanceCell.width)).toBeLessThan(40);
+  // The words of the line stand at one height.
+  const [nameText, typeCell] = [(await bankCells.nth(0).locator("span").first().boundingBox())!, (await bankCells.nth(1).boundingBox())!];
+  expect(Math.abs(nameText.y + nameText.height / 2 - typeCell.y - typeCell.height / 2)).toBeLessThan(4);
   await bank.getByRole("button", { name: t("common.edit"), exact: true }).click();
   const refused = accountRows.filter({ has: page.getByRole("textbox", { name: t("cash.name"), exact: true }) });
+  // «To the archive», «Save» and «Cancel» stand beside the field of the name.
+  await expect(refused.locator("td").first().getByRole("button")).toHaveCount(3);
   await refused.getByRole("button", { name: t("cash.archive"), exact: true }).click();
   await expect(refused.locator(".error")).toBeVisible();
   await refused.getByRole("button", { name: t("common.cancel"), exact: true }).click();
@@ -417,22 +430,30 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
     [
       page.getByRole("combobox", { name: t("cash.currency"), exact: true }),
       page.getByRole("textbox", { name: t("payments.amount", { currency: "" }).trim(), exact: true }),
-      page.getByLabel(t("settlements.as_of"), { exact: true }),
+      page.locator(".date-field"),
     ].map(async (one) => (await one.boundingBox())?.height ?? 0),
   );
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(3);
   // The day is chosen in the common calendar, not in the one of the browser (customer's remark
   // of 23.12.2026): the field opens it, «OK» sets the day and closes it.
   await expect(page.locator('input[type="date"]')).toHaveCount(0);
-  const dayField = page.getByRole("button", { name: t("settlements.as_of"), exact: true });
-  await expect(dayField.locator("svg")).toHaveCount(1);
+  const dayField = page.locator(".date-field");
+  const dayButton = dayField.getByRole("button", { name: t("period.choose"), exact: true });
+  await expect(dayButton.locator("svg")).toHaveCount(1);
   const dayBefore = await dayField.getAttribute("data-value");
-  await dayField.click();
+  await dayButton.click();
   const dayWindow = page.getByRole("dialog", { name: t("period.choose") });
   await expect(dayWindow).toBeInViewport({ ratio: 1 });
+  // The day of a debt is required: nothing to reset.
+  await expect(dayWindow.getByRole("button", { name: t("calendar.reset"), exact: true })).toHaveCount(0);
   await dayWindow.getByRole("button", { name: t("calendar.ok"), exact: true }).click();
   await expect(dayWindow).toHaveCount(0);
   await expect(dayField).toHaveAttribute("data-value", dayBefore ?? "");
+  // The day may be typed, too, as the language writes it.
+  await dayField.getByRole("textbox").fill("05.12.2026");
+  await expect(dayField).toHaveAttribute("data-value", "2026-12-05");
+  await page.keyboard.press("Tab");
+  await expect(dayField.getByRole("textbox")).toHaveValue("05.12.2026");
   await page.getByRole("button", { name: t("settlements.opening_submit"), exact: true }).click();
   await subTabs.getByRole("button", { name: t("settlements.sub_suppliers"), exact: true }).click();
   await expect(page.getByTestId("settlement-suppliers").locator("tbody tr")).toContainText(["Parts South"]);

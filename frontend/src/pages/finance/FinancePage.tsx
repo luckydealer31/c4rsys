@@ -386,13 +386,13 @@ export function CashAccountsEditor({ creation = true, q = "" }: { creation?: boo
         {accounts.data?.cash_accounts.length === 0 ? (
           <p className="muted">{t("cash.none")}</p>
         ) : (
-          <table>
+          <table className="accounts-table">
             <thead>
               <tr>
                 {sortHead("name", t("cash.name"))}
                 {sortHead("type", t("cash.type"))}
                 {sortHead("currency", t("cash.currency"))}
-                {withBalance ? <th>{t("money.balance")}</th> : null}
+                {withBalance ? <th className="amount-cell">{t("money.balance")}</th> : null}
                 <th />
               </tr>
             </thead>
@@ -521,30 +521,18 @@ function AccountRow({
 
   return (
     <tr>
+      {/* The pencil stands by the name — the name is all that is changed; pressed, it gives the
+          field of the name and, beside it, «To the archive», «Save» and «Cancel» (customer's
+          decision of 23.12.2026, in place of the pencil at the end of the line). */}
       <td>
-        {editing ? (
-          <input autoFocus value={name} aria-label={t("cash.name")} onChange={(e) => setName(e.target.value)} />
-        ) : (
-          account.name
-        )}
-        <ErrorMessage error={rename.error ?? archive.error} />
-      </td>
-      <td>{t(`cash.type_${account.type}`)}</td>
-      <td>{account.currency}</td>
-      {withBalance ? <td>{account.balance ?? "—"}</td> : null}
-      <td>
-        <div className="row-actions">
-          {account.state === "archived" ? <span className="badge">{t("cash.archived")}</span> : null}
-          {records && !editing ? (
-            <Link className="button secondary small records-link" to={companyPath(company, `/finance/accounts/${account.id}`)}>
-              {t("money.open_records")}
-            </Link>
-          ) : null}
+        <div className="name-edit">
+          {editing ? (
+            <input autoFocus value={name} aria-label={t("cash.name")} onChange={(e) => setName(e.target.value)} />
+          ) : (
+            <span>{account.name}</span>
+          )}
           {account.state === "archived" || !editable ? null : editing ? (
             <>
-              {/* «To the archive» stands only while the account is being edited, before «Save»
-                  and «Cancel», and is a button with its word, as «Records» (customer's remarks
-                  of 21.12.2026). */}
               <button
                 type="button"
                 className="secondary small records-link"
@@ -585,6 +573,20 @@ function AccountRow({
           ) : (
             <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(true)} />
           )}
+        </div>
+        <ErrorMessage error={rename.error ?? archive.error} />
+      </td>
+      <td>{t(`cash.type_${account.type}`)}</td>
+      <td>{account.currency}</td>
+      {withBalance ? <td className="amount-cell">{account.balance ?? "—"}</td> : null}
+      <td>
+        <div className="row-actions">
+          {account.state === "archived" ? <span className="badge">{t("cash.archived")}</span> : null}
+          {records ? (
+            <Link className="button secondary small records-link" to={companyPath(company, `/finance/accounts/${account.id}`)}>
+              {t("money.open_records")}
+            </Link>
+          ) : null}
         </div>
       </td>
     </tr>

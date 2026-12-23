@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { ContextType, Location, Schedule } from "../api/types";
+import { DateField } from "./PeriodControl";
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
@@ -44,12 +45,7 @@ export function MomentField({
   const [date = "", time = ""] = value.split("T");
   return (
     <span className="moment-field">
-      <input
-        type="date"
-        value={date}
-        aria-label={`${label}: ${t("moment.date")}`}
-        onChange={(e) => onChange(e.target.value ? `${e.target.value}T${time || opening(e.target.value)}` : "")}
-      />
+      <DateField label={`${label}: ${t("moment.date")}`} value={date} onChange={(day) => onChange(day ? `${day}T${time || opening(day)}` : "")} />
       <input
         type="time"
         value={time}

@@ -14,6 +14,7 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { isMini } from "../../mini";
 import { clientName, useMatches } from "./ClientsPage";
 import { ContactsEditor, contactValid, contactsOf, phoneAndEmail, type ContactRow } from "./ContactsEditor";
+import { DateField } from "../../components/PeriodControl";
 
 type Step = "kind" | "name" | "birth" | "contacts";
 
@@ -313,7 +314,7 @@ function NewCardWizard({
   } else if (step === "birth") {
     content = (
       <Field label={t("clients.birth_date")}>
-        <input autoFocus type="date" value={form.birth_date} onChange={text("birth_date")} />
+        <DateField autoFocus value={form.birth_date} onChange={(day) => text("birth_date")({ target: { value: day } })} />
       </Field>
     );
   } else {

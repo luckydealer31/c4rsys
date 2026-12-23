@@ -34,6 +34,7 @@ type AnyCard = (Client | Counterparty) & ExtendedCard;
 
 
 import { ContactsEditor, contactLabel, contactsOf, rowsOf, type ContactRow } from "./ContactsEditor";
+import { DateField } from "../../components/PeriodControl";
 
 type Row = [label: string, value: ReactNode];
 
@@ -310,7 +311,7 @@ function MainForm({ cardType, card, onDone }: { cardType: CardType; card: AnyCar
             {text("first_name", t("profile.first_name"))}
             {text("middle_name", t("profile.middle_name"))}
             <FloatField label={t("clients.birth_date")}>
-              <input type="date" value={draft.birth_date} onChange={(e) => setDraft({ ...draft, birth_date: e.target.value })} />
+              <DateField value={draft.birth_date} onChange={(day) => setDraft({ ...draft, birth_date: day })} />
             </FloatField>
           </>
         ) : (
@@ -536,7 +537,7 @@ function DocumentsForm({ cardType, card, onDone }: { cardType: CardType; card: A
   }
   const date = (label: string, value: string | null, onChange: (v: string | null) => void) => (
     <FloatField label={label}>
-      <input type="date" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} />
+      <DateField value={value ?? ""} onChange={(day) => onChange(day || null)} />
     </FloatField>
   );
   const row = (index: number, change: Partial<DocumentRow>) =>

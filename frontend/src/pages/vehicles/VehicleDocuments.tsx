@@ -11,6 +11,7 @@ import { useCommand } from "../../api/useCommand";
 import { FilePreview } from "../../components/FilePreview";
 import { Card, ErrorMessage, Field, IconButton, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
+import { DateField } from "../../components/PeriodControl";
 
 export function useDay() {
   const { i18n } = useTranslation();
@@ -143,10 +144,10 @@ export function DocumentForm({
       </Field>
       <div className="row">
         <Field label={t("vehicles.document_valid_from")}>
-          <input type="date" value={draft.valid_from} onChange={set("valid_from")} />
+          <DateField value={draft.valid_from} onChange={(day) => set("valid_from")({ target: { value: day } })} />
         </Field>
         <Field label={t("vehicles.document_valid_to")}>
-          <input type="date" value={draft.valid_until} onChange={set("valid_until")} />
+          <DateField value={draft.valid_until} onChange={(day) => set("valid_until")({ target: { value: day } })} />
         </Field>
       </div>
       {initial?.has_file && keepFile && !file ? (

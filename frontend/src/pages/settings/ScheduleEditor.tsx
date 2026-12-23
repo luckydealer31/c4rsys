@@ -10,6 +10,7 @@ import { useCommand } from "../../api/useCommand";
 import { ErrorMessage } from "../../components/ui";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
+import { DateField } from "../../components/PeriodControl";
 
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 // HH:MM, «24:00» allowed as the end of a day, so a plain text field (not type="time").
@@ -134,7 +135,7 @@ function ScheduleForm({
         </tbody>
       </table>
       <div className="actions">
-        <input type="date" aria-label={t("locations.schedule_exception_date")} value={date} onChange={(e) => setDate(e.target.value)} />
+        <DateField label={t("locations.schedule_exception_date")} value={date} onChange={(day) => setDate(day)} />
         <button
           type="button"
           className="secondary"
