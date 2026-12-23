@@ -125,8 +125,13 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   // The words of the line stand at one height.
   const [nameText, typeCell] = [(await bankCells.nth(0).locator("span").first().boundingBox())!, (await bankCells.nth(1).boundingBox())!];
   expect(Math.abs(nameText.y + nameText.height / 2 - typeCell.y - typeCell.height / 2)).toBeLessThan(4);
+  const rowBefore = (await bank.boundingBox())!;
+  const otherBefore = (await wallet.boundingBox())!;
   await bank.getByRole("button", { name: t("common.edit"), exact: true }).click();
   const refused = accountRows.filter({ has: page.getByRole("textbox", { name: t("cash.name"), exact: true }) });
+  // The line does not grow when its name becomes a field, and the lines under it stay in place.
+  expect(Math.abs((await refused.boundingBox())!.height - rowBefore.height)).toBeLessThan(1);
+  expect(Math.abs((await wallet.boundingBox())!.y - otherBefore.y)).toBeLessThan(1);
   // «To the archive», «Save» and «Cancel» stand beside the field of the name.
   await expect(refused.locator("td").first().getByRole("button")).toHaveCount(3);
   // «Cancel» stands where the pencil stood; «Save» and «To the archive» stand left of it.

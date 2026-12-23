@@ -1881,6 +1881,11 @@ table.fit { width: auto; }
 /* The field of the name fills its column up to the buttons, so «Cancel» stands where the
    pencil stood and nothing jumps (customer's remark of 23.12.2026). */
 .name-edit > input { flex: 1 1 auto; min-width: 0; width: auto; }
+/* The line is as high while its name is being changed as before: the field is a low one
+   (customer's remark of 23.12.2026: the line grew and jumped). */
+.name-edit { min-height: 32px; }
+.name-edit > input { padding-top: 3px; padding-bottom: 3px; height: 30px; }
+.name-edit .records-link { padding-top: 3px; padding-bottom: 3px; }
 .name-edit .records-link { padding: 4px 10px; font-size: 0.9rem; white-space: nowrap; }
 @media (max-width: 760px) { .name-edit { flex-wrap: wrap; } }
 .row-actions .records-link { padding: 4px 10px; font-size: 0.9rem; text-decoration: none; white-space: nowrap; }
