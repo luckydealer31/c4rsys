@@ -6,6 +6,7 @@ import { api, ApiError, downloadFile } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { VehicleOptions } from "../../api/types";
 import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
+import { InSubBar } from "../../layout/SubBar";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { employeeName, useEmployees } from "../settings/EmployeesPage";
 import { useLocations } from "../settings/LocationsPage";
@@ -340,16 +341,19 @@ export function ReportView({ code, title }: { code: string; title: string }) {
           {t("reports.applied", { start: data.filters.start, end: data.filters.end, zone: zoneShort(data.filters.zone) })}
         </p>
       ) : null}
-      <div className="actions no-print">
-        <button type="button" className="secondary" onClick={() => window.print()}>
-          {t("reports.print")}
-        </button>
-        {can("reports.export") ? (
-          <button type="button" className="secondary" disabled={!data} onClick={() => void exportXlsx()}>
-            {t("reports.xlsx")}
+      {/* At the right end of the line under the tabs (customer's remark of 23.12.2026). */}
+      <InSubBar end>
+        <div className="section-actions no-print">
+          <button type="button" className="secondary" onClick={() => window.print()}>
+            {t("reports.print")}
           </button>
-        ) : null}
-      </div>
+          {can("reports.export") ? (
+            <button type="button" className="secondary" disabled={!data} onClick={() => void exportXlsx()}>
+              {t("reports.xlsx")}
+            </button>
+          ) : null}
+        </div>
+      </InSubBar>
       <ErrorMessage error={exportError ?? (report.error instanceof ApiError ? report.error : null)} />
       {report.isLoading ? <Loading /> : null}
       {data && !data.blocks.length ? <p className="muted">{t("reports.nothing_available")}</p> : null}
@@ -404,11 +408,14 @@ export function ExportButton({ code, title }: { code: string; title: string }) {
 
   return (
     <div className="no-print">
-      <div className="actions">
-        <button type="button" className="secondary" disabled={pending} onClick={() => void run()}>
-          {t("reports.xlsx")}
-        </button>
-      </div>
+      {/* At the right end of the line under the tabs (customer's remark of 23.12.2026). */}
+      <InSubBar end>
+        <div className="section-actions no-print">
+          <button type="button" className="secondary" disabled={pending} onClick={() => void run()}>
+            {t("reports.xlsx")}
+          </button>
+        </div>
+      </InSubBar>
       <ErrorMessage error={error} />
     </div>
   );

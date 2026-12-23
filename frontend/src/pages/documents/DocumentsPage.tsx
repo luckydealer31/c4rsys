@@ -10,6 +10,7 @@ import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
+import { BarPick, SubBar } from "../../layout/SubBar";
 import { SigningBadge, SigningCard } from "./Signing";
 import { MakeDocument } from "./Templates";
 import { SectionSearch } from "../search/SearchPage";
@@ -56,21 +57,27 @@ export function DocumentsPage() {
           </div>
         }
       />
-      <h1>{t("nav.documents")}</h1>
-      <div className="actions" style={{ marginBottom: 12, marginTop: 0 }}>
-        <Link className="button secondary" to={companyPath(company, "/documents/templates")}>
-          {t("documents.templates")}
-        </Link>
-      </div>
-      <div className="row" style={{ marginBottom: 12 }}>
-        <Field label={t("documents.show")}>
-          <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
-            <option value="">{t("documents.show_active")}</option>
-            <option value="warnings=1">{t("documents.show_warnings")}</option>
-            <option value="archived=1">{t("documents.show_all")}</option>
-          </select>
-        </Field>
-      </div>
+      {/* No heading — the tab names the page; the choice of the list stands in the line under
+          the tabs at the left, the way to the templates at its right end (customer's remark of
+          23.12.2026). */}
+      <SubBar
+        main={
+          <div className="list-bar">
+            <BarPick label={t("documents.show")} value={filter} onChange={(value) => setFilter(value as typeof filter)}>
+              <option value="">{t("documents.show_active")}</option>
+              <option value="warnings=1">{t("documents.show_warnings")}</option>
+              <option value="archived=1">{t("documents.show_all")}</option>
+            </BarPick>
+          </div>
+        }
+        end={
+          <div className="section-actions">
+            <Link className="button secondary" to={companyPath(company, "/documents/templates")}>
+              {t("documents.templates")}
+            </Link>
+          </div>
+        }
+      />
       <DocumentList query={query} />
       {can("documents.upload") ? <UploadDocument /> : null}
     </div>

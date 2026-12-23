@@ -9,6 +9,7 @@ import { ErrorMessage, Loading, Modal } from "../../components/ui";
 import { AVAILABLE_CONTEXTS } from "../../contexts";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
+import { SubBar } from "../../layout/SubBar";
 import { useLocations } from "../settings/LocationsPage";
 import { SectionSearch } from "../search/SearchPage";
 import { RowSearch } from "../../components/RowSearch";
@@ -41,6 +42,9 @@ export function AppsPage() {
           </div>
         }
       />
+      {/* The line under the tabs stands here too, empty for now: one look on every tab
+          (customer's decision of 23.12.2026). */}
+      <SubBar />
       <p className="muted">{t("apps.intro")}</p>
       <RowSearch q={q}>
         <AppsEditor upcoming />

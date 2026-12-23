@@ -4,6 +4,8 @@ import { Navigate } from "react-router";
 
 import { companyPath, useCan, useCompany, useMayTasks } from "../../layout/CompanyShell";
 import { ProductivityTabs } from "../../layout/CompanyTabs";
+import { SubBar } from "../../layout/SubBar";
+import { FilterTabs } from "../../components/ui";
 import { PersonalDashboards } from "../reports/Personal";
 import { ExportButton, ReportView } from "../reports/Report";
 import { WarehouseDashboard } from "../warehouse/Dashboard";
@@ -41,14 +43,23 @@ export function DashboardsPage() {
           </div>
         }
       />
-      <h1>{t("nav.dashboards")}</h1>
-      <div className="actions no-print" style={{ marginTop: 0, marginBottom: 12 }}>
-        {visible.map((key) => (
-          <button key={key} type="button" className={key === tab ? "" : "secondary"} onClick={() => setTab(key)}>
-            {t(`reports.dashboard_${key}`)}
-          </button>
-        ))}
-      </div>
+      {/* No heading — the tab names the page; the dashboards are tabs of the line under the
+          tabs of the section, and what a dashboard is printed or exported by stands at the right
+          end of that line (customer's remark of 23.12.2026). */}
+      <SubBar
+        main={
+          visible.length ? (
+            <div className="tabs-bar">
+              <FilterTabs
+                label={t("nav.dashboards")}
+                items={visible.map((key) => [key, t(`reports.dashboard_${key}`)] as [string, string])}
+                value={tab}
+                onChange={setTab}
+              />
+            </div>
+          ) : null
+        }
+      >
       {!visible.length ? <p className="muted">{t("reports.no_rights")}</p> : null}
       <RowSearch q={q}>
       {tab === "overview" ? <ReportView code="overview" title={t("reports.dashboard_overview")} /> : null}
@@ -63,6 +74,7 @@ export function DashboardsPage() {
         </>
       ) : null}
       </RowSearch>
+      </SubBar>
     </div>
   );
 }

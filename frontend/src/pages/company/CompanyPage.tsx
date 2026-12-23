@@ -6,6 +6,7 @@ import { Icon } from "../../components/icons";
 import { Avatar } from "../../components/images";
 import { MotionIcon } from "../../components/motion/MotionIcon";
 import { Card, Modal } from "../../components/ui";
+import { SubBar } from "../../layout/SubBar";
 import { useDismiss } from "../../components/useDismiss";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
@@ -65,6 +66,24 @@ export function CompanyPage() {
           </div>
         }
       />
+      {/* The buttons of the page stand at the right end of the line under the tabs, as on every
+          tab, with no plus (customer's remarks of 23.12.2026). */}
+      <SubBar
+        end={mayAdd || mayLinks ? (
+          <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+            {mayAdd ? (
+              <button type="button" className="secondary" onClick={() => setAdding(true)}>
+                {t("locations.create_title")}
+              </button>
+            ) : null}
+            {mayLinks ? (
+              <Link className="button secondary" to={companyPath(company, "/link-requests")}>
+                {t("links.incoming_title")}
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
+      />
       <RowSearch q={q}>
       {company.setup_completed_at === null && can("company.settings") ? (
         <div className="alert warn">
@@ -72,7 +91,7 @@ export function CompanyPage() {
           <Link to={companyPath(company, "/setup")}>{t("nav.setup")}</Link>
         </div>
       ) : null}
-      <div className={mayAdd || mayLinks ? "split" : ""}>
+      <div>
         <div>
           {/* With a logo the card is wide and the logo takes its right part; without one the
               card is narrower (decision of 14.11.2026). */}
@@ -144,20 +163,6 @@ export function CompanyPage() {
           <h2>{t("settings.locations")}</h2>
           <LocationsEditor creation={false} />
         </div>
-        {mayAdd || mayLinks ? (
-          <aside className="side-actions" aria-label={t("vehicles.actions_title")}>
-            {mayAdd ? (
-              <button type="button" className="secondary" onClick={() => setAdding(true)}>
-                <Icon name="plus" size={16} /> {t("locations.create_title")}
-              </button>
-            ) : null}
-            {mayLinks ? (
-              <Link className="button secondary" to={companyPath(company, "/link-requests")}>
-                {t("links.incoming_title")}
-              </Link>
-            ) : null}
-          </aside>
-        ) : null}
       </div>
       {editing ? (
         <Modal wide title={t("company.edit_title")} onClose={() => setEditing(false)}>

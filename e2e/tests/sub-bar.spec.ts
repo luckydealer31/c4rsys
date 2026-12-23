@@ -71,7 +71,12 @@ test("one line of one height stands under the tabs of a section on every tab", a
 
   const finance = ["/finance?tab=money", "/finance?tab=accounts", "/finance?tab=settlements", "/finance?tab=articles", "/finance?tab=drafts", "/orders"];
   const rentals = ["/rentals?tab=schedule", "/rentals?tab=rentals", "/rentals?tab=services", "/rentals?tab=park", "/rentals?tab=catalog"];
-  for (const section of [finance, rentals]) {
+  // «Productivity», the company and the settings have the same line (customer's decision of
+  // 23.12.2026): one look in every section, even where the line is empty for now.
+  const productivity = ["/dashboards", "/tasks"];
+  const own = ["/company", "/documents", "/company/tags", "/company/apps"];
+  const settings = ["/settings"];
+  for (const section of [finance, rentals, productivity, own, settings]) {
     const lines = [];
     for (const path of section) lines.push(await lineOf(page, `${s.base}${path}`));
     for (const line of lines) {
@@ -100,6 +105,38 @@ test("one line of one height stands under the tabs of a section on every tab", a
     for (const middle of await wordsMiddles(second.locator(".tabs button")))
       expect(Math.abs(middle - (box.y + (HEIGHT - 1) / 2)), path).toBeLessThan(2);
   }
+
+  // The pages of those sections carry no heading that repeats the tab, and no buttons at the
+  // side or over the list: the dashboards and the lists of the tasks are tabs of the line, what
+  // is pressed stands at its right end.
+  const bar = page.getByTestId("sub-bar");
+  await page.goto(`${s.base}/dashboards`);
+  await expect(bar.locator(".tabs").getByRole("button", { name: t("reports.dashboard_overview"), exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: t("nav.dashboards"), exact: true })).toHaveCount(0);
+  await expect(bar.locator(".section-actions").getByRole("button", { name: t("reports.xlsx"), exact: true })).toBeVisible();
+  await expect(bar.locator(".section-actions").getByRole("button", { name: t("reports.print"), exact: true })).toBeVisible();
+  await expect(page.locator(".actions").getByRole("button", { name: t("reports.xlsx"), exact: true })).toHaveCount(0);
+  await bar.locator(".tabs").getByRole("button", { name: t("reports.dashboard_warehouse"), exact: true }).click();
+  await expect(bar.locator(".section-actions").getByRole("button", { name: t("reports.xlsx"), exact: true })).toBeVisible();
+  await expect(bar.locator(".section-actions").getByRole("button")).toHaveCount(1);
+  await page.goto(`${s.base}/tasks`);
+  await expect(bar.locator(".tabs").getByRole("button", { name: t("tasks.tab_mine"), exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: t("nav.tasks"), exact: true })).toHaveCount(0);
+  await page.goto(`${s.base}/company`);
+  await expect(bar.locator(".section-actions").getByRole("button", { name: t("locations.create_title"), exact: true })).toBeVisible();
+  await expect(page.locator(".side-actions")).toHaveCount(0);
+  await page.goto(`${s.base}/documents`);
+  await expect(page.getByRole("heading", { name: t("nav.documents"), exact: true })).toHaveCount(0);
+  await expect(bar.getByRole("combobox", { name: t("documents.show"), exact: true }).locator("option:checked")).toHaveText(t("documents.show_active"));
+  await expect(bar.locator(".section-actions").getByRole("link", { name: t("documents.templates"), exact: true })).toBeVisible();
+  await page.goto(`${s.base}/company/tags`);
+  await expect(bar.locator(".section-actions").getByRole("button", { name: t("tags.new"), exact: true })).toBeVisible();
+  await expect(bar.locator(".section-actions").getByRole("button", { name: t("tags.group_new"), exact: true })).toBeVisible();
+  await expect(page.locator(".side-actions")).toHaveCount(0);
+  await page.goto(`${s.base}/company/apps`);
+  await expect(bar).toBeVisible();
+  await page.goto(`${s.base}/settings`);
+  await expect(bar).toBeVisible();
 
   // The buttons that begin a record are of one look and stand at the right end of the line
   // (customer's remark of 23.12.2026): «New order» is not filled, «Add a receipt» is not at the left.

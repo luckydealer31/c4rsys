@@ -5,6 +5,7 @@ import { ProfileHistoryCard, PublicFieldsCard, SearchCardPreview } from "./Compa
 
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionSearch } from "../search/SearchPage";
+import { SubBar } from "../../layout/SubBar";
 
 // The rights that open the employee cards and the structure (the server checks the same).
 const EMPLOYEE_VIEW = [
@@ -122,6 +123,9 @@ export function SettingsPage() {
           </div>
         </div>
       </div>
+      {/* The line under the tabs, empty until the tabs get tabs of their own: one look in every
+          section (customer's decision of 23.12.2026). */}
+      <SubBar />
       {needle && found.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
       {!needle && current?.key === "company" ? (
         <>

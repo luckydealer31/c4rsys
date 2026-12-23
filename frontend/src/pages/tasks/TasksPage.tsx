@@ -7,7 +7,8 @@ import { ApiError, uploadFile } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { WorkTask } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
+import { Card, ErrorMessage, Field, FilterTabs, Loading } from "../../components/ui";
+import { SubBar } from "../../layout/SubBar";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { ProductivityTabs } from "../../layout/CompanyTabs";
 import { deviceTimeZone, formatMoment } from "../../time";
@@ -131,14 +132,22 @@ export function TasksPage() {
           </div>
         }
       />
-      <h1>{t("nav.tasks")}</h1>
-      <div className="actions" style={{ marginTop: 0, marginBottom: 12 }}>
-        {visible.map(([key]) => (
-          <button key={key} type="button" className={key === current?.[0] ? "" : "secondary"} onClick={() => setTab(key)}>
-            {t(`tasks.tab_${key}`)}
-          </button>
-        ))}
-      </div>
+      {/* No heading — the tab names the page; the lists of the tasks are tabs of the line under
+          the tabs of the section (customer's remark of 23.12.2026). */}
+      <SubBar
+        main={
+          visible.length ? (
+            <div className="tabs-bar">
+              <FilterTabs
+                label={t("nav.tasks")}
+                items={visible.map(([key]) => [key, t(`tasks.tab_${key}`)] as [string, string])}
+                value={current?.[0] ?? ""}
+                onChange={setTab}
+              />
+            </div>
+          ) : null
+        }
+      />
       <div className="row" style={{ marginBottom: 12 }}>
         <Field label={t("tasks.show")}>
           <select value={show} onChange={(e) => setShow(e.target.value as typeof show)}>

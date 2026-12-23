@@ -5,10 +5,10 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 
 import { api, ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
-import { Icon } from "../../components/icons";
 import { MotionIcon } from "../../components/motion/MotionIcon";
 import { Card, ErrorMessage, IconButton, Info, Loading, Modal, Switch } from "../../components/ui";
 import { CompanyTabs } from "../../layout/CompanyTabs";
+import { SubBar } from "../../layout/SubBar";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
 import { hitDetail, hitPath, hitTitle, type SearchHit } from "../search/SearchPage";
 import { TagChip, TagForm, useTags, type Tag, type TagGroup, type TagList, type TagLook } from "./Tags";
@@ -70,7 +70,24 @@ export function TagsPage() {
           </div>
         }
       />
-      <div className="split">
+      {/* The buttons that begin a tag or a group stand at the right end of the line under the
+          tabs, with no plus (customer's remarks of 23.12.2026). One button makes a tag of any
+          kind: where it stands is chosen in the form. */}
+      <SubBar
+        end={
+          <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+            <button type="button" className="secondary" onClick={() => setEditing({})}>
+              {t("tags.new")}
+            </button>
+            {data?.can_manage ? (
+              <button type="button" className="secondary" onClick={() => setManaging("new")}>
+                {t("tags.group_new")}
+              </button>
+            ) : null}
+          </div>
+        }
+      />
+      <div>
         <div>
           {list.isLoading ? <Loading /> : null}
           <ErrorMessage error={list.error as ApiError | null} />
@@ -148,17 +165,6 @@ export function TagsPage() {
             </div>
           ) : null}
         </div>
-        <aside className="side-actions" aria-label={t("vehicles.actions_title")}>
-          {/* One button makes a tag of any kind: where it stands is chosen in the form. */}
-          <button type="button" className="button secondary" onClick={() => setEditing({})}>
-            <Icon name="plus" size={16} /> {t("tags.new")}
-          </button>
-          {data?.can_manage ? (
-            <button type="button" className="button secondary" onClick={() => setManaging("new")}>
-              <Icon name="plus" size={16} /> {t("tags.group_new")}
-            </button>
-          ) : null}
-        </aside>
       </div>
       {/* The window of a tile: the group itself — for whoever manages the tags — and its tags. */}
       {managing === "new" && data ? (
