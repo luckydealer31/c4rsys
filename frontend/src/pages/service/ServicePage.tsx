@@ -10,6 +10,7 @@ import { Card, ErrorMessage, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { useColumns } from "../../components/columns";
 import { SectionTabs } from "../../layout/SectionTabs";
+import { InSubBar, SubBar } from "../../layout/SubBar";
 import { SectionSearch } from "../search/SearchPage";
 import { useTagMatch } from "../tags/Tags";
 import { useFirstTab } from "../../layout/tabOrder";
@@ -71,10 +72,12 @@ export function ServicePage() {
           </div>
         }
       />
+      <SubBar>
       {tab === "work" || tab === "zones" ? <ServiceWork q={q} zones={tab === "zones"} /> : null}
       {tab === "catalog" ? <ServiceCatalog q={q} /> : null}
       {tab === "schedule" ? <ScheduleTab q={q} /> : null}
       {tab === "trips" ? <TripsView q={q} /> : null}
+      </SubBar>
     </div>
   );
 }
@@ -104,13 +107,14 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
       {/* The button that begins an operation stands at the right, under the search of the
           section, as the buttons of the other sections do (customer's decision of 13.12.2026). */}
       {can("service.create") ? (
+        <InSubBar end>
         <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
           <Link className="button secondary" to={companyPath(company, "/service/operations/new")}>
             {t("service.new_operation")}
           </Link>
         </div>
+        </InSubBar>
       ) : null}
-      <div className="after-actions" />
       {locations.isLoading || operations.isLoading ? <Loading /> : null}
       {places.length === 0 && locations.data ? <p className="muted">{t("service.no_locations")}</p> : null}
       {zones ? (

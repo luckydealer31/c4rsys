@@ -9,6 +9,7 @@ import { RowSearch } from "../../components/RowSearch";
 import { Card, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
+import { SubBar } from "../../layout/SubBar";
 import { useFirstTab } from "../../layout/tabOrder";
 import { SectionSearch } from "../search/SearchPage";
 import { useCategoryLabel } from "./Categories";
@@ -74,7 +75,8 @@ export function WarehousePage() {
               </div>
             }
           />
-          {allowed.length ? (
+          <SubBar
+            end={allowed.length ? (
             <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
               {allowed.map(([, path, label]) => (
                 <Link key={path} className="button secondary" to={companyPath(company, path)}>
@@ -83,6 +85,7 @@ export function WarehousePage() {
               ))}
             </div>
           ) : null}
+          >
           {tab === "stock" ? <StockList q={q} /> : null}
           {tab === "items" ? <Items q={q} /> : null}
           {tab !== "stock" && tab !== "items" ? (
@@ -95,6 +98,7 @@ export function WarehousePage() {
               {tab === "storages" ? <Storages /> : null}
             </RowSearch>
           ) : null}
+          </SubBar>
       </div>
     </div>
   );

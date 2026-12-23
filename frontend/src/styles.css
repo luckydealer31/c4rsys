@@ -860,8 +860,8 @@ tr.markable { cursor: pointer; }
 /* The strip takes the whole width, also under a column of buttons. */
 .schedule-strip { clear: both; }
 @media (min-width: 901px) and (max-width: 1260px) {
-  .section-actions:has(+ .schedule-bar) { flex-direction: column; align-items: stretch; }
-  .section-actions:has(+ .schedule-bar) .button { justify-content: center; text-align: center; }
+  .sub-bar:has(.schedule-bar) > .section-actions { flex-direction: column; align-items: stretch; }
+  .sub-bar:has(.schedule-bar) > .section-actions .button { justify-content: center; text-align: center; }
 }
 /* The span and the date stand at the left, in quiet frames (agent's choice of 11.12.2026, the
    customer asked for a neater look): the span is a soft switch — the chosen one is tinted, not
@@ -1909,3 +1909,31 @@ table.fit { width: auto; }
 
 /* The state of a record in its column of a list: pressed, it opens the record (customer's
    decision of 19.12.2026). */
+
+/* One line under the tabs of a section (customer's decision of 23.12.2026): of one height on
+   every tab, closed by a rule across the whole page, so the list under it begins at the same
+   place and nothing jumps when the tab is changed. It stands right under the rule of the tabs;
+   a button, a choice or a calendar stands in the middle between the two rules, and the tabs of
+   the second level stand on the lower rule, as the tabs of the section stand on theirs. The
+   height itself is the agent's choice. */
+:root { --sub-bar: 57px; }
+.tabs-bar:has(+ .sub-bar), .tabs-bar:has(+ .tabs-bar.second) { margin-bottom: 0; }
+.sub-bar { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 16px; min-height: var(--sub-bar);
+  margin-bottom: var(--gap); border-bottom: 1px solid var(--border); }
+.sub-bar-main { flex: 1 1 0; min-width: 0; display: flex; align-items: stretch; }
+.sub-bar-main:empty, .sub-bar-end:empty { display: none; }
+.sub-bar-main > * { flex: 1 1 auto; min-width: 0; margin: 0; border-bottom: 0; }
+.sub-bar-main > .list-bar, .sub-bar-main > .schedule-bar { align-self: center; padding: 8px 0; }
+.sub-bar-main > .tabs-bar > .tabs-after, .sub-bar-main > .tabs-bar > .bar-end { padding: 8px 0; }
+.sub-bar > .section-actions, .sub-bar-end { display: flex; align-items: center; gap: 8px; float: none; margin: 0 0 0 auto; padding: 8px 0; }
+.sub-bar-end > .section-actions { float: none; margin: 0; }
+.tabs-bar.second { min-height: var(--sub-bar); }
+.tabs-bar.second > .tabs-end { align-self: center; }
+.tabs-bar.second > .tabs-after { padding: 8px 0; }
+.tabs-bar.second .tab-actions, .tabs-bar.second .garage-end { padding: 8px 0; }
+@media (max-width: 900px) {
+  .sub-bar-main { flex-basis: 100%; }
+  .sub-bar > .section-actions, .sub-bar-end { margin-left: 0; flex-wrap: wrap; }
+}
+/* With no tabs before them, the filters begin at the left edge of the line. */
+.sub-bar-main > .tabs-bar > .tabs-after:first-child { margin-left: 0; }

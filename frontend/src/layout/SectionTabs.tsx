@@ -43,6 +43,7 @@ export function SectionTabs<T extends string>({
   centered = false,
   style,
   sub = false,
+  second = false,
   after,
   end,
 }: {
@@ -56,6 +57,9 @@ export function SectionTabs<T extends string>({
   /** The tabs under other tabs: they are put in order by the button of those, and have none
    * of their own. */
   sub?: boolean;
+  /** The tabs stand in the line under the tabs of the section: that line has one height on
+   * every page (customer's decision of 23.12.2026). */
+  second?: boolean;
   /** Stands in the line of the tabs, right after them. */
   after?: ReactNode;
   /** Stands at the right end of the tabs, before the button of their order. */
@@ -153,7 +157,7 @@ export function SectionTabs<T extends string>({
   const text = new Map(tabs.map((tab) => [tab.key, tab.text]));
   const action = t(ordering ? "common.tabs_order_done" : "common.tabs_order");
   return (
-    <div className={`tabs-bar${centered ? " centered" : ""}`} style={style}>
+    <div className={`tabs-bar${centered ? " centered" : ""}${second ? " second" : ""}`} style={style}>
       <div
         ref={list}
         className={`tabs left${ordering ? " ordering" : ""}`}

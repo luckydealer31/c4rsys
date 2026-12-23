@@ -17,6 +17,7 @@ import { useCardsInWindow } from "../../components/kept";
 import { Card, ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal, SortArrow, TickCross } from "../../components/ui";
 import { OrderLeft, OrderOffer, useOrderOffer } from "../orders/CancelWith";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
+import { InSubBar } from "../../layout/SubBar";
 import { workHome } from "../../layout/CompanyTabs";
 import { deviceTimeZone, formatMoment, fromLocalInput, toLocalInput, zoneShort } from "../../time";
 import { useClientNames, useOrders } from "../orders/OrdersPage";
@@ -166,14 +167,14 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
   // in the other lists (customer's remark of 13.12.2026).
   return (
     <>
-      {actions ? (
-        <div className="actions" style={{ marginBottom: 16, marginTop: 0 }}>
-          {can("delivery.create") || mayRecord ? (
-            <button type="button" onClick={() => setParams({ tab: "trips", new: "1" })}>
+      {actions && (can("delivery.create") || mayRecord) ? (
+        <InSubBar end>
+          <div className="section-actions">
+            <button type="button" className="secondary" onClick={() => setParams({ tab: "trips", new: "1" })}>
               {t("trips.new")}
             </button>
-          ) : null}
-        </div>
+          </div>
+        </InSubBar>
       ) : null}
       {creating ? (
         <Modal wide title={t("trips.new")} onClose={closeNew}>
@@ -185,6 +186,7 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
         <>
           {/* The filter is tabs under the tabs, as in the other lists (customer's decision of
               11.12.2026). */}
+          <InSubBar>
           <div className="tabs-bar">
             {kinds.length > 1 ? (
               <FilterTabs
@@ -198,6 +200,7 @@ export function TripsView({ actions = true, q = "" }: { actions?: boolean; q?: s
               <PeriodControl from={from} to={to} today={today} onDates={setDates} />
             </div>
           </div>
+          </InSubBar>
           <Card>
             <TripTable
               items={shown}

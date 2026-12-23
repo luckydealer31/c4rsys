@@ -19,6 +19,7 @@ import { useColumns } from "../../components/columns";
 import { SectionSearch } from "../search/SearchPage";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { FinanceTabs } from "../../layout/CompanyTabs";
+import { SubBar } from "../../layout/SubBar";
 import { TagsLine } from "../tags/Tags";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
 import { formatMoment, toLocalInput } from "../../time";
@@ -262,6 +263,7 @@ export function OrdersPage() {
 
   return (
     <div className="page full">
+      <h1 className="sr-only">{t("nav.orders")}</h1>
       <FinanceTabs
         current="orders"
         end={
@@ -274,7 +276,8 @@ export function OrdersPage() {
           «New order» opposite them, at the right (customer's remarks of 10.12.2026). The filter
           of the debt is tabs under the tabs, as in the park, and the search is the one of the
           other lists (customer's decision of 11.12.2026). */}
-      <h1 className="sr-only">{t("nav.orders")}</h1>
+      <SubBar
+        main={
       <div className="tabs-bar" data-testid="orders-bar">
         <div className="tabs-after">
           <Switch name={t("orders.filter_empty")} checked={emptyOnly} onChange={setEmptyOnly}>
@@ -286,6 +289,8 @@ export function OrdersPage() {
           {can("order.create") ? <NewOrder /> : null}
         </div>
       </div>
+        }
+      />
       {emptyOnly ? <CancelEmpty orders={listed} /> : null}
       <Card>
         {cols.button}

@@ -8,6 +8,7 @@ import type { CashAccount, Client, Counterparty, Payment } from "../../api/types
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, FilterTabs, Info, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
+import { InSubBar } from "../../layout/SubBar";
 import { currencies, formatMoment, toLocalInput } from "../../time";
 import { clientName } from "../clients/ClientsPage";
 import { useOrders } from "../orders/OrdersPage";
@@ -134,6 +135,7 @@ export function Settlements({ q = "" }: { q?: string }) {
 
   return (
     <>
+      <InSubBar>
       <div className="tabs-bar">
         <FilterTabs
           label={t("money.tab_settlements")}
@@ -142,6 +144,7 @@ export function Settlements({ q = "" }: { q?: string }) {
           onChange={show}
         />
       </div>
+      </InSubBar>
       {sub === "clients" ? (
         <>
           <Card>

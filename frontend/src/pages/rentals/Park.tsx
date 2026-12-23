@@ -8,6 +8,7 @@ import { useColumns } from "../../components/columns";
 import { useKept } from "../../components/kept";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
+import { InSubBar } from "../../layout/SubBar";
 import { formatMoment } from "../../time";
 import { HOLDING_STATES, useServiceOperations } from "../service/hooks";
 import { useLocations } from "../settings/LocationsPage";
@@ -128,6 +129,7 @@ export function Park({ q = "" }: { q?: string }) {
       {/* The filter of the list is tabs under the tabs: all the vehicles and the free ones
           (customer's decision of 11.12.2026). A vehicle is not created from here: that is done
           in the garage. */}
+      <InSubBar>
       <div className="tabs-bar" data-testid="park-bar">
         <FilterTabs
           label={t("vehicles.occupancy")}
@@ -139,6 +141,7 @@ export function Park({ q = "" }: { q?: string }) {
           onChange={setStatus}
         />
       </div>
+      </InSubBar>
       {vehicles.isLoading ? <Loading /> : null}
       {vehicles.data && fleet.length === 0 ? (
         <Card>

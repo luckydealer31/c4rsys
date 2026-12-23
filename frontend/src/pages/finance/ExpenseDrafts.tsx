@@ -8,6 +8,7 @@ import type { CashAccount } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { ErrorMessage, Field, Info, Loading } from "../../components/ui";
 import { useCompany } from "../../layout/CompanyShell";
+import { InSubBar } from "../../layout/SubBar";
 import { useArticleName, useArticles } from "./Articles";
 import { DateField } from "../../components/PeriodControl";
 
@@ -62,7 +63,10 @@ export function ExpenseDrafts({ accounts, q = "" }: { accounts: CashAccount[]; q
   const busy = uploading || add.pending;
   return (
     <>
-      <p>
+      {/* The button stands in the line of the section, with the other filters and buttons
+          (customer's decision of 23.12.2026: one line on every tab). */}
+      <InSubBar>
+      <div className="list-bar">
         <label className={`button secondary${busy ? " disabled" : ""}`}>
           {busy ? t("drafts.reading") : t("drafts.add")}
           <input
@@ -79,7 +83,8 @@ export function ExpenseDrafts({ accounts, q = "" }: { accounts: CashAccount[]; q
             }}
           />
         </label>
-      </p>
+      </div>
+      </InSubBar>
       <ErrorMessage error={refused ?? add.error} />
       <p className="small muted">
         {drafts.data.drafts.length ? t("drafts.own") : t("drafts.empty")} <Info text={t("drafts.hint")} />

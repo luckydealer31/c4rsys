@@ -13,6 +13,7 @@ import { useCardsInWindow } from "../../components/kept";
 import { useRestOfScreen } from "../settings/EmployeesPage";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { FinanceTabs } from "../../layout/CompanyTabs";
+import { InSubBar, SubBar } from "../../layout/SubBar";
 import { currencies, formatMoment, toLocalInput } from "../../time";
 import { clientName } from "../clients/ClientsPage";
 import { useOrders } from "../orders/OrdersPage";
@@ -112,7 +113,8 @@ export function FinancePage() {
           </div>
         }
       />
-      {allowed.length ? (
+      <SubBar
+        end={allowed.length ? (
         <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
           {allowed.map(([, action, label]) =>
             action.startsWith("/") ? (
@@ -133,6 +135,7 @@ export function FinancePage() {
           )}
         </div>
       ) : null}
+      >
       {tab === "money" ? (
         <>
           <PaymentsList />
@@ -146,14 +149,17 @@ export function FinancePage() {
       {/* The common balance is not of the list: it stands apart, in the line of the button
           «Create» (customer's remark of 20.12.2026). */}
       {tab === "accounts" && accounts.data?.total ? (
-        <div className="list-bar total-bar">
-          <TotalLine total={accounts.data.total} />
-        </div>
+        <InSubBar>
+          <div className="list-bar total-bar">
+            <TotalLine total={accounts.data.total} />
+          </div>
+        </InSubBar>
       ) : null}
       {tab === "accounts" ? <CashAccountsEditor creation={false} q={q} /> : null}
       {tab === "settlements" ? <Settlements q={q} /> : null}
       {tab === "drafts" ? <ExpenseDrafts accounts={accounts.data?.cash_accounts ?? []} q={q} /> : null}
       {tab === "articles" ? <Articles adding={doing === "article"} onAdded={() => open("")} q={q} /> : null}
+      </SubBar>
         </div>
       </div>
     </div>
@@ -256,6 +262,7 @@ function PaymentsList() {
           buttons, and only the list is scrolled under them. An account or an article not chosen
           leaves its button empty, and the list of the button begins with a dash (customer's
           remarks of 21.12.2026). */}
+      <InSubBar>
       <div className="list-bar money-bar">
         <span className="pick-button">
           <select className={account ? undefined : "unset"} value={account} onChange={(e) => setAccount(e.target.value)} aria-label={t("payments.account")}>
@@ -279,6 +286,7 @@ function PaymentsList() {
         </span>
         <PeriodControl from={from} to={to} today={today} onDates={setDates} />
       </div>
+      </InSubBar>
       <Card>
       {payments.isLoading ? <Loading /> : null}
       {!payments.isLoading && items.length === 0 ? <p className="muted">{t("payments.none")}</p> : null}

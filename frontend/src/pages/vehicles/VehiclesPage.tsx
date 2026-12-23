@@ -240,6 +240,7 @@ export function VehiclesPage() {
           switches of one list — «own», «managed», «archive» — stay switches. */}
       <SectionTabs
         sub
+        second
         section="garage_lists"
         label={t("vehicles.scope_title")}
         current={view}

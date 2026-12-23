@@ -9,6 +9,7 @@ import { Icon } from "../../components/icons";
 import { ErrorMessage, Loading } from "../../components/ui";
 import { useDismiss } from "../../components/useDismiss";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
+import { InSubBar } from "../../layout/SubBar";
 import { workHome } from "../../layout/CompanyTabs";
 import { deviceTimeZone, formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
@@ -197,6 +198,7 @@ export function ScheduleView({
             of 14.12.2026): the span and the date with its arrows at the left, the colours right
             after them, the buttons at the right. The locations are chosen in the strip itself, over
             the names of the vehicles (customer's decision of 11.12.2026). */}
+        <InSubBar>
         <div className="schedule-bar">
           {filters ? <div className="schedule-filters">{filters}</div> : null}
           <div className="schedule-right">
@@ -289,6 +291,7 @@ export function ScheduleView({
               date, in one line (customer's decisions of 14.12.2026). */}
           <ScheduleLegend />
         </div>
+        </InSubBar>
       {schedule.isLoading ? <Loading /> : null}
       <ErrorMessage error={schedule.error as never} />
       {schedule.data ? (

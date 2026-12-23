@@ -7,6 +7,7 @@ import type { FinanceArticle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
+import { InSubBar } from "../../layout/SubBar";
 
 export function useArticles() {
   const company = useCompany();
@@ -44,6 +45,7 @@ export function Articles({ adding = false, onAdded, q = "" }: { adding?: boolean
       ) : null}
       {/* Income and expense are two tabs under the tabs, one list at a time (customer's remark of
           20.12.2026). */}
+      <InSubBar>
       <div className="tabs-bar">
         <FilterTabs
           label={t("finance_articles.kind")}
@@ -55,6 +57,7 @@ export function Articles({ adding = false, onAdded, q = "" }: { adding?: boolean
           onChange={setKind}
         />
       </div>
+      </InSubBar>
         <Card>
           {articles.isLoading ? <Loading /> : null}
           <table>

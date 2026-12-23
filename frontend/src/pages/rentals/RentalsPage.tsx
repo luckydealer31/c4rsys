@@ -15,6 +15,7 @@ function TextCell({ text }: { text: string | null | undefined }) {
 }
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
+import { InSubBar, SubBar } from "../../layout/SubBar";
 import { useFirstTab } from "../../layout/tabOrder";
 import { useColumns } from "../../components/columns";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
@@ -117,6 +118,7 @@ function ListBar({ f, main }: { f: ListFilters; main: string }) {
     ["bookings", t("rentals.filter_bookings")],
   ];
   return (
+    <InSubBar>
     <div className="tabs-bar">
       <FilterTabs items={kinds} value={f.kind} onChange={f.setKind} />
       <div className="tabs-after">
@@ -132,6 +134,7 @@ function ListBar({ f, main }: { f: ListFilters; main: string }) {
         <PeriodControl from={f.from} to={f.to} today={today} onDates={f.setDates} />
       </div>
     </div>
+    </InSubBar>
   );
 }
 
@@ -399,7 +402,8 @@ export function RentalsPage() {
           {/* Nothing but the search stands in the line of the tabs; the buttons that begin a
               record stand below it (customer's decision of 13.12.2026). How they are laid out
               is not decided yet: for now they stand in a row at the right, beside the filters. */}
-          {allowed.length ? (
+          <SubBar
+            end={allowed.length ? (
             <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
               {allowed.map(([, path, label]) => (
                 <Link key={path} className="button secondary" to={companyPath(company, path)}>
@@ -408,12 +412,14 @@ export function RentalsPage() {
               ))}
             </div>
           ) : null}
+          >
           {tab === "schedule" ? <ScheduleTab q={q} /> : null}
           {tab === "trips" ? <TripsView actions={false} q={q} /> : null}
           {tab === "rentals" ? <RentalsList lines={lines.data?.lines ?? []} q={q} /> : null}
           {tab === "services" ? <OrderedServices lines={lines.data?.lines ?? []} loading={lines.isLoading} q={q} /> : null}
           {tab === "park" ? <Park q={q} /> : null}
           {tab === "catalog" ? <Catalog q={q} /> : null}
+          </SubBar>
         </div>
       </div>
     </div>
@@ -633,6 +639,7 @@ function Catalog({ q }: { q: string }) {
   const noActive = { tariffs: "rentals.catalog_no_active_tariffs", services: "rentals.catalog_no_active_services", delivery: "trips.no_services" }[list];
   return (
     <>
+      <InSubBar>
       <div className="tabs-bar">
         <FilterTabs
           label={t("rentals.tab_catalog")}
@@ -652,6 +659,7 @@ function Catalog({ q }: { q: string }) {
           </div>
         ) : null}
       </div>
+      </InSubBar>
       {loading ? <Loading /> : null}
       {loaded && all.length === 0 ? <p className="muted">{t(none)}</p> : null}
       {all.length > 0 && shown === 0 ? <p className="muted">{t(q.trim() ? "rentals.none_found" : noActive)}</p> : null}
