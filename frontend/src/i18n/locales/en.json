@@ -4413,6 +4413,8 @@
     "own_templates": "Templates of the company",
     "no_own_templates": "No own templates yet: copy a starting one and edit it.",
     "starting_templates": "Starting templates",
+    "starting_hint": "Highlighted is what the system fills in from its records. To change the text, copy the template: the copy becomes a template of your company.",
+    "template_language": "Language of the template",
     "copy_template": "Copy",
     "source": "Data from",
     "source_rental": "Rental",

@@ -13,7 +13,8 @@ import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SigningBadge, SigningCard } from "../documents/Signing";
-import { useTemplates } from "../documents/Templates";
+import { inLanguage } from "../documents/templateLanguage";
+import { TemplateLanguageField, templateName, useTemplateLanguage, useTemplates } from "../documents/Templates";
 
 function ActSigning({ documentId }: { documentId: string }) {
   const company = useCompany();
@@ -27,12 +28,11 @@ function ActSigning({ documentId }: { documentId: string }) {
 }
 
 export function InspectionActCard({ inspection }: { inspection: Inspection }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const queryClient = useQueryClient();
   const templates = useTemplates();
-  const lang = i18n.language.slice(0, 2);
   const path = `object_type=inspection&object_id=${inspection.id}&archived=1`;
   const list = useApi<{ documents: CompanyDocument[] }>(
     ["documents", company.public_id, path],
@@ -42,9 +42,9 @@ export function InspectionActCard({ inspection }: { inspection: Inspection }) {
   const create = useCommand<Record<string, unknown>, { document: CompanyDocument }>(
     `/c/${company.public_id}/inspections/${inspection.id}/act`,
   );
-  const options = (templates.data?.templates ?? []).filter(
-    (x) => x.source === "inspection" && x.state === "active" && (!x.system || x.language === lang),
-  );
+  const fitting = (templates.data?.templates ?? []).filter((x) => x.source === "inspection" && x.state === "active");
+  const { languages, language, setLanguage } = useTemplateLanguage(fitting);
+  const options = inLanguage(fitting, language);
   const [templateId, setTemplateId] = useState("");
   if (!can("documents.view") && !can("documents.create")) return null;
   const acts = (list.data?.documents ?? []).filter((d) => d.source_type === "inspection" && d.source_id === inspection.id);
@@ -53,7 +53,7 @@ export function InspectionActCard({ inspection }: { inspection: Inspection }) {
 
   async function make() {
     const chosen = templateId || options.find((x) => x.system)?.id || "";
-    const result = await create.run({ template_id: chosen || null, language: lang });
+    const result = await create.run({ template_id: chosen || null, language });
     if (result) {
       await queryClient.invalidateQueries({ queryKey: ["documents"] });
       await queryClient.invalidateQueries({ queryKey: ["document"] });
@@ -78,20 +78,23 @@ export function InspectionActCard({ inspection }: { inspection: Inspection }) {
         {canCreate ? (
           <>
             <p className="small muted">{t("inspections.act_hint")}</p>
-            {options.length > 1 ? (
-              <Field label={t("documents.template")}>
-                <select value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
-                  <option value="">{options.find((x) => x.system)?.title ?? "—"}</option>
-                  {options
-                    .filter((x) => !x.system)
-                    .map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.title}
-                      </option>
-                    ))}
-                </select>
-              </Field>
-            ) : null}
+            <div className="row">
+              {options.length > 1 ? (
+                <Field label={t("documents.template")}>
+                  <select value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+                    <option value="">{options.find((x) => x.system)?.title ?? "—"}</option>
+                    {options
+                      .filter((x) => !x.system)
+                      .map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {templateName(x, language)}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+              ) : null}
+              <TemplateLanguageField languages={languages} value={language} onChange={setLanguage} />
+            </div>
             <div className="actions">
               <button type="button" disabled={create.pending} onClick={() => void make()}>
                 {t("inspections.act_create")}

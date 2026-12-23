@@ -2371,6 +2371,8 @@ export type DocumentTemplate = {
   source: "rental" | "order" | "service_operation" | "delivery" | "client" | "vehicle" | "inspection" | "none";
   language: string;
   content: string;
+  /** The text laid out, with the fields marked; only of one template asked by its id. */
+  html?: string;
   required_fields: string[];
   signers: Record<string, boolean>;
   state: "active" | "archived";

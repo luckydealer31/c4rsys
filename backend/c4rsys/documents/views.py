@@ -554,8 +554,9 @@ def template_detail(request: HttpRequest, cmp: str, template_id: UUID) -> JsonRe
             for p in ("documents.view", "documents.create", "documents.templates")
         ):
             raise errors.permission_denied("documents.create")
+        found = templates.get(context.company.id, template_id)
         return JsonResponse(
-            {"template": _template_payload(templates.get(context.company.id, template_id))}
+            {"template": {**_template_payload(found), "html": templates.outline(found)}}
         )
     if not _anywhere(actor, "documents.templates"):
         raise errors.permission_denied("documents.templates")

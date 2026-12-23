@@ -22,13 +22,12 @@ from uuid import UUID
 from django.utils import timezone
 
 from c4rsys.companies.models import Company
-from c4rsys.documents import services, signing, templates
+from c4rsys.documents import services, signing, starters, templates
 from c4rsys.documents.models import Document, DocumentTemplate
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
 
 CODE = "inspection_act"
-LANGUAGES = ("en", "ru", "th")
 
 
 def acts_of(company_id: UUID, inspection_id: UUID) -> list[Document]:
@@ -45,7 +44,7 @@ def _template(company_id: UUID, template_id: UUID | None, language: str) -> Docu
         if t.source != DocumentTemplate.Source.INSPECTION:
             raise errors.validation_error("template_id", code="TEMPLATE_SOURCE_MISMATCH")
         return t
-    wanted = language if language in LANGUAGES else "en"
+    wanted = language if language in starters.LANGUAGES else "en"
     found = DocumentTemplate.objects.filter(
         company__isnull=True, code=CODE, language=wanted
     ).first()

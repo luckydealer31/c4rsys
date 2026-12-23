@@ -74,6 +74,17 @@ def test_applying_again_changes_nothing() -> None:
     assert before == after
 
 
+@pytest.mark.parametrize("language", starters.LANGUAGES)
+def test_a_template_is_looked_at_by_itself(owner: Client, s: Scenario, language: str) -> None:
+    """Without any data: the fields are marked, a table shows its headings and one marked line."""
+    found = _template(owner, s, "order_estimate", language)
+    assert "html" not in found
+    shown = owner.get(f"/api/c/{s.cmp}/document-templates/{found['id']}").json()["template"]
+    assert shown["language"] == language and shown["title"] == found["title"]
+    assert '<span class="missing">{{client.full_name}}</span>' in shown["html"]
+    assert "<td>…</td>" in shown["html"] and "{{table" not in shown["html"]
+
+
 def test_contract_names_the_papers_of_the_client(owner: Client, s: Scenario, frozen: None) -> None:
     changed = owner.patch(
         f"/api/c/{s.cmp}/clients/{s.client}",

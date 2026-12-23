@@ -178,6 +178,15 @@ def render(content: str, values: fields.Values, language: str, mark: bool = True
     return "\n".join(out)
 
 
+def outline(t: DocumentTemplate) -> str:
+    """The template by itself, before any data: the fields are marked, a table shows one marked
+    line under its headings."""
+    _, tables = codes_in(t.content)
+    values = fields.Values()
+    values.tables = {code: [{c: "…" for c in fields.TABLES[code]}] for code in tables}
+    return render(t.content, values, t.language or "en")
+
+
 # --- Templates -----------------------------------------------------------------------------------
 
 

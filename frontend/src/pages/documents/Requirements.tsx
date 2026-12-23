@@ -8,6 +8,7 @@ import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { useDocumentKinds, useKindName } from "./DocumentsPage";
+import { defaultLanguage, inLanguage, languagesOf } from "./templateLanguage";
 
 type Requirement = {
   id: string;
@@ -41,11 +42,11 @@ export function DocumentRequirementsCard() {
   const [need, setNeed] = useState<Requirement["need"]>("present");
   const [what, setWhat] = useState("");
   const editable = can("documents.policy.manage");
-  const lang = i18n.language.slice(0, 2);
+  // A starting template is required in any of its languages, so it is named once.
+  const active = (templates.data?.templates ?? []).filter((x) => x.state === "active");
+  const named = inLanguage(active, defaultLanguage(languagesOf(active), i18n.language));
   const choices = [
-    ...(templates.data?.templates ?? [])
-      .filter((x) => x.state === "active" && (!x.system || x.language === lang))
-      .map((x) => ({ value: `template:${x.id}`, label: `${t("documents.template")}: ${x.title}` })),
+    ...named.map((x) => ({ value: `template:${x.id}`, label: `${t("documents.template")}: ${x.title}` })),
     ...(kinds.data?.kinds ?? []).map((k) => ({ value: `kind:${k.id}`, label: `${t("documents.kind")}: ${kindName(k)}` })),
   ];
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["document-requirements"] });

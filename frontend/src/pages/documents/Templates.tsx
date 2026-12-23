@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
@@ -9,8 +9,10 @@ import type { CompanyDocument, DocumentTemplate } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
+import { BarPick } from "../../layout/SubBar";
 import { useDocumentKinds, useKindName } from "./DocumentsPage";
 import { KindSigningCard, VersionSignatures } from "./Signing";
+import { defaultLanguage, inLanguage, languagesOf, translationOf } from "./templateLanguage";
 
 type Catalog = {
   fields: { code: string; source: string | null }[];
@@ -37,18 +39,56 @@ export function fieldLabel(code: string, t: ReturnType<typeof useTranslation>["t
   return t(`document_fields.${code.replace(".", "__")}`, { defaultValue: code });
 }
 
-/** Templates: the starting ones of the system and the company's own (§ 18.1.5). */
-export function TemplatesPage() {
+/** The languages of the starting templates in a list of choice, each by its own name. */
+function LanguageOptions({ languages }: { languages: string[] }) {
   const { t } = useTranslation();
+  return (
+    <>
+      {languages.map((code) => (
+        <option key={code} value={code}>
+          {t(`languages.${code}`, { defaultValue: code.toUpperCase() })}
+        </option>
+      ))}
+    </>
+  );
+}
+
+/** The language a document is made in: that of the interface until another is chosen. */
+export function useTemplateLanguage(templates: DocumentTemplate[]) {
+  const { i18n } = useTranslation();
+  const [chosen, setChosen] = useState("");
+  const languages = languagesOf(templates);
+  return {
+    languages,
+    language: languages.includes(chosen) ? chosen : defaultLanguage(languages, i18n.language),
+    setLanguage: setChosen,
+  };
+}
+
+/** The choice of the language in a form; with one language there is nothing to choose. */
+export function TemplateLanguageField({ languages, value, onChange }: { languages: string[]; value: string; onChange: (language: string) => void }) {
+  const { t } = useTranslation();
+  if (languages.length < 2) return null;
+  return (
+    <Field label={t("documents.template_language")}>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <LanguageOptions languages={languages} />
+      </select>
+    </Field>
+  );
+}
+
+/** The name of a template in a choice; its language is written when it is not the chosen one. */
+export function templateName(x: DocumentTemplate, language: string): string {
+  return x.language && x.language !== language ? `${x.title} · ${x.language.toUpperCase()}` : x.title;
+}
+
+/** A starting template is changed only as a copy: a template of the company (§ 18.1.5). */
+function useCopyTemplate() {
   const company = useCompany();
-  const can = useCan();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const list = useTemplates();
-  const kinds = useDocumentKinds();
-  const kindName = useKindName();
   const copy = useCommand<Record<string, unknown>, { template: DocumentTemplate }>(`/c/${company.public_id}/document-templates`);
-  const items = list.data?.templates ?? [];
   async function copyOf(id: string) {
     const result = await copy.run({ copy_from: id });
     if (result) {
@@ -56,10 +96,28 @@ export function TemplatesPage() {
       navigate(companyPath(company, `/documents/templates/${result.template.id}`));
     }
   }
+  return { copyOf, pending: copy.pending, error: copy.error };
+}
+
+/** Templates: the starting ones of the system and the company's own (§ 18.1.5). */
+export function TemplatesPage() {
+  const { t, i18n } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
+  const [params, setParams] = useSearchParams();
+  const list = useTemplates();
+  const kinds = useDocumentKinds();
+  const kindName = useKindName();
+  const copy = useCopyTemplate();
+  const items = list.data?.templates ?? [];
+  const languages = languagesOf(items);
+  // The chosen language is in the address: it stays when a template is opened and closed.
+  const asked = params.get("lang") ?? "";
+  const language = languages.includes(asked) ? asked : defaultLanguage(languages, i18n.language);
   const row = (x: DocumentTemplate) => (
     <tr key={x.id}>
       <td>
-        {x.system ? x.title : <Link to={companyPath(company, `/documents/templates/${x.id}`)}>{x.title}</Link>}{" "}
+        <Link to={companyPath(company, `/documents/templates/${x.id}`)}>{x.title}</Link>{" "}
         {x.state === "archived" ? <span className="badge">{t("documents.archived")}</span> : null}
       </td>
       <td className="small">{kindName(kinds.data?.kinds.find((k) => k.id === x.kind_id))}</td>
@@ -67,7 +125,7 @@ export function TemplatesPage() {
       <td className="small">{x.language ? x.language.toUpperCase() : "—"}</td>
       <td>
         {can("documents.templates") ? (
-          <button type="button" className="secondary small" disabled={copy.pending} onClick={() => void copyOf(x.id)}>
+          <button type="button" className="secondary small" disabled={copy.pending} onClick={() => void copy.copyOf(x.id)}>
             {t("documents.copy_template")}
           </button>
         ) : null}
@@ -88,9 +146,17 @@ export function TemplatesPage() {
           <tbody>{items.filter((x) => !x.system).map(row)}</tbody>
         </table>
       </Card>
-      <Card title={t("documents.starting_templates")}>
+      <Card>
+        <div className="card-head">
+          <h2>{t("documents.starting_templates")}</h2>
+          <LanguagePick languages={languages} value={language} onChange={(code) => setParams({ lang: code }, { replace: true })} />
+        </div>
         <table>
-          <tbody>{items.filter((x) => x.system).map(row)}</tbody>
+          <tbody>
+            {inLanguage(items, language)
+              .filter((x) => x.system)
+              .map(row)}
+          </tbody>
         </table>
       </Card>
       <KindSigningCard />
@@ -98,21 +164,44 @@ export function TemplatesPage() {
   );
 }
 
-/** Editing a template of the company: fields picked from the list are put as codes (§ 18.2.4). */
-export function TemplatePage() {
+function LanguagePick({ languages, value, onChange }: { languages: string[]; value: string; onChange: (language: string) => void }) {
   const { t } = useTranslation();
+  if (languages.length < 2) return null;
+  return (
+    <BarPick label={t("documents.template_language")} value={value} onChange={onChange}>
+      <LanguageOptions languages={languages} />
+    </BarPick>
+  );
+}
+
+/** A template: the company's own is edited; a starting one is looked at in any of its languages
+ * and copied. */
+export function TemplatePage() {
   const { id } = useParams();
   const company = useCompany();
   const queryClient = useQueryClient();
+  const list = useTemplates();
   const query = useApi<{ template: DocumentTemplate }>(["document-template", company.public_id, id], `/c/${company.public_id}/document-templates/${id}`, Boolean(id));
   const template = query.data?.template;
-  if (query.isLoading) return <Loading />;
+  const starting = list.data?.templates.find((x) => x.system && x.id === id);
+  if (starting) {
+    return (
+      <StartingTemplate template={starting} all={list.data?.templates ?? []}>
+        {template ? (
+          <TemplateOutline html={template.html ?? ""} />
+        ) : query.isLoading ? (
+          <Loading />
+        ) : (
+          <ErrorMessage error={query.error instanceof ApiError ? query.error : null} />
+        )}
+      </StartingTemplate>
+    );
+  }
+  if (query.isLoading || list.isLoading) return <Loading />;
   if (!template) return <ErrorMessage error={query.error instanceof ApiError ? query.error : null} />;
   return (
     <div className="page">
-      <p>
-        <Link to={companyPath(company, "/documents/templates")}>← {t("documents.templates")}</Link>
-      </p>
+      <BackToTemplates />
       <h1>{template.title}</h1>
       <TemplateForm
         key={template.version}
@@ -124,6 +213,57 @@ export function TemplatePage() {
       />
     </div>
   );
+}
+
+function BackToTemplates({ language }: { language?: string }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  return (
+    <p>
+      <Link to={companyPath(company, `/documents/templates${language ? `?lang=${language}` : ""}`)}>← {t("documents.templates")}</Link>
+    </p>
+  );
+}
+
+function StartingTemplate({ template, all, children }: { template: DocumentTemplate; all: DocumentTemplate[]; children: ReactNode }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
+  const navigate = useNavigate();
+  const copy = useCopyTemplate();
+  const languages = languagesOf(all.filter((x) => x.code === template.code));
+  // Opened from the middle of the list, a text is read from its beginning; when the language is
+  // changed, the place of the reading stays.
+  useEffect(() => window.scrollTo(0, 0), []);
+  function turnTo(language: string) {
+    const other = translationOf(all, template.id, language);
+    if (other) navigate(companyPath(company, `/documents/templates/${other.id}`), { replace: true });
+  }
+  return (
+    <div className="page">
+      <BackToTemplates language={template.language} />
+      <div className="card-head">
+        <h1>{template.title}</h1>
+        <LanguagePick languages={languages} value={template.language} onChange={turnTo} />
+        {can("documents.templates") ? (
+          <button type="button" className="secondary at-end" disabled={copy.pending} onClick={() => void copy.copyOf(template.id)}>
+            {t("documents.copy_template")}
+          </button>
+        ) : null}
+      </div>
+      <p className="muted small">{t("documents.starting_hint")}</p>
+      <ErrorMessage error={copy.error} />
+      {children}
+    </div>
+  );
+}
+
+/** The text of a template with the names of the data in place of the codes of the empty fields. */
+function TemplateOutline({ html }: { html: string }) {
+  const { t } = useTranslation();
+  const safe = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const named = html.replace(/\{\{([a-z_]+\.[a-z_]+)\}\}/g, (_, code: string) => safe(fieldLabel(code, t)));
+  return <div className="document-content" dangerouslySetInnerHTML={{ __html: named }} />;
 }
 
 function TemplateForm({ template, onSaved }: { template: DocumentTemplate; onSaved: () => Promise<void> }) {
@@ -283,16 +423,15 @@ export function MakeDocument({
    * says so in place of an empty choice (customer's remark of 21.12.2026). */
   asked?: boolean;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const company = useCompany();
   const navigate = useNavigate();
   const can = useCan();
   const list = useTemplates();
   const source = TEMPLATE_SOURCE[objectType];
-  const lang = i18n.language.slice(0, 2);
-  const options = (list.data?.templates ?? []).filter(
-    (x) => x.source === source && x.state === "active" && (!x.system || x.language === lang),
-  );
+  const fitting = (list.data?.templates ?? []).filter((x) => x.source === source && x.state === "active");
+  const { languages, language, setLanguage } = useTemplateLanguage(fitting);
+  const options = inLanguage(fitting, language);
   const [noneShown, setNoneShown] = useState(false);
   const [templateId, setTemplateId] = useState("");
   const [preview, setPreview] = useState<{ html: string; missing_required: string[]; missing_optional: string[] } | null>(null);
@@ -341,6 +480,13 @@ export function MakeDocument({
     if (result) setPreview(result);
   }
 
+  // The chosen starting template stays chosen, in the other language, with its preview.
+  async function turnTo(code: string) {
+    setLanguage(code);
+    const other = translationOf(fitting, templateId, code);
+    if (other && other.id !== templateId) await look(other.id);
+  }
+
   async function create() {
     const result = await make.run({ template_id: templateId, source_id: objectId });
     if (result) {
@@ -351,16 +497,19 @@ export function MakeDocument({
 
   return (
     <Card title={t("documents.make")}>
-      <Field label={t("documents.template")}>
-        <select value={templateId} onChange={(e) => void look(e.target.value)}>
-          <option value="">—</option>
-          {options.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.title}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <div className="row">
+        <Field label={t("documents.template")}>
+          <select value={templateId} onChange={(e) => void look(e.target.value)}>
+            <option value="">—</option>
+            {options.map((x) => (
+              <option key={x.id} value={x.id}>
+                {templateName(x, language)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <TemplateLanguageField languages={languages} value={language} onChange={(code) => void turnTo(code)} />
+      </div>
       {preview ? (
         <>
           {preview.missing_required.length ? (
@@ -373,7 +522,7 @@ export function MakeDocument({
               {t("documents.missing_optional")} {preview.missing_optional.map((c) => fieldLabel(c, t)).join(", ")}
             </p>
           ) : null}
-          <div className="document-content" dangerouslySetInnerHTML={{ __html: preview.html }} />
+          <TemplateOutline html={preview.html} />
           <div className="actions">
             <button type="button" disabled={make.pending || preview.missing_required.length > 0} onClick={() => void create()}>
               {t("documents.make_button")}

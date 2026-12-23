@@ -172,18 +172,12 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   expect(submit?.x ?? 0).toBeGreaterThan((reason?.x ?? 0) + (reason?.width ?? 0));
   expect(hint?.y ?? 0).toBeGreaterThan((reason?.y ?? 0) + (reason?.height ?? 0) - 1);
   await reverseForm.getByRole("button", { name: t("common.cancel"), exact: true }).click();
-  // With no template «Document» says so in a small window in place of an empty choice.
+  // «Document» offers the templates of a record of an account, in the language of the interface;
+  // the window of a card without a template is checked in `document-templates.spec.ts`.
   await opened.getByRole("button", { name: t("money.make_document"), exact: true }).first().click();
-  const noTemplate = page.locator("dialog.modal-centered").filter({ hasText: t("documents.no_template_own") });
-  await expect(noTemplate.getByRole("heading", { name: t("documents.no_template_title") })).toBeVisible();
-  // «OK», then «To the templates»; the two stand in the middle of the window.
-  const okBox = await noTemplate.getByRole("button", { name: t("calendar.ok"), exact: true }).boundingBox();
-  const toBox = await noTemplate.getByRole("link", { name: t("documents.no_template_open"), exact: true }).boundingBox();
-  const winBox = await noTemplate.boundingBox();
-  expect(okBox?.x ?? 0).toBeLessThan(toBox?.x ?? 0);
-  expect(Math.abs(((okBox?.x ?? 0) + (toBox?.x ?? 0) + (toBox?.width ?? 0)) / 2 - (winBox?.x ?? 0) - (winBox?.width ?? 0) / 2)).toBeLessThan(6);
-  await noTemplate.getByRole("button", { name: t("calendar.ok"), exact: true }).click();
-  await expect(noTemplate).toHaveCount(0);
+  const making = opened.locator(".card").filter({ has: page.getByRole("heading", { name: t("documents.make"), exact: true }) });
+  await expect(making.locator("select").first().locator("option")).toHaveText(["—", "Квитанция о получении оплаты или залога", "Расписка о возврате оплаты или залога"]);
+  await expect(making.locator("select").last()).toHaveValue("ru");
   await page.keyboard.press("Escape");
   await expect(opened).toHaveCount(0);
   await page.goto(address ?? "");
