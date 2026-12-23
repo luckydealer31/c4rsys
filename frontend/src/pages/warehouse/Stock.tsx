@@ -10,6 +10,7 @@ import { Icon } from "../../components/icons";
 import { MultiPick } from "../../components/MultiPick";
 import { Card, ErrorMessage, Field, Info, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
+import { InSubBar } from "../../layout/SubBar";
 import { RowTags, useTagsOf } from "../tags/Tags";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { useCategoryLabel } from "./Categories";
@@ -252,7 +253,9 @@ export function StockList({ q: query = "" }: { q?: string }) {
     .map((p) => ({ place: p, stock: on(p.context_id) }));
   return (
     <>
-      <Card>
+      {/* The filters of the stock stand in the line under the tabs, not in the table (customer's
+          remark of 23.12.2026). */}
+      <InSubBar>
         <div className="list-bar">
           {places.length > 1 ? (
             <div className="segmented" role="group" aria-label={t("stock.view")}>
@@ -302,6 +305,8 @@ export function StockList({ q: query = "" }: { q?: string }) {
             />
           ) : null}
         </div>
+      </InSubBar>
+      <Card>
         {rows.isLoading ? <Loading /> : null}
         {view === "items" || places.length < 2 ? (
           <>

@@ -49,6 +49,15 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await page.goto(`${s.base}/warehouse`);
   const rows = page.locator("table tbody tr");
   await expect(rows).toHaveCount(1);
+  // The filters of the stock stand in the line under the tabs, in its middle, not in the table
+  // (customer's remark of 23.12.2026).
+  const stockLine = page.getByTestId("sub-bar");
+  const allItems = stockLine.getByRole("button", { name: t("stock.item"), exact: true });
+  await expect(allItems).toContainText(t("stock.all_items"));
+  await expect(page.locator(".card").getByRole("button", { name: t("stock.item"), exact: true })).toHaveCount(0);
+  const [stockLineAt, allItemsAt] = [(await stockLine.boundingBox())!, (await allItems.boundingBox())!];
+  expect(Math.abs(stockLineAt.height - 57)).toBeLessThan(1);
+  expect(Math.abs(allItemsAt.y + allItemsAt.height / 2 - (stockLineAt.y + 28))).toBeLessThan(2);
   // The place tags are among the columns the arrow of the heading opens (customer's decision
   // of 20.11.2026).
   await page.getByRole("button", { name: t("stock.more_columns"), exact: true }).click();
@@ -63,6 +72,32 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await sectionSearch.fill("стеллаж 9");
   await sectionSearch.press("Enter");
   await expect(page.getByText(t("stock.empty"))).toBeVisible();
+
+  // The nomenclature: the archive is switched in the line under the tabs, not in the table
+  // (customer's remark of 23.12.2026); the line is the one of every section — of one height,
+  // with the buttons of the tab at its right end.
+  await page.goto(`${s.base}/warehouse?tab=items`);
+  const line = page.getByTestId("sub-bar");
+  const archive = line.getByRole("switch", { name: t("warehouse.show_archived"), exact: true });
+  await expect(archive).toBeVisible();
+  await expect(page.locator(".card").getByText(t("warehouse.show_archived"))).toHaveCount(0);
+  await expect(page.locator(".card").getByRole("checkbox")).toHaveCount(0);
+  const [tabsAt, lineAt] = [(await page.locator(".tabs-bar").first().boundingBox())!, (await line.boundingBox())!];
+  expect(Math.abs(lineAt.y - (tabsAt.y + tabsAt.height))).toBeLessThan(1);
+  expect(Math.abs(lineAt.height - 57)).toBeLessThan(1);
+  expect(Math.abs(lineAt.width - tabsAt.width)).toBeLessThan(1);
+  const lineMiddle = lineAt.y + 28;
+  const switchAt = (await archive.locator("xpath=ancestor::label").boundingBox())!;
+  expect(Math.abs(switchAt.y + switchAt.height / 2 - lineMiddle)).toBeLessThan(2);
+  for (const button of await line.locator(".section-actions .button").all()) {
+    const at = (await button.boundingBox())!;
+    expect(Math.abs(at.y + at.height / 2 - lineMiddle)).toBeLessThan(2);
+  }
+  await expect(page.locator("table tbody tr")).toHaveCount(1);
+  await archive.check();
+  await expect(page.getByText(t("warehouse.no_items"))).toBeVisible();
+  await archive.uncheck();
+  await expect(page.locator("table tbody tr")).toHaveCount(1);
 
   // The places of a unit are chosen, not written: a new one is typed by whoever may make it.
   await page.goto(`${s.base}/warehouse/items/${item.id}`);
@@ -443,7 +478,16 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await expect(head("stock.cost")).toHaveCount(0);
   // By warehouses every warehouse has its block and the column of the warehouses is gone.
   const block = (name: string) => page.getByRole("region", { name });
+  // The view and the choice of its kind stand in the line under the tabs (customer's remark of
+  // 23.12.2026): by items — the items, by warehouses — the warehouses.
+  const viewLine = page.getByTestId("sub-bar");
+  await expect(viewLine.getByRole("group", { name: t("stock.view"), exact: true })).toBeVisible();
+  await expect(viewLine.getByRole("button", { name: t("stock.item"), exact: true })).toBeVisible();
+  await expect(viewLine.getByRole("button", { name: t("stock.warehouse"), exact: true })).toHaveCount(0);
+  await expect(page.locator(".card .segmented")).toHaveCount(0);
   await byPlaces.click();
+  await expect(viewLine.getByRole("button", { name: t("stock.warehouse"), exact: true })).toBeVisible();
+  await expect(viewLine.getByRole("button", { name: t("stock.item"), exact: true })).toHaveCount(0);
   await expect(where).toContainText(t("stock.all_warehouses"));
   await expect(block("Пхукет").locator("tbody tr")).toHaveCount(1);
   await expect(block("Чалонг")).toContainText(t("stock.empty_here"));

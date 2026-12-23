@@ -6,10 +6,10 @@ import { useApi } from "../../api/queries";
 import type { WarehouseItem } from "../../api/types";
 import { Icon } from "../../components/icons";
 import { RowSearch } from "../../components/RowSearch";
-import { Card, Loading } from "../../components/ui";
+import { Card, Loading, Switch } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
-import { SubBar } from "../../layout/SubBar";
+import { InSubBar, SubBar } from "../../layout/SubBar";
 import { useFirstTab } from "../../layout/tabOrder";
 import { SectionSearch } from "../search/SearchPage";
 import { useCategoryLabel } from "./Categories";
@@ -118,13 +118,16 @@ function Items({ q: query }: { q: string }) {
   if (!can("warehouse.view")) return <p className="muted">{t("warehouse.no_access")}</p>;
   return (
     <>
-      <Card>
-        <div className="row">
-          <label style={{ alignSelf: "end" }}>
-            <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{" "}
+      {/* The archive is switched in the line under the tabs, not in the table (customer's remark
+          of 23.12.2026). */}
+      <InSubBar>
+        <div className="list-bar">
+          <Switch name={t("warehouse.show_archived")} checked={archived} onChange={setArchived}>
             {t("warehouse.show_archived")}
-          </label>
+          </Switch>
         </div>
+      </InSubBar>
+      <Card>
         {items.isLoading ? <Loading /> : null}
         {items.data?.items.length === 0 ? <p className="muted">{t("warehouse.no_items")}</p> : null}
         {items.data?.items.length ? (
