@@ -9,7 +9,7 @@ import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, FilterTabs, Info, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { InSubBar } from "../../layout/SubBar";
-import { currencies, formatMoment, toLocalInput } from "../../time";
+import { companyToday, currencies, formatMoment } from "../../time";
 import { clientName } from "../clients/ClientsPage";
 import { useOrders } from "../orders/OrdersPage";
 import { ClientFinder } from "../rentals/IssuePage";
@@ -974,16 +974,16 @@ function OpeningForm() {
   const refresh = useRefreshSettlements();
   const [party, setParty] = useState<"client" | "counterparty">("client");
   const [client, setClient] = useState<Client | null>(null);
+  // Today in the time zone of the company: the date of a new entry, marked in the calendar.
+  const today = companyToday(company.timezone);
   const [form, setForm] = useState({
     counterparty: "",
     debtor: "party",
     amount: "",
     currency: company.main_currency ?? "",
-    as_of: new Date().toISOString().slice(0, 10),
+    as_of: today,
     note: "",
   });
-  // The day that is today in the time zone of the company, marked in the calendar.
-  const today = toLocalInput(new Date(), company.timezone ?? "UTC").slice(0, 10);
   const create = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}/settlement-entries`);
   const partyId = party === "client" ? client?.id : form.counterparty;
 

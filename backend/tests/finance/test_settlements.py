@@ -2,6 +2,7 @@
 § 17.2.3, § 17.2.10–17.2.17, § 17.3.3, § 23.2.7)."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
@@ -325,6 +326,38 @@ def test_initial_debt_to_supplier_and_cancellation(owner: Client, s: Scenario) -
     assert owner.get(url).json()["payable"] == {"THB": "0.00"}
     with pytest.raises(DatabaseError), transaction.atomic():
         SettlementEntry.objects.filter(pk=entry["id"]).update(amount=Decimal(1))
+
+
+def test_cancellation_and_return_have_the_day_of_the_company(owner: Client, s: Scenario) -> None:
+    """§ 2.7.5; the customer's word of 24.12.2026: at 23:30 UTC it is already the next day in
+    Bangkok, and the entries the system dates itself get that day."""
+    seller = supplier(owner, s.cmp)
+    _, receipt = _purchase_and_receipt(owner, s.cmp, seller)
+    line = receipt["lines"][0]["id"]
+    given = [{"receipt_line_id": line, "asset_ids": [_first_asset(line)]}]
+    returned = give_back(owner, s.cmp, receipt["id"], given).json()["operation"]
+    url = f"/api/c/{s.cmp}/settlement-entries"
+    opening = {
+        "counterparty_id": seller,
+        "debtor": "company",
+        "amount": "300",
+        "currency": "THB",
+        "as_of": "2026-10-01",
+    }
+    entry = post(owner, url, opening, key()).json()["entry"]["id"]
+
+    now = datetime.combine(timezone.now().date(), time(23, 30), tzinfo=UTC)
+    with mock.patch("django.utils.timezone.now", return_value=now):
+        cancelled = post(owner, f"{url}/{entry}/cancel", {"note": "Typo"}, key())
+        settle = f"/api/c/{s.cmp}/supplier-returns/{returned['id']}/settle"
+        settled = post(owner, settle, {"result": "money_back"}, key())
+    assert cancelled.status_code in (200, 201), cancelled.content
+    assert settled.status_code == 201, settled.content
+    made = SettlementEntry.objects.exclude(pk=entry)
+    assert {x.kind: x.as_of for x in made} == {
+        "cancellation": now.date() + timedelta(days=1),
+        "return_credit": now.date() + timedelta(days=1),
+    }
 
 
 # --- Set-off of available funds (§ 17.2.10, § 17.2.15–17.2.16) ------------------------------
