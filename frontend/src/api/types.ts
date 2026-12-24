@@ -2341,6 +2341,9 @@ export type DocumentSigner = {
   presented_by_me: boolean;
   emails: string[];
   link: { email: string; expires_at: string } | null;
+  /** The last link to download the signed PDF (decisions П-3, П-4 of 24.12.2026). */
+  pdf_link: { email: string; expires_at: string; expired: boolean; mailed_at: string | null } | null;
+  pdf_emails: string[];
 };
 
 export type DocumentSigning = {
@@ -2355,6 +2358,9 @@ export type DocumentSigning = {
   signers: DocumentSigner[];
   candidates: { role: DocumentSigner["role"]; id: string; name: string }[];
 };
+
+/** What a link to the signed PDF shows (decision П-4 of 24.12.2026). */
+export type SignedPdfLink = { company: string; title: string; number: number; version_number: number; expires_at: string; timezone: string };
 
 /** What a personal link shows: only the assigned version (§ 18.3.10). */
 export type SigningLink = {

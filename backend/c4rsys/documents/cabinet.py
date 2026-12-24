@@ -22,7 +22,13 @@ from django.db.models import Q, QuerySet
 
 from c4rsys.accounts import services as accounts
 from c4rsys.documents import signing
-from c4rsys.documents.models import Document, DocumentLink, DocumentSigner, DocumentVersion
+from c4rsys.documents.models import (
+    Document,
+    DocumentLink,
+    DocumentSigner,
+    DocumentVersion,
+    SignedPdf,
+)
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
 
@@ -213,7 +219,38 @@ def payload(d: Document, user_id: UUID, *, detail: bool = False) -> dict[str, An
         body["has_file"] = bool(version and version.file_id)
         body["file_id"] = str(version.file_id) if version and version.file_id else None
         body["file_name"] = version.file_name if version else ""
+        body["signed_pdf"] = signed_pdf_of(user_id, d, version) is not None
     return body
+
+
+def signed_pdf_of(user_id: UUID, d: Document, version: DocumentVersion | None) -> Any | None:
+    """The sealed PDF of the version the client signed (decision П-3 of 24.12.2026). Not of a
+    document that is only shown to the client; after a break of the link (§ 6.6.3) only a file
+    made before it."""
+    if version is None:
+        return None
+    item = (
+        SignedPdf.objects.select_related("file")
+        .filter(document_version=version, state=SignedPdf.State.READY)
+        .first()
+    )
+    if item is None or item.made_at is None:
+        return None
+    cards = _cards(user_id, d.company_id).get(d.company_id) or {}
+    for share in _shares(cards, d.company_id, objects=False):
+        if share.until is not None and item.made_at > share.until:
+            continue
+        if _signers(d.company_id, share).filter(document_version=version).exists():
+            return item.file
+    return None
+
+
+def signed_file(user_id: UUID, document_id: UUID) -> Any:
+    d = get(user_id, document_id)
+    item = signed_pdf_of(user_id, d, version_for(user_id, d))
+    if item is None:
+        raise errors.not_found()
+    return item
 
 
 def file_of(user_id: UUID, document_id: UUID) -> tuple[Any, str]:

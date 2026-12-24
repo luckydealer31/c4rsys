@@ -434,6 +434,9 @@ class SignedPdf(models.Model):
     class Meta:
         db_table = "document_signed_pdf"
         constraints = [
+            models.UniqueConstraint(
+                fields=["company", "id"], name="document_signed_pdf_company_id_uniq"
+            ),
             models.CheckConstraint(
                 condition=~Q(state="ready")
                 | Q(file__isnull=False, made_at__isnull=False)
@@ -485,6 +488,43 @@ class SigningInvitation(models.Model):
 
     def __str__(self) -> str:
         return f"invitation {self.id}"
+
+
+class SignedPdfLink(models.Model):
+    """A link to download the sealed PDF, sent to a signer (decisions П-3, П-4 of 24.12.2026). It
+    is used any number of times within its term. Only the hash of the token is kept."""
+
+    class State(models.TextChoices):
+        ACTIVE = "active"
+        REVOKED = "revoked"
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    signed_pdf = models.ForeignKey(SignedPdf, on_delete=models.PROTECT, related_name="links")
+    signer = models.ForeignKey(DocumentSigner, on_delete=models.PROTECT, related_name="pdf_links")
+    token_hash = models.CharField(max_length=128, unique=True)
+    email = models.CharField(max_length=254)
+    expires_at = models.DateTimeField()
+    state = models.CharField(max_length=10, choices=State.choices, default=State.ACTIVE)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    # Empty: the letter has not left.
+    mailed_at = models.DateTimeField(null=True, blank=True)
+    # Empty: sent by the system when the file was made.
+    created_by_user_id = models.UUIDField(null=True, blank=True)
+    created_at = models.DateTimeField(default=now)
+
+    class Meta:
+        db_table = "document_signed_pdf_link"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["signer"],
+                condition=Q(state="active"),
+                name="document_signed_pdf_one_active_link",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"link {self.id}"
 
 
 class KindSigning(models.Model):

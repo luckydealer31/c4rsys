@@ -195,7 +195,12 @@ def make(item_id: UUID) -> bool:
     """Makes the file in its own transaction; a failure is kept with the row and logged."""
     try:
         with transaction.atomic():
-            return _make(item_id)
+            done = _make(item_id)
+        if done:
+            from c4rsys.documents import signed_pdf_links
+
+            signed_pdf_links.send_to_clients(item_id)
+        return done
     except seal.NotConfigured:
         # Not an error of the document: it is made once the key is set, however long it takes.
         logger.warning("No key of the seal (C4R_SEAL_KEY): signed document %s waits", item_id)

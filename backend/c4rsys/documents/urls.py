@@ -47,6 +47,16 @@ urlpatterns = [
         "c/<str:cmp>/documents/<uuid:document_id>/signers/<uuid:signer_id>/on-screen",
         views.signer_on_screen,
     ),
+    path(
+        "c/<str:cmp>/documents/<uuid:document_id>/signers/<uuid:signer_id>/pdf-link",
+        views.signed_pdf_send,
+    ),
+    path(
+        "c/<str:cmp>/documents/<uuid:document_id>/signers/<uuid:signer_id>/pdf-link/revoke",
+        views.signed_pdf_revoke,
+    ),
+    path("signed/<str:token>", views.signed_link_open),
+    path("signed/<str:token>/file", views.signed_link_file),
     path("c/<str:cmp>/inspections/<uuid:inspection_id>/act", views.inspection_act_create),
     path("sign/<str:token>", views.link_open),
     path("sign/<str:token>/file", views.link_file),

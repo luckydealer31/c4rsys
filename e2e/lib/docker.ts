@@ -47,6 +47,19 @@ export async function mailCode(email: string, after = ""): Promise<string> {
   throw new Error(`No mail code for ${email}`);
 }
 
+/** The path of the latest link sent to `email`: `/<page>/<token>`. */
+export async function mailUrl(email: string, page: string, after = ""): Promise<string> {
+  const id = await containerId("backend");
+  const pattern = new RegExp(`DEV MAIL to ${email.replace(/[.+]/g, "\\$&")}: [a-z ]+ https?://[^/\\s]+(/${page}/[\\w-]+)`, "g");
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const log = (await call("GET", `/containers/${id}/logs?stdout=1&stderr=1&tail=5000`)).toString("latin1");
+    const path = [...log.matchAll(pattern)].map((m) => m[1]).at(-1);
+    if (path && path !== after) return path;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new Error(`No link «${page}» for ${email}`);
+}
+
 export async function restart(service: string): Promise<void> {
   await call("POST", `/containers/${await containerId(service)}/restart?t=10`);
 }

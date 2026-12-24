@@ -20,6 +20,7 @@ import { RecoveryPasswordPage, RecoveryRequestPage } from "./pages/auth/Recovery
 import { CompanyNotificationsPage } from "./pages/notifications/CompanyNotifications";
 import { NotificationsPage } from "./pages/notifications/NotificationsPage";
 import { SignByLinkPage } from "./pages/documents/Signing";
+import { SignedByLinkPage } from "./pages/documents/SignedPdf";
 import { RegisterPage } from "./pages/auth/RegisterPage";
 import { CompaniesPage } from "./pages/companies/CompaniesPage";
 import { ClientPage, ClientsPage } from "./pages/clients/ClientsPage";
@@ -143,6 +144,7 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
       <Routes>
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/sign/:token" element={<SignByLinkPage />} />
+        <Route path="/signed/:token" element={<SignedByLinkPage />} />
         <Route path="/recover" element={<RecoveryRequestPage />} />
         <Route path="/recover/:token" element={<RecoveryPasswordPage />} />
         <Route path="*" element={<LoginPage />} />
@@ -160,6 +162,7 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
   return (
     <Routes>
       <Route path="/sign/:token" element={<SignByLinkPage />} />
+      <Route path="/signed/:token" element={<SignedByLinkPage />} />
       <Route
         path="/notifications"
         element={

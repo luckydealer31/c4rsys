@@ -64,12 +64,14 @@ BODY_OWNER = (
 )
 
 
-def _deliver(email: str, subject: str, body: str, kind: str) -> None:
+def _deliver(email: str, subject: str, body: str, kind: str) -> bool:
     try:
         send_mail(subject, body, None, [email])
+        return True
     except Exception:
         # The address is personal data and the body may hold a code: neither goes to the log.
         logger.exception("Mail delivery failed: %s", kind)
+        return False
 
 
 def send_code(email: str, code: str, purpose: str) -> None:
@@ -114,6 +116,27 @@ def send_signing_link(email: str, company_name: str, title: str, url: str) -> No
         return
     body = BODY_SIGNING.format(company=company_name, title=title, url=url)
     _deliver(email, SUBJECT_SIGNING, body, "signing link")
+
+
+SUBJECT_SIGNED_PDF = "c4rsys: подписанный документ / signed document"
+BODY_SIGNED_PDF = (
+    "Документ «{title}» компании «{company}» подписан всеми. Скачать подписанный файл:\n"
+    "{url}\n"
+    "Ссылка действует {days} дней. Она персональная, не пересылайте её.\n\n"
+    "The document «{title}» of the company «{company}» is signed by everyone. "
+    "Download the signed file:\n"
+    "{url}\n"
+    "The link is valid for {days} days. It is personal, do not forward it.\n"
+)
+
+
+def send_signed_pdf_link(email: str, company_name: str, title: str, url: str, days: int) -> bool:
+    """A link to download the signed document; the file is not in the letter (decision П-3)."""
+    if settings.C4R_MAIL_MODE == "console":
+        logger.warning("DEV MAIL to %s: signed document %s", email, url)
+        return True
+    body = BODY_SIGNED_PDF.format(company=company_name, title=title, url=url, days=days)
+    return _deliver(email, SUBJECT_SIGNED_PDF, body, "signed document link")
 
 
 SUBJECT_BLOCK = "c4rsys: блокировка / block"

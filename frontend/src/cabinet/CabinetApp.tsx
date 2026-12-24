@@ -91,6 +91,8 @@ type CabinetDocument = {
   has_file?: boolean;
   file_id?: string | null;
   file_name?: string;
+  /** The sealed PDF of the version this client signed (decision П-3 of 24.12.2026). */
+  signed_pdf?: boolean;
 };
 
 function useWhen() {
@@ -549,6 +551,14 @@ function DocumentView() {
     }
   }
 
+  const signedPdf = (
+    <div className="actions">
+      <a className="button" href={`/api/cabinet/documents/${d.id}/signed-pdf`} download={`${d.number}-v${d.version_number}-signed.pdf`}>
+        {t("documents.signed_pdf_download")}
+      </a>
+    </div>
+  );
+
   return (
     <div className="page">
       <h1>
@@ -558,6 +568,8 @@ function DocumentView() {
         {d.company.display_name} · {d.kind || t(`documents.kind_${d.kind_code}`)} · {d.document_date}
         {d.version_number ? ` · ${t("cabinet.version", { number: d.version_number })}` : ""}
       </p>
+      {/* After a break of the link the signature is not shown, the signed file stays (§ 6.6.3). */}
+      {d.signed_pdf && !d.signer ? signedPdf : null}
       {d.has_file && d.file_id ? (
         <p>
           <a href={`/api/cabinet/documents/${d.id}/file`} target="_blank" rel="noreferrer">
@@ -577,6 +589,7 @@ function DocumentView() {
               {t(`cabinet.signer_${d.signer.state}`)}
             </span>
           </p>
+          {d.signed_pdf ? signedPdf : null}
           {d.signer.state === "pending" ? (
             sentTo ? (
               <div className="stack">

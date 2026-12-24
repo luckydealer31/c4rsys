@@ -179,6 +179,18 @@ def document_file(request: HttpRequest, document_id: UUID) -> HttpResponse:
     return response
 
 
+@require_GET
+def document_signed_pdf(request: HttpRequest, document_id: UUID) -> HttpResponse:
+    """The sealed PDF of the document the client signed (ТЗ § 18.3.11)."""
+    from c4rsys.files import services as files
+
+    user, _session = require_user(request)
+    item = documents.signed_file(user.id, document_id)
+    response = files.file_response(item, attachment=True)
+    documents.journal_client_read(user.id, document_id, item)
+    return response
+
+
 @require_POST
 def document_code(request: HttpRequest, document_id: UUID) -> JsonResponse:
     """A one-time code to the email of the profile (§ 18.3.9)."""

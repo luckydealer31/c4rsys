@@ -22,6 +22,7 @@ from c4rsys.documents import (
     requirements,
     services,
     signed_pdf,
+    signed_pdf_links,
     signing,
     templates,
 )
@@ -722,6 +723,9 @@ def _signer_payload(d: Document, x: Any, actor: Actor) -> dict[str, Any]:
         "link": {"email": invitation.email, "expires_at": invitation.expires_at.isoformat()}
         if invitation is not None
         else None,
+        # П-3, П-4: where the signed file of this version was sent and where it may be sent.
+        "pdf_link": signed_pdf_links.payload(signed_pdf_links.active(x)),
+        "pdf_emails": signed_pdf_links.emails_of(d, x) if x.state == "signed" else [],
     }
 
 
@@ -1091,6 +1095,65 @@ def kind_signing(request: HttpRequest, cmp: str) -> JsonResponse:
 
 
 # --- The public page of a personal link (§ 18.3.10) ----------------------------------------------
+
+
+@require_POST
+def signed_pdf_send(
+    request: HttpRequest, cmp: str, document_id: UUID, signer_id: UUID
+) -> JsonResponse:
+    """A new link to the signed file, 30 days (decision П-4). PROPOSAL: the right to upload
+    documents, as for the link to sign."""
+
+    def action(ctx: CommandContext | None, d: Any, signer: Any, data: dict[str, Any]) -> None:
+        email = get_str(data, "email", max_length=254)
+        if ctx is not None:
+            signed_pdf_links.send(ctx, d, signer, email)
+
+    return _signer_command(
+        request,
+        cmp,
+        document_id,
+        signer_id,
+        "documents.upload",
+        "document.signed_pdf_send",
+        action,
+        ("email",),
+    )
+
+
+@require_POST
+def signed_pdf_revoke(
+    request: HttpRequest, cmp: str, document_id: UUID, signer_id: UUID
+) -> JsonResponse:
+    def action(ctx: CommandContext | None, d: Any, signer: Any, data: dict[str, Any]) -> None:
+        if ctx is not None:
+            signed_pdf_links.revoke(ctx, d, signer)
+
+    return _signer_command(
+        request,
+        cmp,
+        document_id,
+        signer_id,
+        "documents.upload",
+        "document.signed_pdf_revoke",
+        action,
+        (),
+    )
+
+
+@require_http_methods(["GET"])
+def signed_link_open(request: HttpRequest, token: str) -> JsonResponse:
+    return JsonResponse({"link": signed_pdf_links.page(signed_pdf_links.by_token(token))})
+
+
+@require_http_methods(["GET"])
+def signed_link_file(request: HttpRequest, token: str) -> HttpResponse:
+    link = signed_pdf_links.by_token(token)
+    if link.signed_pdf.file is None:
+        raise errors.not_found()
+    response = files.file_response(link.signed_pdf.file, attachment=True)
+    signed_pdf_links.journal_read(link)
+    return response
 
 
 def _link_payload(invitation: Any) -> dict[str, Any]:
