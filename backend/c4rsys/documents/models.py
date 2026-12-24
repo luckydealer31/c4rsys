@@ -422,7 +422,11 @@ class SignedPdf(models.Model):
     file = models.ForeignKey(
         "files.StoredFile", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
-    # SHA-256 of the signed content, printed in the signing record.
+    # The file is the signing record alone: the signed file could not take it in (П-8).
+    separate = models.BooleanField(default=False)
+    # Asked for by an employee for a document signed before (П-10): no letter goes by itself.
+    late = models.BooleanField(default=False)
+    # SHA-256 of the signed content or of the uploaded file, printed in the signing record.
     content_sha256 = models.CharField(max_length=64, blank=True, default="")
     # SHA-256 of the certificate of the seal: a replaced key does not hide what sealed the file.
     certificate = models.CharField(max_length=64, blank=True, default="")

@@ -641,7 +641,8 @@ def files_for_export(actor: Any, company_id: UUID) -> Iterator[tuple[str, bytes]
             "file", "document_version"
         ):
             if signed.file is not None:
-                name = f"v{signed.document_version.number}_signed.pdf"
+                kind = "signing_record" if signed.separate else "signed"
+                name = f"v{signed.document_version.number}_{kind}.pdf"
                 yield f"{d.number}/{name}", files.content(signed.file)
 
 

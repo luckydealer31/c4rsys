@@ -2385,7 +2385,7 @@ export type CompanyDocument = {
   archive_reason: string;
   current_version: { number: number; file_id: string | null; file_name: string; has_content: boolean } | null;
   links?: { id: string; object_type: string; object_id: string }[];
-  versions?: { number: number; file_id: string | null; file_name: string; valid_until: string | null; note: string; content: string; created_at: string; signed_pdf: SignedPdf | null }[];
+  versions?: { number: number; file_id: string | null; file_name: string; valid_until: string | null; note: string; content: string; created_at: string; signed_pdf: SignedPdf | null; signed_without_pdf: boolean }[];
   template_id: string | null;
   template_version: number | null;
   signing: { state: "none" | "pending" | "signed" | "declined"; version: number | null };
@@ -2394,11 +2394,11 @@ export type CompanyDocument = {
 };
 
 /** The sealed PDF of a version signed by everyone (decision П-1 of 24.12.2026). */
-export type SignedPdf = { state: "making" | "ready" | "failed"; file_id: string | null; made_at: string | null };
+export type SignedPdf = { state: "making" | "ready" | "failed"; file_id: string | null; separate: boolean; made_at: string | null };
 
 /** What a file someone holds is (decisions П-1, П-2). */
 export type SignedPdfCheck = {
-  result: "same" | "changed" | "foreign" | "not_sealed";
+  result: "same" | "original" | "changed" | "foreign" | "not_sealed";
   /** The document of the same file, for those who may view it. */
   document: { id: string; number: number; title: string; version: number } | null;
 };
@@ -2445,7 +2445,7 @@ export type DocumentSigning = {
 };
 
 /** What a link to the signed PDF shows (decision П-4 of 24.12.2026). */
-export type SignedPdfLink = { company: string; title: string; number: number; version_number: number; expires_at: string; timezone: string };
+export type SignedPdfLink = { company: string; title: string; number: number; version_number: number; expires_at: string; timezone: string; separate: boolean; original: string | null };
 
 /** What a personal link shows: only the assigned version (§ 18.3.10). */
 export type SigningLink = {

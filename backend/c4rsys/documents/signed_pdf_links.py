@@ -169,7 +169,10 @@ def by_token(token: str) -> SignedPdfLink:
     company blocked by the system are suspended (§ 24.2.2)."""
     link = (
         SignedPdfLink.objects.select_related(
-            "company", "signed_pdf__document", "signed_pdf__document_version", "signed_pdf__file"
+            "company",
+            "signed_pdf__document",
+            "signed_pdf__document_version__file",
+            "signed_pdf__file",
         )
         .filter(token_hash=security.token_hash(token))
         .first()
@@ -186,7 +189,9 @@ def by_token(token: str) -> SignedPdfLink:
 
 
 def page(link: SignedPdfLink) -> dict[str, Any]:
-    """Only this file: nothing of the order, the cards or other documents (§ 18.3.10)."""
+    """Only this file: nothing of the order, the cards or other documents (§ 18.3.10). When it is
+    the record alone, the signed file is given beside it (PROPOSAL: the record says nothing
+    without the file it is about)."""
     item = link.signed_pdf
     return {
         "company": link.company.display_name,
@@ -195,10 +200,12 @@ def page(link: SignedPdfLink) -> dict[str, Any]:
         "version_number": item.document_version.number,
         "expires_at": link.expires_at.isoformat(),
         "timezone": link.company.timezone,
+        "original": (item.document_version.file_name or None) if item.separate else None,
+        "separate": item.separate,
     }
 
 
-def journal_read(link: SignedPdfLink) -> None:
+def journal_read(link: SignedPdfLink, file_id: UUID) -> None:
     """§ 24.4.1: the person has no account here, the link is the actor."""
     item = link.signed_pdf
     audit.record(
@@ -207,5 +214,5 @@ def journal_read(link: SignedPdfLink) -> None:
         object_id=item.document_id,
         company_id=link.company_id,
         system_process="signed_pdf_link",
-        after={"by": "signer", "signer": str(link.signer_id), "file": str(item.file_id)},
+        after={"by": "signer", "signer": str(link.signer_id), "file": str(file_id)},
     )

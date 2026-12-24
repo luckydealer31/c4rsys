@@ -69,17 +69,29 @@ export async function restart(service: string): Promise<void> {
  * from one address — register more users than that in a run; the limit of the server itself is
  * not touched. */
 export async function forgetRequestCounts(): Promise<void> {
+  await runSql("DELETE FROM ip_request_count");
+}
+
+/** Leaves a signed document without its PDF, as those signed before the PDFs were made. */
+export async function forgetSignedPdf(documentId: string): Promise<void> {
+  if (!/^[0-9a-f-]{36}$/.test(documentId)) throw new Error("Not an id of a document");
+  // A made file is protected by a trigger, switched off for this one command.
+  await runSql(`SET session_replication_role = replica; DELETE FROM document_signed_pdf WHERE document_id = '${documentId}'`);
+}
+
+/** In the database of the e2e stand only. */
+async function runSql(query: string): Promise<void> {
   const id = await containerId("db");
-  const sql = 'psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DELETE FROM ip_request_count"';
+  const sql = `psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "${query}"`;
   const exec = JSON.parse((await call("POST", `/containers/${id}/exec`, { Cmd: ["sh", "-c", sql] })).toString()) as { Id: string };
   await call("POST", `/exec/${exec.Id}/start`, { Detach: true });
   for (let attempt = 0; attempt < 50; attempt += 1) {
     const state = JSON.parse((await call("GET", `/exec/${exec.Id}/json`)).toString()) as { Running: boolean; ExitCode: number | null };
     if (!state.Running) {
-      if (state.ExitCode) throw new Error(`The request counts were not cleared: exit code ${state.ExitCode}`);
+      if (state.ExitCode) throw new Error(`The database command failed: exit code ${state.ExitCode}`);
       return;
     }
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error("The request counts were not cleared in time");
+  throw new Error("The database command did not finish in time");
 }

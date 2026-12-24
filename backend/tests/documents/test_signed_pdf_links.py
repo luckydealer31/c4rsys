@@ -87,6 +87,8 @@ def test_client_gets_a_link_by_himself(
         "version_number",
         "expires_at",
         "timezone",
+        "original",
+        "separate",
     }
     # Used as many times as needed within the term.
     item = SignedPdf.objects.select_related("file").get()

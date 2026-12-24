@@ -57,6 +57,7 @@ urlpatterns = [
     ),
     path("signed/<str:token>", views.signed_link_open),
     path("signed/<str:token>/file", views.signed_link_file),
+    path("signed/<str:token>/original", views.signed_link_original),
     path("c/<str:cmp>/inspections/<uuid:inspection_id>/act", views.inspection_act_create),
     path("sign/<str:token>", views.link_open),
     path("sign/<str:token>/file", views.link_file),

@@ -211,6 +211,7 @@ def test_failure_keeps_the_signature_and_is_tried_again(
     assert _version(owner, s, made)["signed_pdf"] == {
         "state": "failed",
         "file_id": None,
+        "separate": False,
         "made_at": None,
     }
     item = SignedPdf.objects.get()
@@ -271,18 +272,6 @@ def test_paper_and_declined(
         _act(signer_client, s, made, company["id"], "decide", code=CODE, decision="decline")
     # Not signed by everyone: no file.
     assert not SignedPdf.objects.exists()
-
-
-def test_uploaded_file_gets_no_pdf_yet(
-    owner: Client, s: Scenario, doc: dict[str, Any], django_capture_on_commit_callbacks: Any
-) -> None:
-    _send(owner, s, doc, ("client", s.client))
-    signer = _signer(owner, s, doc, "client")
-    paper = {"file_id": _file(owner), "signed_on": timezone.localdate().isoformat()}
-    with django_capture_on_commit_callbacks(execute=True):
-        assert _act(owner, s, doc, signer["id"], "paper", **paper).status_code == 200
-    assert _signing(owner, s, doc)["status"]["state"] == "signed"
-    assert _version(owner, s, doc)["signed_pdf"] is None
 
 
 def test_key_command_runs_by_itself() -> None:

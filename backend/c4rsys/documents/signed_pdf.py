@@ -2,8 +2,12 @@
 
 * When the last signer of a version signs, the version gets one PDF: the content exactly as it was
   signed (§ 18.3.5), the signing record and the electronic seal (`seal`).
-* Only documents made by a template: an uploaded file (П-8) and documents signed before (П-10) are
-  the next parts of the work.
+* An uploaded PDF gets the record as its last pages. A DOCX, XLSX or photo gets a separate sealed
+  record with the fingerprint of the file (П-8).
+  TODO(spec): a PDF that cannot take new pages (broken, or signed electronically by others) is not
+  named in П-8. PROPOSAL: a separate record, as for the other types.
+* A document signed before gets the file by a button only, with the date it was made (П-10).
+* TODO(spec): the language of the record of an uploaded file is OPEN; English until it is decided.
 * The file is made right after the answer is saved. A failure is kept with the row and tried again
   by `manage.py seal_documents` on the schedule; the signature itself stays in any case.
 * The email in the record is partly hidden, as both sides see the file (П-5); no IP address (П-6).
@@ -62,6 +66,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "comment": "Comment",
         "signature": "Signature",
         "hash": "Fingerprint of the content (SHA-256)",
+        "made": "File made",
+        "file": "File",
+        "file_hash": "Fingerprint of the file (SHA-256)",
+        "within": "The signed file is on the pages before this record.",
+        "apart": "The signed file is kept separately and is not changed. This record "
+        "belongs to the file with the fingerprint given below.",
         "note": "The file is sealed by c4rsys: a change made after signing shows when the seal is "
         "checked. The seal confirms that the file is unchanged and does not replace a special "
         "signature where the law of a country requires one.",
@@ -89,6 +99,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "comment": "Комментарий",
         "signature": "Подпись",
         "hash": "Отпечаток содержания (SHA-256)",
+        "made": "Файл создан",
+        "file": "Файл",
+        "file_hash": "Отпечаток файла (SHA-256)",
+        "within": "Подписанный файл — на страницах перед этим листом.",
+        "apart": "Подписанный файл хранится отдельно и не изменён. Лист относится к "
+        "файлу с отпечатком, указанным ниже.",
         "note": "Файл запечатан c4rsys: изменение после подписания видно при проверке печати. "
         "Печать подтверждает неизменность файла и не заменяет специальную подпись, если её "
         "требует закон страны.",
@@ -116,6 +132,11 @@ TEXTS: dict[str, dict[str, str]] = {
         "comment": "ความคิดเห็น",
         "signature": "ลายมือชื่อ",
         "hash": "ลายนิ้วมือของเนื้อหา (SHA-256)",
+        "made": "สร้างไฟล์เมื่อ",
+        "file": "ไฟล์",
+        "file_hash": "ลายนิ้วมือของไฟล์ (SHA-256)",
+        "within": "ไฟล์ที่ลงนามอยู่ในหน้าก่อนบันทึกนี้",
+        "apart": "ไฟล์ที่ลงนามเก็บแยกไว้และไม่ถูกแก้ไข บันทึกนี้เป็นของไฟล์ที่มีลายนิ้วมือตามด้านล่าง",
         "note": "ไฟล์นี้ประทับตราโดย c4rsys: หากมีการแก้ไขหลังลงนาม จะเห็นได้เมื่อตรวจสอบตราประทับ "
         "ตราประทับยืนยันว่าไฟล์ไม่ถูกแก้ไข และไม่ใช้แทนลายมือชื่อพิเศษที่กฎหมายกำหนด",
     },
@@ -150,15 +171,19 @@ tr { break-inside: avoid; }
 # --- Asking for the file -------------------------------------------------------------------------
 
 
+def _signed_by_all(version: DocumentVersion) -> bool:
+    states = set(
+        DocumentSigner.objects.filter(document_version=version).values_list("state", flat=True)
+    )
+    return states == {DocumentSigner.State.SIGNED}
+
+
 def after_answer(signer: DocumentSigner) -> None:
     """Called with every answer, inside its transaction and with the document locked."""
     if signer.state != DocumentSigner.State.SIGNED:
         return
     version = signer.document_version
-    if not version.content:
-        return  # TODO(П-8): an uploaded file, the next part of the work
-    others = DocumentSigner.objects.filter(document_version=version)
-    if others.exclude(state=DocumentSigner.State.SIGNED).exists():
+    if not _signed_by_all(version):
         return
     item, created = SignedPdf.objects.get_or_create(
         document_version=version,
@@ -168,20 +193,27 @@ def after_answer(signer: DocumentSigner) -> None:
         transaction.on_commit(partial(make, item.id), robust=True)
 
 
-def retry(ctx: CommandContext, d: Document, number: int) -> None:
-    """An employee asks for a file that was not made."""
+def ask(ctx: CommandContext, d: Document, number: int) -> None:
+    """An employee asks for a file: one that was not made, or of a version signed before the files
+    were made by themselves (П-10). To the client of the latter nothing is sent by itself: П-10
+    says not to touch such documents (PROPOSAL: the company sends the link by the button)."""
     item = (
         SignedPdf.objects.select_for_update()
         .filter(document=d, document_version__number=number)
         .first()
     )
     if item is None:
-        raise errors.not_found()
+        version = DocumentVersion.objects.filter(document=d, number=number).first()
+        if version is None:
+            raise errors.not_found()
+        if not _signed_by_all(version):
+            raise errors.business_rule("SIGNED_PDF_NOT_SIGNED")
+        item = SignedPdf(company_id=d.company_id, document=d, document_version=version, late=True)
     if item.state == SignedPdf.State.READY:
         raise errors.business_rule("SIGNED_PDF_READY")
     item.state = SignedPdf.State.MAKING
     item.attempts = 0
-    item.save(update_fields=["state", "attempts"])
+    item.save()
     ctx.audit(
         "document.signed_pdf_asked", object_type="document", object_id=d.id, after={"v": number}
     )
@@ -196,7 +228,7 @@ def make(item_id: UUID) -> bool:
     try:
         with transaction.atomic():
             done = _make(item_id)
-        if done:
+        if done and not SignedPdf.objects.filter(pk=item_id, late=True).exists():
             from c4rsys.documents import signed_pdf_links
 
             signed_pdf_links.send_to_clients(item_id)
@@ -217,18 +249,39 @@ def make(item_id: UUID) -> bool:
     return False
 
 
+def _sealed(item: SignedPdf) -> tuple[seal.Sealed, str, bool]:
+    """The sealed file, the fingerprint of what was signed and whether it is the record alone."""
+    version = item.document_version
+    if version.file is None:
+        digest = hashlib.sha256(version.content.encode()).hexdigest()
+        return seal.seal(pdf(page(item, digest))), digest, False
+    original = files.content(version.file)
+    digest = hashlib.sha256(original).hexdigest()
+    if digest != version.file.sha256:
+        raise ValueError("The stored file is not the one that was signed")
+    if version.file.content_type == "application/pdf":
+        try:
+            whole = seal.seal(seal.append(original, pdf(page(item, digest))))
+            if seal.state_of(whole.content) == "whole":
+                return whole, digest, False
+        except seal.NotConfigured:
+            raise
+        except Exception as exc:  # whatever is wrong in a PDF made elsewhere ends here
+            logger.info("Document %s takes no pages: %s", item.document_id, type(exc).__name__)
+    return seal.seal(pdf(page(item, digest, separate=True))), digest, True
+
+
 def _make(item_id: UUID) -> bool:
     item = (
         SignedPdf.objects.select_for_update(skip_locked=True, of=("self",))
-        .select_related("company", "document", "document__template", "document_version")
+        .select_related("company", "document", "document__template", "document_version__file")
         .exclude(state=SignedPdf.State.READY)
         .filter(pk=item_id)
         .first()
     )
     if item is None:
         return False
-    digest = hashlib.sha256(item.document_version.content.encode()).hexdigest()
-    sealed = seal.seal(pdf(page(item, digest)))
+    sealed, digest, item.separate = _sealed(item)
     stored = files.store(
         purpose=files.SIGNED_DOCUMENT,
         uploaded_by=files.SYSTEM,
@@ -255,6 +308,7 @@ def _make(item_id: UUID) -> bool:
             "file": str(stored.id),
             "sha256": stored.sha256,
             "certificate": sealed.certificate,
+            "separate": item.separate,
         },
     )
     return True
@@ -306,9 +360,9 @@ def _row(signer: DocumentSigner, t: dict[str, str], zone: str) -> str:
     )
 
 
-def page(item: SignedPdf, digest: str) -> str:
+def page(item: SignedPdf, digest: str, *, separate: bool = False) -> str:
     """The content of the signed version, already safe HTML (`templates.render`), and the signing
-    record in the language of the template."""
+    record in the language of the template; of an uploaded file — the record alone."""
     d, version = item.document, item.document_version
     language = d.template.language if d.template is not None else ""
     if language not in TEXTS:
@@ -321,6 +375,10 @@ def page(item: SignedPdf, digest: str) -> str:
     )
     answers = [x.decided_at for x in signers if x.decided_at is not None]
     title = f"{escape(d.title)} · № {d.number} · {t['version']} {version.number}"
+    uploaded = ""
+    if version.file_id is not None:
+        name = f"<br>{t['file']}: {escape(version.file_name)}" if version.file_name else ""
+        uploaded = f"{name}</p><p>{t['apart' if separate else 'within']}"
     # The widths are given: a long word of a name or a comment does not squeeze the other columns.
     columns = (("", 14), (t["who"], 22), (t["when"], 20), (t["way"], 23), (t["contact"], 21))
     head = "".join(f'<th style="width: {width}%">{name}</th>' for name, width in columns)
@@ -328,12 +386,15 @@ def page(item: SignedPdf, digest: str) -> str:
         f'<html lang="{language}"><head><title>{escape(d.title)} № {d.number}</title>'
         f'<style>{CSS}</style></head><body><div class="foot">{title}</div>{version.content}'
         f'<section class="record"><h1>{t["title"]}</h1>'
-        f"<p>{t['company']}: {escape(item.company.display_name)}<br>{t['document']}: {title}</p>"
+        f"<p>{t['company']}: {escape(item.company.display_name)}<br>{t['document']}: {title}"
+        f"{uploaded}</p>"
         f"<p>{t['sent']}: {_moment(min(x.created_at for x in signers), zone)}<br>"
-        f"{t['done']}: {_moment(max(answers), zone)}</p>"
+        f"{t['done']}: {_moment(max(answers), zone)}<br>"
+        f"{t['made']}: {_moment(timezone.now(), zone)}</p>"
         f"<table><thead><tr>{head}</tr></thead><tbody>"
         + "".join(_row(x, t, zone) for x in signers)
-        + f'</tbody></table><p>{t["hash"]}:<br><span class="hash">{digest}</span></p>'
+        + f"</tbody></table><p>{t['file_hash' if version.file_id else 'hash']}:<br>"
+        f'<span class="hash">{digest}</span></p>'
         f'<p class="note">{t["note"]}</p></section></body></html>'
     )
 
@@ -355,18 +416,30 @@ def of_versions(d: Document) -> dict[UUID, SignedPdf]:
     return {x.document_version_id: x for x in SignedPdf.objects.filter(document=d)}
 
 
+def not_asked(d: Document, made: dict[UUID, SignedPdf]) -> set[UUID]:
+    """The versions signed by everyone that have no file and get it by the button (П-10)."""
+    states: dict[UUID, set[str]] = {}
+    for version, state in DocumentSigner.objects.filter(document=d).values_list(
+        "document_version_id", "state"
+    ):
+        states.setdefault(version, set()).add(state)
+    return {v for v, x in states.items() if x == {DocumentSigner.State.SIGNED} and v not in made}
+
+
 def payload(item: SignedPdf | None) -> dict[str, Any] | None:
     if item is None:
         return None
     return {
         "state": item.state,
         "file_id": str(item.file_id) if item.file_id else None,
+        "separate": item.separate,
         "made_at": item.made_at.isoformat() if item.made_at else None,
     }
 
 
 def check(company_id: UUID, content: bytes) -> tuple[str, DocumentVersion | None]:
     """What a file someone holds is: `same` — exactly the file made here, with its version;
+    `original` — exactly the uploaded file that was signed: the fingerprint of the record is its;
     `changed` — it was sealed and then changed; `foreign` — sealed and whole, but not made in this
     company; `not_sealed` — no seal at all. The file is not kept."""
     found = (
@@ -376,6 +449,19 @@ def check(company_id: UUID, content: bytes) -> tuple[str, DocumentVersion | None
     )
     if found is not None:
         return "same", found.document_version
+    signed = (
+        SignedPdf.objects.select_related("document_version", "document_version__document")
+        .filter(
+            company_id=company_id,
+            state=SignedPdf.State.READY,
+            document_version__file__isnull=False,
+            content_sha256=hashlib.sha256(content).hexdigest(),
+        )
+        .order_by("-made_at")
+        .first()
+    )
+    if signed is not None:
+        return "original", signed.document_version
     return {"none": "not_sealed", "broken": "changed", "whole": "foreign"}[
         seal.state_of(content)
     ], None

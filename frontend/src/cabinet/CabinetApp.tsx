@@ -14,6 +14,7 @@ import { LinkRequests } from "../pages/account/LinkRequests";
 import { OwnerRequests } from "../pages/account/OwnerRequests";
 import { GiveFreshData } from "../pages/clients/DataRequests";
 import { ProfilePage } from "../pages/account/ProfilePage";
+import { downloadKey, signedName } from "../pages/documents/SignedPdf";
 import { deviceTimeZone, formatMoment } from "../time";
 import { GarageVehicle } from "./GarageVehicle";
 
@@ -93,6 +94,7 @@ type CabinetDocument = {
   file_name?: string;
   /** The sealed PDF of the version this client signed (decision П-3 of 24.12.2026). */
   signed_pdf?: boolean;
+  signed_pdf_separate?: boolean;
 };
 
 function useWhen() {
@@ -553,8 +555,8 @@ function DocumentView() {
 
   const signedPdf = (
     <div className="actions">
-      <a className="button" href={`/api/cabinet/documents/${d.id}/signed-pdf`} download={`${d.number}-v${d.version_number}-signed.pdf`}>
-        {t("documents.signed_pdf_download")}
+      <a className="button" href={`/api/cabinet/documents/${d.id}/signed-pdf`} download={signedName(d.number, d.version_number, d.signed_pdf_separate)}>
+        {t(downloadKey(d.signed_pdf_separate))}
       </a>
     </div>
   );

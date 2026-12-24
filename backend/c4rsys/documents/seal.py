@@ -126,6 +126,57 @@ def seal(pdf: bytes) -> Sealed:
     return Sealed(result.getvalue(), certificate)
 
 
+def append(original: bytes, record: bytes) -> bytes:
+    """The pages of `record` after those of an uploaded PDF. The original stays inside byte for
+    byte (an incremental update), so its fingerprint can be checked at any time. Raises when the
+    file cannot take new pages: it is broken, encrypted or signed electronically by others — new
+    pages would spoil their signatures."""
+    from pyhanko.pdf_utils import generic as objects
+    from pyhanko.pdf_utils.incremental_writer import IncrementalPdfFileWriter
+    from pyhanko.pdf_utils.reader import PdfFileReader
+
+    generic: Any = objects  # the library has no types here
+    name = generic.NameObject
+    writer: Any = IncrementalPdfFileWriter(io.BytesIO(original))
+    if writer.prev.encrypted or writer.prev.embedded_signatures:
+        raise ValueError("The file is encrypted or already has a signature")
+    source = PdfFileReader(io.BytesIO(record))
+    pages = [x.get_object() for x in source.root["/Pages"]["/Kids"]]
+    # Imported together: the fonts are shared by the pages. The parent would bring the whole tree.
+    bare = generic.ArrayObject(
+        generic.DictionaryObject({k: page.raw_get(k) for k in page if k != "/Parent"})
+        for page in pages
+    )
+    bare.container_ref = source.root.get_container_ref()  # tells the writer the source
+    tree_ref = writer.root.raw_get("/Pages")
+    tree = tree_ref.get_object()
+    node = generic.DictionaryObject(
+        {name("/Type"): name("/Pages"), name("/Count"): generic.NumberObject(len(pages))}
+    )
+    node[name("/Parent")] = tree_ref
+    node_ref = writer.add_object(node)
+    kids = generic.ArrayObject()
+    for page in writer.import_object(bare):
+        page[name("/Parent")] = node_ref
+        # Not to be inherited from the tree of the original.
+        page[name("/Rotate")] = generic.NumberObject(0)
+        page[name("/CropBox")] = page["/MediaBox"]
+        kids.append(writer.add_object(page))
+    node[name("/Kids")] = kids
+    tree["/Kids"].append(node_ref)
+    listed = tree.raw_get("/Kids")
+    if isinstance(listed, generic.IndirectObject):
+        writer.mark_update(listed)
+    tree[name("/Count")] = generic.NumberObject(int(tree["/Count"]) + len(pages))
+    writer.mark_update(tree_ref)
+    out = io.BytesIO()
+    writer.write(out)
+    result = out.getvalue()
+    if not result.startswith(original):
+        raise ValueError("The original file was changed")
+    return result
+
+
 def state_of(content: bytes) -> str:
     """`none` — no seal in the file; `broken` — changed after it was sealed; `whole` — sealed and
     unchanged, by whatever certificate: whose seal it is, the caller tells by its own records."""

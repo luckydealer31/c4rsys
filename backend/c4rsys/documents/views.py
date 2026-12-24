@@ -176,6 +176,7 @@ def _document_payload(
     }
     if detail:
         sealed = signed_pdf.of_versions(d)
+        not_asked = signed_pdf.not_asked(d, sealed)
         result["links"] = [
             {"id": str(x.id), "object_type": x.object_type, "object_id": str(x.object_id)}
             for x in services.links_of(d)
@@ -190,6 +191,7 @@ def _document_payload(
                 "content": v.content,
                 "created_at": v.created_at.isoformat(),
                 "signed_pdf": signed_pdf.payload(sealed.get(v.id)),
+                "signed_without_pdf": v.id in not_asked,
             }
             for v in services.versions_of(d)
         ]
@@ -755,12 +757,12 @@ def _signing_payload(d: Document, actor: Actor) -> dict[str, Any]:
 
 @require_POST
 def signed_pdf_retry(request: HttpRequest, cmp: str, document_id: UUID) -> JsonResponse:
-    """Asks again for the PDF of a signed version that was not made (decision П-2)."""
+    """Asks for the PDF of a signed version that was not made (decisions П-2, П-10)."""
 
     def action(ctx: CommandContext | None, d: Any, data: dict[str, Any]) -> None:
         number = get_int(data, "version_number")
         if ctx is not None:
-            signed_pdf.retry(ctx, d, number)
+            signed_pdf.ask(ctx, d, number)
 
     return _command(
         request,
@@ -1152,7 +1154,19 @@ def signed_link_file(request: HttpRequest, token: str) -> HttpResponse:
     if link.signed_pdf.file is None:
         raise errors.not_found()
     response = files.file_response(link.signed_pdf.file, attachment=True)
-    signed_pdf_links.journal_read(link)
+    signed_pdf_links.journal_read(link, link.signed_pdf.file.id)
+    return response
+
+
+@require_http_methods(["GET"])
+def signed_link_original(request: HttpRequest, token: str) -> HttpResponse:
+    """The uploaded file beside its separate signing record (decision П-8 of 24.12.2026)."""
+    link = signed_pdf_links.by_token(token)
+    item = link.signed_pdf.document_version.file
+    if not link.signed_pdf.separate or item is None:
+        raise errors.not_found()
+    response = files.file_response(item, attachment=True)
+    signed_pdf_links.journal_read(link, item.id)
     return response
 
 
