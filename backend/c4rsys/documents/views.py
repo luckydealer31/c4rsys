@@ -9,7 +9,6 @@ from typing import Any
 from uuid import UUID
 
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from c4rsys.accounts.middleware import require_user
@@ -139,8 +138,10 @@ def _status_payload(d: Document) -> dict[str, Any]:
     return {"state": found.state, "version": found.version}
 
 
-def _document_payload(d: Document, *, detail: bool = False) -> dict[str, Any]:
-    today = timezone.localdate()
+def _document_payload(
+    d: Document, *, detail: bool = False, today: date | None = None
+) -> dict[str, Any]:
+    today = today or services.today(d.company_id)
     current = services.current_version(d)
     result: dict[str, Any] = {
         "id": str(d.id),
@@ -238,16 +239,16 @@ def document_list(request: HttpRequest, cmp: str) -> JsonResponse:
             for d in query.order_by("-number")[:LIST_LIMIT]
             if services.can(actor, "documents.view", d)
         ]
+        today = services.today(context.company.id)
         if params.get("warnings") == "1":
-            today = timezone.localdate()
             items = [d for d in items if services.warning(d, today) is not None]
-        return JsonResponse({"documents": [_document_payload(d) for d in items]})
+        return JsonResponse({"documents": [_document_payload(d, today=today) for d in items]})
 
     data = parse_json(request)
     new = services.NewDocument(
         title=get_str(data, "title", max_length=300).strip(),
         kind_id=_required(data, "kind_id"),
-        document_date=_date(data, "document_date") or timezone.localdate(),
+        document_date=_date(data, "document_date") or services.today(context.company.id),
         file_id=_required(data, "file_id"),
         file_name=get_str(data, "file_name", max_length=255, required=False),
         links=_links(data),
@@ -662,7 +663,7 @@ def document_from_template(request: HttpRequest, cmp: str) -> JsonResponse:
     template_id = _required(data, "template_id")
     source_id = _uuid(data.get("source_id"), "source_id")
     title = get_str(data, "title", max_length=300, required=False).strip()
-    on = _date(data, "document_date") or timezone.localdate()
+    on = _date(data, "document_date") or services.today(context.company.id)
 
     def handler(ctx: CommandContext) -> CommandResult:
         t = templates.get(context.company.id, template_id)

@@ -92,6 +92,11 @@ export function toLocalInput(moment: Date, timeZone: string): string {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 
+/** The day that is today in the company, whatever the device or the server shows (§ 2.7.5). */
+export function companyToday(timeZone: string | null | undefined, now: Date = new Date()): string {
+  return toLocalInput(now, timeZone || "UTC").slice(0, 10);
+}
+
 /** An ISO moment with its offset for a local date and time entered in a time zone. */
 export function fromLocalInput(value: string, timeZone: string): string {
   const [date, time] = value.split("T");

@@ -396,7 +396,7 @@ def preview(
         t.source,
         source_id,
         number=number,
-        on=on or timezone.localdate(),
+        on=on or services.today(company.id),
         author=_author((company.id, employment_id)),
         language=language,
     )

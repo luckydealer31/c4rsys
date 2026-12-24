@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q, QuerySet
@@ -477,6 +478,13 @@ def linked_to(company_id: UUID, object_type: str, object_id: UUID) -> QuerySet[D
         company_id=company_id, object_type=object_type, object_id=object_id, removed_at__isnull=True
     ).values("document_id")
     return documents_of(company_id).filter(pk__in=ids)
+
+
+def today(company_id: UUID) -> date:
+    """Today in the time zone of the company, not of the server (§ 2.7.5): the date of a new
+    document, the last day of a paper signature and the warnings of the term."""
+    zone = Company.objects.filter(pk=company_id).values_list("timezone", flat=True).first()
+    return timezone.localdate(timezone=ZoneInfo(zone or "UTC"))
 
 
 def warning_from(d: Document) -> date | None:

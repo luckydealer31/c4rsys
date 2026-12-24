@@ -17,6 +17,7 @@ import { MakeDocument } from "./Templates";
 import { SectionSearch } from "../search/SearchPage";
 import { useLocations } from "../settings/LocationsPage";
 import { DateField } from "../../components/PeriodControl";
+import { companyToday } from "../../time";
 
 type Result = { document: CompanyDocument };
 export type LinkTarget = { objectType: string; objectId: string };
@@ -140,7 +141,7 @@ function UploadDocument({ target, bare = false, onDone }: { target?: LinkTarget;
   const kindName = useKindName();
   const [title, setTitle] = useState("");
   const [kindId, setKindId] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => companyToday(company.timezone));
   const [file, setFile] = useState<File | null>(null);
   const [validUntil, setValidUntil] = useState("");
   const [warnDays, setWarnDays] = useState("");

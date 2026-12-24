@@ -19,8 +19,6 @@ the act is sent to the client's side only; the company may add its signer by a n
 
 from uuid import UUID
 
-from django.utils import timezone
-
 from c4rsys.companies.models import Company
 from c4rsys.documents import services, signing, starters, templates
 from c4rsys.documents.models import Document, DocumentTemplate
@@ -82,7 +80,9 @@ def make(
     if any(d.state == Document.State.ACTIVE for d in acts_of(company.id, inspection_id)):
         raise errors.business_rule("INSPECTION_ACT_EXISTS")
     t = _template(company.id, template_id, language)
-    d = templates.make(ctx, company, t, inspection_id, title="", on=timezone.localdate(), act=True)
+    d = templates.make(
+        ctx, company, t, inspection_id, title="", on=services.today(company.id), act=True
+    )
     person = _signer(company.id, d)
     # A company's own template may need more signers: then the act is sent from its card.
     wanted = {role for role, needed in t.signers.items() if needed}

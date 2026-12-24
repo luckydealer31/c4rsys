@@ -488,7 +488,7 @@ def paper(
 ) -> None:
     _require_open(d, signer)
     _allow(d, Method.PAPER)
-    if signed_on > timezone.localdate():
+    if signed_on > services.today(d.company_id):
         raise errors.validation_error("signed_on", code="DATE_IN_FUTURE")
     files.usable(
         file_id, purpose=files.COMPANY_DOCUMENT, user_id=ctx.actor.user_id, company_id=d.company_id

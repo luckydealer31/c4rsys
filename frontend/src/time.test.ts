@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatOffset, timeZoneOptions, zoneOffsetMinutes, zoneShort } from "./time";
+import { companyToday, formatOffset, timeZoneOptions, zoneOffsetMinutes, zoneShort } from "./time";
 
 describe("time zones with offsets", () => {
   it("computes the current offset, summer time included", () => {
@@ -40,5 +40,14 @@ describe("the short record of a zone", () => {
     expect(zoneShort("America/Sao_Paulo", winter)).toBe("UTC−3");
     expect(zoneShort("UTC", winter)).toBe("UTC");
     expect(zoneShort("", winter)).toBe("");
+  });
+});
+
+describe("today of the company", () => {
+  it("is its own day, not the day in UTC", () => {
+    const night = new Date("2026-12-23T23:30:00Z");
+    expect(companyToday("Asia/Bangkok", night)).toBe("2026-12-24");
+    expect(companyToday("America/New_York", new Date("2026-12-24T02:00:00Z"))).toBe("2026-12-23");
+    expect(companyToday("", night)).toBe("2026-12-23");
   });
 });
