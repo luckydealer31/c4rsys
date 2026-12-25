@@ -1,6 +1,6 @@
 from django.urls import path
 
-from c4rsys.service import set_views, views
+from c4rsys.service import fit_views, set_views, views
 
 urlpatterns = [
     path("c/<str:cmp>/service/system-works", views.system_works),
@@ -16,6 +16,10 @@ urlpatterns = [
     path("c/<str:cmp>/service/work-sets/<uuid:set_id>/archive", set_views.set_archive),
     path("c/<str:cmp>/service/work-sets/<uuid:set_id>/restore", set_views.set_restore),
     path("c/<str:cmp>/service/parts-stock", set_views.parts_stock),
+    path("c/<str:cmp>/service/fits", fit_views.fit_list),
+    path("c/<str:cmp>/service/fits/<uuid:fit_id>", fit_views.fit_detail),
+    path("c/<str:cmp>/service/fits/<uuid:fit_id>/archive", fit_views.fit_archive),
+    path("c/<str:cmp>/service/fits/<uuid:fit_id>/restore", fit_views.fit_restore),
     path("c/<str:cmp>/service/rates", views.rates),
     path("c/<str:cmp>/service/posts", views.post_list),
     path("c/<str:cmp>/service/posts/<uuid:post_id>", views.post_detail),
@@ -32,6 +36,7 @@ urlpatterns = [
     path(
         "c/<str:cmp>/service/operations/<uuid:operation_id>/parts", set_views.operation_take_parts
     ),
+    path("c/<str:cmp>/service/operations/<uuid:operation_id>/fit", fit_views.operation_fit),
     path("c/<str:cmp>/service/operations/<uuid:operation_id>/finish", views.operation_finish),
     path("c/<str:cmp>/service/operations/<uuid:operation_id>/cancel", views.operation_cancel),
     path(

@@ -10,6 +10,7 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { InSubBar } from "../../layout/SubBar";
 import { useLocations } from "../settings/LocationsPage";
 import { GroupsWindow, Sets } from "./CatalogSets";
+import { Fits } from "./FitCatalog";
 import { named, serviceLocations, useServiceRates, useServiceWorks, useSystemWorks, useWorkGroups, workTerms } from "./hooks";
 import { groupWorks } from "./sets";
 
@@ -20,10 +21,10 @@ export function ServiceCatalogPage() {
   return <Navigate to={companyPath(company, "/service?tab=catalog")} replace />;
 }
 
-type CatalogList = "works" | "sets" | "rates";
+type CatalogList = "works" | "sets" | "rates" | "fits";
 
-/** The tab «Catalogs» of «Service» (customer's decision of 25.12.2026): the works, their sets and
- * the hourly rates (§ 16.1.1–16.1.5; decisions С-1, С-2), each under a tab of its own, as the
+/** The tab «Catalogs» of «Service» (customer's decision of 25.12.2026): the works, their sets,
+ * the hourly rates (§ 16.1.1–16.1.5; decisions С-1, С-2) and what suits each model, each under a tab of its own, as the
  * catalog of «Rental» is. The list stands in the address. `q` — the search of the section, by
  * the name. */
 export function ServiceCatalog({ q = "" }: { q?: string }) {
@@ -31,7 +32,7 @@ export function ServiceCatalog({ q = "" }: { q?: string }) {
   const can = useCan();
   const [params, setParams] = useSearchParams();
   // The rates are seen by whoever sets them, as before.
-  const lists: CatalogList[] = ["works", "sets", ...(can("service.catalog") ? (["rates"] as CatalogList[]) : [])];
+  const lists: CatalogList[] = ["works", "sets", ...(can("service.catalog") ? (["rates"] as CatalogList[]) : []), "fits"];
   const list = lists.find((key) => key === params.get("list")) ?? "works";
   return (
     <>
@@ -45,7 +46,10 @@ export function ServiceCatalog({ q = "" }: { q?: string }) {
           />
         </div>
       </InSubBar>
-      {list === "works" ? <Works q={q} /> : list === "sets" ? <Sets q={q} /> : <Rates q={q} />}
+      {list === "works" ? <Works q={q} /> : null}
+      {list === "sets" ? <Sets q={q} /> : null}
+      {list === "rates" ? <Rates q={q} /> : null}
+      {list === "fits" ? <Fits q={q} /> : null}
     </>
   );
 }

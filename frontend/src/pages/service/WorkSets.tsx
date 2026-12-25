@@ -78,20 +78,21 @@ export function WorkPicker({ value, onChange }: { value: Choice; onChange: (valu
 }
 
 /** A part of a set for one work: `owner` is a work of the catalog or of the operation. */
-type Row = Omit<ServiceSetPart, "job_id"> & { key: string; owner: string };
+export type Row = Omit<ServiceSetPart, "job_id"> & { key: string; owner: string };
 
 type Stock = { stock: { item_id: string; free: string; expired: string }[] };
 
 /** Which parts are taken, from which warehouse and how many. What is not there cannot be taken
- * (§ 11.8.3), so the fields begin with what the warehouse can give. */
-function usePartsChoice(rows: Row[], locationId: string | null) {
+ * (§ 11.8.3), so the fields begin with what the warehouse can give. `off` — the rows not ticked at
+ * once. */
+export function usePartsChoice(rows: Row[], locationId: string | null, off: string[] = []) {
   const company = useCompany();
   const can = useCan();
   const warehouses = useWarehouseChoices();
   const may = can("warehouse.issue") || can("warehouse.reserve");
   const [picked, setPicked] = useState<string | null>(null);
   const [written, setWritten] = useState<Record<string, string>>({});
-  const [without, setWithout] = useState<string[]>([]);
+  const [without, setWithout] = useState<string[]>(off);
   const [issue, setIssue] = useState(false);
   // The only warehouse, or that of the location of the service, is set by itself.
   const near = warehouses.length === 1 ? warehouses[0] : warehouses.find((w) => w.location_id === locationId);
@@ -145,7 +146,7 @@ function usePartsChoice(rows: Row[], locationId: string | null) {
 
 type PartsChoice = ReturnType<typeof usePartsChoice>;
 
-function PartRow({ row, choice }: { row: Row; choice: PartsChoice }) {
+export function PartRow({ row, choice }: { row: Row; choice: PartsChoice }) {
   const { t } = useTranslation();
   const unit = t(`warehouse.unit_short_${row.unit}`);
   const need = Number(row.quantity);
@@ -185,7 +186,7 @@ function PartRow({ row, choice }: { row: Row; choice: PartsChoice }) {
   );
 }
 
-function PartsWarehouse({ choice, rows }: { choice: PartsChoice; rows: Row[] }) {
+export function PartsWarehouse({ choice, rows }: { choice: PartsChoice; rows: Row[] }) {
   const { t } = useTranslation();
   const can = useCan();
   if (rows.length === 0) return null;

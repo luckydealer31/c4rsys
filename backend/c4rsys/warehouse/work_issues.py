@@ -14,6 +14,8 @@ from decimal import ROUND_CEILING, Decimal
 from typing import Any
 from uuid import UUID
 
+from django.db.models import Q
+
 from c4rsys.companies.models import Company
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
@@ -400,6 +402,43 @@ def items(company_id: UUID, item_ids: Iterable[UUID]) -> dict[UUID, ItemBrief]:
         )
         for item in Item.objects.filter(company_id=company_id, pk__in=set(item_ids))
     }
+
+
+def items_marked(company_id: UUID, make_id: str, model_id: str | None) -> list[UUID]:
+    """The active items whose applicability names the model or the whole make (§ 11.1.13)."""
+    of_model = Q(applicability__model__isnull=True)
+    if model_id is not None:
+        of_model |= Q(applicability__model_id=model_id)
+    return list(
+        Item.objects.filter(
+            of_model,
+            applicability__make_id=make_id,
+            company_id=company_id,
+            state=Item.State.ACTIVE,
+        )
+        .distinct()
+        .order_by("name", "id")
+        .values_list("id", flat=True)
+    )
+
+
+def places_of(company_id: UUID, item_ids: Iterable[UUID]) -> dict[UUID, set[UUID]]:
+    """The warehouses that have the items at all: warehouse → items. How much of it is free —
+    `free`."""
+    wanted = {"company_id": company_id, "item_id__in": set(item_ids)}
+    rows = {
+        *Asset.objects.filter(state=Asset.State.IN_STOCK, **wanted).values_list(
+            "context_id", "item_id"
+        ),
+        *Lot.objects.filter(
+            Q(stock__quantity__gt=0) | Q(opened_packages__remaining__gt=0), **wanted
+        ).values_list("context_id", "item_id"),
+    }
+    result: dict[UUID, set[UUID]] = {}
+    for context_id, item_id in rows:
+        if context_id is not None:
+            result.setdefault(context_id, set()).add(item_id)
+    return result
 
 
 def items_of_lines(line_ids: list[UUID]) -> dict[UUID, UUID]:

@@ -5,8 +5,11 @@ import { useApi } from "../../api/queries";
 import type {
   Company,
   Counterparty,
+  FitKind,
   Location,
+  OperationFit,
   QueueJob,
+  ServiceFit,
   ServiceOperation,
   ServicePost,
   ServiceRate,
@@ -42,6 +45,16 @@ export function useWorkGroups() {
 export function useWorkSets() {
   const company = useCompany();
   return useApi<{ sets: ServiceWorkSet[] }>(["service-work-sets", company.public_id], `/c/${company.public_id}/service/work-sets`);
+}
+
+export function useServiceFits() {
+  const company = useCompany();
+  return useApi<{ fits: ServiceFit[]; kinds: FitKind[] }>(["service-fits", company.public_id], `/c/${company.public_id}/service/fits`);
+}
+
+export function useOperationFit(id: string, enabled = true) {
+  const company = useCompany();
+  return useApi<OperationFit>(["service-operation-fit", company.public_id, id], `/c/${company.public_id}/service/operations/${id}/fit`, enabled);
 }
 
 export function useServiceRates() {
@@ -132,6 +145,7 @@ export const OPERATION_KEYS = [
   "service-queue",
   "maintenance-due",
   "parts-stock",
+  "service-operation-fit",
   "orders",
   "order",
   "vehicles",

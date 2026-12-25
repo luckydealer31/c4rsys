@@ -22,6 +22,7 @@ import { LinkedTasks } from "../tasks/TasksPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { daysIn, isOverdue } from "./board";
 import { nextStep } from "./card";
+import { FitCard } from "./FitCard";
 import {
   FINAL_STATES,
   HOLDING_STATES,
@@ -107,6 +108,7 @@ export function ServiceOperationPage() {
             onOpen={(mode, job) => setShown({ mode, job: job.id })}
             onSetParts={() => setShown("set_parts")}
           />
+          <FitCard op={op} />
           <Handovers op={op} zone={zone} />
           <Attached op={op} />
         </div>

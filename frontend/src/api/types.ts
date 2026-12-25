@@ -2002,6 +2002,40 @@ export type ServiceWorkSet = {
 /** A part of the set that a work of the operation was not given yet. */
 export type ServiceSetPart = ServiceSetItem & { job_id: string };
 
+/** What suits a model of vehicles (customer's decision of 25.12.2026): each line is a known kind
+ * or a name of the company, says something in words and names the items of the warehouse. */
+export type FitItem = ServiceSetItem & { active: boolean };
+export type FitLine = { kind: string; name: string; note: string; items: FitItem[] };
+export type ServiceFit = {
+  id: string;
+  version: number;
+  state: "active" | "archived";
+  vehicle_type: string;
+  make: string;
+  model: string;
+  year_from: number | null;
+  year_to: number | null;
+  engine_volume_cc: number | null;
+  lines: FitLine[];
+};
+
+/** The first of the works is the one the thing is for; with the others it is looked at too. */
+export type FitKind = { code: string; system_works: string[] };
+
+/** What a work of the operation was given and did not give back. */
+export type FitUsed = FitItem & { job_id: string; system_work: string | null };
+
+export type OperationFit = {
+  vehicle: { vehicle_type: string; make: string; model: string; year: number | null; engine_volume_cc: number | null };
+  kinds: FitKind[];
+  fits: ServiceFit[];
+  /** The items the warehouse marks with this model, those that are there. */
+  marked: Omit<FitItem, "quantity">[];
+  used: FitUsed[];
+  /** Free now, by the warehouses whose stock the employee sees; null — sees none. */
+  stock: Record<string, { context_id: string; location_id: string; location_name: string; free: string }[]> | null;
+};
+
 export type ServiceRate = { location_id: string | null; rate: string; currency: string };
 
 export type ServicePost = {

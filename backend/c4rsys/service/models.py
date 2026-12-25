@@ -7,6 +7,8 @@
   Prices are in the main currency of the company (decision С-2).
 * `ServiceWorkGroup`, `ServiceWorkSet` — the groups of the catalog and the sets of works with
   their parts (customer's decision of 25.12.2026).
+* `ServiceFit` — what suits a model of vehicles: the oil and its amount, the filters, the pads,
+  with the items of the warehouse (customer's decision of 25.12.2026).
 * `ServiceRate` — the hourly rate of the company (no location) or of a service location; a work
   may have its own (§ 16.1.2).
 * `ServicePost` — an optional post of a service location; the general zone of the location is
@@ -190,6 +192,119 @@ class ServiceWorkSetPart(models.Model):
             models.CheckConstraint(
                 condition=Q(quantity__gt=0), name="service_work_set_part_qty_gt_0"
             ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.item_id} for {self.line_id}"
+
+
+class ServiceFit(models.Model):
+    """What suits a model of vehicles, by the company's own data (customer's decision of
+    25.12.2026). The make and the model are names: the system catalog has no motorcycles yet, and
+    a name goes on suiting a vehicle whose text is later linked with the catalog. The years and
+    the engine are for a model that takes different things in different versions."""
+
+    class State(models.TextChoices):
+        ACTIVE = "active"
+        ARCHIVED = "archived"
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    vehicle_type = models.CharField(max_length=30, blank=True, default="")
+    make = models.CharField(max_length=100)
+    model = models.CharField(max_length=150)
+    # The names as they are compared: without the case, spaces and signs.
+    make_key = models.CharField(max_length=100)
+    model_key = models.CharField(max_length=150)
+    year_from = models.PositiveSmallIntegerField(null=True, blank=True)
+    year_to = models.PositiveSmallIntegerField(null=True, blank=True)
+    engine_volume_cc = models.PositiveIntegerField(null=True, blank=True)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.ACTIVE)
+    created_by_user_id = models.UUIDField()
+    created_at = models.DateTimeField(default=now)
+    updated_at = models.DateTimeField(auto_now=True)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = "service_fit"
+        constraints = [
+            models.UniqueConstraint(fields=["company", "id"], name="service_fit_company_id_uniq"),
+            models.UniqueConstraint(
+                fields=[
+                    "company",
+                    "vehicle_type",
+                    "make_key",
+                    "model_key",
+                    "year_from",
+                    "year_to",
+                    "engine_volume_cc",
+                ],
+                condition=Q(state="active"),
+                nulls_distinct=False,
+                name="service_fit_one_active",
+            ),
+            models.CheckConstraint(
+                condition=~Q(make_key="") & ~Q(model_key=""), name="service_fit_named"
+            ),
+            models.CheckConstraint(
+                condition=Q(year_from__isnull=True)
+                | Q(year_to__isnull=True)
+                | Q(year_from__lte=F("year_to")),
+                name="service_fit_years",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.make} {self.model}"
+
+
+class ServiceFitLine(models.Model):
+    """One thing of a model: `kind` — of the known ones (`fits.KINDS`), or a name of the company;
+    `note` — in words: the viscosity, the amount, the size, the pressure."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    fit = models.ForeignKey(ServiceFit, on_delete=models.CASCADE, related_name="lines")
+    kind = models.CharField(max_length=30, blank=True, default="")
+    name = models.CharField(max_length=100, blank=True, default="")
+    note = models.CharField(max_length=200, blank=True, default="")
+    position = models.PositiveIntegerField()
+
+    class Meta:
+        db_table = "service_fit_line"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "id"], name="service_fit_line_company_id_uniq"
+            ),
+            models.UniqueConstraint(
+                fields=["fit", "kind"], condition=~Q(kind=""), name="service_fit_line_kind_uniq"
+            ),
+            models.CheckConstraint(
+                condition=(Q(kind="") & ~Q(name="")) | (~Q(kind="") & Q(name="")),
+                name="service_fit_line_kind_or_name",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind or self.name} of {self.fit_id}"
+
+
+class ServiceFitItem(models.Model):
+    """An item of the warehouse catalog that suits, with its amount for one vehicle in the base
+    unit; several items of a line replace each other, the first is the usual one."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    line = models.ForeignKey(ServiceFitLine, on_delete=models.CASCADE, related_name="items")
+    item = models.ForeignKey("warehouse.Item", on_delete=models.PROTECT, related_name="+")
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    position = models.PositiveIntegerField()
+
+    class Meta:
+        db_table = "service_fit_item"
+        constraints = [
+            models.UniqueConstraint(fields=["line", "item"], name="service_fit_item_uniq"),
+            models.CheckConstraint(condition=Q(quantity__gt=0), name="service_fit_item_qty_gt_0"),
         ]
 
     def __str__(self) -> str:

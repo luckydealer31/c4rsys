@@ -110,6 +110,23 @@ def given(job_ids: list[UUID]) -> dict[tuple[UUID, UUID], Decimal]:
     return result
 
 
+def kept(job_ids: list[UUID]) -> dict[tuple[UUID, UUID], Decimal]:
+    """(work, item) → what the work has or has used: without the returned and the taken off."""
+    states = [s for s in states_of(of_jobs(job_ids)) if s.state != "removed"]
+    lines = [s.material.warehouse_line_id for s in states if s.material.warehouse_line_id]
+    issued = work_issues.items_of_lines(lines)
+    result: dict[tuple[UUID, UUID], Decimal] = {}
+    for s in states:
+        m = s.material
+        item_id = (
+            issued.get(m.warehouse_line_id) if m.warehouse_line_id else UUID(m.planned["item_id"])
+        )
+        if item_id is not None:
+            key = (m.job_id, item_id)
+            result[key] = result.get(key, Decimal(0)) + m.quantity - s.returned
+    return result
+
+
 def amount_of(state: State) -> Decimal | None:
     """The cost of the consumed quantity for the client; unknown while the price is unknown."""
     m = state.material

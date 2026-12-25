@@ -2174,3 +2174,24 @@ button.post-day[data-today] { color: var(--accent); font-weight: 700; }
 .set-parts-note { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
   margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
 .set-parts-note > span { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+/* What suits a model of vehicles (customer's decision of 25.12.2026). */
+.fit-line { display: grid; gap: 6px; margin: 10px 0 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--border); }
+.fit-line-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.fit-line-head > select { flex: 0 1 210px; width: auto; min-width: 0; }
+.fit-line-head > input { flex: 1 1 180px; width: auto; min-width: 0; }
+.fit-entry + .fit-entry { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.fit-entry-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.fit-lines { margin: 4px 0 0; display: grid; gap: 8px; }
+.fit-lines > div { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 2px 16px; }
+.fit-lines dt { font-weight: 600; }
+.fit-lines dd { margin: 0; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.fit-more { margin-top: 10px; }
+.fit-more > summary { cursor: pointer; color: var(--muted); }
+.fit-remember { margin: 12px 0 0; }
+.fit-take { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-left: 24px; }
+.fit-take > .set-part { flex: 1 1 100%; }
+.fit-for { display: flex; gap: 8px; align-items: center; margin-left: 24px; }
+.fit-for > select { width: auto; max-width: 260px; }
+@media (max-width: 600px) {
+  .fit-lines > div { grid-template-columns: 1fr; }
+}
