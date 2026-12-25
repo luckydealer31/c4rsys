@@ -53,11 +53,18 @@ test("the vehicles are planned on the schedule of the posts", async ({ page }) =
   });
   const untimed = await operation("Стук справа", {});
 
-  // «Now» opens first, the schedule is a press away and keeps the day in the address.
-  await page.goto(`${s.base}/service?tab=zones`);
-  await expect(page.getByText(t("service.post_free")).first()).toBeVisible();
-  await page.getByTestId("sub-bar").getByRole("button", { name: t("service.view_schedule"), exact: true }).click();
-  await expect(page).toHaveURL(/view=schedule/);
+  // The schedule is a tab of its own, as in «Rental» (customer's decision of 25.12.2026): in the
+  // line under the tabs the span, the calendar and what the colours mean, one after another.
+  await page.goto(`${s.base}/service`);
+  await page.locator(".tabs-bar").first().getByRole("tab", { name: t("service.tab_zones"), exact: true }).click();
+  await expect(page).toHaveURL(/tab=zones/);
+  const bar = page.getByTestId("sub-bar");
+  const left = async (part: string) => (await bar.locator(part).boundingBox())!.x;
+  expect(await left(".segmented")).toBeLessThan(await left(".schedule-nav"));
+  expect(await left(".schedule-nav")).toBeLessThan(await left(".schedule-legend"));
+  await expect(bar.locator(".schedule-legend > span")).toHaveText(
+    ["planned", "accepted", "in_progress", "works_done"].map((state) => t(`service.mark_${state}`)),
+  );
   const track = (post: string) => page.locator(`.post-track[data-post-track="${post}"]`);
   await expect(page.locator(".post-row[role=group] .schedule-name")).toHaveText(["Подъёмник 1", "Яма", t("service.general_zone")]);
   await expect(page.locator(".post-now").first()).toBeAttached();
@@ -132,9 +139,11 @@ test("the vehicles are planned on the schedule of the posts", async ({ page }) =
   await free.scrollIntoViewIfNeeded();
   const width = (await free.boundingBox())!.width;
   await free.click({ position: { x: (width / 24) * 9.7, y: 20 } });
-  await expect(page).toHaveURL(/\/service\/operations\/new\?/);
-  await expect(page.getByRole("combobox", { name: t("service.post") })).toHaveValue(lift);
-  await expect(page.locator(".date-field.with-time").first()).toHaveAttribute("data-value", bangkok(3, "09:30"));
+  await expect(window.getByRole("combobox", { name: t("service.post") })).toHaveValue(lift);
+  await expect(window.locator(".date-field.with-time").first()).toHaveAttribute("data-value", bangkok(3, "09:30"));
+  await expect(page).toHaveURL(/tab=zones/);
+  await page.keyboard.press("Escape");
+  await expect(window).toHaveCount(0);
 
   // Today: a vehicle that stays on the post longer than planned meets the next record.
   const ago = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
@@ -159,7 +168,7 @@ test("the vehicles are planned on the schedule of the posts", async ({ page }) =
     planned_start: ago(-0.5),
     planned_end: ago(1),
   });
-  await page.goto(`${s.base}/service?tab=zones&view=schedule&span=week`);
+  await page.goto(`${s.base}/service?tab=zones&span=week`);
   const conflict = page.locator(".post-conflict");
   await expect(conflict).toContainText(`№ ${untimed.number}`);
   await expect(conflict).toContainText(`№ ${planned.number}`);

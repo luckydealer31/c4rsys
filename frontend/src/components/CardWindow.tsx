@@ -91,12 +91,14 @@ export function LinkWindows({
   children,
 }: {
   pattern: RegExp;
-  /** `start` — the action the window is opened for: what the pressed link names in `data-start`. */
-  render: (id: string, onClose: () => void, start?: string) => ReactNode;
+  /** `start` — the action the window is opened for: what the pressed link names in `data-start`;
+   * `asked` — what stands in the link after «?». */
+  render: (id: string, onClose: () => void, start: string | undefined, asked: string) => ReactNode;
   children: ReactNode;
 }) {
   const [card, setCard] = useState<string | null>(null);
   const [start, setStart] = useState<string | undefined>(undefined);
+  const [asked, setAsked] = useState("");
   const { pathname } = useLocation();
   // A link inside the window leads to another page: the window does not follow.
   const [openedOn, setOpenedOn] = useState(pathname);
@@ -118,11 +120,12 @@ export function LinkWindows({
         event.preventDefault();
         setCard(found[1]);
         setStart((link as HTMLElement).dataset.start);
+        setAsked(url.search);
         setOpenedOn(pathname);
       }}
     >
       {children}
-      {shown ? render(shown, () => setCard(null), start) : null}
+      {shown ? render(shown, () => setCard(null), start, asked) : null}
     </div>
   );
 }

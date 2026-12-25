@@ -134,12 +134,14 @@ test("a completed service is cancelled in its order", async ({ page }) => {
     })
   ).operation as { id: string };
 
-  // «Service» has tabs of its own (customer's decision of 13.12.2026): the service operations,
-  // the repair zones — the posts and the general zone of every service location — and the
-  // catalog of works; the search of the section stands in the line of the tabs.
+  // «Service» has tabs of its own (customer's decisions of 13.12.2026 and 25.12.2026): the
+  // service operations, the schedule of the posts, the catalogs and the settings; the search of
+  // the section stands in the line of the tabs.
   await page.goto(`${s.base}/service`);
   const serviceTabs = page.locator(".tabs-bar").first();
-  await expect(serviceTabs.getByRole("tab")).toHaveText([t("service.tab_work"), t("service.tab_zones"), t("service.catalog")]);
+  await expect(serviceTabs.getByRole("tab")).toHaveText(
+    ["work", "zones", "catalog", "settings"].map((key) => t(`service.tab_${key}`)),
+  );
   await expect(serviceTabs.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true })).toBeVisible();
   await expect(page.locator(".topbar-search")).toHaveCount(0);
   // The operations open as a board (customer's decision of 23.12.2026): a column for each state,
@@ -191,7 +193,7 @@ test("a completed service is cancelled in its order", async ({ page }) => {
   await serviceTabs.getByRole("tab", { name: t("service.tab_zones"), exact: true }).click();
   await expect(page.getByText(t("service.general_zone")).first()).toBeVisible();
   await expect(page.getByText(t("service.show_finished"))).toHaveCount(0);
-  await serviceTabs.getByRole("tab", { name: t("service.catalog"), exact: true }).click();
+  await serviceTabs.getByRole("tab", { name: t("service.tab_catalog"), exact: true }).click();
   await expect(page.locator(".list-link", { hasText: "Замена фильтра" })).toBeVisible();
   const serviceSearch = serviceTabs.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true });
   await serviceSearch.fill("нет такой работы");

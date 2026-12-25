@@ -1,29 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
 
-import type { Location, ServicePost, ServiceRate, ServiceWork } from "../../api/types";
+import type { ServiceRate, ServiceWork } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, IconButton, Loading, Modal, UnconfiguredConfirm } from "../../components/ui";
+import { ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal, UnconfiguredConfirm } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
-import { ServiceActCard } from "../documents/Requirements";
+import { InSubBar } from "../../layout/SubBar";
 import { useLocations } from "../settings/LocationsPage";
-import { GroupsWindow, SetsCard } from "./CatalogSets";
-import {
-  serviceLocations,
-  useServicePosts,
-  useServiceRates,
-  useServiceWorks,
-  useSystemWorks,
-  useWorkGroups,
-  useWorkSets,
-  workTerms,
-} from "./hooks";
+import { GroupsWindow, Sets } from "./CatalogSets";
+import { named, serviceLocations, useServiceRates, useServiceWorks, useSystemWorks, useWorkGroups, workTerms } from "./hooks";
 import { groupWorks } from "./sets";
 
-/** Catalog of service works, hourly rates and posts (§ 16.1.1–16.1.5, § 16.3; decisions С-1,
- * С-2). */
 /** The old address of the catalog: it is a tab of «Service» now (customer's decision of
  * 13.12.2026). */
 export function ServiceCatalogPage() {
@@ -31,48 +20,69 @@ export function ServiceCatalogPage() {
   return <Navigate to={companyPath(company, "/service?tab=catalog")} replace />;
 }
 
-/** The tab «Catalog of works» of «Service»; `q` — the search of the section, by the name. */
+type CatalogList = "works" | "sets" | "rates";
+
+/** The tab «Catalogs» of «Service» (customer's decision of 25.12.2026): the works, their sets and
+ * the hourly rates (§ 16.1.1–16.1.5; decisions С-1, С-2), each under a tab of its own, as the
+ * catalog of «Rental» is. The list stands in the address. `q` — the search of the section, by
+ * the name. */
 export function ServiceCatalog({ q = "" }: { q?: string }) {
+  const { t } = useTranslation();
+  const can = useCan();
+  const [params, setParams] = useSearchParams();
+  // The rates are seen by whoever sets them, as before.
+  const lists: CatalogList[] = ["works", "sets", ...(can("service.catalog") ? (["rates"] as CatalogList[]) : [])];
+  const list = lists.find((key) => key === params.get("list")) ?? "works";
+  return (
+    <>
+      <InSubBar>
+        <div className="tabs-bar">
+          <FilterTabs
+            label={t("service.tab_catalog")}
+            items={lists.map((key) => [key, t(`service.list_${key}`)] as [CatalogList, string])}
+            value={list}
+            onChange={(key) => setParams({ tab: "catalog", ...(key === "works" ? {} : { list: key }) })}
+          />
+        </div>
+      </InSubBar>
+      {list === "works" ? <Works q={q} /> : list === "sets" ? <Sets q={q} /> : <Rates q={q} />}
+    </>
+  );
+}
+
+/** The works by their groups; the buttons of the list stand in the line of its tabs. */
+function Works({ q }: { q: string }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language.slice(0, 2);
   const can = useCan();
   const works = useServiceWorks();
   const groups = useWorkGroups();
-  const sets = useWorkSets();
-  const locations = useLocations();
   const [shown, setShown] = useState<ServiceWork | "new" | "groups" | null>(null);
-  const places = serviceLocations(locations.data?.locations);
-  const needle = q.trim().toLowerCase();
-  const fits = (item: { name: string }) => !needle || item.name.toLowerCase().includes(needle);
-  const listed = (works.data?.works ?? []).filter(fits);
+  const listed = (works.data?.works ?? []).filter((work) => named(work, q));
   const grouped = groupWorks(listed, groups.data?.groups ?? []);
   const may = can("service.catalog");
   const close = () => setShown(null);
   return (
     <>
-      {sets.data && works.data?.works.length ? (
-        <SetsCard sets={sets.data.sets.filter(fits)} empty={sets.data.sets.length === 0} />
+      {may ? (
+        <InSubBar end>
+          <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+            <button type="button" className="secondary" onClick={() => setShown("new")}>
+              {t("service.new_work")}
+            </button>
+            <button type="button" className="secondary" onClick={() => setShown("groups")}>
+              {t("service.groups")}
+            </button>
+          </div>
+        </InSubBar>
       ) : null}
-      <section className="card" data-testid="work-catalog">
-        <div className="order-contents-head">
-          <h2>{t("service.works")}</h2>
-          {may ? (
-            <div className="actions">
-              <button type="button" className="secondary small" onClick={() => setShown("groups")}>
-                {t("service.groups")}
-              </button>
-              <button type="button" className="secondary small" onClick={() => setShown("new")}>
-                + {t("service.new_work")}
-              </button>
-            </div>
-          ) : null}
-        </div>
-        {works.isLoading ? <Loading /> : null}
-        {works.data?.works.length === 0 ? <p className="muted">{t("service.no_works")}</p> : null}
-        {works.data?.works.length && listed.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
+      {works.isLoading ? <Loading /> : null}
+      {works.data?.works.length === 0 ? <p className="muted">{t("service.no_works")}</p> : null}
+      {works.data?.works.length && listed.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
+      <div data-testid="work-catalog">
         {grouped.map((g) => (
-          <div key={g.id ?? ""} data-testid="work-group">
-            {grouped.length > 1 || g.id ? <h3>{g.name ?? t("service.no_group")}</h3> : null}
+          <section key={g.id ?? ""} className="card" data-testid="work-group">
+            {grouped.length > 1 || g.id ? <h2>{g.name ?? t("service.no_group")}</h2> : null}
             {g.works.map((work) => (
               <div key={work.id} className="list-link catalog-row">
                 <div>
@@ -86,16 +96,13 @@ export function ServiceCatalog({ q = "" }: { q?: string }) {
                 {may ? <IconButton icon="edit" label={`${t("common.edit")}: ${work.name}`} onClick={() => setShown(work)} /> : null}
               </div>
             ))}
-          </div>
+          </section>
         ))}
-      </section>
+      </div>
       {shown === "groups" ? <GroupsWindow onClose={close} /> : null}
       {shown === "new" || (shown && typeof shown === "object") ? (
         <WorkForm work={shown === "new" ? undefined : shown} onDone={close} />
       ) : null}
-      {may ? <Rates places={places} /> : null}
-      {can("service.policy.manage") ? <Posts places={places} /> : null}
-      {can("service.policy.manage") ? <ServiceActCard /> : null}
     </>
   );
 }
@@ -248,132 +255,87 @@ function WorkForm({ work, onDone }: { work?: ServiceWork; onDone: () => void }) 
   );
 }
 
-/** The hourly rate: of a work → of the location → of the company (§ 16.1.2). */
-function Rates({ places }: { places: Location[] }) {
+/** The hourly rate: of a work → of the location → of the company (§ 16.1.2). Each line says what
+ * is in force there; the rate is set in a window. */
+function Rates({ q }: { q: string }) {
   const { t } = useTranslation();
+  const locations = useLocations();
   const rates = useServiceRates();
+  const [editing, setEditing] = useState<RateOf | null>(null);
   const of = (locationId: string | null) => rates.data?.rates.find((r) => r.location_id === locationId);
+  const lines: RateOf[] = [
+    { id: null, name: t("service.company_rate"), current: of(null) },
+    ...serviceLocations(locations.data?.locations)
+      .filter((l) => named(l, q))
+      .map((l) => ({ id: l.id, name: l.name, current: of(l.id) })),
+  ];
+  const company = of(null);
   return (
-    <Card title={t("service.rates")}>
+    <>
+      {rates.isLoading || locations.isLoading ? <Loading /> : null}
       <p className="muted small">{t("service.rates_hint")}</p>
-      {rates.isLoading ? <Loading /> : null}
-      {rates.data ? (
-        <>
-          <RateRow label={t("service.company_rate")} locationId={null} current={of(null)} />
-          {places.map((l) => (
-            <RateRow key={l.id} label={l.name} locationId={l.id} current={of(l.id)} />
-          ))}
-        </>
+      {rates.data && locations.data ? (
+        <section className="card" data-testid="service-rates">
+          {lines.map((line) => {
+            const inherited = !line.current && line.id !== null && company;
+            return (
+              <div key={line.id ?? ""} className="list-link catalog-row">
+                <div>
+                  <strong>{line.name}</strong>
+                  <div className="muted small">
+                    {line.current ? <RateText rate={line.current} /> : inherited ? <RateText rate={company} /> : t("service.rate_none")}
+                    {inherited ? ` · ${t("service.rate_inherited")}` : ""}
+                  </div>
+                </div>
+                <IconButton icon="edit" label={`${t("common.edit")}: ${line.name}`} onClick={() => setEditing(line)} />
+              </div>
+            );
+          })}
+        </section>
       ) : null}
-    </Card>
+      {editing ? <RateWindow of={editing} onClose={() => setEditing(null)} /> : null}
+    </>
   );
 }
 
-function RateRow({ label, locationId, current }: { label: string; locationId: string | null; current?: ServiceRate }) {
+/** A line of the rates: the company (`id` is null) or a service location. */
+type RateOf = { id: string | null; name: string; current?: ServiceRate };
+
+function RateText({ rate }: { rate: ServiceRate }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  return <>{t("service.rate_per_hour", { sum: Number(rate.rate), currency: company.main_currency ?? "" })}</>;
+}
+
+function RateWindow({ of, onClose }: { of: RateOf; onClose: () => void }) {
   const { t } = useTranslation();
   const company = useCompany();
   const queryClient = useQueryClient();
-  const [value, setValue] = useState(current ? String(Number(current.rate)) : "");
+  const [value, setValue] = useState(of.current ? String(Number(of.current.rate)) : "");
   const save = useCommand<Record<string, unknown>, { rates: ServiceRate[] }>(`/c/${company.public_id}/service/rates`, "PUT");
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const result = await save.run({ location_id: locationId, rate: value.trim().replace(",", ".") || null });
-    if (result) await queryClient.invalidateQueries({ queryKey: ["service-rates", company.public_id] });
+    const result = await save.run({ location_id: of.id, rate: value.trim().replace(",", ".") || null });
+    if (!result) return;
+    await queryClient.invalidateQueries({ queryKey: ["service-rates", company.public_id] });
+    onClose();
   }
   return (
-    <form className="row" onSubmit={submit}>
-      <Field label={`${label}, ${company.main_currency ?? ""}`}>
-        <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
-      </Field>
-      <div className="actions">
-        <button type="submit" className="secondary" disabled={save.pending}>
-          {t("common.save")}
-        </button>
-      </div>
-      <ErrorMessage error={save.error} />
-    </form>
-  );
-}
-
-/** Posts are optional; the general zone exists by itself (§ 16.3.1–16.3.2). */
-function Posts({ places }: { places: Location[] }) {
-  const { t } = useTranslation();
-  const posts = useServicePosts();
-  return (
-    <Card title={t("service.posts")}>
-      <p className="muted small">{t("service.posts_hint")}</p>
-      {posts.isLoading ? <Loading /> : null}
-      {places.map((l) => (
-        <div key={l.id} style={{ marginBottom: 12 }}>
-          <h3>{l.name}</h3>
-          <ul>
-            {(posts.data?.posts ?? [])
-              .filter((p) => p.location_id === l.id)
-              .map((p) => (
-                <PostRow key={p.id} post={p} />
-              ))}
-          </ul>
-          <NewPost locationId={l.id} />
+    <Modal title={of.name} onClose={onClose}>
+      <form className="stack" onSubmit={submit}>
+        <Field
+          label={`${t("service.rate_hour")}, ${company.main_currency ?? ""}`}
+          hint={t(of.id === null ? "service.rate_empty_company" : "service.rate_empty_location")}
+        >
+          <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
+        </Field>
+        <ErrorMessage error={save.error} />
+        <div className="actions">
+          <button type="submit" disabled={save.pending}>
+            {t("common.save")}
+          </button>
         </div>
-      ))}
-    </Card>
-  );
-}
-
-function PostRow({ post }: { post: ServicePost }) {
-  const { t } = useTranslation();
-  const company = useCompany();
-  const queryClient = useQueryClient();
-  const change = useCommand<Record<string, unknown>, { post: ServicePost }>(
-    `/c/${company.public_id}/service/posts/${post.id}`,
-    "PATCH",
-  );
-  const archived = post.state === "archived";
-  return (
-    <li>
-      {post.name} {archived ? <span className="badge">{t("tariffs.archived")}</span> : null}{" "}
-      <button
-        type="button"
-        className="secondary small"
-        disabled={change.pending}
-        onClick={() =>
-          void change.run({ archived: !archived, expected_version: post.version }).then(async (r) => {
-            if (r) await queryClient.invalidateQueries({ queryKey: ["service-posts", company.public_id] });
-          })
-        }
-      >
-        {archived ? t("service.restore") : t("service.archive")}
-      </button>
-      <ErrorMessage error={change.error} />
-    </li>
-  );
-}
-
-function NewPost({ locationId }: { locationId: string }) {
-  const { t } = useTranslation();
-  const company = useCompany();
-  const queryClient = useQueryClient();
-  const [name, setName] = useState("");
-  const create = useCommand<Record<string, unknown>, { post: ServicePost }>(`/c/${company.public_id}/service/posts`);
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const result = await create.run({ location_id: locationId, name });
-    if (result) {
-      setName("");
-      await queryClient.invalidateQueries({ queryKey: ["service-posts", company.public_id] });
-    }
-  }
-  return (
-    <form className="row" onSubmit={submit}>
-      <Field label={t("service.post_name")}>
-        <input value={name} onChange={(e) => setName(e.target.value)} />
-      </Field>
-      <div className="actions">
-        <button type="submit" className="secondary" disabled={create.pending || !name.trim()}>
-          {t("service.add_post")}
-        </button>
-      </div>
-      <ErrorMessage error={create.error} />
-    </form>
+      </form>
+    </Modal>
   );
 }

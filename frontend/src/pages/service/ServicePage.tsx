@@ -22,21 +22,21 @@ import { IntakeWindow } from "./IntakeWindow";
 import { OperationBoard, useBoardFacts } from "./OperationBoard";
 import { MaintenanceDue } from "./MaintenanceDue";
 import { PostSchedule } from "./PostSchedule";
+import { ServiceSettings } from "./ServiceSettings";
 import { executorsOf } from "./board";
 import {
   FINAL_STATES,
-  HOLDING_STATES,
   OPERATION_KEYS,
   serviceLocations,
   useServiceOperations,
-  useServicePosts,
   useServiceQueue,
   zoneOf,
 } from "./hooks";
 
-/** The «Service» section by service location: posts, the general zone and planned operations
- * (§ 16.3), the queue of free works for a mechanic (§ 23.2.4; decision С-7), all operations. */
-type ServiceTab = "work" | "zones" | "catalog" | "schedule" | "trips";
+/** The tabs of «Service» (customer's decisions of 13.12.2026 and 25.12.2026): the operations; the
+ * schedule of the posts, which was «Repair zones» — its key stays, so the order of the tabs its
+ * users have put and the old addresses stay too; the catalogs; the settings. */
+type ServiceTab = "work" | "zones" | "catalog" | "settings" | "schedule" | "trips";
 
 /** A company without rental has the schedule and the trips here (decision of 14.11.2026): with
  * rental they are tabs of «Rental». */
@@ -45,10 +45,12 @@ export function ServicePage() {
   const company = useCompany();
   const can = useCan();
   const [params, setParams] = useSearchParams();
-  // The tabs of the section (customer's decision of 13.12.2026): the service operations, the
-  // repair zones — the posts and the general zone of every service location — and the catalog
-  // of works.
-  const own: ServiceTab[] = ["work", "zones", ...(can("service.view") || can("service.catalog") ? (["catalog"] as ServiceTab[]) : [])];
+  const own: ServiceTab[] = [
+    "work",
+    "zones",
+    ...(can("service.view") || can("service.catalog") ? (["catalog"] as ServiceTab[]) : []),
+    ...(can("service.policy.manage") ? (["settings"] as ServiceTab[]) : []),
+  ];
   const tabs: ServiceTab[] = company.context_types.includes("rental")
     ? own
     : [...own, "schedule", ...(mayTrips(can) ? (["trips"] as ServiceTab[]) : [])];
@@ -64,10 +66,7 @@ export function ServicePage() {
       <SectionTabs
         section="service"
         current={tab}
-        tabs={tabs.map((key) => ({
-          key,
-          text: t(key === "catalog" ? "service.catalog" : key === "work" || key === "zones" ? `service.tab_${key}` : `vehicles.view_${key}`),
-        }))}
+        tabs={tabs.map((key) => ({ key, text: t(key === "trips" ? "vehicles.view_trips" : `service.tab_${key}`) }))}
         onSelect={(key) => setParams({ tab: key })}
         end={
           <div className="section-end">
@@ -76,8 +75,11 @@ export function ServicePage() {
         }
       />
       <SubBar>
-      {tab === "work" || tab === "zones" ? <ServiceWork q={q} zones={tab === "zones"} /> : null}
+      {tab === "work" || tab === "zones" ? <Begin /> : null}
+      {tab === "work" ? <ServiceWork q={q} /> : null}
+      {tab === "zones" ? <PostSchedule q={q} /> : null}
       {tab === "catalog" ? <ServiceCatalog q={q} /> : null}
+      {tab === "settings" ? <ServiceSettings q={q} /> : null}
       {tab === "schedule" ? <ScheduleTab q={q} /> : null}
       {tab === "trips" ? <TripsView q={q} /> : null}
       </SubBar>
@@ -85,21 +87,45 @@ export function ServicePage() {
   );
 }
 
-/** The service operations, or — `zones` — the repair zones: where the vehicles in service stand. */
-function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
+/** The buttons that begin an operation stand at the right, under the search of the section, as
+ * the buttons of the other sections do (customer's decision of 13.12.2026), all of one look
+ * (customer's remark of 25.12.2026). */
+function Begin() {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
+  const [taking, setTaking] = useState(false);
+  if (!can("service.create")) return null;
+  return (
+    <>
+      <InSubBar end>
+        <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+          {/* The vehicle is at the gate: found by its plate and accepted (decision of 25.12.2026). */}
+          {can("service.accept") ? (
+            <button type="button" className="secondary" onClick={() => setTaking(true)}>
+              {t("service.accept")}
+            </button>
+          ) : null}
+          <Link className="button secondary" to={companyPath(company, "/service/operations/new")}>
+            {t("service.new_operation")}
+          </Link>
+        </div>
+      </InSubBar>
+      {taking ? <IntakeWindow onClose={() => setTaking(false)} /> : null}
+    </>
+  );
+}
+
+/** The service operations: a board by the states, or a list. */
+function ServiceWork({ q }: { q: string }) {
+  const { t } = useTranslation();
+  const can = useCan();
   const locations = useLocations();
   const [all, setAll] = useState(false);
-  const [taking, setTaking] = useState(false);
   // The operations as a board or as a list (customer's decision of 23.12.2026). The board comes
   // first — PROPOSAL (agent); the choice stands in the address, so «Back» returns to it.
   const [params, setParams] = useSearchParams();
-  const board = !zones && params.get("view") !== "list";
-  // The repair zones as they are now, or the schedule of their posts (customer's decision of
-  // 25.12.2026). «Now» stays first — PROPOSAL (agent).
-  const planned = zones && params.get("view") === "schedule";
+  const board = params.get("view") !== "list";
   const operations = useServiceOperations(board ? "board=1" : all ? "" : "active=1");
   const facts = useBoardFacts(board);
   // The search of the section (customer's decision of 17.11.2026): by what a row shows and by a tag.
@@ -122,40 +148,7 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
   const places = serviceLocations(locations.data?.locations);
   return (
     <>
-      {/* The button that begins an operation stands at the right, under the search of the
-          section, as the buttons of the other sections do (customer's decision of 13.12.2026). */}
-      {can("service.create") ? (
-        <InSubBar end>
-        <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
-          {/* The vehicle is at the gate: found by its plate and accepted (decision of 25.12.2026). */}
-          {can("service.accept") ? (
-            <button type="button" onClick={() => setTaking(true)}>
-              {t("service.accept")}
-            </button>
-          ) : null}
-          <Link className="button secondary" to={companyPath(company, "/service/operations/new")}>
-            {t("service.new_operation")}
-          </Link>
-        </div>
-        </InSubBar>
-      ) : null}
-      {taking ? <IntakeWindow onClose={() => setTaking(false)} /> : null}
-      {zones ? (
-        <InSubBar>
-          <div className="tabs-bar">
-            <FilterTabs
-              label={t("service.view")}
-              items={[
-                ["now", t("service.view_now")],
-                ["schedule", t("service.view_schedule")],
-              ]}
-              value={planned ? "schedule" : "now"}
-              onChange={(view) => setParams({ tab: "zones", view })}
-            />
-          </div>
-        </InSubBar>
-      ) : (
-        <InSubBar>
+      <InSubBar>
           <div className="tabs-bar">
             <FilterTabs
               label={t("service.view")}
@@ -168,14 +161,9 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
             />
           </div>
         </InSubBar>
-      )}
       {locations.isLoading || operations.isLoading ? <Loading /> : null}
       {places.length === 0 && locations.data ? <p className="muted">{t("service.no_locations")}</p> : null}
-      {planned ? (
-        <PostSchedule places={places} q={q} />
-      ) : zones ? (
-        places.map((l) => <Board key={l.id} locationId={l.id} name={l.name} operations={found} />)
-      ) : board ? (
+      {board ? (
         <>
           {operations.data ? <OperationBoard items={found} facts={facts} /> : null}
           {can("service.work") ? <Queue /> : null}
@@ -191,7 +179,7 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
                 <input type="checkbox" checked={all} onChange={() => setAll(!all)} /> {t("service.show_finished")}
               </label>
             </div>
-            <OperationTable items={found} heads />
+            <OperationTable items={found} />
           </Card>
         </>
       )}
@@ -199,60 +187,9 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
   );
 }
 
-function Board({ locationId, name, operations }: { locationId: string; name: string; operations: ServiceOperation[] }) {
-  const { t } = useTranslation();
-  const posts = useServicePosts();
-  const here = operations.filter((o) => o.location_id === locationId);
-  const held = here.filter((o) => HOLDING_STATES.includes(o.state));
-  const planned = here.filter((o) => o.state === "planned");
-  const active = (posts.data?.posts ?? []).filter((p) => p.location_id === locationId && p.state === "active");
-  return (
-    <Card title={`${t("contexts.service")} — ${name}`}>
-      <div className="tiles">
-        {active.map((p) => {
-          const on = held.find((o) => o.post_id === p.id);
-          return (
-            <div key={p.id} className="list-link">
-              <strong>{p.name}</strong>
-              <div className="small">{on ? <OperationLink op={on} /> : <span className="muted">{t("service.post_free")}</span>}</div>
-            </div>
-          );
-        })}
-        <div className="list-link">
-          <strong>{t("service.general_zone")}</strong>
-          {held.filter((o) => !o.post_id).length === 0 ? <div className="muted small">{t("service.zone_empty")}</div> : null}
-          {held
-            .filter((o) => !o.post_id)
-            .map((o) => (
-              <div key={o.id} className="small">
-                <OperationLink op={o} />
-              </div>
-            ))}
-        </div>
-      </div>
-      {planned.length ? (
-        <>
-          <h3 style={{ marginTop: 12 }}>{t("service.planned")}</h3>
-          <OperationTable items={planned} />
-        </>
-      ) : null}
-    </Card>
-  );
-}
-
-function OperationLink({ op }: { op: ServiceOperation }) {
-  const { t } = useTranslation();
-  const company = useCompany();
-  return (
-    <Link to={companyPath(company, `/service/operations/${op.id}`)}>
-      № {op.number} · {op.vehicle_name ?? "—"} · {t(`service.state_${op.state}`)}
-    </Link>
-  );
-}
-
-/** `heads` — the list of the section: a table with headings whose columns are its user's own
- * (customer's decision of 13.12.2026); the short list of a repair zone has none. */
-function OperationTable({ items, heads = false }: { items: ServiceOperation[]; heads?: boolean }) {
+/** The list of the section: a table with headings whose columns are its user's own (customer's
+ * decision of 13.12.2026). */
+function OperationTable({ items }: { items: ServiceOperation[] }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const locations = useLocations();
@@ -260,22 +197,20 @@ function OperationTable({ items, heads = false }: { items: ServiceOperation[]; h
   if (items.length === 0) return <p className="muted">{t("service.no_operations")}</p>;
   return (
     <>
-    {heads ? cols.button : null}
-    <table ref={heads ? cols.ref : undefined}>
-      {heads ? (
-        <thead>
-          <tr>
-            <th data-col="number" data-lock="">
-              {t("rentals.number_column")}
-            </th>
-            <th data-col="vehicle">{t("service.vehicle")}</th>
-            <th data-col="reason">{t("service.reason")}</th>
-            <th data-col="start">{t("trips.planned_start")}</th>
-            <th data-col="state">{t("orders.state")}</th>
-            <th data-col="order">{t("orders.order")}</th>
-          </tr>
-        </thead>
-      ) : null}
+    {cols.button}
+    <table ref={cols.ref}>
+      <thead>
+        <tr>
+          <th data-col="number" data-lock="">
+            {t("rentals.number_column")}
+          </th>
+          <th data-col="vehicle">{t("service.vehicle")}</th>
+          <th data-col="reason">{t("service.reason")}</th>
+          <th data-col="start">{t("trips.planned_start")}</th>
+          <th data-col="state">{t("orders.state")}</th>
+          <th data-col="order">{t("orders.order")}</th>
+        </tr>
+      </thead>
       <tbody>
         {items.map((op) => {
           const location = locations.data?.locations.find((l) => l.id === op.location_id);

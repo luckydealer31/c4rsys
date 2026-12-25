@@ -470,8 +470,11 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // A service is begun from the dot too.
   await dot("Honda Civic").click();
   await menu.getByRole("menuitem", { name: t("nav.service"), exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/service/operations/new\\?vehicle=${honda.id}`));
-  await page.goBack();
+  // In a window over the park, as the profile is set to by itself (customer's decision of 25.12.2026).
+  const begun = page.getByRole("dialog", { name: t("service.new_operation") });
+  await expect(begun.getByRole("combobox", { name: t("service.vehicle"), exact: true })).toHaveValue(honda.id);
+  await page.keyboard.press("Escape");
+  await expect(begun).toHaveCount(0);
   await expect(rows).toHaveCount(3);
 
   const filter = (key: string) => page.getByTestId("park-bar").getByRole("button", { name: new RegExp(`^${t(`rentals.park_${key}`)}( \\(\\d+\\))?$`) });

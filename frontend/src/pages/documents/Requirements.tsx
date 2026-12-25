@@ -149,23 +149,26 @@ function ServiceActFields({ setting, path }: { setting: ActSetting; path: string
   }
 
   return (
-    <Card title={t("documents.service_act_title")}>
+    <>
+      {/* The tab of the settings names the card. */}
       <p className="muted small">{t("documents.service_act_hint")}</p>
-      <label className="small" style={{ display: "block" }}>
-        <input type="checkbox" checked={required} disabled={!editable} onChange={() => setRequired(!required)} /> {t("documents.service_act_required")}
-      </label>
-      <label className="small" style={{ display: "block" }}>
-        <input type="checkbox" checked={required && signed} disabled={!editable || !required} onChange={() => setSigned(!signed)} />{" "}
-        {t("documents.service_act_signed")}
-      </label>
-      {editable ? (
-        <div className="actions">
-          <button type="button" disabled={save.pending} onClick={() => void submit()}>
-            {t("common.save")}
-          </button>
-        </div>
-      ) : null}
-      <ErrorMessage error={save.error} />
-    </Card>
+      <Card>
+        <label className="small" style={{ display: "block" }}>
+          <input type="checkbox" checked={required} disabled={!editable} onChange={() => setRequired(!required)} /> {t("documents.service_act_required")}
+        </label>
+        <label className="small" style={{ display: "block" }}>
+          <input type="checkbox" checked={required && signed} disabled={!editable || !required} onChange={() => setSigned(!signed)} />{" "}
+          {t("documents.service_act_signed")}
+        </label>
+        {editable ? (
+          <div className="actions">
+            <button type="button" disabled={save.pending} onClick={() => void submit()}>
+              {t("common.save")}
+            </button>
+          </div>
+        ) : null}
+        <ErrorMessage error={save.error} />
+      </Card>
+    </>
   );
 }

@@ -40,7 +40,8 @@ test("a set of works is added with its parts by one press", async ({ page }) => 
   // The catalog is divided into groups.
   await page.goto(`${s.base}/service?tab=catalog`);
   const catalog = page.getByTestId("work-catalog");
-  await catalog.getByRole("button", { name: t("service.groups"), exact: true }).click();
+  const bar = page.getByTestId("sub-bar");
+  await bar.getByRole("button", { name: t("service.groups"), exact: true }).click();
   await window.getByRole("button", { name: `+ ${t("service.group_idea_engine")}`, exact: true }).click();
   await box("Замена масла").check();
   await box("Замена фильтра").check();
@@ -55,7 +56,9 @@ test("a set of works is added with its parts by one press", async ({ page }) => 
 
   // A set: works, and under each of them its usual parts.
   const sets = page.getByTestId("work-sets");
-  await sets.getByRole("button", { name: `+ ${t("service.new_set")}`, exact: true }).click();
+  await bar.getByRole("button", { name: t("service.list_sets"), exact: true }).click();
+  await expect(page).toHaveURL(/tab=catalog&list=sets/);
+  await bar.getByRole("button", { name: t("service.new_set"), exact: true }).click();
   await window.getByLabel(t("tariffs.name")).fill("ТО-1");
   const line = (name: string) => window.getByRole("group", { name, exact: true });
   for (const [work, part, quantity] of [["Замена масла", "Масло 10W-40", "4"], ["Замена фильтра", "Фильтр масляный", "1"], ["Мойка", "", ""]]) {
@@ -149,6 +152,9 @@ test("a set of works is added with its parts by one press", async ({ page }) => 
   // The phone shows the catalog whole.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${s.base}/service?tab=catalog`);
+  await expect(catalog.getByTestId("work-group").first()).toBeVisible();
+  expect(await sideScroll(page)).toBe(0);
+  await page.goto(`${s.base}/service?tab=catalog&list=sets`);
   await expect(sets).toContainText("ТО-1");
   expect(await sideScroll(page)).toBe(0);
   expect(await violations(page)).toEqual([]);

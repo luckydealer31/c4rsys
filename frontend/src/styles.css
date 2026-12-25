@@ -883,8 +883,8 @@ button.multi-pick-button:hover { border-color: var(--accent); }
 /* The strip takes the whole width, also under a column of buttons. */
 .schedule-strip { clear: both; }
 @media (min-width: 901px) and (max-width: 1260px) {
-  .sub-bar:has(.schedule-bar) > .section-actions { flex-direction: column; align-items: stretch; }
-  .sub-bar:has(.schedule-bar) > .section-actions .button { justify-content: center; text-align: center; }
+  .sub-bar:has(.schedule-bar) .section-actions { flex-direction: column; align-items: stretch; }
+  .sub-bar:has(.schedule-bar) .section-actions :is(button, .button) { justify-content: center; text-align: center; }
 }
 /* The span and the date stand at the left, in quiet frames (agent's choice of 11.12.2026, the
    customer asked for a neater look): the span is a soft switch — the chosen one is tinted, not
@@ -2059,10 +2059,6 @@ table.fit { width: auto; }
 .service-card > .modal .row > .actions { margin-top: calc(0.875rem * 1.45 + 4px); }
 /* The schedule of the posts (customer's decision of 25.12.2026): a line for each post, the hours of
    the day or the days of the week across. The strip is scrolled inside its card, the names stay. */
-.sub-bar-main:has(.post-schedule-bar) { flex-wrap: wrap; column-gap: 16px; }
-.sub-bar-main:has(.post-schedule-bar) > .tabs-bar { flex: 0 0 auto; }
-.post-schedule-bar { justify-content: flex-start; }
-.post-legend { margin: 0 0 var(--gap); }
 .post-strip { overflow-x: auto; }
 .post-schedule[aria-busy="true"] { opacity: 0.45; pointer-events: none; }
 .post-row { display: flex; border-top: 1px solid var(--border); }
@@ -2157,6 +2153,15 @@ button.post-day[data-today] { color: var(--accent); font-weight: 700; }
 .catalog-row { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
 .catalog-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .set-lines { margin: 4px 0 0; padding-left: 18px; }
+/* The service locations of the settings with their posts: beside each other where they fit. */
+.post-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: var(--gap); align-items: start; }
+.post-places > .card { margin: 0; }
+.post-places h2 { margin: 0; }
+.post-places .order-contents-head > :first-child { flex: 1; min-width: 0; }
+.post-places .catalog-row { align-items: center; }
+/* The buttons of «Service» are longer than those of «Rental»: the colours stand closer, so the
+   line stays one on a screen of 1280. */
+.post-schedule-bar .schedule-legend { column-gap: 12px; }
 .set-line-head { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; }
 .set-add-part { justify-self: start; }
 .set-work { display: grid; gap: 6px; }

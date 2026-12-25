@@ -20,6 +20,7 @@ import { SearchBox } from "../pages/search/SearchPage";
 import { OrderWindows } from "../pages/orders/OrdersPage";
 import { RentalWindows } from "../pages/rentals/RentalPage";
 import { ServiceLineWindows } from "../pages/rentals/Services";
+import { NewOperationWindows } from "../pages/service/NewOperation";
 import { TripWindows } from "../pages/trips/TripsPage";
 
 type ActiveCompany = { company: Company; permissions: Set<string> };
@@ -221,15 +222,19 @@ export function CompanyShell({ user }: { user: User }) {
                 }
               />
             ) : (
-              <TripWindows>
-                <RentalWindows>
-                  <OrderWindows>
-                    <ServiceLineWindows>
-                      <Outlet />
-                    </ServiceLineWindows>
-                  </OrderWindows>
-                </RentalWindows>
-              </TripWindows>
+              // Outside the others: a service operation is begun from the window of an order too, and
+              // a window hears only the links of what stands inside it.
+              <NewOperationWindows>
+                <TripWindows>
+                  <RentalWindows>
+                    <OrderWindows>
+                      <ServiceLineWindows>
+                        <Outlet />
+                      </ServiceLineWindows>
+                    </OrderWindows>
+                  </RentalWindows>
+                </TripWindows>
+              </NewOperationWindows>
             )}
           </ScopeContext.Provider>
         </CompanyContext.Provider>

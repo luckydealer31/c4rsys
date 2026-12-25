@@ -16,14 +16,17 @@ import { useCommand } from "../../api/useCommand";
 import { Calendar } from "../../components/Calendar";
 import { MomentField } from "../../components/MomentField";
 import { Icon } from "../../components/icons";
+import { useCardsInWindow } from "../../components/kept";
 import { Card, ErrorMessage, Field, Loading, Modal } from "../../components/ui";
 import { useDismiss } from "../../components/useDismiss";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { InSubBar } from "../../layout/SubBar";
 import { companyToday, formatMoment, fromLocalInput, toLocalInput } from "../../time";
+import { useLocations } from "../settings/LocationsPage";
 import { type BoardFacts, useBoardFacts } from "./OperationBoard";
+import { NewOperationWindow } from "./NewOperation";
 import { PostSelect } from "./OperationPage";
-import { OPERATION_KEYS, useServicePosts, zoneOf } from "./hooks";
+import { OPERATION_KEYS, serviceLocations, useServicePosts, zoneOf } from "./hooks";
 import {
   addDays,
   axisOf,
@@ -56,11 +59,13 @@ const changeable = (record: Appointment) => record.state === "planned" || record
 /** The schedule of the posts (customer's decision of 25.12.2026): which vehicle stands or is to
  * stand on which post and when, a day by the hours or a week by the days. Each service location
  * has a schedule of its own, by its own clock (§ 4.2.1), with its general zone under the posts. */
-export function PostSchedule({ places, q }: { places: Location[]; q: string }) {
+export function PostSchedule({ q }: { q: string }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const queryClient = useQueryClient();
+  const locations = useLocations();
+  const places = serviceLocations(locations.data?.locations);
   // The day and the span stand in the address: «Back» from an operation returns to them.
   const [params, setParams] = useSearchParams();
   const today = companyToday(company.timezone);
@@ -68,7 +73,7 @@ export function PostSchedule({ places, q }: { places: Location[]; q: string }) {
   const day = DATE.test(asked) ? asked : today;
   const span = params.get("span") === "week" ? "week" : "day";
   const show = (next: { day?: string; span?: string }) =>
-    setParams({ tab: "zones", view: "schedule", day, span, ...next }, { replace: true });
+    setParams({ tab: "zones", day, span, ...next }, { replace: true });
   const days = span === "week" ? weekOf(day) : [day];
 
   const period = periodOf(
@@ -123,25 +128,29 @@ export function PostSchedule({ places, q }: { places: Location[]; q: string }) {
                 </button>
               ))}
             </div>
-            <DayPicker
-              day={day}
-              today={today}
-              text={span === "week" ? `${dayText(days[0] ?? day, i18n.language)} – ${dayText(days[6] ?? day, i18n.language)}` : dayText(day, i18n.language)}
-              step={span === "week" ? 7 : 1}
-              onChange={(next) => show({ day: next })}
-            />
+            <div className="schedule-slot">
+              <DayPicker
+                day={day}
+                today={today}
+                text={span === "week" ? `${dayText(days[0] ?? day, i18n.language)} – ${dayText(days[6] ?? day, i18n.language)}` : dayText(day, i18n.language)}
+                step={span === "week" ? 7 : 1}
+                onChange={(next) => show({ day: next })}
+              />
+            </div>
+          </div>
+          {/* What the colours mean stands after the calendar, as in the schedule of «Rental». */}
+          <div className="schedule-legend small" role="note" aria-label={t("schedule.legend")}>
+            {STATES.map((state) => (
+              <span key={state} title={t(`service.state_${state}`)}>
+                <span className="schedule-mark post-mark" data-state={state} />
+                {t(`service.mark_${state}`)}
+              </span>
+            ))}
           </div>
         </div>
       </InSubBar>
-      <div className="schedule-legend small post-legend" role="note" aria-label={t("schedule.legend")}>
-        {STATES.map((state) => (
-          <span key={state}>
-            <span className="schedule-mark post-mark" data-state={state} />
-            {t(`service.state_${state}`)}
-          </span>
-        ))}
-      </div>
-      {schedule.isLoading || posts.isLoading ? <Loading /> : null}
+      {locations.isLoading || schedule.isLoading || posts.isLoading ? <Loading /> : null}
+      {places.length === 0 && locations.data ? <p className="muted">{t("service.no_locations")}</p> : null}
       <ErrorMessage error={schedule.error as never} />
       {schedule.data && posts.data
         ? places.map((location) => (
@@ -426,6 +435,9 @@ function DayStrip({ location, zone, rows, records, now, facts, found, target, gr
   const company = useCompany();
   const can = useCan();
   const navigate = useNavigate();
+  // A free time pressed begins an operation — in a window, or on its page, as in the profile.
+  const inWindow = useCardsInWindow();
+  const [asked, setAsked] = useState<string | null>(null);
   const title = useRecordTitle(zone, facts);
   const strip = useRef<HTMLDivElement>(null);
   const placed = records.flatMap((record) => {
@@ -458,6 +470,7 @@ function DayStrip({ location, zone, rows, records, now, facts, found, target, gr
 
   return (
     <>
+      {asked !== null ? <NewOperationWindow asked={asked} onClose={() => setAsked(null)} /> : null}
       {hours.length === 0 ? <p className="muted small">{t("service.schedule_closed_day")}</p> : null}
       <div className="post-strip" ref={strip}>
         <div style={{ minWidth: 160 + count * 72 }}>
@@ -492,7 +505,8 @@ function DayStrip({ location, zone, rows, records, now, facts, found, target, gr
                     // The beginning of the pressed half an hour; the end is set by hand (§ 16.2.3).
                     const start = `${day}T${clock(Math.min(Math.floor(at / 30) * 30, DAY_MINUTES - 30))}`;
                     const asked = new URLSearchParams({ location: location.id, post: row.id, start });
-                    navigate(companyPath(company, `/service/operations/new?${asked.toString()}`));
+                    if (inWindow) setAsked(asked.toString());
+                    else navigate(companyPath(company, `/service/operations/new?${asked.toString()}`));
                   }}
                 >
                   {closedHours(hours, axis).map((c) => (

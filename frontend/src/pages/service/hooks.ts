@@ -96,6 +96,11 @@ export function useContractors(enabled = true) {
   );
 }
 
+/** Whether a name passes the search of the section. */
+export function named(item: { name: string }, q: string): boolean {
+  return item.name.toLowerCase().includes(q.trim().toLowerCase());
+}
+
 /** Locations with an enabled service context (§ 16.2.2). */
 export function serviceLocations(locations: Location[] | undefined): Location[] {
   return (locations ?? []).filter(

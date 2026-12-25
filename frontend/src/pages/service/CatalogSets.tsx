@@ -4,10 +4,11 @@ import { useTranslation } from "react-i18next";
 
 import type { ServiceWork, ServiceWorkGroup, ServiceWorkSet } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { ErrorMessage, Field, IconButton, Modal } from "../../components/ui";
+import { ErrorMessage, Field, IconButton, Loading, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
+import { InSubBar } from "../../layout/SubBar";
 import { ItemPicker } from "../warehouse/Receipts";
-import { useServiceWorks, useWorkGroups, workTerms } from "./hooks";
+import { named, useServiceWorks, useWorkGroups, useWorkSets, workTerms } from "./hooks";
 import { groupWorks } from "./sets";
 import { WorkOptions } from "./WorkSets";
 
@@ -20,50 +21,61 @@ function useCatalogRefresh() {
     Promise.all(["service-works", "service-work-groups", "service-work-sets"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
 }
 
-export function SetsCard({ sets, empty }: { sets: ServiceWorkSet[]; empty: boolean }) {
+/** The list «Work sets» of the catalogs; `q` — the search of the section, by the name. */
+export function Sets({ q }: { q: string }) {
   const { t } = useTranslation();
   const can = useCan();
+  const sets = useWorkSets();
+  const works = useServiceWorks();
   const [editing, setEditing] = useState<ServiceWorkSet | "new" | null>(null);
   const may = can("service.catalog");
-  if (empty && !may) return null;
+  const all = sets.data?.sets ?? [];
+  const listed = all.filter((s) => named(s, q));
+  // A set is made of the works of the catalog: without them there is nothing to make it of.
+  const noWorks = works.data?.works.length === 0;
   return (
-    <section className="card" data-testid="work-sets">
-      <div className="order-contents-head">
-        <h2>{t("service.sets")}</h2>
-        {may ? (
-          <div className="actions">
-            <button type="button" className="secondary small" onClick={() => setEditing("new")}>
-              + {t("service.new_set")}
+    <>
+      {may && works.data && !noWorks ? (
+        <InSubBar end>
+          <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+            <button type="button" className="secondary" onClick={() => setEditing("new")}>
+              {t("service.new_set")}
             </button>
           </div>
-        ) : null}
-      </div>
-      {empty ? <p className="muted small">{t("service.sets_hint")}</p> : null}
-      {!empty && sets.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
-      {sets.map((s) => (
-        <div key={s.id} className="list-link catalog-row">
-          <div>
-            <strong>{s.name}</strong> {s.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
-            <ul className="set-lines small">
-              {s.lines.map((line) => (
-                <li key={line.work_id}>
-                  {line.name}
-                  {line.work_state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
-                  {line.parts.length ? (
-                    <span className="muted">
-                      {": "}
-                      {line.parts.map((p) => `${p.name}, ${Number(p.quantity)} ${t(`warehouse.unit_short_${p.unit}`)}`).join("; ")}
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-          {may ? <IconButton icon="edit" label={`${t("common.edit")}: ${s.name}`} onClick={() => setEditing(s)} /> : null}
-        </div>
-      ))}
+        </InSubBar>
+      ) : null}
+      {sets.isLoading || works.isLoading ? <Loading /> : null}
+      {sets.data && all.length === 0 ? <p className="muted">{t("service.sets_hint")}</p> : null}
+      {sets.data && all.length === 0 && noWorks ? <p className="muted">{t("service.sets_no_works")}</p> : null}
+      {all.length && listed.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
+      {listed.length ? (
+        <section className="card" data-testid="work-sets">
+          {listed.map((s) => (
+            <div key={s.id} className="list-link catalog-row">
+              <div>
+                <strong>{s.name}</strong> {s.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
+                <ul className="set-lines small">
+                  {s.lines.map((line) => (
+                    <li key={line.work_id}>
+                      {line.name}
+                      {line.work_state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
+                      {line.parts.length ? (
+                        <span className="muted">
+                          {": "}
+                          {line.parts.map((p) => `${p.name}, ${Number(p.quantity)} ${t(`warehouse.unit_short_${p.unit}`)}`).join("; ")}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {may ? <IconButton icon="edit" label={`${t("common.edit")}: ${s.name}`} onClick={() => setEditing(s)} /> : null}
+            </div>
+          ))}
+        </section>
+      ) : null}
       {editing ? <SetWindow set={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} /> : null}
-    </section>
+    </>
   );
 }
 
