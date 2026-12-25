@@ -4285,7 +4285,22 @@
     "board_overdue": "Overdue",
     "board_awaiting_client": "Waiting for the client",
     "board_days": "Days in service: {{days}}",
-    "board_booking": "Booked: {{at}}"
+    "board_booking": "Booked: {{at}}",
+    "view_now": "Now",
+    "view_schedule": "Schedule",
+    "schedule_hint": "The red line is the present moment, the shaded hours are outside the working time. An accepted vehicle takes its post until its works are done, even longer than planned.",
+    "schedule_hint_change": "With the mouse, a planned record can be dragged to another time or post; a press opens it. Press free time to book a vehicle.",
+    "schedule_conflict": "№ {{number}} · {{vehicle}}, {{at}}: the post «{{post}}» is still taken by the vehicle of operation № {{holder}}.",
+    "schedule_held": "The post is still taken by operation № {{number}}",
+    "schedule_move": "Move the record",
+    "schedule_no_posts": "There are no posts yet: every vehicle is in the general zone. Posts are added on the «Catalog of works» tab.",
+    "schedule_without_time": "No time set",
+    "schedule_closed_day": "The service is closed on this day.",
+    "schedule_closed": "closed",
+    "schedule_occupied": "In fact",
+    "schedule_check": "Check the new time and post, then save.",
+    "schedule_open": "Open the operation",
+    "schedule_until_now": "now"
   },
   "trips": {
     "new": "New trip",

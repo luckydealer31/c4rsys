@@ -231,14 +231,17 @@ class ServiceOperation(models.Model):
                 condition=Q(location__isnull=False) | Q(counterparty__isnull=False),
                 name="service_operation_place_known",
             ),
-            # § 16.2.5: no overlapping records on the same post.
+            # § 16.2.5: no overlapping records on the same post. A post freed by the last work
+            # (§ 16.3.5) takes new records, though the operation goes on.
             ExclusionConstraint(
                 name="service_operation_post_no_overlap",
                 expressions=[
                     ("post", RangeOperators.EQUAL),
                     ("planned_period", RangeOperators.OVERLAPS),
                 ],
-                condition=Q(state__in=OPEN_STATES) & Q(post__isnull=False),
+                condition=Q(state__in=OPEN_STATES)
+                & Q(post__isnull=False)
+                & Q(post_released_at__isnull=True),
             ),
         ]
         indexes = [

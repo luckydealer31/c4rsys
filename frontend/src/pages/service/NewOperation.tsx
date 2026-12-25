@@ -31,15 +31,16 @@ export function NewServiceOperationPage() {
   const works = useServiceWorks();
   const posts = useServicePosts();
   const places = serviceLocations(locations.data?.locations);
-  const [locationId, setLocationId] = useState("");
+  // A free time pressed on the schedule of the posts gives the location, the post and the start.
+  const [locationId, setLocationId] = useState(params.get("location") ?? "");
   const [vehicleId, setVehicleId] = useState(params.get("vehicle") ?? "");
   const [internal, setInternal] = useState(false);
   const [client, setClient] = useState<Client | null>(null);
   const [reason, setReason] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
-  const [start, setStart] = useState("");
+  const [start, setStart] = useState(params.get("start") ?? "");
   const [end, setEnd] = useState("");
-  const [postId, setPostId] = useState("");
+  const [postId, setPostId] = useState(params.get("post") ?? "");
   // § 16.6.1: «Service» → «At an external counterparty»; no own service location is needed.
   const [external, setExternal] = useState(params.get("external") === "1");
   const [contractorId, setContractorId] = useState("");

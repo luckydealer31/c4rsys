@@ -110,6 +110,7 @@ export function price(value: string | null, currency: string, t: TFunction): str
 export const OPERATION_KEYS = [
   "service-operations",
   "service-operation",
+  "service-schedule",
   "service-queue",
   "orders",
   "order",

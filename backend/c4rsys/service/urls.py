@@ -11,6 +11,7 @@ urlpatterns = [
     path("c/<str:cmp>/service/rates", views.rates),
     path("c/<str:cmp>/service/posts", views.post_list),
     path("c/<str:cmp>/service/posts/<uuid:post_id>", views.post_detail),
+    path("c/<str:cmp>/service/schedule", views.post_schedule_view),
     path("c/<str:cmp>/service/operations", views.operation_list),
     path("c/<str:cmp>/service/operations/<uuid:operation_id>", views.operation_detail),
     path("c/<str:cmp>/service/operations/<uuid:operation_id>/plan", views.operation_plan),

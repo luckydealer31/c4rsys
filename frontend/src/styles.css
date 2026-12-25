@@ -2021,3 +2021,74 @@ table.fit { width: auto; }
 .board-card-head > .muted { white-space: nowrap; }
 .board-reason { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .board-marks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+/* The schedule of the posts (customer's decision of 25.12.2026): a line for each post, the hours of
+   the day or the days of the week across. The strip is scrolled inside its card, the names stay. */
+.sub-bar-main:has(.post-schedule-bar) { flex-wrap: wrap; column-gap: 16px; }
+.sub-bar-main:has(.post-schedule-bar) > .tabs-bar { flex: 0 0 auto; }
+.post-schedule-bar { justify-content: flex-start; }
+.post-legend { margin: 0 0 var(--gap); }
+.post-strip { overflow-x: auto; }
+.post-schedule[aria-busy="true"] { opacity: 0.45; pointer-events: none; }
+.post-row { display: flex; border-top: 1px solid var(--border); }
+.post-row > .schedule-name { width: 160px; flex-shrink: 0; padding-right: 8px; font-weight: 600; font-size: 0.9rem;
+  overflow-wrap: anywhere; }
+.post-row.post-hours { border-top: 0; }
+.post-scale { flex: 1; display: flex; position: relative; }
+.post-scale > span:not(.post-now) { flex: 1; padding-left: 3px; font-size: 0.8rem; color: var(--muted); border-left: 1px solid var(--border); }
+/* The lines of the hours are drawn by the background: one tile is an hour wide. */
+.post-track { position: relative; flex: 1; min-width: 0;
+  background-image: linear-gradient(to right, var(--border) 1px, transparent 1px); }
+.post-track[data-free] { cursor: pointer; }
+.post-track.over, .post-cell.over { background-color: color-mix(in srgb, var(--accent) 10%, transparent); }
+.post-closed { position: absolute; top: 0; bottom: 0; pointer-events: none;
+  background: color-mix(in srgb, var(--text) 7%, transparent); }
+.post-now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); pointer-events: none; }
+/* A record: the colour says its state, the words say it too — in its window and to a reader. */
+button.post-record, button.post-chip { --state: var(--accent); display: flex; flex-direction: column; gap: 0; align-items: flex-start;
+  justify-content: center; overflow: hidden; padding: 2px 6px; text-align: left; font-size: 0.8rem; font-weight: 400;
+  line-height: 1.3; color: var(--text); border-radius: 6px; border: 1px solid var(--state); border-left-width: 4px;
+  background: color-mix(in srgb, var(--state) 14%, var(--surface)); user-select: none; }
+/* It is clipped, not hidden: the words of a long record stay in sight, beside the names of the
+   posts, while the strip is scrolled under them. */
+button.post-record { position: absolute; height: 44px; min-height: 0; min-width: 8px; overflow: clip; padding: 2px 3px 2px 5px;
+  align-items: stretch; container-type: inline-size; }
+button.post-record > * { position: sticky; left: 166px; align-self: flex-start; }
+/* A short record has no room for the client, a very short one — for its hours: they are on the
+   scale above it, and all of it is under the pointer and in the window. */
+@container (max-width: 130px) { .post-client { display: none; } }
+@container (max-width: 72px) {
+  .post-when { display: none; }
+  button.post-record > strong { white-space: normal; text-overflow: clip; font-size: 0.72rem; line-height: 1.15; }
+}
+button.post-record > *, button.post-chip > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.post-record:hover, button.post-chip:hover { background: color-mix(in srgb, var(--state) 24%, var(--surface)); }
+.post-record[data-state="planned"], .post-chip[data-state="planned"] { border-style: dashed; border-left-style: solid; }
+.post-record[data-state="planned"], .post-chip[data-state="planned"] { cursor: grab; }
+[data-state="accepted"].post-record, [data-state="accepted"].post-chip, .post-mark[data-state="accepted"] { --state: #e39b2d; }
+[data-state="in_progress"].post-record, [data-state="in_progress"].post-chip, .post-mark[data-state="in_progress"] { --state: #3aa676; }
+[data-state="works_done"].post-record, [data-state="works_done"].post-chip, .post-mark[data-state="works_done"],
+[data-state="terminated"].post-record, [data-state="terminated"].post-chip { --state: #8a94a3; }
+/* § 16.2.4: the next record of a post that is still taken. */
+button.post-record[data-held], button.post-chip[data-held] { --state: var(--danger); }
+[data-dim].post-record, [data-dim].post-chip { opacity: 0.35; }
+[data-dragged].post-record, [data-dragged].post-chip { opacity: 0.45; }
+.post-mark { --state: var(--accent); background: var(--state) !important; }
+.post-ghost { position: absolute; top: 4px; height: 44px; z-index: 3; pointer-events: none; display: flex; align-items: center;
+  padding: 0 6px; overflow: hidden; white-space: nowrap; font-size: 0.85rem; font-weight: 600; border-radius: 6px;
+  color: #fff; background: #1a64d6; }
+.post-conflict { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+/* A week: seven days of one width, the records of a day one under another. */
+.post-week > .post-day, .post-week > .post-cell { flex: 1 1 0; min-width: 0; border-left: 1px solid var(--border); }
+button.post-day { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 4px 6px; border-width: 0 0 0 1px;
+  border-radius: 0; background: transparent; color: var(--muted); font-size: 0.85rem; font-weight: 400; }
+button.post-day:hover { color: var(--accent); }
+button.post-day[data-today] { color: var(--accent); font-weight: 700; }
+.post-cell { display: flex; flex-direction: column; gap: 4px; padding: 4px; min-height: 52px; }
+.post-cell[data-closed] { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.post-cell.over { box-shadow: inset 0 0 0 2px var(--accent); }
+.post-cell > .post-chip { width: 100%; min-height: 44px; }
+.post-untimed { margin-top: 16px; }
+.post-untimed h3 { margin: 0 0 8px; }
+.post-untimed-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.post-untimed-list > .post-chip { max-width: 280px; min-height: 44px; cursor: pointer; }
+@media (max-width: 600px) { .post-row > .schedule-name { width: 96px; } button.post-record > * { left: 102px; } }

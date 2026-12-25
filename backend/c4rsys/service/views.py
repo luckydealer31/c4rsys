@@ -26,7 +26,7 @@ from c4rsys.parties import counterparties
 from c4rsys.platform import errors
 from c4rsys.platform.commands import Actor, CommandContext, CommandResult
 from c4rsys.platform.http import get_int, get_str, parse_json
-from c4rsys.service import catalog, maintenance, materials, operations
+from c4rsys.service import catalog, maintenance, materials, operations, post_schedule
 from c4rsys.service.models import (
     ContractorMaterial,
     MaintenanceRule,
@@ -509,6 +509,72 @@ def _operation_payload(op: ServiceOperation, *, detail: bool = True) -> dict[str
 
 def _visible(actor: Actor, op: ServiceOperation) -> bool:
     return _can(actor, "service.view", op.location_id)
+
+
+# A technical ceiling only: the schedule of the posts is shown by a day or by a week.
+POST_SCHEDULE_MAX_DAYS = 62
+
+
+@require_GET
+def post_schedule_view(request: HttpRequest, cmp: str) -> JsonResponse:
+    """The schedule of the posts over [from, to) and the operations without a time (customer's
+    decision of 25.12.2026) — of the locations whose service the employee may see."""
+    context, actor = _actor(request, cmp)
+    asked = {"from": request.GET.get("from"), "to": request.GET.get("to")}
+    start, end = _moment(asked, "from", required=True), _moment(asked, "to", required=True)
+    if start is None or end is None or end <= start or (end - start).days > POST_SCHEDULE_MAX_DAYS:
+        raise errors.validation_error("to", code="PERIOD_INVALID")
+    allowed: dict[UUID | None, bool] = {}
+
+    def visible(op: ServiceOperation) -> bool:
+        if op.location_id not in allowed:
+            allowed[op.location_id] = _visible(actor, op)
+        return allowed[op.location_id]
+
+    records = [
+        r for r in post_schedule.records(context.company.id, start, end) if visible(r.operation)
+    ]
+    untimed = [op for op in post_schedule.without_time(context.company.id) if visible(op)]
+    names = fleet.card_names(
+        context.company.id,
+        {op.vehicle_card_id for op in [*(r.operation for r in records), *untimed]},
+    )
+
+    def payload(op: ServiceOperation) -> dict[str, Any]:
+        return {
+            "id": str(op.id),
+            "version": op.version,
+            "number": op.number,
+            "state": op.state,
+            "is_internal": op.order.is_internal,
+            "client_id": str(op.order.client_id) if op.order.client_id else None,
+            "vehicle_card_id": str(op.vehicle_card_id),
+            "vehicle_name": names.get(op.vehicle_card_id),
+            "location_id": str(op.location_id),
+            "post_id": str(op.post_id) if op.post_id else None,
+            "reason": op.reason,
+            "planned_start": _iso(op.planned_start),
+            "planned_end": _iso(op.planned_end),
+        }
+
+    return JsonResponse(
+        {
+            "records": [
+                {
+                    **payload(r.operation),
+                    # The time it takes the place: the plan, or what it really is (§ 16.2.4).
+                    "start": r.start.isoformat(),
+                    "end": r.end.isoformat(),
+                    "until_now": r.until_now,
+                    "held_by": {"id": str(r.held_by.id), "number": r.held_by.number}
+                    if r.held_by
+                    else None,
+                }
+                for r in records
+            ],
+            "without_time": [payload(op) for op in untimed],
+        }
+    )
 
 
 @require_http_methods(["GET", "POST"])

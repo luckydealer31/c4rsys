@@ -194,7 +194,7 @@ function Accept({ op, zone }: { op: ServiceOperation; zone: string }) {
   );
 }
 
-function PostSelect({
+export function PostSelect({
   posts,
   value,
   onChange,

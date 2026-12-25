@@ -10,10 +10,17 @@ import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 import { boardColumns, daysIn, executorsOf, isOverdue, progressOf, worksSum } from "./board";
 import { serviceLocations, zoneOf } from "./hooks";
 
+/** What a card of the board and a record of the schedule of the posts say from other lists. */
+export type BoardFacts = {
+  plateOf: (op: Pick<ServiceOperation, "vehicle_card_id">) => string;
+  clientOf: (op: Pick<ServiceOperation, "client_id">) => string;
+  bookingOf: (op: Pick<ServiceOperation, "vehicle_card_id">) => string | null;
+};
+
 /** What a card of the board says besides the operation itself: the plate, the client and the
  * nearest booking of the vehicle — each only for whoever has the right to its list. Nothing is
  * loaded while the board is not shown. */
-export function useBoardFacts(shown: boolean) {
+export function useBoardFacts(shown: boolean): BoardFacts {
   const can = useCan();
   const company = useCompany();
   const vehicles = useVehicles(shown && can("vehicle.view"));
@@ -27,9 +34,9 @@ export function useBoardFacts(shown: boolean) {
     if (!known || rental.booking.planned_start < known) next.set(rental.vehicle_card_id, rental);
   }
   return {
-    plateOf: (op: ServiceOperation) => plates.get(op.vehicle_card_id) ?? "",
-    clientOf: (op: ServiceOperation) => (op.client_id ? (clients.get(op.client_id) ?? "") : ""),
-    bookingOf: (op: ServiceOperation) => next.get(op.vehicle_card_id)?.booking?.planned_start ?? null,
+    plateOf: (op) => plates.get(op.vehicle_card_id) ?? "",
+    clientOf: (op) => (op.client_id ? (clients.get(op.client_id) ?? "") : ""),
+    bookingOf: (op) => next.get(op.vehicle_card_id)?.booking?.planned_start ?? null,
   };
 }
 
@@ -42,7 +49,7 @@ export function OperationBoard({
   facts,
 }: {
   items: ServiceOperation[];
-  facts: ReturnType<typeof useBoardFacts>;
+  facts: BoardFacts;
 }) {
   const { t } = useTranslation();
   const now = new Date();
@@ -63,7 +70,7 @@ export function OperationBoard({
   );
 }
 
-function BoardCard({ op, now, facts }: { op: ServiceOperation; now: Date; facts: ReturnType<typeof useBoardFacts> }) {
+function BoardCard({ op, now, facts }: { op: ServiceOperation; now: Date; facts: BoardFacts }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const locations = useLocations();

@@ -1988,6 +1988,33 @@ export type ServicePost = {
   state: "active" | "archived";
 };
 
+/** An operation as the schedule of the posts tells it; without a time it has no place there. */
+export type Appointment = {
+  id: string;
+  version: number;
+  number: number;
+  state: ServiceOperation["state"];
+  is_internal: boolean;
+  client_id: string | null;
+  vehicle_card_id: string;
+  vehicle_name: string | null;
+  location_id: string;
+  post_id: string | null;
+  reason: string;
+  planned_start: string | null;
+  planned_end: string | null;
+};
+
+/** `start` and `end` — the time it takes its place: the plan, or what it really is (§ 16.2.4);
+ * `until_now` — the plan has passed and the vehicle is still there: `end` is only the present
+ * moment; `held_by` — the operation whose vehicle is still on the post when this one is to begin. */
+export type PostRecord = Appointment & {
+  start: string;
+  end: string;
+  until_now: boolean;
+  held_by: { id: string; number: number } | null;
+};
+
 export type ServiceJob = {
   id: string;
   version: number;

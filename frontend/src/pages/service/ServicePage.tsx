@@ -20,6 +20,7 @@ import { mayTrips, TripsView } from "../trips/TripsPage";
 import { ScheduleTab } from "../vehicles/SchedulePage";
 import { ServiceCatalog } from "./Catalog";
 import { OperationBoard, useBoardFacts } from "./OperationBoard";
+import { PostSchedule } from "./PostSchedule";
 import { dueText } from "./VehicleService";
 import { executorsOf } from "./board";
 import {
@@ -95,6 +96,9 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
   // first — PROPOSAL (agent); the choice stands in the address, so «Back» returns to it.
   const [params, setParams] = useSearchParams();
   const board = !zones && params.get("view") !== "list";
+  // The repair zones as they are now, or the schedule of their posts (customer's decision of
+  // 25.12.2026). «Now» stays first — PROPOSAL (agent).
+  const planned = zones && params.get("view") === "schedule";
   const operations = useServiceOperations(board ? "board=1" : all ? "" : "active=1");
   const facts = useBoardFacts(board);
   // The search of the section (customer's decision of 17.11.2026): by what a row shows and by a tag.
@@ -128,7 +132,21 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
         </div>
         </InSubBar>
       ) : null}
-      {zones ? null : (
+      {zones ? (
+        <InSubBar>
+          <div className="tabs-bar">
+            <FilterTabs
+              label={t("service.view")}
+              items={[
+                ["now", t("service.view_now")],
+                ["schedule", t("service.view_schedule")],
+              ]}
+              value={planned ? "schedule" : "now"}
+              onChange={(view) => setParams({ tab: "zones", view })}
+            />
+          </div>
+        </InSubBar>
+      ) : (
         <InSubBar>
           <div className="tabs-bar">
             <FilterTabs
@@ -145,7 +163,9 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
       )}
       {locations.isLoading || operations.isLoading ? <Loading /> : null}
       {places.length === 0 && locations.data ? <p className="muted">{t("service.no_locations")}</p> : null}
-      {zones ? (
+      {planned ? (
+        <PostSchedule places={places} q={q} />
+      ) : zones ? (
         places.map((l) => <Board key={l.id} locationId={l.id} name={l.name} operations={found} />)
       ) : board ? (
         <>
