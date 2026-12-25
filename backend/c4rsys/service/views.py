@@ -815,7 +815,10 @@ def intake_accept(request: HttpRequest, cmp: str) -> JsonResponse:
     else:
         if not data.get("vehicle"):
             raise errors.validation_error("vehicle_card_id", code="FIELD_REQUIRED")
-        _require(actor, "vehicle.create")
+        # A right of its own (customer's decision of 25.12.2026): only a client vehicle is made
+        # here, so the wider «Create vehicles» is not needed.
+        if not _can(actor, "vehicle.create"):
+            _require(actor, "service.client_vehicle", location_id)
         new_vehicle = _new_client_vehicle(data)
     internal = data.get("internal") is True
     client_id = None if internal else _uuid(data, "client_id", required=False)

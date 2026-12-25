@@ -2,14 +2,17 @@
 client and the earlier visits, one command for a new client, vehicle and operation with the
 acceptance, an appointment accepted by its own operation."""
 
+import importlib
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
 import pytest
+from django.apps import apps
 from django.test import Client
 
+from c4rsys.companies.models import PermissionAssignment
 from c4rsys.fleet.models import Vehicle, VehicleCard
 from c4rsys.orders.models import Order
 from c4rsys.parties.models import ClientCard
@@ -52,6 +55,13 @@ def _taken(user: Client, s: Scenario, **body: Any) -> dict[str, Any]:
     assert response.status_code == 201, response.content
     op: dict[str, Any] = response.json()["operation"]
     return op
+
+
+def _set_codes(owner: Client, s: Scenario) -> list[str]:
+    sets = owner.get(f"/api/c/{s.cmp}/permission-sets").json()
+    [found] = [x for x in sets.get("sets", []) if x["code"] == "service_manager"]
+    codes: list[str] = found["permissions"]
+    return codes
 
 
 def _post(owner: Client, s: Scenario, name: str) -> str:
@@ -201,12 +211,11 @@ def test_rights_of_the_intake(owner: Client, s: Scenario) -> None:
     [found] = _found(taker, s, "1234")
     # Without the list of the clients the client is not named, the vehicle and its visits are.
     assert found["client"] is None and len(found["current"]) == 1
-    # § 23.2.3 does not name the creation of vehicles: a known vehicle is taken in, a new one
-    # needs the right of the garage.
+    # A known vehicle is taken in; a new one needs a right of its own.
     other = {**CAR, "plate": "XX 9"}
     refused = _intake(taker, s, vehicle=other, client_id=s.client)
     assert refused.status_code == 403
-    assert refused.json()["error"]["params"]["permission"] == "vehicle.create"
+    assert refused.json()["error"]["params"]["permission"] == "service.client_vehicle"
     assert _intake(taker, s, vehicle_card_id=s.vehicle, client=SOMCHAI).status_code == 403
     assert _taken(taker, s, vehicle_card_id=s.vehicle, client_id=s.client)["state"] == "accepted"
     # Who only sees the service does not take vehicles in.
@@ -214,3 +223,52 @@ def test_rights_of_the_intake(owner: Client, s: Scenario) -> None:
     assert _search(seer, s, "1234").status_code == 403
     assert _intake(seer, s, vehicle_card_id=s.vehicle, client_id=s.client).status_code == 403
     assert known["state"] == "accepted"
+
+
+def test_service_manager_enters_only_client_vehicles(owner: Client, s: Scenario) -> None:
+    """Customer's decision of 25.12.2026: a separate right in the starting set."""
+    ref = {"type": "set", "set": "service_manager"}
+    manager, _ = hire(owner, s.cmp, "manager@example.com", [ref])
+    op = _taken(manager, s, vehicle=CAR, client=SOMCHAI)
+    assert VehicleCard.objects.get(pk=op["vehicle_card_id"]).relation == "client"
+    # Whatever is sent, the vehicle is a client one; the garage stays closed.
+    sly = {**CAR, "plate": "XX 9", "relation": "own", "location_id": s.location}
+    op = _taken(manager, s, vehicle=sly, client_id=s.client)
+    card = VehicleCard.objects.get(pk=op["vehicle_card_id"])
+    assert (card.relation, card.accounting_location_id) == ("client", None)
+    for relation in ("own", "client"):
+        body = {"name": "Mine", "location_id": s.location, "odometer_unit": "km"}
+        refused = post(manager, f"/api/c/{s.cmp}/vehicles", {**body, "relation": relation}, key())
+        assert refused.status_code == 403, relation
+
+    # The right works in the locations it is given for.
+    far = add_location(owner, s.cmp, "Far")
+    post(owner, f"/api/c/{s.cmp}/locations/{far}/contexts", {"type": "service"}, key())
+    near = [
+        {"type": "grant", "permission": p}
+        for p in ("vehicle.view", "service.view", "service.create", "service.accept")
+    ] + [{"type": "grant", "permission": "service.client_vehicle", "locations": [far]}]
+    taker, _ = hire(owner, s.cmp, "taker@example.com", near)
+    other = {**CAR, "plate": "YY 8"}
+    assert _intake(taker, s, vehicle=other, client_id=s.client).status_code == 403
+    assert _taken(taker, s, vehicle=other, client_id=s.client, location_id=far)
+
+
+def test_new_right_reaches_present_managers_only_when_the_set_is_applied(
+    owner: Client, s: Scenario
+) -> None:
+    """§ 23.1.3: the migration changes the set, not the employees who hold it."""
+    ref = {"type": "set", "set": "service_manager"}
+    manager, employment = hire(owner, s.cmp, "manager@example.com", [ref])
+    held = PermissionAssignment.objects.get(employment_id=employment, kind="set")
+    held.permissions = [p for p in held.permissions if p != "service.client_vehicle"]
+    held.save(update_fields=["permissions"])
+    migration = importlib.import_module(
+        "c4rsys.companies.migrations.0045_client_vehicle_at_intake_permission"
+    )
+    migration.backward(apps, None)
+    assert "service.client_vehicle" not in _set_codes(owner, s)
+    migration.forward(apps, None)
+    migration.forward(apps, None)
+    assert "service.client_vehicle" in _set_codes(owner, s)
+    assert _intake(manager, s, vehicle=CAR, client=SOMCHAI).status_code == 403

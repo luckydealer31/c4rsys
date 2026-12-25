@@ -1873,6 +1873,7 @@
     "service_create": "Create and change service operations",
     "service_cancel": "Cancel and terminate service operations",
     "service_accept": "Accept vehicles into the service",
+    "service_client_vehicle": "Add a client's vehicle at the intake",
     "service_place": "Place vehicles on a post or in the general zone",
     "service_assign": "Assign executors",
     "service_work": "Start and finish own works",

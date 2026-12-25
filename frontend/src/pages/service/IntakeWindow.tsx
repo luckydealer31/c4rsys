@@ -155,14 +155,15 @@ function Finder({
         </ul>
       ) : null}
       {settled && whole.length === 0 ? (
-        can("vehicle.create") ? (
+        // Only a vehicle of a client is made here: a right of its own (decision of 25.12.2026).
+        can("vehicle.create") || can("service.client_vehicle") ? (
           <div className="actions">
             <button type="button" className={found.length ? "secondary" : ""} onClick={() => onChoose("new")}>
               {t("service.intake_new")}
             </button>
           </div>
         ) : (
-          <p className="muted small">{t("service.intake_new_no_right", { right: t("permissions.vehicle_create") })}</p>
+          <p className="muted small">{t("service.intake_new_no_right", { right: t("permissions.service_client_vehicle") })}</p>
         )
       ) : null}
     </div>

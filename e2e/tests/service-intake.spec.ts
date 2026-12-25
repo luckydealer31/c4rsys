@@ -106,29 +106,42 @@ test("a vehicle is accepted by its plate", async ({ page, browser, baseURL }) =>
   await expect(page).toHaveURL(new RegExp(`/service/operations/${planned.id}$`));
   await expect(page.getByText(t("service.state_accepted")).first()).toBeVisible();
 
-  // Without the right to create vehicles the window says which right is needed (§ 23.2.3).
-  const own = await browser.newContext({ baseURL, locale: "ru-RU", timezoneId: "Asia/Bangkok", ignoreHTTPSErrors: true });
-  const staff = await own.newPage();
-  const staffId = await (async () => {
+  // The service manager enters a new vehicle of a client by the starting set of rights, though
+  // the garage does not let them create vehicles; without that right the window names it.
+  const hired = async (role: string, name: string, more: Record<string, unknown>[]) => {
+    const own = await browser.newContext({ baseURL, locale: "ru-RU", timezoneId: "Asia/Bangkok", ignoreHTTPSErrors: true });
+    const staff = await own.newPage();
     await staff.goto("/");
-    await registerUser(staff, uniqueEmail("intake-manager"), "Олег", "Сервисный");
-    return ((await ok(staff, "GET", "/me")).user as { public_id: string }).public_id;
-  })();
-  const invitation = (
-    await ok(page, "POST", `${c}/employees/invitations`, {
-      target: staffId,
-      position_name: "Менеджер сервиса",
-      rights: [{ type: "set", set: "service_manager" }],
-    })
-  ).invitation as { id: string };
-  await ok(staff, "POST", `/invitations/${invitation.id}/accept`);
-  await staff.goto(`${s.base}/service`);
-  await staff.getByTestId("sub-bar").getByRole("button", { name: t("service.accept"), exact: true }).click();
-  const theirs = staff.getByRole("dialog");
-  await theirs.getByLabel(t("service.intake_find")).fill("XX 77");
+    await registerUser(staff, uniqueEmail(role), "Олег", name);
+    const me = (await ok(staff, "GET", "/me")).user as { public_id: string };
+    const invitation = (
+      await ok(page, "POST", `${c}/employees/invitations`, {
+        target: me.public_id,
+        position_name: "Менеджер сервиса",
+        rights: [{ type: "set", set: "service_manager" }, ...more],
+      })
+    ).invitation as { id: string };
+    await ok(staff, "POST", `/invitations/${invitation.id}/accept`);
+    await staff.goto(`${s.base}/service`);
+    await staff.getByTestId("sub-bar").getByRole("button", { name: t("service.accept"), exact: true }).click();
+    const dialog = staff.getByRole("dialog");
+    await dialog.getByLabel(t("service.intake_find")).fill("XX 77");
+    return { own, staff, dialog, create: dialog.getByRole("button", { name: t("service.intake_new"), exact: true }) };
+  };
+  const manager = await hired("intake-manager", "Сервисный", []);
+  await manager.create.click();
+  await manager.dialog.getByLabel(t("rentals.find_client")).fill("Петров");
+  await manager.dialog.getByRole("button", { name: /Иван Петров ·/ }).click();
+  await manager.dialog.getByLabel(t("service.reason")).fill("Шумит");
+  await manager.dialog.getByRole("button", { name: t("service.accept"), exact: true }).click();
+  await expect(manager.staff).toHaveURL(/\/service\/operations\/[0-9a-f-]{36}$/);
+  await manager.own.close();
+
+  const limited = await hired("intake-limited", "Ограниченный", [{ type: "deny", permission: "service.client_vehicle" }]);
+  await limited.dialog.getByLabel(t("service.intake_find")).fill("YY 88");
   await expect(
-    theirs.getByText(t("service.intake_new_no_right", { right: t("permissions.vehicle_create") })),
+    limited.dialog.getByText(t("service.intake_new_no_right", { right: t("permissions.service_client_vehicle") })),
   ).toBeVisible();
-  await expect(theirs.getByRole("button", { name: t("service.intake_new"), exact: true })).toHaveCount(0);
-  await own.close();
+  await expect(limited.create).toHaveCount(0);
+  await limited.own.close();
 });

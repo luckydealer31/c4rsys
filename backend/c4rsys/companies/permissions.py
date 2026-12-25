@@ -241,6 +241,9 @@ PERMISSIONS: dict[str, str] = {
     "service.create": "service",
     "service.cancel": "service",
     "service.accept": "service",
+    # Entering a new vehicle of a client at its intake, and no own or managed one (customer's
+    # decision of 25.12.2026; companies/0045). «Create vehicles» gives it too.
+    "service.client_vehicle": "service",
     "service.place": "service",
     "service.assign": "service",
     "service.work": "service",
@@ -438,6 +441,7 @@ SYSTEM_SETS: dict[str, tuple[str, ...]] = {
         "service.create",
         "service.cancel",
         "service.accept",
+        "service.client_vehicle",
         "service.place",
         "service.assign",
         "service.work",
