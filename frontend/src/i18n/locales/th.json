@@ -4272,7 +4272,20 @@
     "job_editing": "เปิดเพื่อแก้ไข",
     "blocker_service_job_editing": "งานเปิดเพื่อแก้ไขอยู่ ปิดงานก่อน",
     "tab_work": "งานบริการ",
-    "tab_zones": "พื้นที่ซ่อม"
+    "tab_zones": "พื้นที่ซ่อม",
+    "view": "มุมมอง",
+    "view_board": "บอร์ด",
+    "view_list": "รายการ",
+    "board_empty": "ไม่มีรถ",
+    "board_start": "เริ่ม: {{at}}",
+    "board_due": "กำหนดเสร็จ: {{at}}",
+    "board_progress": "งานเสร็จแล้ว: {{done}} จาก {{total}}",
+    "board_sum": "ค่างาน {{sum}} {{currency}}",
+    "board_sum_partial": "ค่างาน {{sum}} {{currency}} บางงานยังไม่มีราคา",
+    "board_overdue": "เกินกำหนด",
+    "board_awaiting_client": "รอคำตอบจากลูกค้า",
+    "board_days": "อยู่ในศูนย์บริการ (วัน): {{days}}",
+    "board_booking": "จอง: {{at}}"
   },
   "trips": {
     "new": "การเดินทางใหม่",

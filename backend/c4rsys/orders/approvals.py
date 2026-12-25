@@ -350,6 +350,20 @@ def answer_by_client(
 # --- For the order ------------------------------------------------------------------------------
 
 
+def awaiting_items(company_id: UUID, item_type: str, item_ids: list[UUID]) -> set[UUID]:
+    """The positions that wait for the client's answer without the permission to proceed — for
+    other modules that show their positions in a list, in one reading."""
+    return set(
+        OrderApproval.objects.filter(
+            company_id=company_id,
+            item_type=item_type,
+            item_id__in=item_ids,
+            state=State.PENDING,
+            proceed_at__isnull=True,
+        ).values_list("item_id", flat=True)
+    )
+
+
 def of_order(order_id: UUID) -> QuerySet[OrderApproval]:
     return OrderApproval.objects.filter(order_id=order_id).order_by("requested_at")
 

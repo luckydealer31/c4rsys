@@ -4272,7 +4272,20 @@
     "job_editing": "Open for editing",
     "blocker_service_job_editing": "A work is open for editing: close it to finish the service and close the order.",
     "tab_work": "Service operations",
-    "tab_zones": "Repair zones"
+    "tab_zones": "Repair zones",
+    "view": "View",
+    "view_board": "Board",
+    "view_list": "List",
+    "board_empty": "No vehicles",
+    "board_start": "Start: {{at}}",
+    "board_due": "Due: {{at}}",
+    "board_progress": "Works done: {{done}} of {{total}}",
+    "board_sum": "Works for {{sum}} {{currency}}",
+    "board_sum_partial": "Works for {{sum}} {{currency}}, some without a price",
+    "board_overdue": "Overdue",
+    "board_awaiting_client": "Waiting for the client",
+    "board_days": "Days in service: {{days}}",
+    "board_booking": "Booked: {{at}}"
   },
   "trips": {
     "new": "New trip",

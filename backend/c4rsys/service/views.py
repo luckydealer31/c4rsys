@@ -20,6 +20,7 @@ from c4rsys.companies import services as companies
 from c4rsys.companies.views import run_and_respond
 from c4rsys.fleet import services as fleet
 from c4rsys.inspections import damages
+from c4rsys.orders import approvals
 from c4rsys.orders import services as orders
 from c4rsys.parties import counterparties
 from c4rsys.platform import errors
@@ -479,6 +480,10 @@ def _operation_payload(op: ServiceOperation, *, detail: bool = True) -> dict[str
         "end_reason": op.end_reason,
         "created_at": op.created_at.isoformat(),
         "jobs": [_job_payload(j, names, parties) for j in jobs],
+        # § 12.3.3: a work added to an order in work waits for the client's answer.
+        "awaiting_client": bool(
+            approvals.awaiting_items(op.company_id, "service_job", [j.id for j in jobs])
+        ),
         "handovers": [
             {
                 "id": str(h.id),
@@ -510,7 +515,10 @@ def _visible(actor: Actor, op: ServiceOperation) -> bool:
 def operation_list(request: HttpRequest, cmp: str) -> JsonResponse:
     context, actor = _actor(request, cmp)
     if request.method == "GET":
-        query = operations.operations_of(context.company.id).order_by("-number")
+        board = request.GET.get("board") == "1"
+        query = (operations.board_of if board else operations.operations_of)(
+            context.company.id
+        ).order_by("-number")
         location = request.GET.get("location_id")
         if location:
             query = query.filter(location_id=_required_uuid({"l": location}, "l"))

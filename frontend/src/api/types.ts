@@ -2057,6 +2057,8 @@ export type ServiceOperation = {
   end_reason: string;
   created_at: string;
   jobs: ServiceJob[];
+  /** A work added to the order in work waits for the client's answer (§ 12.3.3). */
+  awaiting_client: boolean;
   materials: ServiceMaterial[];
   handovers: ServiceHandover[];
   installed_parts: PartInstallation[];

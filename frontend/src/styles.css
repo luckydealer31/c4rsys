@@ -2001,3 +2001,23 @@ table.fit { width: auto; }
 /* A list with marks is as wide as every choice of the line. */
 .sub-bar .multi-pick { flex: 0 1 max(180px, calc(25vw - 28px)); min-width: 0; }
 /* The name of a choice before its particular value, inside the button. */
+
+/* The board of the service (customer's decision of 23.12.2026): a column for each state of an
+   operation: four side by side, two by two where there is no room for four, one under another
+   on a phone. */
+.service-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+  align-items: start; margin-bottom: var(--gap); }
+@media (max-width: 1080px) { .service-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .service-board { grid-template-columns: minmax(0, 1fr); } }
+.board-column { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px;
+  border-radius: var(--radius); background: color-mix(in srgb, var(--text) 5%, var(--bg)); }
+.board-column h2 { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 0.95rem; }
+.board-column > p { margin: 0; }
+.board-card { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; font-size: 0.9rem;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text);
+  text-decoration: none; overflow-wrap: anywhere; }
+.board-card:hover { border-color: var(--accent); }
+.board-card-head { display: flex; justify-content: space-between; gap: 8px; }
+.board-card-head > .muted { white-space: nowrap; }
+.board-reason { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.board-marks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }

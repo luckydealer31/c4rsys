@@ -80,6 +80,17 @@ def operations_of(company_id: UUID) -> QuerySet[ServiceOperation]:
     return ServiceOperation.objects.filter(company_id=company_id)
 
 
+def board_of(company_id: UUID) -> QuerySet[ServiceOperation]:
+    """The operations of the board of the service (customer's decision of 23.12.2026): those not
+    finished, and those whose works are done while their order is still open. PROPOSAL (agent):
+    a closed order takes the vehicle off the board; there is no separate fact of the hand-over
+    from the service (§ 16.7.1)."""
+    return operations_of(company_id).filter(
+        Q(state__in=OPEN_STATES)
+        | Q(state=ServiceOperation.State.WORKS_DONE, order__state=Order.State.OPEN)
+    )
+
+
 def job_done(company_id: UUID, job_id: UUID) -> bool:
     """For the warehouse: goods linked to a done work are installed."""
     return ServiceJob.objects.filter(

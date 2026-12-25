@@ -60,9 +60,9 @@ import { SectionSearch } from "../search/SearchPage";
 // service is implied, the warehouse is reached by a transfer of an own vehicle (§ 8.1.5).
 const USAGE_CONTEXTS = ["rental"] as const;
 
-export function useVehicles() {
+export function useVehicles(enabled = true) {
   const company = useCompany();
-  return useApi<{ vehicles: Vehicle[] }>(["vehicles", company.public_id], `/c/${company.public_id}/vehicles`);
+  return useApi<{ vehicles: Vehicle[] }>(["vehicles", company.public_id], `/c/${company.public_id}/vehicles`, enabled);
 }
 
 export function useRentals(enabled = true) {

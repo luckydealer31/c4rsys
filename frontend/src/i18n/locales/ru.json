@@ -4272,7 +4272,20 @@
     "job_editing": "Открыта для редактирования",
     "blocker_service_job_editing": "Работа открыта для редактирования: закройте её, чтобы завершить сервис и закрыть заказ.",
     "tab_work": "Сервисные операции",
-    "tab_zones": "Ремзоны"
+    "tab_zones": "Ремзоны",
+    "view": "Вид списка",
+    "view_board": "Доска",
+    "view_list": "Список",
+    "board_empty": "Нет машин",
+    "board_start": "Начало: {{at}}",
+    "board_due": "Срок: {{at}}",
+    "board_progress": "Выполнено работ: {{done}} из {{total}}",
+    "board_sum": "Работы на {{sum}} {{currency}}",
+    "board_sum_partial": "Работы на {{sum}} {{currency}}, цена указана не у всех",
+    "board_overdue": "Срок прошёл",
+    "board_awaiting_client": "Ждёт ответа клиента",
+    "board_days": "Дней в сервисе: {{days}}",
+    "board_booking": "Бронь: {{at}}"
   },
   "trips": {
     "new": "Новая поездка",

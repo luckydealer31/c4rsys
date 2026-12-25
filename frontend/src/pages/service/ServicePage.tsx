@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { useApi } from "../../api/queries";
 import type { MaintenanceRule, QueueJob, ServiceOperation } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Loading } from "../../components/ui";
+import { Card, ErrorMessage, FilterTabs, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { useColumns } from "../../components/columns";
 import { SectionTabs } from "../../layout/SectionTabs";
@@ -19,7 +19,9 @@ import { useLocations } from "../settings/LocationsPage";
 import { mayTrips, TripsView } from "../trips/TripsPage";
 import { ScheduleTab } from "../vehicles/SchedulePage";
 import { ServiceCatalog } from "./Catalog";
+import { OperationBoard, useBoardFacts } from "./OperationBoard";
 import { dueText } from "./VehicleService";
+import { executorsOf } from "./board";
 import {
   FINAL_STATES,
   HOLDING_STATES,
@@ -89,16 +91,27 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
   const can = useCan();
   const locations = useLocations();
   const [all, setAll] = useState(false);
-  const operations = useServiceOperations(all ? "" : "active=1");
+  // The operations as a board or as a list (customer's decision of 23.12.2026). The board comes
+  // first — PROPOSAL (agent); the choice stands in the address, so «Back» returns to it.
+  const [params, setParams] = useSearchParams();
+  const board = !zones && params.get("view") !== "list";
+  const operations = useServiceOperations(board ? "board=1" : all ? "" : "active=1");
+  const facts = useBoardFacts(board);
   // The search of the section (customer's decision of 17.11.2026): by what a row shows and by a tag.
   const tagged = useTagMatch("service_operation");
   const needle = q.trim().toLowerCase();
   const found = (operations.data?.operations ?? []).filter(
     (op) =>
       !needle ||
-      [op.number, op.vehicle_name, op.reason, op.order_number, op.post_name].some(
-        (word) => word !== null && word !== undefined && String(word).toLowerCase().includes(needle),
-      ) ||
+      [
+        op.number,
+        op.vehicle_name,
+        op.reason,
+        op.order_number,
+        op.post_name,
+        // What only a card of the board shows.
+        ...(board ? [facts.plateOf(op), facts.clientOf(op), op.counterparty_name, ...executorsOf(op)] : []),
+      ].some((word) => word !== null && word !== undefined && String(word).toLowerCase().includes(needle)) ||
       tagged(op.id, q),
   );
   const places = serviceLocations(locations.data?.locations);
@@ -115,10 +128,31 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
         </div>
         </InSubBar>
       ) : null}
+      {zones ? null : (
+        <InSubBar>
+          <div className="tabs-bar">
+            <FilterTabs
+              label={t("service.view")}
+              items={[
+                ["board", t("service.view_board")],
+                ["list", t("service.view_list")],
+              ]}
+              value={board ? "board" : "list"}
+              onChange={(view) => setParams({ tab: "work", view })}
+            />
+          </div>
+        </InSubBar>
+      )}
       {locations.isLoading || operations.isLoading ? <Loading /> : null}
       {places.length === 0 && locations.data ? <p className="muted">{t("service.no_locations")}</p> : null}
       {zones ? (
         places.map((l) => <Board key={l.id} locationId={l.id} name={l.name} operations={found} />)
+      ) : board ? (
+        <>
+          {operations.data ? <OperationBoard items={found} facts={facts} /> : null}
+          {can("service.work") ? <Queue /> : null}
+          {can("vehicle.view") ? <MaintenanceDue /> : null}
+        </>
       ) : (
         <>
           {can("vehicle.view") ? <MaintenanceDue /> : null}

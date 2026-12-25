@@ -4,7 +4,7 @@ import { useDismiss } from "../../components/useDismiss";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
-import type { Booking, Client, ExtraService, ServiceLine, DeliveryService } from "../../api/types";
+import type { Booking, ExtraService, ServiceLine, DeliveryService } from "../../api/types";
 import { useApi } from "../../api/queries";
 import { Card, FilterTabs, Loading, SortArrow, Switch } from "../../components/ui";
 import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
@@ -21,7 +21,7 @@ import { useColumns } from "../../components/columns";
 import { PeriodControl, useStoredDates } from "../../components/PeriodControl";
 import { useKept } from "../../components/kept";
 import { formatMoment, toLocalInput } from "../../time";
-import { clientName } from "../clients/ClientsPage";
+import { useClientNames } from "../clients/useClientNames";
 import { useOrders } from "../orders/OrdersPage";
 import { SectionSearch } from "../search/SearchPage";
 import { useLocations } from "../settings/LocationsPage";
@@ -189,17 +189,6 @@ function PlaceHead({
       <Ticks values={names} chosen={chosen} onChange={(next) => f.setPlaces({ ...f.places, [column]: next })} />
     </HeadMenu>
   );
-}
-
-/** The names of the clients of the company by their ids, for the lists. */
-function useClientNames() {
-  const company = useCompany();
-  const clients = useApi<{ clients: Client[] }>(
-    ["clients", company.public_id, ""],
-    `/c/${company.public_id}/clients?q=`,
-    useCan()("client.list"),
-  );
-  return new Map((clients.data?.clients ?? []).map((c) => [c.id, clientName(c)]));
 }
 
 /** Whether the text of the search stands in one of the words of a row. */
