@@ -1,6 +1,6 @@
 from django.urls import path
 
-from c4rsys.service import views
+from c4rsys.service import set_views, views
 
 urlpatterns = [
     path("c/<str:cmp>/service/system-works", views.system_works),
@@ -8,6 +8,14 @@ urlpatterns = [
     path("c/<str:cmp>/service/works/<uuid:work_id>", views.work_detail),
     path("c/<str:cmp>/service/works/<uuid:work_id>/archive", views.work_archive),
     path("c/<str:cmp>/service/works/<uuid:work_id>/restore", views.work_restore),
+    path("c/<str:cmp>/service/work-groups", set_views.group_list),
+    path("c/<str:cmp>/service/work-groups/<uuid:group_id>", set_views.group_detail),
+    path("c/<str:cmp>/service/work-groups/<uuid:group_id>/delete", set_views.group_delete),
+    path("c/<str:cmp>/service/work-sets", set_views.set_list),
+    path("c/<str:cmp>/service/work-sets/<uuid:set_id>", set_views.set_detail),
+    path("c/<str:cmp>/service/work-sets/<uuid:set_id>/archive", set_views.set_archive),
+    path("c/<str:cmp>/service/work-sets/<uuid:set_id>/restore", set_views.set_restore),
+    path("c/<str:cmp>/service/parts-stock", set_views.parts_stock),
     path("c/<str:cmp>/service/rates", views.rates),
     path("c/<str:cmp>/service/posts", views.post_list),
     path("c/<str:cmp>/service/posts/<uuid:post_id>", views.post_detail),
@@ -20,6 +28,10 @@ urlpatterns = [
     path("c/<str:cmp>/service/operations/<uuid:operation_id>/accept", views.operation_accept),
     path("c/<str:cmp>/service/operations/<uuid:operation_id>/place", views.operation_place),
     path("c/<str:cmp>/service/operations/<uuid:operation_id>/jobs", views.operation_add_job),
+    path("c/<str:cmp>/service/operations/<uuid:operation_id>/sets", set_views.operation_add_set),
+    path(
+        "c/<str:cmp>/service/operations/<uuid:operation_id>/parts", set_views.operation_take_parts
+    ),
     path("c/<str:cmp>/service/operations/<uuid:operation_id>/finish", views.operation_finish),
     path("c/<str:cmp>/service/operations/<uuid:operation_id>/cancel", views.operation_cancel),
     path(

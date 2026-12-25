@@ -23,7 +23,13 @@ from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
 from c4rsys.platform.models import Currency
 from c4rsys.platform.money import round_money
-from c4rsys.service.models import ServicePost, ServiceRate, ServiceWork, SystemWork
+from c4rsys.service.models import (
+    ServicePost,
+    ServiceRate,
+    ServiceWork,
+    ServiceWorkGroup,
+    SystemWork,
+)
 
 Pricing = ServiceWork.Pricing
 
@@ -42,6 +48,7 @@ def system_names(code: str | None) -> dict[str, str] | None:
 def snapshot(work: ServiceWork) -> dict[str, Any]:
     return {
         "name": work.name,
+        "group_id": str(work.group_id) if work.group_id else None,
         "system_work": work.system_work_id,
         "pricing": work.pricing,
         "price": amount_text(work.price),
@@ -71,20 +78,27 @@ class WorkData:
     price: Decimal | None
     hours: Decimal | None
     rate: Decimal | None
+    group_id: UUID | None = None
 
 
-def _validate(data: WorkData) -> None:
+def _validate(company_id: UUID, data: WorkData) -> None:
     if data.pricing not in Pricing.values:
         raise errors.validation_error("pricing", code="CHOICE_REQUIRED")
     if data.system_work is not None and not SystemWork.objects.filter(pk=data.system_work).exists():
         raise errors.validation_error("system_work", code="SYSTEM_WORK_UNKNOWN")
+    if (
+        data.group_id is not None
+        and not ServiceWorkGroup.objects.filter(company_id=company_id, pk=data.group_id).exists()
+    ):
+        raise errors.validation_error("group_id", code="SERVICE_WORK_GROUP_UNKNOWN")
 
 
 def create_work(ctx: CommandContext, company: Company, data: WorkData) -> ServiceWork:
-    _validate(data)
+    _validate(company.id, data)
     work = ServiceWork.objects.create(
         company=company,
         name=data.name,
+        group_id=data.group_id,
         system_work_id=data.system_work,
         pricing=data.pricing,
         price=data.price,
@@ -110,10 +124,12 @@ def locked_work(company_id: UUID, work_id: UUID, expected_version: int) -> Servi
 
 
 def change_work(ctx: CommandContext, work: ServiceWork, data: WorkData) -> ServiceWork:
-    """Name, link, pricing, price, hours and own rate; added works keep their terms (§ 16.1.3)."""
-    _validate(data)
+    """Name, group, link, pricing, price, hours and own rate; added works keep their terms
+    (§ 16.1.3)."""
+    _validate(work.company_id, data)
     before = snapshot(work)
     work.name = data.name
+    work.group_id = data.group_id
     work.system_work_id = data.system_work
     work.pricing = data.pricing
     work.price = data.price

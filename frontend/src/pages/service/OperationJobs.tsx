@@ -16,6 +16,7 @@ import { progressOf, worksSum } from "./board";
 import { notBefore } from "./card";
 import { FINAL_STATES, HOLDING_STATES, price, useExecutors, useOperationRefresh } from "./hooks";
 import { MaterialExtras, OwnMaterials, RemovePart, ReplacesPicker, useWarehouseChoices } from "./Parts";
+import { SetPartsNote } from "./WorkSets";
 
 type Result = { operation: ServiceOperation };
 
@@ -52,12 +53,14 @@ export function Jobs({
   zone,
   onAdd,
   onOpen,
+  onSetParts,
 }: {
   op: ServiceOperation;
   zone: string;
   /** Without the right to add a work, or in a finished service, there is no button. */
   onAdd?: () => void;
   onOpen: (mode: JobMode, job: ServiceJob) => void;
+  onSetParts: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const when = (value: string | null) => formatMoment(value, zone, i18n.language);
@@ -90,6 +93,7 @@ export function Jobs({
             : ""}
         </p>
       ) : null}
+      <SetPartsNote op={op} onTake={onSetParts} />
       {op.jobs.length === 0 ? <p className="muted">{t("service.no_jobs")}</p> : null}
       {op.jobs.map((job) => (
         <div key={job.id} className="job-row" data-testid="service-job" data-state={job.state}>
@@ -108,6 +112,7 @@ export function Jobs({
                 {job.contractor_id
                   ? `${t("service.contractor")}: ${job.contractor_name ?? "—"}`
                   : (job.executor_name ?? t("service.no_executor"))}
+                {job.set_name ? ` · ${t("service.of_set", { name: job.set_name })}` : ""}
                 {job.contractor_cost !== null ? ` · ${t("service.contractor_cost_value", { cost: Number(job.contractor_cost), currency: job.currency })}` : ""}
               </div>
               {job.actual_start ? (

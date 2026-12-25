@@ -1968,6 +1968,7 @@ export type ServiceWork = {
   id: string;
   version: number;
   name: string;
+  group_id: string | null;
   system_work: string | null;
   system_names: Record<string, string> | null;
   pricing: "fixed" | "hours";
@@ -1977,6 +1978,29 @@ export type ServiceWork = {
   currency: string;
   state: "active" | "archived";
 };
+
+export type ServiceWorkGroup = { id: string; version: number; name: string };
+
+/** A part or a material a work of a set usually takes, in the base unit of the item. */
+export type ServiceSetItem = {
+  item_id: string;
+  name: string;
+  unit: WarehouseItem["unit"];
+  individual: boolean;
+  quantity: string;
+};
+
+/** Works usually done together, with their parts (customer's decision of 25.12.2026). */
+export type ServiceWorkSet = {
+  id: string;
+  version: number;
+  name: string;
+  state: "active" | "archived";
+  lines: { work_id: string; name: string; work_state: "active" | "archived"; parts: ServiceSetItem[] }[];
+};
+
+/** A part of the set that a work of the operation was not given yet. */
+export type ServiceSetPart = ServiceSetItem & { job_id: string };
 
 export type ServiceRate = { location_id: string | null; rate: string; currency: string };
 
@@ -2021,6 +2045,8 @@ export type ServiceJob = {
   operation_id: string;
   work_id: string;
   name: string;
+  /** The set the work was added by; none — it was added by itself. */
+  set_name: string | null;
   system_work: string | null;
   pricing: "fixed" | "hours";
   hours: string | null;
@@ -2129,6 +2155,8 @@ export type ServiceOperation = {
   /** The goods of the order, linked to a work or not; empty in a list of operations. */
   goods: ServiceGoods[];
   blockers?: string[];
+  /** Only in the card of the operation. */
+  set_parts?: ServiceSetPart[];
 };
 
 /** A period of a part installed on a vehicle (§ 11.4.3). */

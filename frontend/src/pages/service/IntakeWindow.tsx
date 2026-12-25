@@ -21,10 +21,11 @@ import {
   useServiceOperations,
   useServicePosts,
   useServiceWorks,
-  workTerms,
   zoneOf,
 } from "./hooks";
 import { insideNow, recordsOf, refusalOf, typedAs } from "./intake";
+import { NOTHING_CHOSEN } from "./sets";
+import { WorkPicker } from "./WorkSets";
 
 const OTHER = "__other";
 // A phone is what a client is asked for at the gate: its row stands ready.
@@ -221,7 +222,7 @@ function IntakeForm({
   const [client, setClient] = useState<{ id: string; name: string; phone: string } | null>(vehicle?.client ?? null);
   const [newClient, setNewClient] = useState<OwnerValue | null>(null);
   const [reason, setReason] = useState("");
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [chosen, setChosen] = useState(NOTHING_CHOSEN);
   const [locationId, setLocationId] = useState(vehicle?.location_id ?? "");
   const [postId, setPostId] = useState<string | null>(null);
   const accept = useCommand<Record<string, unknown>, { operation: ServiceOperation }>(
@@ -261,7 +262,7 @@ function IntakeForm({
     if (record) {
       body = { operation_id: record.id, expected_version: record.version, post_id: post || null };
     } else {
-      body = { location_id: place?.id, post_id: post || null, reason, work_ids: chosen };
+      body = { location_id: place?.id, post_id: post || null, reason, work_ids: chosen.works, set_ids: chosen.sets };
       if (vehicle) body.vehicle_card_id = vehicle.id;
       else body.vehicle = carBody(car);
       if (internal) body.internal = true;
@@ -390,23 +391,10 @@ function IntakeForm({
                     {t("service.works")}
                     <span className="muted small">
                       {" "}
-                      {chosen.length ? active.filter((w) => chosen.includes(w.id)).map((w) => w.name).join(", ") : t("service.works_later")}
+                      {chosen.works.length ? active.filter((w) => chosen.works.includes(w.id)).map((w) => w.name).join(", ") : t("service.works_later")}
                     </span>
                   </summary>
-                  <div className="toggle-grid">
-                    {active.map((w) => (
-                      <label key={w.id} className="small">
-                        <input
-                          type="checkbox"
-                          checked={chosen.includes(w.id)}
-                          onChange={() =>
-                            setChosen(chosen.includes(w.id) ? chosen.filter((x) => x !== w.id) : [...chosen, w.id])
-                          }
-                        />{" "}
-                        {w.name} <span className="muted">{workTerms(w, t)}</span>
-                      </label>
-                    ))}
-                  </div>
+                  <WorkPicker value={chosen} onChange={setChosen} />
                 </details>
               ) : null}
             </>

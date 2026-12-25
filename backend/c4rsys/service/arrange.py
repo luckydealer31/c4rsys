@@ -3,6 +3,7 @@
 
 * The rule gives the work: one of the catalog that restarts its count when it is done. Without
   such a work the operation has only the reason, and the count is not restarted by itself.
+* Instead of one work a set may be chosen that has such a work: all its works are added.
 * The rules are of the company's own and managed vehicles (§ 9.1.17), so the order is internal
   (§ 16.6.8).
 * A work that waits in an open operation of the vehicle is not arranged a second time: two
@@ -20,7 +21,7 @@ from uuid import UUID
 from c4rsys.companies.models import Company
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
-from c4rsys.service import intake, maintenance, operations
+from c4rsys.service import intake, maintenance, operations, set_adding, work_sets
 from c4rsys.service.models import (
     OPEN_STATES,
     MaintenanceRule,
@@ -35,10 +36,12 @@ WAITING = (ServiceJob.State.PLANNED, ServiceJob.State.IN_PROGRESS)
 
 @dataclass(frozen=True)
 class Item:
-    """A rule to be done and the work of the catalog for it; empty — no such work yet."""
+    """A rule to be done and the work of the catalog for it; empty — no such work yet. With a set
+    the work is the one of the set that fits the rule."""
 
     rule_id: UUID
     work_id: UUID | None
+    set_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -94,7 +97,8 @@ def works_for(rule: MaintenanceRule, works: Iterable[ServiceWork]) -> list[Servi
 
 
 def _works(company_id: UUID, card_id: UUID, items: tuple[Item, ...]) -> tuple[UUID, ...]:
-    """The works of the chosen rules, checked on the locked card."""
+    """The works of the chosen rules, checked on the locked card. The works of a chosen set go
+    first; a rule that one of them fits needs no work of its own."""
     maintenance.lock_vehicle(company_id, card_id)
     rules = {r.id: r for r in maintenance.rules_of(company_id, card_id)}
     open_ones = open_operations(company_id, [card_id]).get(card_id, [])
@@ -104,21 +108,31 @@ def _works(company_id: UUID, card_id: UUID, items: tuple[Item, ...]) -> tuple[UU
             company_id=company_id, pk__in=[i.work_id for i in items if i.work_id]
         )
     }
-    chosen: list[UUID] = []
+    by_set = set_adding.works_for_rule_sets(company_id, _sets(items))
+    of_sets = {w.id: w for works in by_set.values() for w in works}
+    chosen = list(of_sets)
     for item in items:
         rule = rules.get(item.rule_id)
         if rule is None:
             raise errors.validation_error("items", code="MAINTENANCE_RULE_UNKNOWN")
         if is_arranged(rule, open_ones):
             raise errors.business_rule("MAINTENANCE_ARRANGED", field="items", name=rule.name)
+        if item.set_id is not None:
+            if not works_for(rule, by_set[item.set_id]):
+                raise errors.validation_error("items", code="SERVICE_WORK_UNKNOWN")
+            continue
         if item.work_id is None:
             continue
         work = known.get(item.work_id)
         if work is None or not fits(rule, work):
             raise errors.validation_error("items", code="SERVICE_WORK_UNKNOWN")
-        if work.id not in chosen:
+        if work.id not in chosen and not works_for(rule, of_sets.values()):
             chosen.append(work.id)
     return tuple(chosen)
+
+
+def _sets(items: tuple[Item, ...]) -> tuple[UUID, ...]:
+    return tuple(dict.fromkeys(item.set_id for item in items if item.set_id is not None))
 
 
 def _link(ctx: CommandContext, op: ServiceOperation, items: tuple[Item, ...]) -> None:
@@ -150,6 +164,7 @@ def new_service(ctx: CommandContext, company: Company, data: NewService) -> Serv
             internal=True,
             plan=data.plan,
             work_ids=works,
+            set_ids=_sets(data.items),
         ),
     )
     _link(ctx, op, data.items)
@@ -166,12 +181,16 @@ def add_to(
 ) -> ServiceOperation:
     """The works of the rules go to an operation the vehicle already has."""
     works = _works(company_id, card_id, items)
-    if not works or any(item.work_id is None for item in items):
+    if not works or any(item.work_id is None and item.set_id is None for item in items):
         raise errors.validation_error("items", code="FIELD_REQUIRED")
     op = operations.locked_operation(company_id, operation_id, expected_version)
     if op.vehicle_card_id != card_id or not takes_more(op):
         raise errors.business_rule("MAINTENANCE_OPERATION_UNFIT", field="operation_id")
+    origins = work_sets.origins(company_id, _sets(items))
+    # What a set brings besides may be in the operation already.
+    here = {job.work_id for job in operations.jobs_of(op) if job.state in WAITING}
     for work_id in works:
-        operations.add_job(ctx, op, work_id, None)
+        if work_id not in here:
+            operations.add_job(ctx, op, work_id, None, None, origins.get(work_id))
     _link(ctx, op, items)
     return op

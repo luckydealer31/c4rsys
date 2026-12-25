@@ -86,6 +86,30 @@ def of_jobs(job_ids: list[UUID]) -> list[ServiceMaterial]:
     return list(ServiceMaterial.objects.filter(job_id__in=job_ids).order_by("created_at", "id"))
 
 
+def planned_assets(company_id: UUID) -> frozenset[UUID]:
+    """The units added to works and not issued yet. Without a reserve (§ 11.7.7, the manual mode)
+    the warehouse does not know of them; the system does not offer the same unit twice."""
+    rows = ServiceMaterial.objects.filter(
+        company_id=company_id, warehouse_line__isnull=True, removed_at__isnull=True
+    ).values_list("planned", flat=True)
+    return frozenset(UUID(a) for planned in rows for a in planned.get("asset_ids", []))
+
+
+def given(job_ids: list[UUID]) -> dict[tuple[UUID, UUID], Decimal]:
+    """(work, item) → the quantity ever added to the work, taken off or returned later too."""
+    found = of_jobs(job_ids)
+    issued = work_issues.items_of_lines([m.warehouse_line_id for m in found if m.warehouse_line_id])
+    result: dict[tuple[UUID, UUID], Decimal] = {}
+    for m in found:
+        item_id = (
+            issued.get(m.warehouse_line_id) if m.warehouse_line_id else UUID(m.planned["item_id"])
+        )
+        if item_id is not None:
+            key = (m.job_id, item_id)
+            result[key] = result.get(key, Decimal(0)) + m.quantity
+    return result
+
+
 def amount_of(state: State) -> Decimal | None:
     """The cost of the consumed quantity for the client; unknown while the price is unknown."""
     m = state.material

@@ -8,6 +8,7 @@ lot (§ 11.4.5) until it is consumed. The selling price is the one a sale would 
 unknown — the employee with the right sets it in the order.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from decimal import ROUND_CEILING, Decimal
 from typing import Any
@@ -372,3 +373,157 @@ def issue_planned(
 def line_costs(company_id: UUID, line_ids: list[UUID]) -> dict[UUID, costs.LineCost]:
     """The purchase cost of what the work consumed (§ 11.2.9, § 11.4.4)."""
     return costs.of_lines(company_id, line_ids)
+
+
+# --- What to take for a set of works (customer's decision of 25.12.2026) -------------------------
+
+
+@dataclass(frozen=True)
+class ItemBrief:
+    """An item of the catalog as a set of works needs to see it."""
+
+    id: UUID
+    name: str
+    unit: str
+    individual: bool
+    active: bool
+
+
+def items(company_id: UUID, item_ids: Iterable[UUID]) -> dict[UUID, ItemBrief]:
+    return {
+        item.id: ItemBrief(
+            id=item.id,
+            name=item.name,
+            unit=item.unit,
+            individual=item.accounting == Item.Accounting.INDIVIDUAL,
+            active=item.state == Item.State.ACTIVE,
+        )
+        for item in Item.objects.filter(company_id=company_id, pk__in=set(item_ids))
+    }
+
+
+def items_of_lines(line_ids: list[UUID]) -> dict[UUID, UUID]:
+    """The item of each issued line."""
+    return dict(OperationLine.objects.filter(pk__in=line_ids).values_list("id", "item_id"))
+
+
+@dataclass(frozen=True)
+class _Form:
+    """A free quantity that can be taken at once; `size` — of a closed package."""
+
+    take: operations.Take
+    free: Decimal
+    size: Decimal | None = None
+
+    def covers(self, quantity: Decimal) -> bool:
+        if self.size is None:
+            return self.free >= quantity
+        packs = (quantity / self.size).to_integral_value(rounding=ROUND_CEILING)
+        return self.free >= packs * self.size
+
+
+@dataclass(frozen=True)
+class Free:
+    """What can be taken now; `expired` — what is free only in lots past their date, which are
+    taken only by hand, with a confirmation or not at all (§ 11.2.15)."""
+
+    quantity: Decimal
+    expired: Decimal
+
+
+def _free_forms(
+    company_id: UUID, context_id: UUID, item_id: UUID, skip_assets: frozenset[UUID]
+) -> tuple[list[_Form], list[list[_Form]], Decimal]:
+    """Free units; free forms by lot in the suggested order (§ 11.3.1); free in expired lots.
+    In a lot an opened package and loose material go before a closed package, and a package that
+    is used up whole goes before one that is opened for a part."""
+    found = operations.sources(company_id, item_id, context_id)
+    units = [
+        _Form(operations.Take(item_id=item_id, asset_ids=(asset_id,)), Decimal(1))
+        for asset_id in (UUID(a["id"]) for a in found["assets"])
+        if asset_id not in skip_assets and not reserves.asset_reserved(asset_id)
+    ]
+    lots: list[list[_Form]] = []
+    expired = Decimal(0)
+    for lot in found["lots"]:
+        lot_id = UUID(lot["id"])
+        forms = [
+            _Form(
+                operations.Take(item_id=item_id, lot_id=lot_id, opened_package_id=opened_id),
+                Decimal(o["remaining"]) - reserves.reserved_in_form(lot_id, None, opened_id),
+            )
+            for o in lot["opened_packages"]
+            for opened_id in [UUID(o["id"])]
+        ]
+        for f in sorted(lot["forms"], key=lambda f: f["packaging_id"] is not None):
+            packaging_id = UUID(f["packaging_id"]) if f["packaging_id"] else None
+            forms.append(
+                _Form(
+                    operations.Take(item_id=item_id, lot_id=lot_id, packaging_id=packaging_id),
+                    Decimal(f["quantity"]) - reserves.reserved_in_form(lot_id, packaging_id, None),
+                    Decimal(f["packaging_quantity"]) if packaging_id else None,
+                )
+            )
+        forms = [f for f in forms if f.free > 0]
+        if lot["expired"]:
+            expired += sum((f.free for f in forms), Decimal(0))
+        elif forms:
+            lots.append(forms)
+    return units, lots, expired
+
+
+def free(
+    company_id: UUID,
+    context_id: UUID,
+    item_ids: Iterable[UUID],
+    skip_assets: frozenset[UUID] = frozenset(),
+) -> dict[UUID, Free]:
+    """What the warehouse can give of each item now, for a set of works."""
+    context = operations._warehouse(company_id, context_id)
+    result = {}
+    for item_id in items(company_id, item_ids):
+        units, lots, expired = _free_forms(company_id, context.id, item_id, skip_assets)
+        forms = [*units, *(f for lot in lots for f in lot)]
+        result[item_id] = Free(sum((f.free for f in forms), Decimal(0)), expired)
+    return result
+
+
+def pick(
+    company_id: UUID,
+    context_id: UUID,
+    item_id: UUID,
+    quantity: Decimal,
+    skip_assets: frozenset[UUID] = frozenset(),
+) -> list[operations.Take]:
+    """What to take when the employee names only the item and the quantity: the suggested lot and
+    then the next ones (§ 11.3.1–11.3.2), each from as few packages as possible. Not more than
+    there is (§ 11.8.3); an expired lot is never taken by itself."""
+    context = operations._warehouse(company_id, context_id)
+    item = items(company_id, [item_id]).get(item_id)
+    if item is None:
+        raise errors.validation_error("parts", code="ITEM_UNKNOWN")
+    if item.individual and quantity != quantity.to_integral_value():
+        raise errors.validation_error("parts", code="QUANTITY_WHOLE_UNITS")
+    units, lots, _ = _free_forms(company_id, context.id, item_id, skip_assets)
+    available = sum((f.free for f in [*units, *(f for lot in lots for f in lot)]), Decimal(0))
+    if quantity > available:
+        raise errors.business_rule(
+            "ITEM_NOT_ENOUGH", field="parts", item=item.name, available=f"{available.normalize():f}"
+        )
+    if item.individual:
+        chosen = tuple(f.take.asset_ids[0] for f in units[: int(quantity)])
+        return [operations.Take(item_id=item_id, asset_ids=chosen)]
+    takes = []
+    left = quantity
+    for forms in lots:
+        whole = sorted(
+            (f for f in forms if f.covers(left)),
+            key=lambda f: f.size is not None and left % f.size != 0,
+        )
+        for form in whole[:1] or forms:
+            amount = min(form.free, left)
+            takes.append(replace(form.take, quantity=amount))
+            left -= amount
+            if left == 0:
+                return takes
+    return takes

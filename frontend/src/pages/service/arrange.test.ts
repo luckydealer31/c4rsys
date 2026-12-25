@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { DueRule } from "../../api/types";
-import { chosenFirst, itemsOf, rulesOf, targetsOf, workOf } from "./arrange";
+import type { DueRule, ServiceWorkSet } from "../../api/types";
+import { chosenFirst, coveredBy, itemsOf, rulesOf, setsFor, setValue, targetsOf, workOf } from "./arrange";
 
 const rule = (id: string, state: "soon" | "required", more: Partial<DueRule> = {}) =>
   ({ id, vehicle_card_id: "car", name: id, status: { state }, works: [], arranged: false, operations: [], ...more }) as unknown as DueRule;
@@ -30,10 +30,27 @@ describe("a service from the list of due maintenance", () => {
   it("sends a rule without a work only to a new operation", () => {
     const all = ["oil", "brakes"];
     expect(itemsOf([oil, brakes, chain], all, {}, false)).toEqual([
-      { rule_id: "oil", work_id: "oil-car" },
-      { rule_id: "brakes", work_id: null },
+      { rule_id: "oil", work_id: "oil-car", set_id: null },
+      { rule_id: "brakes", work_id: null, set_id: null },
     ]);
-    expect(itemsOf([oil, brakes, chain], all, {}, true)).toEqual([{ rule_id: "oil", work_id: "oil-car" }]);
+    expect(itemsOf([oil, brakes, chain], all, {}, true)).toEqual([{ rule_id: "oil", work_id: "oil-car", set_id: null }]);
+  });
+
+  it("sends a set once for every rule it has a work for", () => {
+    const fluid = rule("fluid", "required", { works: [{ id: "fluid", name: "Fluid" }] });
+    const set = (id: string, works: string[], state = "active") =>
+      ({ id, state, lines: works.map((work_id) => ({ work_id, work_state: "active", parts: [] })) }) as unknown as ServiceWorkSet;
+    const big = set("big", ["oil-moto", "fluid", "wash"]);
+    const sets = [set("other", ["wash"]), big, set("old", ["oil-car"], "archived")];
+    expect(setsFor(oil, sets).map((s) => s.id)).toEqual(["big"]);
+    const picked = { oil: setValue(big) };
+    const rules = [oil, fluid];
+    expect(coveredBy(fluid, rules, ["oil", "fluid"], picked, sets)?.id).toBe("big");
+    expect(coveredBy(fluid, rules, ["fluid"], picked, sets)).toBeNull();
+    expect(itemsOf(rules, ["oil", "fluid"], picked, true, sets)).toEqual([
+      { rule_id: "oil", work_id: null, set_id: "big" },
+      { rule_id: "fluid", work_id: null, set_id: "big" },
+    ]);
   });
 
   it("offers only the operations that take more works", () => {

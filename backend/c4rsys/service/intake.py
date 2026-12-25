@@ -37,6 +37,7 @@ class Intake:
     reason: str
     post_id: UUID | None = None
     work_ids: tuple[UUID, ...] = ()
+    set_ids: tuple[UUID, ...] = ()
     vehicle_card_id: UUID | None = None
     new_vehicle: fleet.NewVehicle | None = None
     client_id: UUID | None = None
@@ -123,6 +124,7 @@ def take_in(ctx: CommandContext, company: Company, data: Intake) -> ServiceOpera
             internal=data.internal,
             plan=operations.Plan(None, None, None),
             work_ids=data.work_ids,
+            set_ids=data.set_ids,
         ),
     )
     return operations.accept(ctx, op, timezone.now(), data.post_id)

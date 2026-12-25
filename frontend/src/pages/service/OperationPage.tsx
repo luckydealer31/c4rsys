@@ -30,15 +30,17 @@ import {
   useServiceOperation,
   useServicePosts,
   useServiceWorks,
-  workTerms,
+  useWorkSets,
   zoneOf,
 } from "./hooks";
 import { Jobs, JobWindow, type JobMode } from "./OperationJobs";
+import { worksOfSet } from "./sets";
+import { AddSet, TakeParts, WorkOptions } from "./WorkSets";
 
 type Result = { operation: ServiceOperation };
 
 /** The windows of the card besides those of its works. */
-type Shown = "add_job" | "plan" | "place" | "hand_over" | "end" | "reopen" | { mode: JobMode; job: string };
+type Shown = "add_job" | "set_parts" | "plan" | "place" | "hand_over" | "end" | "reopen" | { mode: JobMode; job: string };
 
 /** A service operation: plan, acceptance, place, works and their results (§ 16.2–16.4). Its next
  * step and its main facts are in sight at once (customer's decision of 25.12.2026). The layout
@@ -103,6 +105,7 @@ export function ServiceOperationPage() {
             zone={zone}
             onAdd={mayAdd ? () => setShown("add_job") : undefined}
             onOpen={(mode, job) => setShown({ mode, job: job.id })}
+            onSetParts={() => setShown("set_parts")}
           />
           <Handovers op={op} zone={zone} />
           <Attached op={op} />
@@ -116,6 +119,7 @@ export function ServiceOperationPage() {
         <JobWindow key={`${shown.mode}-${chosen.id}`} mode={shown.mode} op={op} job={chosen} zone={zone} onClose={close} />
       ) : null}
       {shown === "add_job" ? <AddJob op={op} onClose={close} /> : null}
+      {shown === "set_parts" ? <TakeParts op={op} onClose={close} /> : null}
       {shown === "plan" ? <Plan op={op} zone={zone} onClose={close} /> : null}
       {shown === "place" ? <Place op={op} onClose={close} /> : null}
       {shown === "hand_over" ? <HandOver op={op} zone={zone} onClose={close} /> : null}
@@ -593,60 +597,83 @@ function End({ op, onClose }: { op: ServiceOperation; onClose: () => void }) {
   );
 }
 
-/** Several works are added one after another: the window stays until it is closed. */
+/** Several works are added one after another: the window stays until it is closed. A set brings
+ * all its works and their parts at once (customer's decision of 25.12.2026). */
 function AddJob({ op, onClose }: { op: ServiceOperation; onClose: () => void }) {
   const { t } = useTranslation();
   const company = useCompany();
   const refresh = useOperationRefresh();
   const can = useCan();
   const works = useServiceWorks();
+  const query = useWorkSets();
   const contractors = useContractors(can("service.external"));
-  const [workId, setWorkId] = useState("");
+  // A work, or `set:` and a set.
+  const [picked, setPicked] = useState("");
   const [contractorId, setContractorId] = useState("");
   const [added, setAdded] = useState<string[]>([]);
   const add = useCommand<Record<string, unknown>, Result>(opCommand(company.public_id, op, "jobs"));
   const active = (works.data?.works ?? []).filter((w) => w.state === "active");
+  const sets = (query.data?.sets ?? []).filter((s) => s.state === "active" && worksOfSet(s).length > 0);
+  const set = sets.find((s) => `set:${s.id}` === picked);
+  function told(names: string[]) {
+    setAdded([...added, ...names]);
+    setPicked("");
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const result = await add.run({ work_id: workId, contractor_id: contractorId || null, expected_version: op.version });
+    const result = await add.run({ work_id: picked, contractor_id: contractorId || null, expected_version: op.version });
     if (result) {
-      setAdded([...added, active.find((w) => w.id === workId)?.name ?? ""]);
-      setWorkId("");
+      told([active.find((w) => w.id === picked)?.name ?? ""]);
       await refresh();
     }
   }
+  const choice = (
+    <Field label={t(sets.length ? "service.work_or_set" : "service.work")}>
+      <select value={picked} onChange={(e) => setPicked(e.target.value)}>
+        <option value="">—</option>
+        {sets.length ? (
+          <optgroup label={t("service.sets")}>
+            {sets.map((s) => (
+              <option key={s.id} value={`set:${s.id}`}>
+                {s.name}
+              </option>
+            ))}
+          </optgroup>
+        ) : null}
+        <WorkOptions works={active} />
+      </select>
+    </Field>
+  );
   return (
     <Modal roomy title={t("service.add_job")} onClose={onClose}>
       {works.data && active.length === 0 ? <p className="muted">{t("service.no_works")}</p> : null}
-      <form className="row" onSubmit={submit}>
-        <Field label={t("service.work")}>
-          <select value={workId} onChange={(e) => setWorkId(e.target.value)}>
-            <option value="">—</option>
-            {active.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name} · {workTerms(w, t)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {can("service.external") && op.location_id ? (
-          <Field label={t("service.performer")}>
-            <select value={contractorId} onChange={(e) => setContractorId(e.target.value)}>
-              <option value="">{t("service.own_staff")}</option>
-              {(contractors.data?.counterparties ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        ) : null}
-        <div className="actions">
-          <button type="submit" disabled={add.pending || !workId}>
-            {t("service.add")}
-          </button>
-        </div>
-      </form>
+      {set ? (
+        <>
+          <div className="row">{choice}</div>
+          <AddSet key={set.id} op={op} set={set} onAdded={told} />
+        </>
+      ) : (
+        <form className="row" onSubmit={submit}>
+          {choice}
+          {can("service.external") && op.location_id ? (
+            <Field label={t("service.performer")}>
+              <select value={contractorId} onChange={(e) => setContractorId(e.target.value)}>
+                <option value="">{t("service.own_staff")}</option>
+                {(contractors.data?.counterparties ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
+          <div className="actions">
+            <button type="submit" disabled={add.pending || !picked}>
+              {t("service.add")}
+            </button>
+          </div>
+        </form>
+      )}
       <ErrorMessage error={add.error} />
       {added.length ? (
         <p className="alert ok" role="status">

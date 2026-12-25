@@ -46,7 +46,7 @@ from c4rsys.parties import counterparties
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
 from c4rsys.platform.counters import next_number
-from c4rsys.service import catalog, materials
+from c4rsys.service import catalog, materials, work_sets
 from c4rsys.service.models import (
     OPEN_STATES,
     ServiceHandover,
@@ -458,6 +458,8 @@ class NewOperation:
     internal: bool
     plan: Plan
     work_ids: tuple[UUID, ...]
+    # The sets some of the works were chosen by (customer's decision of 25.12.2026).
+    set_ids: tuple[UUID, ...] = ()
 
 
 def snapshot(op: ServiceOperation) -> dict[str, Any]:
@@ -523,8 +525,9 @@ def create_operation(ctx: CommandContext, company: Company, data: NewOperation) 
         object_id=op.id,
         after=snapshot(op),
     )
+    origins = work_sets.origins(company.id, data.set_ids)
     for work_id in data.work_ids:
-        _add_job(ctx, op, work_id)
+        _add_job(ctx, op, work_id, origin=origins.get(work_id))
     return op
 
 
@@ -719,9 +722,10 @@ def _add_job(
     work_id: UUID,
     executor_id: UUID | None = None,
     contractor_id: UUID | None = None,
+    origin: dict[str, Any] | None = None,
 ) -> ServiceJob:
     """A work of the company or of an external contractor (§ 16.6.2); at an operation only at a
-    counterparty its works go to that counterparty."""
+    counterparty its works go to that counterparty. `origin` — the set it came by."""
     if contractor_id is None and op.location_id is None:
         contractor_id = op.counterparty_id
     if contractor_id is not None:
@@ -743,7 +747,7 @@ def _add_job(
         operation=op,
         order_id=op.order_id,
         work=work,
-        snapshot=terms.snapshot,
+        snapshot={**terms.snapshot, "set": origin} if origin else terms.snapshot,
         price=terms.price,
         currency=work.currency,
         executor_id=_employee(op.company_id, executor_id),
@@ -768,12 +772,13 @@ def add_job(
     work_id: UUID,
     executor_id: UUID | None,
     contractor_id: UUID | None = None,
+    origin: dict[str, Any] | None = None,
 ) -> ServiceJob:
     """A work is added at once or after the diagnostics (§ 16.1.6) while the operation is not
     finished."""
     _require_not_final(op)
     orders.ensure_editable(op.company_id, op.order_id)
-    job = _add_job(ctx, op, work_id, executor_id, contractor_id)
+    job = _add_job(ctx, op, work_id, executor_id, contractor_id, origin)
     _bump(op)
     return job
 

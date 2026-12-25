@@ -13,7 +13,9 @@ import { clientName } from "../clients/ClientsPage";
 import { ClientFinder } from "../rentals/IssuePage";
 import { useLocations } from "../settings/LocationsPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
-import { serviceLocations, useContractors, useServicePosts, useServiceWorks, workTerms, zoneOf } from "./hooks";
+import { serviceLocations, useContractors, useServicePosts, zoneOf } from "./hooks";
+import { NOTHING_CHOSEN } from "./sets";
+import { WorkPicker } from "./WorkSets";
 import { MomentField } from "../../components/MomentField";
 
 /** A service operation in an order: the vehicle and the reason first; the client is taken from
@@ -28,7 +30,6 @@ export function NewServiceOperationPage() {
   const orderId = params.get("order");
   const locations = useLocations();
   const vehicles = useVehicles();
-  const works = useServiceWorks();
   const posts = useServicePosts();
   const places = serviceLocations(locations.data?.locations);
   // A free time pressed on the schedule of the posts gives the location, the post and the start.
@@ -37,7 +38,7 @@ export function NewServiceOperationPage() {
   const [internal, setInternal] = useState(false);
   const [client, setClient] = useState<Client | null>(null);
   const [reason, setReason] = useState("");
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [chosen, setChosen] = useState(NOTHING_CHOSEN);
   const [start, setStart] = useState(params.get("start") ?? "");
   const [end, setEnd] = useState("");
   const [postId, setPostId] = useState(params.get("post") ?? "");
@@ -55,7 +56,6 @@ export function NewServiceOperationPage() {
     : (places.find((l) => l.id === locationId) ?? (places.length === 1 ? places[0] : undefined));
   const zone = zoneOf(location, company);
   const cars = (vehicles.data?.vehicles ?? []).filter((v) => v.state === "active" && !v.storage);
-  const active = (works.data?.works ?? []).filter((w) => w.state === "active");
   const ready = Boolean(
     (external ? contractorId : location) && vehicleId && reason.trim() && (orderId || internal || client),
   );
@@ -67,7 +67,8 @@ export function NewServiceOperationPage() {
       counterparty_id: external ? contractorId : null,
       vehicle_card_id: vehicleId,
       reason,
-      work_ids: chosen,
+      work_ids: chosen.works,
+      set_ids: chosen.sets,
       post_id: postId || null,
       planned_start: start ? fromLocalInput(start, zone) : null,
       planned_end: end ? fromLocalInput(end, zone) : null,
@@ -159,21 +160,11 @@ export function NewServiceOperationPage() {
           <Field label={t("service.reason")}>
             <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />
           </Field>
-          <Field label={t("service.works")} hint={t("service.works_later")}>
-            <div className="toggle-grid">
-              {active.map((w) => (
-                <label key={w.id} className="small">
-                  <input
-                    type="checkbox"
-                    checked={chosen.includes(w.id)}
-                    onChange={() => setChosen(chosen.includes(w.id) ? chosen.filter((x) => x !== w.id) : [...chosen, w.id])}
-                  />{" "}
-                  {w.name} <span className="muted">{workTerms(w, t)}</span>
-                </label>
-              ))}
-              {active.length === 0 ? <span className="muted">{t("service.no_works")}</span> : null}
-            </div>
-          </Field>
+          <fieldset className="intake-records">
+            <legend>{t("service.works")}</legend>
+            <WorkPicker value={chosen} onChange={setChosen} />
+            <small className="muted">{t("service.works_later")}</small>
+          </fieldset>
           <div className="row">
             <Field label={t("service.planned_start")}>
               <MomentField value={start} onChange={setStart} />

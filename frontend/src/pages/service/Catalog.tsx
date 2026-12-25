@@ -5,18 +5,22 @@ import { Navigate } from "react-router";
 
 import type { Location, ServicePost, ServiceRate, ServiceWork } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, IconButton, Loading, UnconfiguredConfirm } from "../../components/ui";
+import { Card, ErrorMessage, Field, IconButton, Loading, Modal, UnconfiguredConfirm } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { ServiceActCard } from "../documents/Requirements";
 import { useLocations } from "../settings/LocationsPage";
+import { GroupsWindow, SetsCard } from "./CatalogSets";
 import {
   serviceLocations,
   useServicePosts,
   useServiceRates,
   useServiceWorks,
   useSystemWorks,
+  useWorkGroups,
+  useWorkSets,
   workTerms,
 } from "./hooks";
+import { groupWorks } from "./sets";
 
 /** Catalog of service works, hourly rates and posts (§ 16.1.1–16.1.5, § 16.3; decisions С-1,
  * С-2). */
@@ -33,35 +37,63 @@ export function ServiceCatalog({ q = "" }: { q?: string }) {
   const lang = i18n.language.slice(0, 2);
   const can = useCan();
   const works = useServiceWorks();
+  const groups = useWorkGroups();
+  const sets = useWorkSets();
   const locations = useLocations();
-  const [editing, setEditing] = useState<ServiceWork | null>(null);
+  const [shown, setShown] = useState<ServiceWork | "new" | "groups" | null>(null);
   const places = serviceLocations(locations.data?.locations);
   const needle = q.trim().toLowerCase();
-  const listed = (works.data?.works ?? []).filter((work) => !needle || work.name.toLowerCase().includes(needle));
+  const fits = (item: { name: string }) => !needle || item.name.toLowerCase().includes(needle);
+  const listed = (works.data?.works ?? []).filter(fits);
+  const grouped = groupWorks(listed, groups.data?.groups ?? []);
+  const may = can("service.catalog");
+  const close = () => setShown(null);
   return (
     <>
-      <Card>
+      {sets.data && works.data?.works.length ? (
+        <SetsCard sets={sets.data.sets.filter(fits)} empty={sets.data.sets.length === 0} />
+      ) : null}
+      <section className="card" data-testid="work-catalog">
+        <div className="order-contents-head">
+          <h2>{t("service.works")}</h2>
+          {may ? (
+            <div className="actions">
+              <button type="button" className="secondary small" onClick={() => setShown("groups")}>
+                {t("service.groups")}
+              </button>
+              <button type="button" className="secondary small" onClick={() => setShown("new")}>
+                + {t("service.new_work")}
+              </button>
+            </div>
+          ) : null}
+        </div>
         {works.isLoading ? <Loading /> : null}
         {works.data?.works.length === 0 ? <p className="muted">{t("service.no_works")}</p> : null}
         {works.data?.works.length && listed.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
-        {listed.map((work) => (
-          <div key={work.id} className="list-link">
-            <strong>{work.name}</strong>{" "}
-            {work.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
-            <div className="muted small">
-              {workTerms(work, t)}
-              {work.system_names ? ` · ${t("service.linked_to", { name: work.system_names[lang] ?? work.system_work })}` : ""}
-            </div>
-            {can("service.catalog") ? (
-              <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(work)} />
-            ) : null}
+        {grouped.map((g) => (
+          <div key={g.id ?? ""} data-testid="work-group">
+            {grouped.length > 1 || g.id ? <h3>{g.name ?? t("service.no_group")}</h3> : null}
+            {g.works.map((work) => (
+              <div key={work.id} className="list-link catalog-row">
+                <div>
+                  <strong>{work.name}</strong>{" "}
+                  {work.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
+                  <div className="muted small">
+                    {workTerms(work, t)}
+                    {work.system_names ? ` · ${t("service.linked_to", { name: work.system_names[lang] ?? work.system_work })}` : ""}
+                  </div>
+                </div>
+                {may ? <IconButton icon="edit" label={`${t("common.edit")}: ${work.name}`} onClick={() => setShown(work)} /> : null}
+              </div>
+            ))}
           </div>
         ))}
-      </Card>
-      {can("service.catalog") ? (
-        <WorkForm key={editing?.id ?? "new"} work={editing ?? undefined} onDone={() => setEditing(null)} />
+      </section>
+      {shown === "groups" ? <GroupsWindow onClose={close} /> : null}
+      {shown === "new" || (shown && typeof shown === "object") ? (
+        <WorkForm work={shown === "new" ? undefined : shown} onDone={close} />
       ) : null}
-      {can("service.catalog") ? <Rates places={places} /> : null}
+      {may ? <Rates places={places} /> : null}
       {can("service.policy.manage") ? <Posts places={places} /> : null}
       {can("service.policy.manage") ? <ServiceActCard /> : null}
     </>
@@ -75,6 +107,8 @@ function WorkForm({ work, onDone }: { work?: ServiceWork; onDone: () => void }) 
   const company = useCompany();
   const queryClient = useQueryClient();
   const system = useSystemWorks();
+  const groups = useWorkGroups();
+  const [groupId, setGroupId] = useState(work?.group_id ?? "");
   const [name, setName] = useState(work?.name ?? "");
   const [systemWork, setSystemWork] = useState(work?.system_work ?? "");
   const [pricing, setPricing] = useState<ServiceWork["pricing"]>(work?.pricing ?? "fixed");
@@ -99,6 +133,7 @@ function WorkForm({ work, onDone }: { work?: ServiceWork; onDone: () => void }) 
     event.preventDefault();
     const body: Record<string, unknown> = {
       name,
+      group_id: groupId || null,
       system_work: systemWork || null,
       pricing,
       price: pricing === "fixed" ? number(priceValue) : null,
@@ -109,13 +144,6 @@ function WorkForm({ work, onDone }: { work?: ServiceWork; onDone: () => void }) 
     const result = await save.run(body);
     if (result) {
       await refresh();
-      if (!work) {
-        setName("");
-        setSystemWork("");
-        setPrice("");
-        setHours("");
-        setRate("");
-      }
       onDone();
     }
   }
@@ -127,7 +155,7 @@ function WorkForm({ work, onDone }: { work?: ServiceWork; onDone: () => void }) 
   }
 
   return (
-    <Card title={work ? t("service.edit_work") : t("service.new_work")}>
+    <Modal roomy title={work ? t("service.edit_work") : t("service.new_work")} onClose={onDone}>
       <form className="stack" onSubmit={submit}>
         <div className="row">
           <Field label={t("service.system_work")} hint={t("service.system_work_hint")}>
@@ -143,6 +171,18 @@ function WorkForm({ work, onDone }: { work?: ServiceWork; onDone: () => void }) 
           <Field label={t("tariffs.name")}>
             <input value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
+          {groups.data?.groups.length ? (
+            <Field label={t("service.group")}>
+              <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+                <option value="">{t("service.no_group")}</option>
+                {groups.data.groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
         </div>
         <div className="row">
           <Field label={t("service.pricing")}>
@@ -200,14 +240,11 @@ function WorkForm({ work, onDone }: { work?: ServiceWork; onDone: () => void }) 
               >
                 {work.state === "archived" ? t("service.restore") : t("service.archive")}
               </button>
-              <button type="button" className="secondary" onClick={onDone}>
-                {t("common.cancel")}
-              </button>
             </>
           ) : null}
         </div>
       </form>
-    </Card>
+    </Modal>
   );
 }
 

@@ -11,6 +11,8 @@ import type {
   ServicePost,
   ServiceRate,
   ServiceWork,
+  ServiceWorkGroup,
+  ServiceWorkSet,
   SystemWork,
 } from "../../api/types";
 import { useCompany } from "../../layout/CompanyShell";
@@ -30,6 +32,16 @@ export function useSystemWorks() {
 export function useServiceWorks() {
   const company = useCompany();
   return useApi<{ works: ServiceWork[] }>(["service-works", company.public_id], `/c/${company.public_id}/service/works`);
+}
+
+export function useWorkGroups() {
+  const company = useCompany();
+  return useApi<{ groups: ServiceWorkGroup[] }>(["service-work-groups", company.public_id], `/c/${company.public_id}/service/work-groups`);
+}
+
+export function useWorkSets() {
+  const company = useCompany();
+  return useApi<{ sets: ServiceWorkSet[] }>(["service-work-sets", company.public_id], `/c/${company.public_id}/service/work-sets`);
 }
 
 export function useServiceRates() {
@@ -114,6 +126,7 @@ export const OPERATION_KEYS = [
   "service-schedule",
   "service-queue",
   "maintenance-due",
+  "parts-stock",
   "orders",
   "order",
   "vehicles",

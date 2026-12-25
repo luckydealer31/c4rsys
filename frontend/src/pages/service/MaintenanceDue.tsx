@@ -11,8 +11,8 @@ import { Card, ErrorMessage, Field, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment, fromLocalInput } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
-import { chosenFirst, itemsOf, rulesOf, targetsOf, workOf } from "./arrange";
-import { serviceLocations, useContractors, useOperationRefresh, useServicePosts, zoneOf } from "./hooks";
+import { chosenFirst, coveredBy, itemsOf, rulesOf, setOf, setsFor, setValue, targetsOf, workOf } from "./arrange";
+import { serviceLocations, useContractors, useOperationRefresh, useServicePosts, useWorkSets, zoneOf } from "./hooks";
 import { PostSelect } from "./OperationPage";
 import { dueText } from "./VehicleService";
 
@@ -82,6 +82,8 @@ function ArrangeWindow({ rule, rules, onClose }: { rule: DueRule; rules: DueRule
   const refresh = useOperationRefresh();
   const locations = useLocations();
   const posts = useServicePosts();
+  const query = useWorkSets();
+  const sets = query.data?.sets ?? [];
   const contractors = useContractors(can("service.external"));
   const places = serviceLocations(locations.data?.locations);
   const targets = targetsOf(rule);
@@ -104,7 +106,7 @@ function ArrangeWindow({ rule, rules, onClose }: { rule: DueRule; rules: DueRule
   const place = external ? undefined : (places.find((l) => l.id === locationId) ?? (places.length === 1 ? places[0] : undefined));
   const zone = zoneOf(place, company);
   const placePosts = (posts.data?.posts ?? []).filter((p) => p.location_id === place?.id && p.state === "active");
-  const items = itemsOf(rules, chosen, picked, target !== undefined);
+  const items = itemsOf(rules, chosen, picked, target !== undefined, sets);
   const names = rules.filter((r) => chosen.includes(r.id)).map((r) => r.name);
   const reason = written ?? t("service.arrange_reason", { works: names.join(", ") });
   const ready = items.length > 0 && (target !== undefined || Boolean((external ? contractorId : place) && reason.trim()));
@@ -162,6 +164,9 @@ function ArrangeWindow({ rule, rules, onClose }: { rule: DueRule; rules: DueRule
           <legend>{t("service.arrange_what")}</legend>
           {rules.map((r) => {
             const works = r.works ?? [];
+            const fitting = setsFor(r, sets);
+            const set = setOf(r, picked, sets);
+            const covered = coveredBy(r, rules, chosen, picked, sets);
             const nothing = works.length === 0;
             const useless = nothing && target !== undefined;
             return (
@@ -180,21 +185,36 @@ function ArrangeWindow({ rule, rules, onClose }: { rule: DueRule; rules: DueRule
                     <span className="muted">
                       {t(useless ? "service.arrange_no_work_here" : r.system_work || r.work_id ? "service.arrange_no_work" : "service.arrange_own_rule")}
                     </span>
-                  ) : works.length === 1 ? (
+                  ) : covered && !set ? (
+                    <span className="muted">{t("service.of_set", { name: covered.name })}</span>
+                  ) : works.length + fitting.length === 1 ? (
                     <span className="muted">
                       {t("service.work")}: {works[0]?.name}
                     </span>
                   ) : (
                     <Field label={t("service.work")}>
-                      <select value={workOf(r, picked) ?? ""} onChange={(e) => setPicked({ ...picked, [r.id]: e.target.value })}>
+                      <select
+                        value={set ? setValue(set) : (workOf(r, picked) ?? "")}
+                        onChange={(e) => setPicked({ ...picked, [r.id]: e.target.value })}
+                      >
                         {works.map((w) => (
                           <option key={w.id} value={w.id}>
                             {w.name}
                           </option>
                         ))}
+                        {fitting.length ? (
+                          <optgroup label={t("service.sets")}>
+                            {fitting.map((s) => (
+                              <option key={s.id} value={setValue(s)}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ) : null}
                       </select>
                     </Field>
                   )}
+                  {set ? <span className="muted">{set.lines.filter((line) => line.work_state === "active").map((line) => line.name).join(", ")}</span> : null}
                 </div>
               </div>
             );

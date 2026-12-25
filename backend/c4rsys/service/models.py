@@ -5,6 +5,8 @@
 * `ServiceWork` — a work of the company catalog: chosen from the reference or its own; a fixed
   price or norm hours × the hourly rate; price and hours may be filled later (§ 16.1.1–16.1.5).
   Prices are in the main currency of the company (decision С-2).
+* `ServiceWorkGroup`, `ServiceWorkSet` — the groups of the catalog and the sets of works with
+  their parts (customer's decision of 25.12.2026).
 * `ServiceRate` — the hourly rate of the company (no location) or of a service location; a work
   may have its own (§ 16.1.2).
 * `ServicePost` — an optional post of a service location; the general zone of the location is
@@ -37,6 +39,32 @@ class SystemWork(models.Model):
         return self.code
 
 
+class ServiceWorkGroup(models.Model):
+    """A group of the works of the catalog, by the company's own names: running gear, brakes, body
+    (customer's decision of 25.12.2026). A work is in one group or in none."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=100)
+    created_at = models.DateTimeField(default=now)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = "service_work_group"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "id"], name="service_work_group_company_id_uniq"
+            ),
+            models.UniqueConstraint(
+                fields=["company", "name"], name="service_work_group_name_uniq"
+            ),
+            models.CheckConstraint(condition=~Q(name=""), name="service_work_group_name_not_empty"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class ServiceWork(models.Model):
     class Pricing(models.TextChoices):
         FIXED = "fixed"
@@ -49,6 +77,9 @@ class ServiceWork(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
     company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
     name = models.CharField(max_length=200)
+    group = models.ForeignKey(
+        ServiceWorkGroup, on_delete=models.PROTECT, null=True, blank=True, related_name="works"
+    )
     system_work = models.ForeignKey(
         SystemWork, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
@@ -81,6 +112,88 @@ class ServiceWork(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class ServiceWorkSet(models.Model):
+    """Works usually done together, with their parts, added by one button (customer's decision of
+    25.12.2026). It has no price of its own: the works and the parts are priced apart (§ 16.5.1).
+    What was added by a set does not change with it (§ 16.1.3)."""
+
+    class State(models.TextChoices):
+        ACTIVE = "active"
+        ARCHIVED = "archived"
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=200)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.ACTIVE)
+    created_by_user_id = models.UUIDField()
+    created_at = models.DateTimeField(default=now)
+    updated_at = models.DateTimeField(auto_now=True)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = "service_work_set"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "id"], name="service_work_set_company_id_uniq"
+            ),
+            models.CheckConstraint(condition=~Q(name=""), name="service_work_set_name_not_empty"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ServiceWorkSetLine(models.Model):
+    """A work of a set."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    work_set = models.ForeignKey(ServiceWorkSet, on_delete=models.CASCADE, related_name="lines")
+    work = models.ForeignKey(ServiceWork, on_delete=models.PROTECT, related_name="+")
+    position = models.PositiveIntegerField()
+
+    class Meta:
+        db_table = "service_work_set_line"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "id"], name="service_work_set_line_company_id_uniq"
+            ),
+            models.UniqueConstraint(
+                fields=["work_set", "work"], name="service_work_set_line_work_uniq"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.work_id} of {self.work_set_id}"
+
+
+class ServiceWorkSetPart(models.Model):
+    """A part or a material a work of a set usually takes: an item of the warehouse catalog and
+    its usual quantity in the base unit. It is not a stock record and reserves nothing: only what
+    is in the warehouse is added to a work (§ 11.8.3)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    line = models.ForeignKey(ServiceWorkSetLine, on_delete=models.CASCADE, related_name="parts")
+    item = models.ForeignKey("warehouse.Item", on_delete=models.PROTECT, related_name="+")
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    position = models.PositiveIntegerField()
+
+    class Meta:
+        db_table = "service_work_set_part"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["line", "item"], name="service_work_set_part_item_uniq"
+            ),
+            models.CheckConstraint(
+                condition=Q(quantity__gt=0), name="service_work_set_part_qty_gt_0"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.item_id} for {self.line_id}"
 
 
 class ServiceRate(models.Model):
@@ -273,7 +386,8 @@ class ServiceJob(models.Model):
     order = models.ForeignKey("orders.Order", on_delete=models.PROTECT, related_name="+")
     work = models.ForeignKey(ServiceWork, on_delete=models.PROTECT, related_name="+")
     # The terms at the moment of adding (§ 16.1.3): name, system work, pricing, hours, rate and
-    # where the rate came from; a later catalog change does not touch them.
+    # where the rate came from; a later catalog change does not touch them. A work added by a set
+    # has its `set` too: the ID, the name and the parts the employee said are not needed.
     snapshot = models.JSONField()
     # The price for the client; empty — not known yet, which differs from zero (§ 16.1.4).
     price = models.DecimalField(max_digits=20, decimal_places=4, null=True, blank=True)

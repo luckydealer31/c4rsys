@@ -2138,7 +2138,7 @@ button.post-day[data-today] { color: var(--accent); font-weight: 700; }
 .intake-visits { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; max-height: 132px; overflow: auto; }
 .intake-records { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
 .intake-works summary { cursor: pointer; }
-.intake-works .toggle-grid { margin-top: 8px; max-height: 180px; overflow: auto; }
+.intake-works .work-picker { margin-top: 8px; max-height: 260px; overflow: auto; }
 .intake-new-client { display: grid; gap: 8px; justify-items: start; }
 .intake-new-client > :first-child { width: 100%; }
 /* The list «Maintenance required» with the way to a service (customer's decision of 25.12.2026). */
@@ -2150,3 +2150,22 @@ button.post-day[data-today] { color: var(--accent); font-weight: 700; }
 .due-service { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .due-work { margin: 2px 0 0 24px; }
 .due-form > fieldset { margin: 14px 0; }
+/* Sets and groups of works (customer's decision of 25.12.2026). */
+.work-picker { display: grid; gap: 12px; }
+.work-picker > p { margin: 0; }
+.work-sets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.catalog-row { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.catalog-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.set-lines { margin: 4px 0 0; padding-left: 18px; }
+.set-line-head { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; }
+.set-add-part { justify-self: start; }
+.set-work { display: grid; gap: 6px; }
+.set-work + .set-work { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--border); }
+.set-part { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.set-work > .set-part { margin-left: 24px; }
+.set-part > :first-child { flex: 0 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.set-part-quantity { white-space: nowrap; }
+.set-part-quantity input { width: 72px; display: inline-block; }
+.set-parts-note { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
+  margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.set-parts-note > span { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }

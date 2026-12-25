@@ -39,6 +39,7 @@ from c4rsys.service import (
     materials,
     operations,
     post_schedule,
+    set_adding,
 )
 from c4rsys.service.models import (
     ContractorMaterial,
@@ -149,6 +150,13 @@ def _amount(
     return amount
 
 
+def _uuids(data: dict[str, Any], key: str) -> tuple[UUID, ...]:
+    values = data.get(key) or []
+    if not isinstance(values, list):
+        raise errors.validation_error(key)
+    return tuple(_required_uuid({key: value}, key) for value in values)
+
+
 def _text(data: dict[str, Any], key: str, *, required: bool) -> str:
     return get_str(data, key, max_length=TEXT_MAX, required=required).strip()
 
@@ -181,6 +189,7 @@ def _work_payload(work: ServiceWork) -> dict[str, Any]:
 def _work_data(data: dict[str, Any]) -> catalog.WorkData:
     return catalog.WorkData(
         name=get_str(data, "name", max_length=NAME_MAX).strip(),
+        group_id=_uuid(data, "group_id", required=False),
         system_work=get_str(data, "system_work", max_length=60, required=False) or None,
         pricing=get_str(data, "pricing", max_length=10),
         price=_amount(data, "price"),
@@ -189,7 +198,7 @@ def _work_data(data: dict[str, Any]) -> catalog.WorkData:
     )
 
 
-WORK_KEYS = ("name", "system_work", "pricing", "price", "hours", "rate")
+WORK_KEYS = ("name", "group_id", "system_work", "pricing", "price", "hours", "rate")
 
 
 @require_http_methods(["GET", "POST"])
@@ -377,6 +386,8 @@ def _job_payload(
         "operation_id": str(job.operation_id),
         "work_id": str(job.work_id),
         "name": snap.get("name"),
+        # The set the work was added by, under its name of that moment (§ 16.1.3).
+        "set_name": (snap.get("set") or {}).get("name"),
         "system_work": snap.get("system_work"),
         "pricing": snap.get("pricing"),
         "hours": snap.get("hours"),
@@ -518,6 +529,9 @@ def _operation_payload(op: ServiceOperation, *, detail: bool = True) -> dict[str
     }
     if detail:
         result["blockers"] = list(operations.blockers(op, order.is_internal))
+        # The parts of the sets the works were not given yet (customer's decision of 25.12.2026).
+        final = op.state in operations.FINAL_OPERATION
+        result["set_parts"] = [] if final else set_adding.left_of_sets(op.company_id, jobs)
     return result
 
 
@@ -635,9 +649,6 @@ def operation_list(request: HttpRequest, cmp: str) -> JsonResponse:
             raise errors.permission_denied("order.edit")
     elif client_id is not None:
         clients.get_client(context.company.id, client_id)
-    works = data.get("work_ids") or []
-    if not isinstance(works, list):
-        raise errors.validation_error("work_ids")
     new = operations.NewOperation(
         vehicle_card_id=_required_uuid(data, "vehicle_card_id"),
         location_id=location_id,
@@ -651,7 +662,8 @@ def operation_list(request: HttpRequest, cmp: str) -> JsonResponse:
             _moment(data, "planned_end", required=False),
             _uuid(data, "post_id", required=False),
         ),
-        work_ids=tuple(_required_uuid({"w": w}, "w") for w in works),
+        work_ids=_uuids(data, "work_ids"),
+        set_ids=_uuids(data, "set_ids"),
     )
     if not new.reason:
         raise errors.validation_error("reason", code="FIELD_REQUIRED")
@@ -674,6 +686,7 @@ def operation_list(request: HttpRequest, cmp: str) -> JsonResponse:
         "planned_end",
         "post_id",
         "work_ids",
+        "set_ids",
     )
     return run_and_respond(request, "service_operation.create", actor, payload, handler)
 
@@ -837,9 +850,6 @@ def intake_accept(request: HttpRequest, cmp: str) -> JsonResponse:
     elif not internal and data.get("client"):
         _require(actor, "client.create")
         new_client = owner_cards.parse_new(data["client"])
-    works = data.get("work_ids") or []
-    if not isinstance(works, list):
-        raise errors.validation_error("work_ids")
     reason = _text(data, "reason", required=True)
     if not reason:
         raise errors.validation_error("reason", code="FIELD_REQUIRED")
@@ -847,7 +857,8 @@ def intake_accept(request: HttpRequest, cmp: str) -> JsonResponse:
         location_id=location_id,
         reason=reason,
         post_id=post_id,
-        work_ids=tuple(_required_uuid({"w": w}, "w") for w in works),
+        work_ids=_uuids(data, "work_ids"),
+        set_ids=_uuids(data, "set_ids"),
         vehicle_card_id=vehicle_card_id,
         new_vehicle=new_vehicle,
         client_id=client_id,
@@ -865,6 +876,7 @@ def intake_accept(request: HttpRequest, cmp: str) -> JsonResponse:
         "post_id",
         "reason",
         "work_ids",
+        "set_ids",
         "vehicle_card_id",
         "vehicle",
         "client_id",
@@ -1858,7 +1870,11 @@ def maintenance_arrange(request: HttpRequest, cmp: str) -> JsonResponse:
     if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) for r in rows):
         raise errors.validation_error("items", code="FIELD_REQUIRED")
     chosen = tuple(
-        arrange.Item(_required_uuid(r, "rule_id"), _uuid(r, "work_id", required=False))
+        arrange.Item(
+            _required_uuid(r, "rule_id"),
+            _uuid(r, "work_id", required=False),
+            _uuid(r, "set_id", required=False),
+        )
         for r in rows
     )
     fleet.get_card(company_id, card_id)
