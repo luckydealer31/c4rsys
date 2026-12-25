@@ -2424,6 +2424,12 @@ export type CompanyDocument = {
 /** The sealed PDF of a version signed by everyone (decision П-1 of 24.12.2026). */
 export type SignedPdf = { state: "making" | "ready" | "failed"; file_id: string | null; separate: boolean; made_at: string | null };
 
+/** The answer of the public check: nothing but what the signed file itself says (decision П-9). */
+export type PublicCheck = {
+  result: SignedPdfCheck["result"];
+  document: { company: string; number: number; version: number; made_at: string } | null;
+};
+
 /** What a file someone holds is (decisions П-1, П-2). */
 export type SignedPdfCheck = {
   result: "same" | "original" | "changed" | "foreign" | "not_sealed";

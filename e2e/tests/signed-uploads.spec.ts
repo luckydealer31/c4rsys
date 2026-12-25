@@ -93,6 +93,26 @@ test("signed uploads get the signing record inside or beside", async ({ page, br
   await card.getByRole("link", { name: t("documents.signed_pdf_download"), exact: true }).click();
   const content = await readFile(await (await whole).path());
   expect(content.subarray(0, own.length).equals(own)).toBe(true);
+
+  // Customer's decision П-9: anybody checks the file, without an account.
+  await his.goto("/");
+  await his.getByRole("link", { name: t("documents.check_link"), exact: true }).click();
+  await expect(his.getByRole("heading", { name: t("documents.check_title"), exact: true })).toBeVisible();
+  const give = (buffer: Buffer) => his.getByLabel(t("documents.check_file")).setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer });
+  const verdict = his.getByRole("status");
+  await give(content);
+  await expect(verdict).toContainText(t("documents.check_same"));
+  await expect(verdict).toContainText("Тест Аренда");
+  await his.setViewportSize({ width: 390, height: 844 });
+  await give(Buffer.concat([content, Buffer.from("\n% added")]));
+  await expect(verdict).toHaveText(t("documents.check_changed"));
+  await give(own);
+  await expect(verdict).toHaveText(t("documents.check_original"));
+  await give(Buffer.from("%PDF-1.4\n%%EOF"));
+  await expect(verdict).toHaveText(t("documents.check_not_sealed"));
+  // An employee signed in opens the same page.
+  await page.goto("/check");
+  await expect(page.getByRole("heading", { name: t("documents.check_title"), exact: true })).toBeVisible();
   await context.close();
 });
 

@@ -19,6 +19,7 @@ import { LoginPage } from "./pages/auth/LoginPage";
 import { RecoveryPasswordPage, RecoveryRequestPage } from "./pages/auth/RecoveryPage";
 import { CompanyNotificationsPage } from "./pages/notifications/CompanyNotifications";
 import { NotificationsPage } from "./pages/notifications/NotificationsPage";
+import { CheckPage } from "./pages/documents/CheckPage";
 import { SignByLinkPage } from "./pages/documents/Signing";
 import { SignedByLinkPage } from "./pages/documents/SignedPdf";
 import { RegisterPage } from "./pages/auth/RegisterPage";
@@ -122,6 +123,9 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
 
   // The window of the Telegram bot signs in by itself, whoever is signed in here or nobody.
   if (window.location.pathname === "/tg") return <TelegramEntry />;
+
+  // The public check of a signed file is one for everybody, signed in or not (decision П-9).
+  if (pathname === "/check") return <CheckPage />;
 
   if (me.isLoading) {
     return (

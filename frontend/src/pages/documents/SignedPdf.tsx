@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 
 import { ApiError, checkSigned } from "../../api/client";
 import { useApi } from "../../api/queries";
@@ -196,6 +196,9 @@ export function SignedByLinkPage() {
               ) : null}
             </div>
             <p className="small muted">{t("documents.pdf_link_until", { until: formatMoment(link.expires_at, link.timezone || deviceTimeZone(), i18n.language) })}</p>
+            <p className="small">
+              <Link to="/check">{t("documents.check_link")}</Link>
+            </p>
           </Card>
         </>
       ) : null}

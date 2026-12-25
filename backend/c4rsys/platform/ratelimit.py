@@ -1,5 +1,6 @@
 """Limits of requests from one address to the open forms (audit item 11): sending a code, checking a
-code or a password, the requests of access recovery and the external signing links. They add to
+code or a password, the requests of access recovery, the external signing links and the public
+check of a signed file. They add to
 the limits per contact (§ 2.4.4) and per flow (5 attempts), which a bot gets round by changing the
 address it types. The numbers are PROPOSAL (агент, не подтверждено).
 
@@ -28,6 +29,7 @@ KEEP = timedelta(days=1)
 LIMITS = {
     "code_send": 30,
     "code_check": 120,
+    "file_check": 60,
 }
 
 RULES = [
@@ -45,6 +47,7 @@ RULES = [
             r"|password(/[^/]+)?)|sign/[^/]+/decide)$"
         ),
     ),
+    ("file_check", re.compile(r"^/api/check-signed$")),
 ]
 
 

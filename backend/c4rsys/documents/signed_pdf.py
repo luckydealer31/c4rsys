@@ -22,6 +22,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
@@ -72,6 +73,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "within": "The signed file is on the pages before this record.",
         "apart": "The signed file is kept separately and is not changed. This record "
         "belongs to the file with the fingerprint given below.",
+        "check": "Anyone can check this file at",
         "note": "The file is sealed by c4rsys: a change made after signing shows when the seal is "
         "checked. The seal confirms that the file is unchanged and does not replace a special "
         "signature where the law of a country requires one.",
@@ -105,6 +107,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "within": "Подписанный файл — на страницах перед этим листом.",
         "apart": "Подписанный файл хранится отдельно и не изменён. Лист относится к "
         "файлу с отпечатком, указанным ниже.",
+        "check": "Проверить этот файл может любой человек на странице",
         "note": "Файл запечатан c4rsys: изменение после подписания видно при проверке печати. "
         "Печать подтверждает неизменность файла и не заменяет специальную подпись, если её "
         "требует закон страны.",
@@ -137,6 +140,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "file_hash": "ลายนิ้วมือของไฟล์ (SHA-256)",
         "within": "ไฟล์ที่ลงนามอยู่ในหน้าก่อนบันทึกนี้",
         "apart": "ไฟล์ที่ลงนามเก็บแยกไว้และไม่ถูกแก้ไข บันทึกนี้เป็นของไฟล์ที่มีลายนิ้วมือตามด้านล่าง",
+        "check": "ทุกคนสามารถตรวจสอบไฟล์นี้ได้ที่",
         "note": "ไฟล์นี้ประทับตราโดย c4rsys: หากมีการแก้ไขหลังลงนาม จะเห็นได้เมื่อตรวจสอบตราประทับ "
         "ตราประทับยืนยันว่าไฟล์ไม่ถูกแก้ไข และไม่ใช้แทนลายมือชื่อพิเศษที่กฎหมายกำหนด",
     },
@@ -360,6 +364,12 @@ def _row(signer: DocumentSigner, t: dict[str, str], zone: str) -> str:
     )
 
 
+def check_url() -> str:
+    """The page where anybody checks the file (П-9). PROPOSAL: printed in the record, so whoever
+    holds the file knows where to go."""
+    return f"{settings.C4R_PUBLIC_URL.rstrip('/')}/check"
+
+
 def page(item: SignedPdf, digest: str, *, separate: bool = False) -> str:
     """The content of the signed version, already safe HTML (`templates.render`), and the signing
     record in the language of the template; of an uploaded file — the record alone."""
@@ -395,7 +405,8 @@ def page(item: SignedPdf, digest: str, *, separate: bool = False) -> str:
         + "".join(_row(x, t, zone) for x in signers)
         + f"</tbody></table><p>{t['file_hash' if version.file_id else 'hash']}:<br>"
         f'<span class="hash">{digest}</span></p>'
-        f'<p class="note">{t["note"]}</p></section></body></html>'
+        f'<p class="note">{t["note"]}</p>'
+        f'<p class="note">{t["check"]}: {escape(check_url())}</p></section></body></html>'
     )
 
 
@@ -437,26 +448,26 @@ def payload(item: SignedPdf | None) -> dict[str, Any] | None:
     }
 
 
-def check(company_id: UUID, content: bytes) -> tuple[str, DocumentVersion | None]:
+def check(company_id: UUID | None, content: bytes) -> tuple[str, DocumentVersion | None]:
     """What a file someone holds is: `same` — exactly the file made here, with its version;
     `original` — exactly the uploaded file that was signed: the fingerprint of the record is its;
     `changed` — it was sealed and then changed; `foreign` — sealed and whole, but not made in this
-    company; `not_sealed` — no seal at all. The file is not kept."""
+    company; `not_sealed` — no seal at all. Without a company — in the whole system. The file is
+    not kept."""
+    made = SignedPdf.objects.filter(state=SignedPdf.State.READY)
+    if company_id is not None:
+        made = made.filter(company_id=company_id)
+    digest = hashlib.sha256(content).hexdigest()
     found = (
-        SignedPdf.objects.select_related("document_version", "document_version__document")
-        .filter(company_id=company_id, file__sha256=hashlib.sha256(content).hexdigest())
+        made.select_related("document_version", "document_version__document")
+        .filter(file__sha256=digest)
         .first()
     )
     if found is not None:
         return "same", found.document_version
     signed = (
-        SignedPdf.objects.select_related("document_version", "document_version__document")
-        .filter(
-            company_id=company_id,
-            state=SignedPdf.State.READY,
-            document_version__file__isnull=False,
-            content_sha256=hashlib.sha256(content).hexdigest(),
-        )
+        made.select_related("document_version", "document_version__document")
+        .filter(document_version__file__isnull=False, content_sha256=digest)
         .order_by("-made_at")
         .first()
     )
@@ -465,3 +476,23 @@ def check(company_id: UUID, content: bytes) -> tuple[str, DocumentVersion | None
     return {"none": "not_sealed", "broken": "changed", "whole": "foreign"}[
         seal.state_of(content)
     ], None
+
+
+def check_by_anybody(content: bytes) -> dict[str, Any]:
+    """The public check (decision П-9 of 24.12.2026): the person has no account.
+    TODO(spec): what the page tells besides the result is not said. PROPOSAL: of the signed file —
+    the company, the number, the version and the date, all printed in the file itself. Of an
+    uploaded original — nothing: anybody may hold a blank form, and who signed it is not told."""
+    result, version = check(None, content)
+    if result != "same" or version is None:
+        return {"result": result, "document": None}
+    item = SignedPdf.objects.select_related("company", "document").get(document_version=version)
+    return {
+        "result": result,
+        "document": {
+            "company": item.company.display_name,
+            "number": item.document.number,
+            "version": version.number,
+            "made_at": item.made_at.isoformat() if item.made_at else None,
+        },
+    }

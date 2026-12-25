@@ -55,6 +55,7 @@ urlpatterns = [
         "c/<str:cmp>/documents/<uuid:document_id>/signers/<uuid:signer_id>/pdf-link/revoke",
         views.signed_pdf_revoke,
     ),
+    path("check-signed", views.signed_pdf_check_public),
     path("signed/<str:token>", views.signed_link_open),
     path("signed/<str:token>/file", views.signed_link_file),
     path("signed/<str:token>/original", views.signed_link_original),

@@ -775,6 +775,23 @@ def signed_pdf_retry(request: HttpRequest, cmp: str, document_id: UUID) -> JsonR
     )
 
 
+def _file_to_check(request: HttpRequest) -> bytes:
+    uploaded = request.FILES.get("file")
+    if uploaded is None:
+        raise errors.validation_error("file", code="FIELD_REQUIRED")
+    if (uploaded.size or 0) > files.MAX_DOCUMENT_BYTES:
+        raise files.too_large(files.MAX_DOCUMENT_BYTES)
+    content: bytes = uploaded.read()
+    return content
+
+
+@require_POST
+def signed_pdf_check_public(request: HttpRequest) -> JsonResponse:
+    """The same for anybody, without an account (decision П-9 of 24.12.2026); the number of
+    checks from one address is limited (platform.ratelimit)."""
+    return JsonResponse({"check": signed_pdf.check_by_anybody(_file_to_check(request))})
+
+
 @require_POST
 def signed_pdf_check(request: HttpRequest, cmp: str) -> JsonResponse:
     """Whether a file someone holds is the signed document made here and unchanged. Nothing is
@@ -782,12 +799,7 @@ def signed_pdf_check(request: HttpRequest, cmp: str) -> JsonResponse:
     context, actor = _actor(request, cmp)
     if not _anywhere(actor, "documents.view"):
         raise errors.permission_denied("documents.view")
-    uploaded = request.FILES.get("file")
-    if uploaded is None:
-        raise errors.validation_error("file", code="FIELD_REQUIRED")
-    if (uploaded.size or 0) > files.MAX_DOCUMENT_BYTES:
-        raise files.too_large(files.MAX_DOCUMENT_BYTES)
-    result, version = signed_pdf.check(context.company.id, uploaded.read())
+    result, version = signed_pdf.check(context.company.id, _file_to_check(request))
     d = version.document if version is not None else None
     if version is None or d is None or not services.can(actor, "documents.view", d):
         return JsonResponse({"check": {"result": result, "document": None}})

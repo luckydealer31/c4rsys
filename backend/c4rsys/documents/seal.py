@@ -185,16 +185,19 @@ def state_of(content: bytes) -> str:
     from pyhanko.sign.validation.status import SignatureCoverageLevel
     from pyhanko_certvalidator import ValidationContext
 
-    marked = b"/ByteRange" in content
+    # Every seal states what bytes it covers, and this is never compressed: a file without it is
+    # not even read (the public check takes files from anybody).
+    if b"/ByteRange" not in content:
+        return "none"
     try:
         found = PdfFileReader(io.BytesIO(content)).embedded_signatures
         if not found:
-            return "broken" if marked else "none"
+            return "broken"
         last = found[-1]
         # Whether to trust the certificate is not asked here; nothing is fetched from the network.
         context = ValidationContext(trust_roots=[last.signer_cert], allow_fetching=False)
         status = validate_pdf_signature(last, context)
     except Exception:  # a file that cannot even be read: any broken PDF ends here
-        return "broken" if marked else "none"
+        return "broken"
     whole = status.intact and status.valid
     return "whole" if whole and status.coverage == SignatureCoverageLevel.ENTIRE_FILE else "broken"

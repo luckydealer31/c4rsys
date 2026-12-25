@@ -8,7 +8,7 @@
  * - A lost session is announced so the interface can return to the login screen.
  */
 
-import type { SignedPdfCheck } from "./types";
+import type { PublicCheck, SignedPdfCheck } from "./types";
 
 export type ErrorBody = {
   error: {
@@ -139,6 +139,13 @@ export async function checkSigned(companyId: string, file: File): Promise<Signed
   const body = new FormData();
   body.append("file", file);
   return (await sendForm<{ check: SignedPdfCheck }>(`/c/${companyId}/documents/check-signed`, body)).check;
+}
+
+/** The same for anybody, without an account (decision П-9 of 24.12.2026). */
+export async function checkByAnybody(file: File): Promise<PublicCheck> {
+  const body = new FormData();
+  body.append("file", file);
+  return (await sendForm<{ check: PublicCheck }>("/check-signed", body)).check;
 }
 
 /** The longest side of a page in dots: enough to read a document, light enough to send ten. */

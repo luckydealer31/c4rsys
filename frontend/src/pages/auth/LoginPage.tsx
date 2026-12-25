@@ -135,6 +135,9 @@ export function LoginPage({
           <p className="muted">
             <Link to="/recover">{t("recovery.link")}</Link>
           </p>
+          <p className="muted">
+            <Link to="/check">{t("documents.check_link")}</Link>
+          </p>
         </>
       ) : null}
     </div>
