@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 
 import { useApi } from "../../api/queries";
@@ -116,3 +117,11 @@ export const OPERATION_KEYS = [
   "order",
   "vehicles",
 ] as const;
+
+/** Everything a command on an operation changes is read again. */
+export function useOperationRefresh() {
+  const queryClient = useQueryClient();
+  return async () => {
+    for (const key of OPERATION_KEYS) await queryClient.invalidateQueries({ queryKey: [key] });
+  };
+}

@@ -2040,6 +2040,8 @@ export type ServiceJob = {
   comment: string;
   /** A finished work opened for editing (§ 16.8.2); it stays done meanwhile. */
   editing_since?: string | null;
+  /** Added to an order in work, it waits for the client's answer (§ 12.3.3). */
+  awaiting_client?: boolean;
   end_reason: string;
 };
 

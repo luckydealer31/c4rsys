@@ -61,6 +61,8 @@ def test_mark_of_a_work_waiting_for_the_client(owner: Client, s: Scenario) -> No
     brakes = _work(owner, s, name="Brakes")
     op = _ok(_do(owner, s, op, "jobs", work_id=brakes["id"]))
     assert op["awaiting_client"] is True
+    # The card of the operation says which work it is.
+    assert [j["name"] for j in op["jobs"] if j["awaiting_client"]] == ["Brakes"]
     assert _board(owner, s)[op["number"]]["awaiting_client"] is True
 
     # § 12.3.2: «Do without the client's confirmation» — nothing is waited for any more.

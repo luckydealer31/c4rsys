@@ -444,6 +444,7 @@ def _operation_payload(op: ServiceOperation, *, detail: bool = True) -> dict[str
     order = orders.get_order(op.company_id, op.order_id)
     jobs = operations.jobs_of(op)
     names = staff.employee_names(op.company_id, {j.executor_id for j in jobs if j.executor_id})
+    awaiting = approvals.awaiting_items(op.company_id, "service_job", [j.id for j in jobs])
     handovers = list(ServiceHandover.objects.filter(operation=op).order_by("handed_at", "id"))
     parties = counterparties.names(
         op.company_id,
@@ -484,11 +485,11 @@ def _operation_payload(op: ServiceOperation, *, detail: bool = True) -> dict[str
         "finished_at": _iso(op.finished_at),
         "end_reason": op.end_reason,
         "created_at": op.created_at.isoformat(),
-        "jobs": [_job_payload(j, names, parties) for j in jobs],
         # § 12.3.3: a work added to an order in work waits for the client's answer.
-        "awaiting_client": bool(
-            approvals.awaiting_items(op.company_id, "service_job", [j.id for j in jobs])
-        ),
+        "jobs": [
+            {**_job_payload(j, names, parties), "awaiting_client": j.id in awaiting} for j in jobs
+        ],
+        "awaiting_client": bool(awaiting),
         "handovers": [
             {
                 "id": str(h.id),

@@ -2021,6 +2021,42 @@ table.fit { width: auto; }
 .board-card-head > .muted { white-space: nowrap; }
 .board-reason { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .board-marks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+/* The card of a service operation (customer's decision of 25.12.2026): the next step under the
+   head, then the layout of the page of an order. */
+.service-card .card-head { align-items: center; }
+.service-card .card-head .tags-line { flex: 1 1 auto; }
+.service-card .card-head .actions { margin: 0; }
+.service-card .order-grid { margin-top: 0; }
+.next-step { border-color: var(--accent); }
+.next-step-line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.next-step-text { flex: 1 1 280px; }
+.next-step-text h2 { margin: 0 0 2px; font-weight: 400; }
+.next-step-text strong { font-size: 1.05rem; }
+.next-step .alert { margin: 12px 0 0; }
+.next-step-form { flex: 0 1 620px; }
+.next-step-form .actions { flex: 0 0 auto; margin-top: calc(0.875rem * 1.45 + 4px); }
+.service-reason { display: flex; flex-direction: column; gap: 2px; margin: 0 0 var(--gap); padding-bottom: 12px;
+  border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+/* A work: what it is at the left, its actions at the right; the parts under them. */
+.job-row { padding: 12px 0; border-top: 1px solid var(--border); }
+.job-row:last-of-type { padding-bottom: 0; }
+.job-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; }
+.job-what { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.job-what .badge { margin-right: 4px; }
+.job-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.job-actions > .alert { flex-basis: 100%; margin: 0; }
+.job-materials:not(:empty) { margin-top: 8px; }
+@media (max-width: 900px) {
+  /* The column of the facts is as wide as the screen here: a caption and its value in a line. */
+  .service-card .order-aside dl.facts { grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; align-items: baseline; }
+  .service-card .order-aside dl.facts dd { margin-bottom: 0; }
+  .service-card .order-aside > .card { margin-bottom: 0; }
+  /* The rare actions take one line above the next step. */
+  .service-card .card-head .actions { flex-wrap: nowrap; }
+  .service-card .card-head .actions button { padding-left: 10px; padding-right: 10px; }
+}
+/* The button of a window stands in the line of its fields. */
+.service-card > .modal .row > .actions { margin-top: calc(0.875rem * 1.45 + 4px); }
 /* The schedule of the posts (customer's decision of 25.12.2026): a line for each post, the hours of
    the day or the days of the week across. The strip is scrolled inside its card, the names stay. */
 .sub-bar-main:has(.post-schedule-bar) { flex-wrap: wrap; column-gap: 16px; }
