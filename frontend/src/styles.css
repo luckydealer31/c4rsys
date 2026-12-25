@@ -2141,3 +2141,12 @@ button.post-day[data-today] { color: var(--accent); font-weight: 700; }
 .intake-works .toggle-grid { margin-top: 8px; max-height: 180px; overflow: auto; }
 .intake-new-client { display: grid; gap: 8px; justify-items: start; }
 .intake-new-client > :first-child { width: 100%; }
+/* The list «Maintenance required» with the way to a service (customer's decision of 25.12.2026). */
+.due-list { list-style: none; margin: 0; padding: 0; }
+.due-list > li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
+  padding: 10px 0; border-top: 1px solid var(--border); }
+.due-list > li:first-child { border-top: 0; padding-top: 0; }
+.due-list > li:last-child { padding-bottom: 0; }
+.due-service { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.due-work { margin: 2px 0 0 24px; }
+.due-form > fieldset { margin: 14px 0; }

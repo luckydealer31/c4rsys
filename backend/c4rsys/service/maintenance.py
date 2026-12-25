@@ -61,14 +61,18 @@ def done_jobs(company_id: UUID, card_id: UUID) -> list[ServiceJob]:
     )
 
 
-def _matches(rule: MaintenanceRule, job: ServiceJob) -> bool:
-    if job.state != Job.DONE:
-        return False
+def is_for(rule: MaintenanceRule, job: ServiceJob) -> bool:
+    """The work of an operation is the one of the rule (§ 9.1.5, § 9.1.14): by the system work or
+    by the work of the catalog; a rule with only a name recognizes nothing."""
     if rule.system_work_id is not None:
         return bool(job.snapshot.get("system_work") == rule.system_work_id)
     if rule.work_id is not None:
         return job.work_id == rule.work_id
     return False
+
+
+def _matches(rule: MaintenanceRule, job: ServiceJob) -> bool:
+    return job.state == Job.DONE and is_for(rule, job)
 
 
 @dataclass(frozen=True)
@@ -180,6 +184,9 @@ def due(company_id: UUID) -> list[tuple[VehicleCard, MaintenanceRule, Status]]:
         for rule, status in statuses(company_id, card):
             if status.state in ("required", "soon"):
                 result.append((card, rule, status))
+    # The required ones first, then by the vehicle: the order does not change from one reading
+    # to another. PROPOSAL (agent).
+    result.sort(key=lambda x: (x[2].state != "required", x[0].name, str(x[0].id), x[1].name))
     return result
 
 
@@ -201,7 +208,7 @@ class RuleData:
     next_due_odometer: Decimal | None
 
 
-def _card(company_id: UUID, card_id: UUID) -> VehicleCard:
+def lock_vehicle(company_id: UUID, card_id: UUID) -> VehicleCard:
     """§ 9.1.17: the owner or the managing company keeps the rules of its vehicles."""
     card = fleet.lock_card(company_id, card_id)
     if card.relation not in (VehicleCard.Relation.OWN, VehicleCard.Relation.MANAGED):
@@ -313,7 +320,7 @@ def _apply(rule: MaintenanceRule, data: RuleData) -> None:
 def create_rule(
     ctx: CommandContext, company_id: UUID, card_id: UUID, data: RuleData
 ) -> MaintenanceRule:
-    _card(company_id, card_id)
+    lock_vehicle(company_id, card_id)
     _validate(company_id, data)
     _ensure_unique(
         company_id, card_id, _identity(company_id, data.name, data.system_work, data.work_id)
@@ -400,7 +407,7 @@ def copy_rules(
     if source_id == target_id:
         raise errors.validation_error("from_vehicle_id", code="MAINTENANCE_SAME_VEHICLE")
     fleet.get_card(company_id, source_id)
-    _card(company_id, target_id)
+    lock_vehicle(company_id, target_id)
     existing = [(r, _identity_of(r)) for r in rules_of(company_id, target_id)]
     conflicts = []
     # A rule of the source may match several rules of the target (by the work and by the name).

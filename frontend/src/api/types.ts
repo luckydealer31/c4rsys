@@ -2284,6 +2284,27 @@ export type MaintenanceRule = {
   };
 };
 
+/** A row of «Maintenance required». The works that fit the rule and the open services of the
+ * vehicle come only to those who may make a service (§ 9.1.13). */
+export type DueRule = MaintenanceRule & {
+  vehicle_name: string;
+  unit: string;
+  location_id: string | null;
+  works?: { id: string; name: string }[];
+  arranged?: boolean;
+  operations?: {
+    id: string;
+    version: number;
+    number: number;
+    state: ServiceOperation["state"];
+    reason: string;
+    planned_start: string | null;
+    location_id: string | null;
+    arranged: boolean;
+    takes_more: boolean;
+  }[];
+};
+
 /** A point of a move: a location of the company or «A / Other» (§ 15.1.2). */
 export type DeliveryPoint = {
   kind: "location" | "other";

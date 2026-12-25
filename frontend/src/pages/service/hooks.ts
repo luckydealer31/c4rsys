@@ -113,6 +113,7 @@ export const OPERATION_KEYS = [
   "service-operation",
   "service-schedule",
   "service-queue",
+  "maintenance-due",
   "orders",
   "order",
   "vehicles",

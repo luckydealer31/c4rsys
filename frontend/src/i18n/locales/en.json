@@ -272,7 +272,8 @@
     "tag_personal_links_changed": "Personal tags changed",
     "tag_group_created": "Group of tags created",
     "tag_group_changed": "Group of tags changed",
-    "tag_group_removed": "Group of tags removed"
+    "tag_group_removed": "Group of tags removed",
+    "service_operation_arranged": "Service arranged by the maintenance rules"
   },
   "finance_articles": {
     "archive": "Archive",
@@ -1434,7 +1435,10 @@
     "party_kind_differs": "A person and a company cannot be linked.",
     "party_already_joined": "The cards are linked already.",
     "party_alone": "The card is not linked with anything.",
-    "party_card_merged": "The card is merged into another one — link the main card."
+    "party_card_merged": "The card is merged into another one — link the main card.",
+    "maintenance_arranged": "“{{name}}” is already in an open operation of this vehicle. Refresh the list.",
+    "maintenance_rule_unknown": "The maintenance rule was changed or archived. Refresh the list.",
+    "maintenance_operation_unfit": "The work cannot be added to this operation: choose a new operation."
   },
   "history": {
     "action": "Action",
@@ -4334,7 +4338,22 @@
     "jobs_added": "Added: {{works}}",
     "attached": "Inspections, documents and tasks",
     "about": "About the operation",
-    "post_released": "The post is free already: the works are over"
+    "post_released": "The post is free already: the works are over",
+    "arrange": "Arrange service",
+    "arrange_title": "Arrange service: {{vehicle}}",
+    "arrange_what": "What to do",
+    "arrange_where": "Where to add",
+    "arrange_new": "New operation",
+    "arrange_to": "To operation No. {{number}}",
+    "arrange_no_work": "The catalog has no work for this rule: the operation is made without it, and the countdown will not restart by itself.",
+    "arrange_no_work_here": "The catalog has no work for this rule, so there is nothing to add to the operation.",
+    "arrange_own_rule": "The rule is not linked to a work of the catalog: the operation is made without it, and the countdown will not restart by itself.",
+    "arrange_reason": "Scheduled maintenance: {{works}}",
+    "arrange_internal": "The order is internal: this is a vehicle of the company. The acceptance and the start of the works are marked later, in the card of the operation.",
+    "arrange_time": "The time can be set later.",
+    "arranged": "Arranged",
+    "arranged_as": "No. {{number}}, {{state}}",
+    "arrange_add": "Add to the operation"
   },
   "trips": {
     "new": "New trip",

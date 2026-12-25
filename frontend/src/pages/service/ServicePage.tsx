@@ -3,8 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
-import { useApi } from "../../api/queries";
-import type { MaintenanceRule, QueueJob, ServiceOperation } from "../../api/types";
+import type { QueueJob, ServiceOperation } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, FilterTabs, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -21,8 +20,8 @@ import { ScheduleTab } from "../vehicles/SchedulePage";
 import { ServiceCatalog } from "./Catalog";
 import { IntakeWindow } from "./IntakeWindow";
 import { OperationBoard, useBoardFacts } from "./OperationBoard";
+import { MaintenanceDue } from "./MaintenanceDue";
 import { PostSchedule } from "./PostSchedule";
-import { dueText } from "./VehicleService";
 import { executorsOf } from "./board";
 import {
   FINAL_STATES,
@@ -360,37 +359,5 @@ function QueueRow({ job, path }: { job: QueueJob; path: string }) {
         <ErrorMessage error={take.error} />
       </td>
     </tr>
-  );
-}
-
-/** Vehicles whose maintenance is required or soon; it does not block a rental (§ 9.1.13). */
-function MaintenanceDue() {
-  const { t } = useTranslation();
-  const company = useCompany();
-  const due = useApi<{ due: (MaintenanceRule & { vehicle_name: string; unit: string })[] }>(
-    ["maintenance-due", company.public_id],
-    `/c/${company.public_id}/service/maintenance-due`,
-  );
-  const items = due.data?.due ?? [];
-  if (items.length === 0) return null;
-  return (
-    <Card title={t("service.maintenance_due")}>
-      <table>
-        <tbody>
-          {items.map((r) => (
-            <tr key={r.id}>
-              <td>
-                <Link to={companyPath(company, `/vehicles/${r.vehicle_card_id}`)}>{r.vehicle_name}</Link>
-              </td>
-              <td>{r.name}</td>
-              <td>
-                <span className="badge warn">{t(`service.rule_${r.status.state}`)}</span>
-              </td>
-              <td className="small">{dueText(r, r.unit, t)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </Card>
   );
 }

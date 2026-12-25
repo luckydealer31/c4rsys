@@ -58,15 +58,15 @@ export function VehicleService({ vehicle }: { vehicle: Vehicle }) {
   );
 }
 
-export function dueText(rule: MaintenanceRule, unit: string, t: ReturnType<typeof useTranslation>["t"]): string {
+export function dueText(rule: MaintenanceRule, unit: string, t: ReturnType<typeof useTranslation>["t"], locale: string): string {
   const parts = [];
-  if (rule.status.due_on) parts.push(rule.status.due_on);
+  if (rule.status.due_on) parts.push(new Date(`${rule.status.due_on}T00:00:00`).toLocaleDateString(locale));
   if (rule.status.due_odometer) parts.push(`${Number(rule.status.due_odometer)} ${t(`vehicles.unit_${unit}`)}`);
   return parts.length ? parts.join(" · ") : t("service.due_unknown");
 }
 
 function Maintenance({ vehicle }: { vehicle: Vehicle }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const can = useCan();
   const rules = useRules(vehicle.id, true);
   const [editing, setEditing] = useState<MaintenanceRule | null>(null);
@@ -92,7 +92,7 @@ function Maintenance({ vehicle }: { vehicle: Vehicle }) {
                 .join(` ${t("service.or")} `),
             })}
             {" · "}
-            {t("service.due", { when: dueText(rule, unit, t) })}
+            {t("service.due", { when: dueText(rule, unit, t, i18n.language) })}
           </div>
           {can("vehicle.maintenance.rules") || can("vehicle.maintenance.record") ? (
             <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(rule)} />

@@ -31,7 +31,15 @@ from c4rsys.parties import services as clients
 from c4rsys.platform import errors
 from c4rsys.platform.commands import Actor, CommandContext, CommandResult
 from c4rsys.platform.http import get_int, get_str, parse_json
-from c4rsys.service import catalog, intake, maintenance, materials, operations, post_schedule
+from c4rsys.service import (
+    arrange,
+    catalog,
+    intake,
+    maintenance,
+    materials,
+    operations,
+    post_schedule,
+)
 from c4rsys.service.models import (
     ContractorMaterial,
     MaintenanceRule,
@@ -1792,18 +1800,119 @@ def vehicle_history(request: HttpRequest, cmp: str, card_id: UUID) -> JsonRespon
 
 @require_GET
 def maintenance_due(request: HttpRequest, cmp: str) -> JsonResponse:
-    """Vehicles whose service is required or soon (9.1.10, 9.1.13)."""
+    """Vehicles whose service is required or soon (9.1.10, 9.1.13); for those who may make a
+    service — the works of the catalog for the rule and whether it is arranged already."""
     context, actor = _actor(request, cmp)
     _require(actor, "vehicle.view")
-    items = [
-        {
+    company_id = context.company.id
+    rows = maintenance.due(company_id)
+    makes = _can(actor, "service.create")
+    open_ones = arrange.open_operations(company_id, {card.id for card, _, _ in rows})
+    works = list(ServiceWork.objects.filter(company_id=company_id).order_by("name", "id"))
+    items = []
+    for card, rule, status in rows:
+        item = {
             **_rule_payload(rule, status),
             "vehicle_name": card.name,
             "unit": card.odometer_unit,
+            "location_id": str(card.accounting_location_id)
+            if card.accounting_location_id
+            else None,
         }
-        for card, rule, status in maintenance.due(context.company.id)
-    ]
+        if makes:
+            of_vehicle = open_ones.get(card.id, [])
+            item["works"] = [
+                {"id": str(w.id), "name": w.name} for w in arrange.works_for(rule, works)
+            ]
+            # Said even of a service in a location the employee does not see: a second one is
+            # refused anyway. What it is, is shown only to those who see it (§ 9.1.13).
+            item["arranged"] = arrange.is_arranged(rule, of_vehicle)
+            item["operations"] = [
+                {
+                    "id": str(op.id),
+                    "version": op.version,
+                    "number": op.number,
+                    "state": op.state,
+                    "reason": op.reason,
+                    "planned_start": _iso(op.planned_start),
+                    "location_id": str(op.location_id) if op.location_id else None,
+                    "arranged": arrange.is_arranged(rule, [op]),
+                    "takes_more": arrange.takes_more(op),
+                }
+                for op in of_vehicle
+                if _visible(actor, op)
+            ]
+        items.append(item)
     return JsonResponse({"due": items})
+
+
+@require_POST
+def maintenance_arrange(request: HttpRequest, cmp: str) -> JsonResponse:
+    """A service by the rules of the list (customer's decision of 25.12.2026): a new internal
+    operation, or — with `operation_id` — the works go to an open operation of the vehicle."""
+    context, actor = _actor(request, cmp)
+    company_id = context.company.id
+    data = parse_json(request)
+    card_id = _required_uuid(data, "vehicle_card_id")
+    rows = data.get("items")
+    if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) for r in rows):
+        raise errors.validation_error("items", code="FIELD_REQUIRED")
+    chosen = tuple(
+        arrange.Item(_required_uuid(r, "rule_id"), _uuid(r, "work_id", required=False))
+        for r in rows
+    )
+    fleet.get_card(company_id, card_id)
+    operation_id = _uuid(data, "operation_id", required=False)
+    if operation_id is not None:
+        op = _operation_for(context, actor, operation_id)
+        _require(actor, "service.create", op.location_id)
+        version = get_int(data, "expected_version")
+
+        def to_operation(ctx: CommandContext) -> CommandResult:
+            changed = arrange.add_to(ctx, company_id, card_id, op.id, version, chosen)
+            return CommandResult(200, {"operation": _operation_payload(changed)})
+
+        payload = _payload(data, "vehicle_card_id", "items", "operation_id", "expected_version")
+        return run_and_respond(request, "service.arrange", actor, payload, to_operation)
+
+    location_id = _uuid(data, "location_id", required=False)
+    counterparty_id = _uuid(data, "counterparty_id", required=False)
+    _require(actor, "service.create", location_id)
+    if counterparty_id is not None or location_id is None:
+        # § 16.6.1, § 23.6.4: a service at an external counterparty.
+        _require(actor, "service.external")
+    reason = _text(data, "reason", required=True)
+    if not reason:
+        raise errors.validation_error("reason", code="FIELD_REQUIRED")
+    new = arrange.NewService(
+        vehicle_card_id=card_id,
+        items=chosen,
+        reason=reason,
+        location_id=location_id,
+        counterparty_id=counterparty_id,
+        plan=operations.Plan(
+            _moment(data, "planned_start", required=False),
+            _moment(data, "planned_end", required=False),
+            _uuid(data, "post_id", required=False),
+        ),
+    )
+
+    def handler(ctx: CommandContext) -> CommandResult:
+        op = arrange.new_service(ctx, context.company, new)
+        return CommandResult(201, {"operation": _operation_payload(op)})
+
+    payload = _payload(
+        data,
+        "vehicle_card_id",
+        "items",
+        "reason",
+        "location_id",
+        "counterparty_id",
+        "planned_start",
+        "planned_end",
+        "post_id",
+    )
+    return run_and_respond(request, "service.arrange", actor, payload, handler)
 
 
 # --- Block 15: planned materials, installed parts, contractor's materials ------------------------

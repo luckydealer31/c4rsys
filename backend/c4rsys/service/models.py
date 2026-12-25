@@ -560,3 +560,28 @@ class MaintenanceRule(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class ServiceOperationRule(models.Model):
+    """The maintenance rules an operation was arranged by (customer's decision of 25.12.2026). A
+    rule without a work of the catalog is recognized in no job (§ 9.1.14): only this link says
+    that its service is arranged already."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    operation = models.ForeignKey(
+        ServiceOperation, on_delete=models.PROTECT, related_name="arranged_rules"
+    )
+    rule = models.ForeignKey(MaintenanceRule, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(default=now)
+
+    class Meta:
+        db_table = "service_operation_rule"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["operation", "rule"], name="service_operation_rule_uniq"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"rule {self.rule_id} of {self.operation_id}"
