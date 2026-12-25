@@ -25,7 +25,7 @@ export function SigningBadge({ state }: { state: CompanyDocument["signing"]["sta
 
 /** Signers of the versions sent for signing and their answers (§ 18.3.3–18.3.7). */
 export function SigningCard({ d }: { d: CompanyDocument }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const queryClient = useQueryClient();
@@ -53,7 +53,7 @@ export function SigningCard({ d }: { d: CompanyDocument }) {
   const former = signing.signers.filter((x) => x.version_number !== signing.sent_version);
 
   async function sendNow() {
-    const result = await send.run({ expected_version: d.version, signers: people.map((c) => ({ role: c.role, id: c.id })) });
+    const result = await send.run({ expected_version: d.version, signers: people.map((c) => ({ role: c.role, id: c.id })), language: i18n.language.slice(0, 2) });
     if (result) {
       setChosen(null);
       await refresh();

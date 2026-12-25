@@ -14,8 +14,9 @@ from django.test import Client
 from django.utils import timezone
 from pyhanko.pdf_utils.reader import PdfFileReader
 
+from c4rsys.accounts.models import UserAccount
 from c4rsys.documents import seal, services, signed_pdf
-from c4rsys.documents.models import Document, SignedPdf, SignedPdfLink
+from c4rsys.documents.models import Document, DocumentSigner, SignedPdf, SignedPdfLink
 from c4rsys.files.models import StoredFile
 from c4rsys.platform.commands import Actor
 from c4rsys.platform.models import AuditEvent
@@ -259,3 +260,38 @@ def test_document_signed_before_gets_the_file_by_the_button(
     signer = _signer(owner, s, doc, "client")
     send = f"/api/c/{s.cmp}/documents/{doc['id']}/signers/{signer['id']}/pdf-link"
     assert post(owner, send, {"email": EMAIL}, key()).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("sent", "profile", "expected"),
+    [("ru", "en", "ru"), ("", "th", "th"), ("", "", "en"), ("de", "ru", "ru")],
+)
+def test_record_of_an_upload_is_in_the_language_of_the_sender(
+    owner: Client,
+    s: Scenario,
+    doc: dict[str, Any],
+    sent: str,
+    profile: str,
+    expected: str,
+    django_capture_on_commit_callbacks: Any,
+) -> None:
+    """Customer's decision of 25.12.2026: the interface language of the employee who sent it."""
+    d = _uploaded(owner, s, doc, _docx(), "a.docx")
+    body = {
+        "expected_version": d["version"],
+        "signers": [{"role": "client", "id": s.client}],
+        "language": sent,
+    }
+    url = f"/api/c/{s.cmp}/documents/{d['id']}/signing"
+    assert post(owner, url, body, key()).status_code == 200
+    row = DocumentSigner.objects.get(document_id=d["id"])
+    assert row.sent_language == (sent if sent in signed_pdf.TEXTS else "")
+    UserAccount.objects.filter(pk=row.created_by_user_id).update(language=profile)
+    paper = {"file_id": _file(owner), "signed_on": timezone.localdate().isoformat()}
+    with (
+        mock.patch.object(signed_pdf, "pdf", return_value=signed_pdf.pdf("<p>x</p>")) as made,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        assert _act(owner, s, d, str(row.id), "paper", **paper).status_code == 200
+    page = made.call_args.args[0]
+    assert f'<html lang="{expected}">' in page and signed_pdf.TEXTS[expected]["title"] in page

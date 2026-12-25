@@ -830,10 +830,11 @@ def document_signing(request: HttpRequest, cmp: str, document_id: UUID) -> JsonR
     data = parse_json(request)
     expected_version = get_int(data, "expected_version")
     people = _people(data)
+    language = get_str(data, "language", max_length=5, required=False)
 
     def handler(ctx: CommandContext) -> CommandResult:
         locked = services.locked(context.company.id, document_id, expected_version)
-        signing.send(ctx, locked, people)
+        signing.send(ctx, locked, people, language)
         return CommandResult(200, {"signing": _signing_payload(locked, actor)})
 
     payload = {

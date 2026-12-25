@@ -351,6 +351,9 @@ class DocumentSigner(models.Model):
     code_expires_at = models.DateTimeField(null=True, blank=True)
     code_attempts = models.PositiveSmallIntegerField(default=0)
     created_by_user_id = models.UUIDField()
+    # The language of the interface of the employee who sent the version for signing: that of the
+    # signing record of an uploaded file (customer's decision of 25.12.2026).
+    sent_language = models.CharField(max_length=5, blank=True, default="")
     created_at = models.DateTimeField(default=now)
     version = models.PositiveIntegerField(default=1)
 

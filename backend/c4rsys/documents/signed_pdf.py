@@ -7,7 +7,8 @@
   TODO(spec): a PDF that cannot take new pages (broken, or signed electronically by others) is not
   named in П-8. PROPOSAL: a separate record, as for the other types.
 * A document signed before gets the file by a button only, with the date it was made (П-10).
-* TODO(spec): the language of the record of an uploaded file is OPEN; English until it is decided.
+* The record of an uploaded file is in the language of the employee who sent it for signing
+  (customer's decision of 25.12.2026), of a document by a template — in that of the template.
 * The file is made right after the answer is saved. A failure is kept with the row and tried again
   by `manage.py seal_documents` on the schedule; the signature itself stays in any case.
 * The email in the record is partly hidden, as both sides see the file (П-5); no IP address (П-6).
@@ -28,6 +29,7 @@ from django.db.models import F
 from django.utils import timezone
 from django.utils.html import escape
 
+from c4rsys.accounts import services as accounts
 from c4rsys.documents import seal
 from c4rsys.documents.models import Document, DocumentSigner, DocumentVersion, SignedPdf
 from c4rsys.files import services as files
@@ -364,6 +366,20 @@ def _row(signer: DocumentSigner, t: dict[str, str], zone: str) -> str:
     )
 
 
+def _language(item: SignedPdf) -> str:
+    """PROPOSAL: a file sent before the language was kept takes that of the sender's profile."""
+    d, version = item.document, item.document_version
+    if version.file_id is None:
+        found = d.template.language if d.template is not None else ""
+    else:
+        signer = DocumentSigner.objects.filter(document_version=version).order_by("id").first()
+        found = signer.sent_language if signer is not None else ""
+        if not found and signer is not None:
+            sender = accounts.get_user(signer.created_by_user_id)
+            found = sender.language if sender is not None else ""
+    return found if found in TEXTS else "en"
+
+
 def check_url() -> str:
     """The page where anybody checks the file (П-9). PROPOSAL: printed in the record, so whoever
     holds the file knows where to go."""
@@ -374,9 +390,7 @@ def page(item: SignedPdf, digest: str, *, separate: bool = False) -> str:
     """The content of the signed version, already safe HTML (`templates.render`), and the signing
     record in the language of the template; of an uploaded file — the record alone."""
     d, version = item.document, item.document_version
-    language = d.template.language if d.template is not None else ""
-    if language not in TEXTS:
-        language = "en"
+    language = _language(item)
     t, zone = TEXTS[language], item.company.timezone
     signers = list(
         DocumentSigner.objects.filter(document_version=version)

@@ -212,7 +212,9 @@ def _revoke(ctx: CommandContext, invitation: SigningInvitation, why: str) -> Non
     )
 
 
-def send(ctx: CommandContext, d: Document, people: list[Person]) -> DocumentVersion:
+def send(
+    ctx: CommandContext, d: Document, people: list[Person], language: str = ""
+) -> DocumentVersion:
     """The current version goes to signing with its own signers; the unused links to former
     versions are revoked (§ 18.3.5, § 18.3.8). The roles of the template must be there."""
     services.require_active(d)
@@ -245,6 +247,7 @@ def send(ctx: CommandContext, d: Document, people: list[Person]) -> DocumentVers
             counterparty_id=person.person_id if person.role == Role.COUNTERPARTY else None,
             name=_name(d, person),
             created_by_user_id=ctx.actor.user_id,
+            sent_language=language if language in signed_pdf.TEXTS else "",
         )
     d.version += 1
     d.save(update_fields=["version", "updated_at"])

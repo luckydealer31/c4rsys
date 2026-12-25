@@ -134,9 +134,17 @@ test("a document signed before gets its PDF by the button", async ({ page }) => 
     file_id: await upload(page, PNG, "photo.png", "image/png"),
     file_name: "photo.png",
     links: [{ object_type: "client", object_id: person.id }],
-  })).document as { id: string; version: number };
+  })).document as { id: string };
   const base = `/c/${s.cmp}/documents/${made.id}`;
-  await ok(page, "POST", `${base}/signing`, { expected_version: made.version, signers: [{ role: "client", id: person.id }] });
+  // The record is in the language of the one who sends (customer's decision of 25.12.2026).
+  await page.goto(`${s.base}/documents/${made.id}`);
+  const signing = page.locator(".card").filter({ has: page.getByRole("heading", { name: t("documents.signing"), exact: true }) });
+  await signing.getByRole("checkbox", { name: /Иван/ }).check();
+  const request = page.waitForRequest((x) => x.method() === "POST" && x.url().endsWith("/signing"));
+  const answer = page.waitForResponse((x) => x.request().method() === "POST" && x.url().endsWith("/signing"));
+  await signing.getByRole("button", { name: t("documents.send_button"), exact: true }).click();
+  expect(((await request).postDataJSON() as { language: string }).language).toBe("ru");
+  expect((await answer).status()).toBe(200);
   const signer = ((await ok(page, "GET", `${base}/signing`)).signing as { signers: { id: string }[] }).signers[0]!;
   const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
   await ok(page, "POST", `${base}/signers/${signer.id}/paper`, { file_id: await upload(page, PNG, "scan.png", "image/png"), signed_on: day });
