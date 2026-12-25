@@ -144,6 +144,8 @@ export function OwnerCardPicker({
   value,
   set,
   required = false,
+  title,
+  brief = false,
 }: {
   relation: "managed" | "client";
   value: OwnerValue;
@@ -151,6 +153,11 @@ export function OwnerCardPicker({
   /** A new vehicle in the management has its owner — an investor (customer's decision of
    * 26.11.2026): «not given» is not offered. */
   required?: boolean;
+  /** Where the card is not the one of an owner — the client of an intake to the service. */
+  title?: string;
+  /** Only what a client is asked for at the gate, in one line: who, the name; the rest is filled
+   * in the card later (§ 6.2.7). */
+  brief?: boolean;
 }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -216,6 +223,29 @@ export function OwnerCardPicker({
     </Field>
   );
 
+  const party = (
+    <Field
+      label={title ?? t(client ? "vehicles.owner_kind" : "vehicles.owner_party_label")}
+      info={client && !title ? t("vehicles.owner_client_hint") : undefined}
+    >
+      <select
+        data-testid="owner-party"
+        value={value.party}
+        onChange={(e) =>
+          set({
+            ...NO_OWNER,
+            ...(brief ? { contacts: value.contacts } : {}),
+            party: e.target.value as OwnerValue["party"],
+          })
+        }
+      >
+        <option value="person">{t("vehicles.owner_party_person")}</option>
+        <option value="company">{t("vehicles.owner_party_company")}</option>
+        {client && !required ? <option value="none">{t("vehicles.owner_kind_none")}</option> : null}
+      </select>
+    </Field>
+  );
+
   return (
     <div data-testid="owner-picker">
       <div className="row short-fields">
@@ -252,22 +282,7 @@ export function OwnerCardPicker({
             </select>
           </Field>
         ) : null}
-        {client || (entering && value.party !== "none" && !value.card_id) ? (
-          <Field
-            label={t(client ? "vehicles.owner_kind" : "vehicles.owner_party_label")}
-            info={client ? t("vehicles.owner_client_hint") : undefined}
-          >
-            <select
-              data-testid="owner-party"
-              value={value.party}
-              onChange={(e) => set({ ...NO_OWNER, party: e.target.value as OwnerValue["party"] })}
-            >
-              <option value="person">{t("vehicles.owner_party_person")}</option>
-              <option value="company">{t("vehicles.owner_party_company")}</option>
-              {client && !required ? <option value="none">{t("vehicles.owner_kind_none")}</option> : null}
-            </select>
-          </Field>
-        ) : null}
+        {(client && !brief) || (entering && !brief && value.party !== "none" && !value.card_id) ? party : null}
         {value.card_id ? (
           <Field label={t(client ? "vehicles.owner_card_client" : "vehicles.owner_card_counterparty")}>
             <span className="row" style={{ alignItems: "center", gap: 6 }}>
@@ -291,12 +306,13 @@ export function OwnerCardPicker({
       </div>
       {entering && value.party !== "none" && !value.card_id ? (
         <>
-          <div className="row short-fields">
+          <div className={brief ? "row thirds" : "row short-fields"}>
+            {brief ? party : null}
             {person ? (
               <>
                 {input("last_name", t("vehicles.owner_last_name"))}
                 {input("first_name", t("vehicles.owner_first_name"))}
-                {input("middle_name", t("vehicles.owner_middle_name"))}
+                {brief ? null : input("middle_name", t("vehicles.owner_middle_name"))}
               </>
             ) : (
               <>
@@ -304,7 +320,7 @@ export function OwnerCardPicker({
                 {input("contact_person", t("vehicles.owner_contact_person"))}
               </>
             )}
-            {input("address", t("vehicles.owner_address"))}
+            {brief ? null : input("address", t("vehicles.owner_address"))}
           </div>
           <ContactsEditor rows={value.contacts} onChange={(contacts) => set({ contacts })} />
           {(matches.data ?? []).length > 0 ? (

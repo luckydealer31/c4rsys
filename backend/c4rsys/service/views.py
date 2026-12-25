@@ -12,21 +12,26 @@ from typing import Any
 from uuid import UUID
 
 from django.http import HttpRequest, JsonResponse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from c4rsys.accounts.middleware import require_user
 from c4rsys.companies import access, locations, staff
 from c4rsys.companies import services as companies
 from c4rsys.companies.views import run_and_respond
+from c4rsys.fleet import characteristics
+from c4rsys.fleet import search as fleet_search
 from c4rsys.fleet import services as fleet
+from c4rsys.fleet.models import VehicleCard
 from c4rsys.inspections import damages
 from c4rsys.orders import approvals
 from c4rsys.orders import services as orders
-from c4rsys.parties import counterparties
+from c4rsys.parties import counterparties, owner_cards
+from c4rsys.parties import services as clients
 from c4rsys.platform import errors
 from c4rsys.platform.commands import Actor, CommandContext, CommandResult
 from c4rsys.platform.http import get_int, get_str, parse_json
-from c4rsys.service import catalog, maintenance, materials, operations, post_schedule
+from c4rsys.service import catalog, intake, maintenance, materials, operations, post_schedule
 from c4rsys.service.models import (
     ContractorMaterial,
     MaintenanceRule,
@@ -620,8 +625,6 @@ def operation_list(request: HttpRequest, cmp: str) -> JsonResponse:
         if not orders.has_right(actor, order, "order.edit"):
             raise errors.permission_denied("order.edit")
     elif client_id is not None:
-        from c4rsys.parties import services as clients
-
         clients.get_client(context.company.id, client_id)
     works = data.get("work_ids") or []
     if not isinstance(works, list):
@@ -664,6 +667,199 @@ def operation_list(request: HttpRequest, cmp: str) -> JsonResponse:
         "work_ids",
     )
     return run_and_respond(request, "service_operation.create", actor, payload, handler)
+
+
+# --- The intake by the plate (customer's decision of 25.12.2026) ---------------------------------
+
+INTAKE_VEHICLES = 10
+INTAKE_VISITS = 5
+
+
+@require_POST
+def intake_search(request: HttpRequest, cmp: str) -> JsonResponse:
+    """The vehicles for the text typed at an intake, each with its client and earlier visits. A
+    read: no business operation, no Idempotency-Key. POST keeps the plate out of the URL, as the
+    search for a client does."""
+    context, actor = _actor(request, cmp)
+    _require(actor, "service.create")
+    company_id = context.company.id
+    text = get_str(parse_json(request), "text", max_length=100, required=False)
+    found = fleet_search.at_intake(actor, company_id, text, INTAKE_VEHICLES)
+    earlier = intake.visits(company_id, [card.id for card, _ in found])
+    allowed: dict[UUID | None, bool] = {}
+
+    def visible(op: ServiceOperation) -> bool:
+        if op.location_id not in allowed:
+            allowed[op.location_id] = _visible(actor, op)
+        return allowed[op.location_id]
+
+    shown = {card.id: [op for op in earlier.get(card.id, []) if visible(op)] for card, _ in found}
+    # The client is named to whoever may see the list of the clients; the others find him by his
+    # exact data (§ 6.1.11).
+    offered: dict[UUID, UUID] = {}
+    if _can(actor, "client.list"):
+        for card, _ in found:
+            client_id = intake.client_of(card, shown[card.id])
+            if client_id is not None:
+                offered[card.id] = client_id
+    phones = clients.phones_of(company_id, set(offered.values()))
+    past = {
+        card_id: [op for op in ops if not intake.is_current(op)] for card_id, ops in shown.items()
+    }
+    works = intake.works_of(op.id for ops in past.values() for op in ops[:INTAKE_VISITS])
+
+    def client(card_id: UUID) -> dict[str, Any] | None:
+        client_id = offered.get(card_id)
+        if client_id is None:
+            return None
+        card = clients.get_client(company_id, client_id)
+        return {
+            "id": str(card.id),
+            "name": clients.display_name(card),
+            "phone": phones.get(card.id, ""),
+        }
+
+    def payload(card: VehicleCard, whole: bool) -> dict[str, Any]:
+        plate = card.vehicle.plates.filter(valid_to__isnull=True).first()
+        return {
+            "id": str(card.id),
+            "name": card.name,
+            "plate": plate.number if plate else "",
+            "vin": card.vehicle.vin,
+            "relation": card.relation,
+            "state": card.state,
+            "location_id": (
+                str(card.accounting_location_id) if card.accounting_location_id else None
+            ),
+            "in_warehouse": card.storage_context_id is not None,
+            "exact": whole,
+            "client": client(card.id),
+            # Not finished: an appointment to accept, or a vehicle that is in the service already.
+            "current": [
+                {
+                    "id": str(op.id),
+                    "version": op.version,
+                    "number": op.number,
+                    "state": op.state,
+                    "reason": op.reason,
+                    "is_internal": op.order.is_internal,
+                    "location_id": str(op.location_id) if op.location_id else None,
+                    "post_id": str(op.post_id) if op.post_id else None,
+                    "planned_start": _iso(op.planned_start),
+                }
+                for op in shown[card.id]
+                if intake.is_current(op)
+            ],
+            "visits": [
+                {
+                    "id": str(op.id),
+                    "number": op.number,
+                    "at": _iso(op.finished_at or op.accepted_at or op.created_at),
+                    "reason": op.reason,
+                    "works": works.get(op.id, []),
+                }
+                for op in past[card.id][:INTAKE_VISITS]
+            ],
+            "visits_count": len(past[card.id]),
+        }
+
+    return JsonResponse({"vehicles": [payload(card, whole) for card, whole in found]})
+
+
+def _new_client_vehicle(data: dict[str, Any]) -> fleet.NewVehicle:
+    """A client vehicle entered at the intake: only the name is required, and it may be formed
+    from the make, the model and the plate (§ 8.1.10)."""
+    raw = data["vehicle"]
+    if not isinstance(raw, dict):
+        raise errors.validation_error("vehicle")
+    unit = get_str(raw, "odometer_unit", max_length=2)
+    if unit not in VehicleCard.OdometerUnit.values:
+        raise errors.validation_error("odometer_unit")
+    return fleet.NewVehicle(
+        name=get_str(raw, "name", max_length=NAME_MAX, required=False),
+        location_id=None,
+        odometer_unit=unit,
+        details=characteristics.parse(raw, timezone.localdate().year),
+        relation=VehicleCard.Relation.CLIENT,
+    )
+
+
+@require_POST
+def intake_accept(request: HttpRequest, cmp: str) -> JsonResponse:
+    """Accepts the vehicle at once: by its appointment `{operation_id, expected_version, post_id}`,
+    or with a new operation for a known or a new vehicle and client."""
+    context, actor = _actor(request, cmp)
+    company_id = context.company.id
+    data = parse_json(request)
+    post_id = _uuid(data, "post_id", required=False)
+    operation_id = _uuid(data, "operation_id", required=False)
+    if operation_id is not None:
+        op = _operation_for(context, actor, operation_id)
+        _require(actor, "service.accept", op.location_id)
+        version = get_int(data, "expected_version")
+
+        def by_appointment(ctx: CommandContext) -> CommandResult:
+            accepted = intake.by_appointment(ctx, company_id, op.id, version, post_id)
+            return CommandResult(200, {"operation": _operation_payload(accepted)})
+
+        payload = _payload(data, "operation_id", "expected_version", "post_id")
+        return run_and_respond(request, "service.intake", actor, payload, by_appointment)
+
+    location_id = _required_uuid(data, "location_id")
+    _require(actor, "service.create", location_id)
+    _require(actor, "service.accept", location_id)
+    vehicle_card_id = _uuid(data, "vehicle_card_id", required=False)
+    new_vehicle = None
+    if vehicle_card_id is not None:
+        fleet.get_card(company_id, vehicle_card_id)
+    else:
+        if not data.get("vehicle"):
+            raise errors.validation_error("vehicle_card_id", code="FIELD_REQUIRED")
+        _require(actor, "vehicle.create")
+        new_vehicle = _new_client_vehicle(data)
+    internal = data.get("internal") is True
+    client_id = None if internal else _uuid(data, "client_id", required=False)
+    new_client = None
+    if client_id is not None:
+        clients.get_client(company_id, client_id)
+    elif not internal and data.get("client"):
+        _require(actor, "client.create")
+        new_client = owner_cards.parse_new(data["client"])
+    works = data.get("work_ids") or []
+    if not isinstance(works, list):
+        raise errors.validation_error("work_ids")
+    reason = _text(data, "reason", required=True)
+    if not reason:
+        raise errors.validation_error("reason", code="FIELD_REQUIRED")
+    new = intake.Intake(
+        location_id=location_id,
+        reason=reason,
+        post_id=post_id,
+        work_ids=tuple(_required_uuid({"w": w}, "w") for w in works),
+        vehicle_card_id=vehicle_card_id,
+        new_vehicle=new_vehicle,
+        client_id=client_id,
+        new_client=new_client,
+        internal=internal,
+    )
+
+    def handler(ctx: CommandContext) -> CommandResult:
+        accepted = intake.take_in(ctx, context.company, new)
+        return CommandResult(201, {"operation": _operation_payload(accepted)})
+
+    payload = _payload(
+        data,
+        "location_id",
+        "post_id",
+        "reason",
+        "work_ids",
+        "vehicle_card_id",
+        "vehicle",
+        "client_id",
+        "client",
+        "internal",
+    )
+    return run_and_respond(request, "service.intake", actor, payload, handler)
 
 
 def _operation_for(context: companies.CompanyContext, actor: Actor, op_id: UUID) -> Any:

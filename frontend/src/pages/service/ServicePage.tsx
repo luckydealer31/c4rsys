@@ -19,6 +19,7 @@ import { useLocations } from "../settings/LocationsPage";
 import { mayTrips, TripsView } from "../trips/TripsPage";
 import { ScheduleTab } from "../vehicles/SchedulePage";
 import { ServiceCatalog } from "./Catalog";
+import { IntakeWindow } from "./IntakeWindow";
 import { OperationBoard, useBoardFacts } from "./OperationBoard";
 import { PostSchedule } from "./PostSchedule";
 import { dueText } from "./VehicleService";
@@ -92,6 +93,7 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
   const can = useCan();
   const locations = useLocations();
   const [all, setAll] = useState(false);
+  const [taking, setTaking] = useState(false);
   // The operations as a board or as a list (customer's decision of 23.12.2026). The board comes
   // first — PROPOSAL (agent); the choice stands in the address, so «Back» returns to it.
   const [params, setParams] = useSearchParams();
@@ -126,12 +128,19 @@ function ServiceWork({ q, zones }: { q: string; zones: boolean }) {
       {can("service.create") ? (
         <InSubBar end>
         <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+          {/* The vehicle is at the gate: found by its plate and accepted (decision of 25.12.2026). */}
+          {can("service.accept") ? (
+            <button type="button" onClick={() => setTaking(true)}>
+              {t("service.accept")}
+            </button>
+          ) : null}
           <Link className="button secondary" to={companyPath(company, "/service/operations/new")}>
             {t("service.new_operation")}
           </Link>
         </div>
         </InSubBar>
       ) : null}
+      {taking ? <IntakeWindow onClose={() => setTaking(false)} /> : null}
       {zones ? (
         <InSubBar>
           <div className="tabs-bar">

@@ -2092,3 +2092,16 @@ button.post-day[data-today] { color: var(--accent); font-weight: 700; }
 .post-untimed-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .post-untimed-list > .post-chip { max-width: 280px; min-height: 44px; cursor: pointer; }
 @media (max-width: 600px) { .post-row > .schedule-name { width: 96px; } button.post-record > * { left: 102px; } }
+/* The intake of a vehicle by its plate (customer's decision of 25.12.2026). */
+.intake-found { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.intake-found button { display: grid; gap: 4px; width: 100%; padding: 10px 12px; text-align: left; font-weight: 400;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); }
+.intake-found button:hover, .intake-found button:focus-visible { border-color: var(--accent); background: var(--bg); }
+.intake-name { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.intake-vehicle, .intake-client { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.intake-visits { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; max-height: 132px; overflow: auto; }
+.intake-records { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.intake-works summary { cursor: pointer; }
+.intake-works .toggle-grid { margin-top: 8px; max-height: 180px; overflow: auto; }
+.intake-new-client { display: grid; gap: 8px; justify-items: start; }
+.intake-new-client > :first-child { width: 100%; }

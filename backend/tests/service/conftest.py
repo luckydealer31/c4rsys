@@ -9,6 +9,7 @@ from c4rsys.rentals import bookings as bookings_module
 from c4rsys.rentals import issue as issue_module
 from c4rsys.rentals import rentals as rentals_module
 from c4rsys.rentals import views as rental_views_module
+from c4rsys.service import intake as intake_module
 from c4rsys.service import operations as operations_module
 from c4rsys.service import post_schedule as post_schedule_module
 from tests.accounts.helpers import CODE, post
@@ -38,6 +39,7 @@ def frozen() -> Iterator[None]:
         mock.patch.object(rental_views_module, "timezone", clock),
         mock.patch.object(operations_module, "timezone", clock),
         mock.patch.object(post_schedule_module, "timezone", clock),
+        mock.patch.object(intake_module, "timezone", clock),
     ):
         yield
 

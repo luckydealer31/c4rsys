@@ -2059,6 +2059,37 @@ export type ServiceGoods = {
   taken_off_at: string | null;
 };
 
+/** A vehicle found at an intake to the service, with its client and earlier visits. */
+export type IntakeRecord = {
+  id: string;
+  version: number;
+  number: number;
+  state: "planned" | "accepted" | "in_progress";
+  reason: string;
+  is_internal: boolean;
+  location_id: string | null;
+  post_id: string | null;
+  planned_start: string | null;
+};
+
+export type IntakeVehicle = {
+  id: string;
+  name: string;
+  plate: string;
+  vin: string;
+  relation: "own" | "managed" | "client";
+  state: string;
+  /** The location of the company the vehicle is kept in; a client one has none (§ 8.1.2). */
+  location_id: string | null;
+  in_warehouse: boolean;
+  /** Found by the whole plate, VIN or ID, not by a part. */
+  exact: boolean;
+  client: { id: string; name: string; phone: string } | null;
+  current: IntakeRecord[];
+  visits: { id: string; number: number; at: string; reason: string; works: string[] }[];
+  visits_count: number;
+};
+
 export type ServiceOperation = {
   id: string;
   version: number;
@@ -2079,6 +2110,8 @@ export type ServiceOperation = {
   planned_end: string | null;
   post_id: string | null;
   post_name: string | null;
+  /** The post is free though the operation is not finished: the vehicle is at a contractor. */
+  post_released_at: string | null;
   accepted_at: string | null;
   finished_at: string | null;
   end_reason: string;
