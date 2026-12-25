@@ -136,14 +136,26 @@ test("a document signed before gets its PDF by the button", async ({ page }) => 
     links: [{ object_type: "client", object_id: person.id }],
   })).document as { id: string };
   const base = `/c/${s.cmp}/documents/${made.id}`;
-  // The record is in the language of the one who sends (customer's decision of 25.12.2026).
+  // The language of the record: that of the one who sends, until the company sets its own; it is
+  // changed when sending (customer's decisions of 25.12.2026).
+  const language = page.getByLabel(t("documents.record_language"));
   await page.goto(`${s.base}/documents/${made.id}`);
+  await expect(language).toHaveValue("ru");
+  await page.goto(`${s.base}/documents/templates?tab=signing`);
+  await expect(language).toHaveValue("");
+  const saved = page.waitForResponse((x) => x.request().method() === "POST" && x.url().endsWith("/signing-setting"));
+  await language.selectOption("th");
+  expect((await saved).status()).toBe(200);
+  await expect(language).toHaveValue("th");
+  await page.goto(`${s.base}/documents/${made.id}`);
+  await expect(language).toHaveValue("th");
+  await language.selectOption("en");
   const signing = page.locator(".card").filter({ has: page.getByRole("heading", { name: t("documents.signing"), exact: true }) });
   await signing.getByRole("checkbox", { name: /Иван/ }).check();
   const request = page.waitForRequest((x) => x.method() === "POST" && x.url().endsWith("/signing"));
   const answer = page.waitForResponse((x) => x.request().method() === "POST" && x.url().endsWith("/signing"));
   await signing.getByRole("button", { name: t("documents.send_button"), exact: true }).click();
-  expect(((await request).postDataJSON() as { language: string }).language).toBe("ru");
+  expect(((await request).postDataJSON() as { language: string }).language).toBe("en");
   expect((await answer).status()).toBe(200);
   const signer = ((await ok(page, "GET", `${base}/signing`)).signing as { signers: { id: string }[] }).signers[0]!;
   const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);

@@ -21,7 +21,7 @@ from c4rsys.files.models import StoredFile
 from c4rsys.platform.commands import Actor
 from c4rsys.platform.models import AuditEvent
 from tests.accounts.helpers import CODE, post
-from tests.companies.helpers import key
+from tests.companies.helpers import hire, key
 from tests.documents.test_registry import _create, _file, _ok
 from tests.documents.test_signed_pdf import PNG, _check, _version, key_of_seal
 from tests.documents.test_signing import (
@@ -295,3 +295,50 @@ def test_record_of_an_upload_is_in_the_language_of_the_sender(
         assert _act(owner, s, d, str(row.id), "paper", **paper).status_code == 200
     page = made.call_args.args[0]
     assert f'<html lang="{expected}">' in page and signed_pdf.TEXTS[expected]["title"] in page
+
+
+def test_company_chooses_the_language_of_the_record(
+    owner: Client, s: Scenario, doc: dict[str, Any], django_capture_on_commit_callbacks: Any
+) -> None:
+    """Customer's decision of 25.12.2026: a setting of the company, changed when sending."""
+    url = f"/api/c/{s.cmp}/signing-setting"
+    assert owner.get(url).json()["setting"] == {"record_language": "", "version": 0}
+    viewer, _ = hire(
+        owner, s.cmp, "viewer@example.com", [{"type": "grant", "permission": "documents.view"}]
+    )
+    stranger, _ = hire(owner, s.cmp, "other@example.com", [])
+    body = {"record_language": "ru", "expected_version": 0}
+    assert viewer.get(url).status_code == 200 and stranger.get(url).status_code == 403
+    assert post(viewer, url, body, key()).status_code == 403
+    wrong = post(owner, url, {**body, "record_language": "de"}, key())
+    assert wrong.status_code == 400
+    changed = post(owner, url, body, key())
+    assert changed.json()["setting"] == {"record_language": "ru", "version": 1}
+    assert post(owner, url, body, key()).status_code == 409
+    same = post(owner, url, {**body, "expected_version": 1}, key())
+    assert same.json()["error"]["code"] == "NOTHING_CHANGED"
+    event = AuditEvent.objects.get(action="document.signing_setting_changed")
+    assert (event.before, event.after) == ({"record_language": ""}, {"record_language": "ru"})
+
+    # Offered when sending; what is chosen there wins, nothing chosen takes the setting.
+    for chosen, expected in (("th", "th"), ("", "ru")):
+        d = _uploaded(owner, s, doc, _docx(), "a.docx")
+        shown = _signing(owner, s, d)
+        assert (shown["record_language_asked"], shown["record_language"]) == (True, "ru")
+        sending = {
+            "expected_version": d["version"],
+            "signers": [{"role": "client", "id": s.client}],
+            "language": chosen,
+        }
+        sent = post(owner, f"/api/c/{s.cmp}/documents/{d['id']}/signing", sending, key())
+        assert sent.status_code == 200
+        assert DocumentSigner.objects.get(document_id=d["id"]).sent_language == expected
+    # A file sent before the language was kept: the company's one, not that of the profile.
+    row = DocumentSigner.objects.get(document_id=d["id"])
+    DocumentSigner.objects.filter(pk=row.id).update(sent_language="")
+    UserAccount.objects.filter(pk=row.created_by_user_id).update(language="th")
+    with mock.patch.object(signed_pdf, "pdf", return_value=signed_pdf.pdf("<p>x</p>")) as made:
+        paper = {"file_id": _file(owner), "signed_on": timezone.localdate().isoformat()}
+        with django_capture_on_commit_callbacks(execute=True):
+            assert _act(owner, s, d, str(row.id), "paper", **paper).status_code == 200
+    assert '<html lang="ru">' in made.call_args.args[0]

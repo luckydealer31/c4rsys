@@ -70,4 +70,5 @@ urlpatterns = [
         views.requirement_remove,
     ),
     path("c/<str:cmp>/service-act-setting", views.service_act_setting),
+    path("c/<str:cmp>/signing-setting", views.signing_setting),
 ]

@@ -15,7 +15,7 @@ import { useFirstTab } from "../../layout/tabOrder";
 import { DocumentTabs } from "./DocumentTabs";
 import { SectionSearch } from "../search/SearchPage";
 import { useDocumentKinds, useKindName } from "./DocumentsPage";
-import { KindSigningCard, VersionSignatures } from "./Signing";
+import { KindSigningCard, RecordLanguageCard, VersionSignatures } from "./Signing";
 import { defaultLanguage, inLanguage, languagesOf, translationOf } from "./templateLanguage";
 
 type Catalog = {
@@ -164,7 +164,10 @@ export function TemplatesPage() {
         }
       />
       {tab === "signing" ? (
-        <KindSigningCard q={q} />
+        <>
+          {q ? null : <RecordLanguageCard />}
+          <KindSigningCard q={q} />
+        </>
       ) : list.isLoading ? (
         <Loading />
       ) : list.error ? (

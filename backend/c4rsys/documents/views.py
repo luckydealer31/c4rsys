@@ -742,6 +742,9 @@ def _signing_payload(d: Document, actor: Actor) -> dict[str, Any]:
         "on_screen": signing.on_screen_allowed(d),
         "current_version": current.number if current else None,
         "sent_version": sent.number if sent else None,
+        # The language of the record is chosen for an uploaded file only; a template has its own.
+        "record_language_asked": current is not None and current.file_id is not None,
+        "record_language": signing.setting_of(d.company_id).record_language,
         "template_signers": sorted(role for role, needed in roles.items() if needed),
         "signers": [_signer_payload(d, x, actor) for x in signing.signers_of(d)],
         "candidates": [
@@ -1107,6 +1110,33 @@ def kind_signing(request: HttpRequest, cmp: str) -> JsonResponse:
 
     payload = {"kind_id": str(kind_id), "methods": methods, "on_screen": on_screen}
     return run_and_respond(request, "document_kind.signing", actor, payload, handler)
+
+
+def _setting_payload(setting: signing.Setting) -> dict[str, Any]:
+    return {"record_language": setting.record_language, "version": setting.version}
+
+
+@require_http_methods(["GET", "POST"])
+def signing_setting(request: HttpRequest, cmp: str) -> JsonResponse:
+    """The main language of the signing record of uploaded files (customer's decision of
+    25.12.2026), with the rights of the ways of signing."""
+    context, actor = _actor(request, cmp)
+    if request.method == "GET":
+        if not any(_anywhere(actor, p) for p in ("documents.view", "documents.templates")):
+            raise errors.permission_denied("documents.view")
+        return JsonResponse({"setting": _setting_payload(signing.setting_of(context.company.id))})
+    if not _anywhere(actor, "documents.templates"):
+        raise errors.permission_denied("documents.templates")
+    data = parse_json(request)
+    language = get_str(data, "record_language", max_length=5, required=False)
+    expected = get_int(data, "expected_version")
+
+    def handler(ctx: CommandContext) -> CommandResult:
+        setting = signing.set_record_language(ctx, context.company, language, expected)
+        return CommandResult(200, {"setting": _setting_payload(setting)})
+
+    payload = {"record_language": language, "expected": expected}
+    return run_and_respond(request, "document.signing_setting", actor, payload, handler)
 
 
 # --- The public page of a personal link (§ 18.3.10) ----------------------------------------------

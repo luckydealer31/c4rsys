@@ -351,8 +351,8 @@ class DocumentSigner(models.Model):
     code_expires_at = models.DateTimeField(null=True, blank=True)
     code_attempts = models.PositiveSmallIntegerField(default=0)
     created_by_user_id = models.UUIDField()
-    # The language of the interface of the employee who sent the version for signing: that of the
-    # signing record of an uploaded file (customer's decision of 25.12.2026).
+    # The language of the signing record of an uploaded file, chosen when it was sent for signing
+    # (customer's decision of 25.12.2026).
     sent_language = models.CharField(max_length=5, blank=True, default="")
     created_at = models.DateTimeField(default=now)
     version = models.PositiveIntegerField(default=1)
@@ -558,6 +558,23 @@ class KindSigning(models.Model):
 
     def __str__(self) -> str:
         return f"{self.kind_id}: {self.methods}"
+
+
+class SigningSetting(models.Model):
+    """The main language of the signing record of uploaded files in a company (customer's decision
+    of 25.12.2026); empty — the language of the employee who sends the file for signing."""
+
+    company = models.OneToOneField(Company, on_delete=models.PROTECT, related_name="+")
+    record_language = models.CharField(max_length=5, blank=True, default="")
+    updated_by_user_id = models.UUIDField()
+    updated_at = models.DateTimeField(default=now)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = "document_signing_setting"
+
+    def __str__(self) -> str:
+        return f"signing record: {self.record_language or 'of the sender'}"
 
 
 class DocumentRequirement(models.Model):

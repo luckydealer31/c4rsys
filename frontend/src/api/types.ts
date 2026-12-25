@@ -2473,6 +2473,9 @@ export type DocumentSigning = {
   on_screen: boolean;
   current_version: number | null;
   sent_version: number | null;
+  /** The language of the signing record is asked for an uploaded file; empty — that of the sender. */
+  record_language_asked: boolean;
+  record_language: string;
   template_signers: string[];
   signers: DocumentSigner[];
   candidates: { role: DocumentSigner["role"]; id: string; name: string }[];

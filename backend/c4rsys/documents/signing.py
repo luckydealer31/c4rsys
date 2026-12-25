@@ -38,6 +38,7 @@ from c4rsys.documents.models import (
     DocumentVersion,
     KindSigning,
     SigningInvitation,
+    SigningSetting,
 )
 from c4rsys.files import services as files
 from c4rsys.platform import errors, suspension
@@ -101,6 +102,46 @@ def set_methods(
         before={k: v for k, v in before.items() if v != after[k]},
         after={k: v for k, v in after.items() if v != before[k]},
     )
+
+
+@dataclass(frozen=True)
+class Setting:
+    record_language: str
+    version: int
+
+
+def setting_of(company_id: UUID) -> Setting:
+    found = SigningSetting.objects.filter(company_id=company_id).first()
+    return Setting(found.record_language, found.version) if found else Setting("", 0)
+
+
+def set_record_language(
+    ctx: CommandContext, company: Company, language: str, expected: int
+) -> Setting:
+    """The main language of the signing record of uploaded files; empty — that of the sender."""
+    if language and language not in signed_pdf.TEXTS:
+        raise errors.validation_error("record_language")
+    found = SigningSetting.objects.select_for_update().filter(company=company).first()
+    if (found.version if found else 0) != expected:
+        raise errors.version_conflict()
+    before = found.record_language if found else ""
+    if before == language:
+        raise errors.business_rule("NOTHING_CHANGED")
+    if found is None:
+        found = SigningSetting(company=company, version=0)
+    found.record_language = language
+    found.updated_by_user_id = ctx.actor.user_id
+    found.updated_at = timezone.now()
+    found.version += 1
+    found.save()
+    ctx.audit(
+        "document.signing_setting_changed",
+        object_type="document_signing_setting",
+        object_id=company.id,
+        before={"record_language": before},
+        after={"record_language": language},
+    )
+    return Setting(language, found.version)
 
 
 def on_screen_allowed(d: Document) -> bool:
@@ -216,7 +257,9 @@ def send(
     ctx: CommandContext, d: Document, people: list[Person], language: str = ""
 ) -> DocumentVersion:
     """The current version goes to signing with its own signers; the unused links to former
-    versions are revoked (§ 18.3.5, § 18.3.8). The roles of the template must be there."""
+    versions are revoked (§ 18.3.5, § 18.3.8). The roles of the template must be there.
+    `language` is that of the signing record of an uploaded file; not given — the main one of the
+    company."""
     services.require_active(d)
     version = services.current_version(d)
     if version is None:
@@ -236,6 +279,8 @@ def send(
         signer__document=d, state=SigningInvitation.State.ACTIVE
     ):
         _revoke(ctx, invitation, "replaced")
+    if language not in signed_pdf.TEXTS:
+        language = setting_of(d.company_id).record_language
     for person in people:
         DocumentSigner.objects.create(
             company_id=d.company_id,
@@ -247,7 +292,7 @@ def send(
             counterparty_id=person.person_id if person.role == Role.COUNTERPARTY else None,
             name=_name(d, person),
             created_by_user_id=ctx.actor.user_id,
-            sent_language=language if language in signed_pdf.TEXTS else "",
+            sent_language=language,
         )
     d.version += 1
     d.save(update_fields=["version", "updated_at"])

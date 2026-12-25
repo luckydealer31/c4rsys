@@ -7,8 +7,9 @@
   TODO(spec): a PDF that cannot take new pages (broken, or signed electronically by others) is not
   named in П-8. PROPOSAL: a separate record, as for the other types.
 * A document signed before gets the file by a button only, with the date it was made (П-10).
-* The record of an uploaded file is in the language of the employee who sent it for signing
-  (customer's decision of 25.12.2026), of a document by a template — in that of the template.
+* The record of a document by a template is in the language of the template. That of an uploaded
+  file — in the language chosen when it was sent for signing: the main one of the company is
+  offered, or that of the sender while the company has none (customer's decisions of 25.12.2026).
 * The file is made right after the answer is saved. A failure is kept with the row and tried again
   by `manage.py seal_documents` on the schedule; the signature itself stays in any case.
 * The email in the record is partly hidden, as both sides see the file (П-5); no IP address (П-6).
@@ -367,13 +368,17 @@ def _row(signer: DocumentSigner, t: dict[str, str], zone: str) -> str:
 
 
 def _language(item: SignedPdf) -> str:
-    """PROPOSAL: a file sent before the language was kept takes that of the sender's profile."""
+    """PROPOSAL: a file sent before the language was kept takes the main one of the company, then
+    that of the sender's profile."""
+    from c4rsys.documents import signing
+
     d, version = item.document, item.document_version
     if version.file_id is None:
         found = d.template.language if d.template is not None else ""
     else:
         signer = DocumentSigner.objects.filter(document_version=version).order_by("id").first()
         found = signer.sent_language if signer is not None else ""
+        found = found or signing.setting_of(item.company_id).record_language
         if not found and signer is not None:
             sender = accounts.get_user(signer.created_by_user_id)
             found = sender.language if sender is not None else ""

@@ -8,6 +8,7 @@ import { useApi } from "../../api/queries";
 import type { CompanyDocument, DocumentSigner, DocumentSigning, SigningLink } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
+import { SUPPORTED_LANGUAGES } from "../../i18n";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { deviceTimeZone, formatMoment } from "../../time";
 import { useDocumentKinds, useKindName } from "./DocumentsPage";
@@ -33,6 +34,7 @@ export function SigningCard({ d }: { d: CompanyDocument }) {
   const query = useApi<SigningResult>(["document", company.public_id, d.id, "signing"], `${base}/signing`);
   const send = useCommand<Record<string, unknown>, SigningResult>(`${base}/signing`);
   const [chosen, setChosen] = useState<Record<string, boolean> | null>(null);
+  const [recordLanguage, setRecordLanguage] = useState("");
   const signing = query.data?.signing;
   if (query.isLoading) return <Loading />;
   if (!signing) return <ErrorMessage error={query.error instanceof ApiError ? query.error : null} />;
@@ -52,8 +54,10 @@ export function SigningCard({ d }: { d: CompanyDocument }) {
   const sent = signing.signers.filter((x) => x.version_number === signing.sent_version);
   const former = signing.signers.filter((x) => x.version_number !== signing.sent_version);
 
+  const language = recordLanguage || signing.record_language || i18n.language.slice(0, 2);
+
   async function sendNow() {
-    const result = await send.run({ expected_version: d.version, signers: people.map((c) => ({ role: c.role, id: c.id })), language: i18n.language.slice(0, 2) });
+    const result = await send.run({ expected_version: d.version, signers: people.map((c) => ({ role: c.role, id: c.id })), language });
     if (result) {
       setChosen(null);
       await refresh();
@@ -91,6 +95,17 @@ export function SigningCard({ d }: { d: CompanyDocument }) {
               {t(`documents.signer_${c.role}`)}: {c.name}
             </label>
           ))}
+          {signing.record_language_asked ? (
+            <Field label={t("documents.record_language")}>
+              <select value={language} onChange={(e) => setRecordLanguage(e.target.value)}>
+                {SUPPORTED_LANGUAGES.map((x) => (
+                  <option key={x} value={x}>
+                    {t(`languages.${x}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
           <div className="actions">
             <button type="button" disabled={send.pending || people.length === 0} onClick={() => void sendNow()}>
               {t("documents.send_button")}
@@ -325,6 +340,44 @@ export function VersionSignatures({ documentId, version }: { documentId: string;
         </div>
       ))}
     </div>
+  );
+}
+
+type SigningSetting = { record_language: string; version: number };
+
+/** The main language of the signing record of uploaded files (customer's decision of 25.12.2026). */
+export function RecordLanguageCard() {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
+  const queryClient = useQueryClient();
+  const path = `/c/${company.public_id}/signing-setting`;
+  const query = useApi<{ setting: SigningSetting }>(["signing-setting", company.public_id], path);
+  const change = useCommand<Record<string, unknown>, { setting: SigningSetting }>(path);
+  const setting = query.data?.setting;
+  if (!setting) return query.isLoading ? <Loading /> : <ErrorMessage error={query.error instanceof ApiError ? query.error : null} />;
+  return (
+    <Card>
+      <Field label={t("documents.record_language")} hint={t("documents.record_language_hint")}>
+        <select
+          value={setting.record_language}
+          disabled={!can("documents.templates") || change.pending}
+          onChange={(e) =>
+            void change
+              .run({ record_language: e.target.value, expected_version: setting.version })
+              .then((r) => (r ? Promise.all([["signing-setting"], ["document"]].map((queryKey) => queryClient.invalidateQueries({ queryKey }))) : undefined))
+          }
+        >
+          <option value="">{t("documents.record_language_sender")}</option>
+          {SUPPORTED_LANGUAGES.map((x) => (
+            <option key={x} value={x}>
+              {t(`languages.${x}`)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <ErrorMessage error={change.error} />
+    </Card>
   );
 }
 
