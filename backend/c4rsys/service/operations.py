@@ -46,7 +46,7 @@ from c4rsys.parties import counterparties
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
 from c4rsys.platform.counters import next_number
-from c4rsys.service import catalog, materials, work_sets
+from c4rsys.service import catalog, materials, work_photos, work_sets
 from c4rsys.service.models import (
     OPEN_STATES,
     ServiceHandover,
@@ -804,7 +804,13 @@ def locked_job(company_id: UUID, job_id: UUID, expected_version: int) -> Service
     return job
 
 
-def _save_job(ctx: CommandContext, job: ServiceJob, action: str, before: dict[str, Any]) -> None:
+def _save_job(
+    ctx: CommandContext,
+    job: ServiceJob,
+    action: str,
+    before: dict[str, Any],
+    added: dict[str, Any] | None = None,
+) -> None:
     job.version += 1
     job.save()
     after = job_snapshot(job)
@@ -813,7 +819,7 @@ def _save_job(ctx: CommandContext, job: ServiceJob, action: str, before: dict[st
         object_type="service_job",
         object_id=job.id,
         before={k: v for k, v in before.items() if v != after[k]},
-        after={k: v for k, v in after.items() if v != before[k]},
+        after={**{k: v for k, v in after.items() if v != before[k]}, **(added or {})},
     )
     _bump(job.operation)
 
@@ -849,12 +855,14 @@ def take(ctx: CommandContext, job: ServiceJob) -> ServiceJob:
     return job
 
 
-def start(ctx: CommandContext, job: ServiceJob, at: datetime) -> ServiceJob:
+def start(ctx: CommandContext, job: ServiceJob, at: datetime | None = None) -> ServiceJob:
     """A work of the company starts when the vehicle is accepted (§ 16.2.8); without an executor
     the one who starts it becomes the executor. A contractor's work starts without that: the
     vehicle or the part is with the contractor (§ 16.6.1). The start may be entered afterwards
-    (§ 16.4.6)."""
+    (§ 16.4.6); without a time it is now, by the clock of the server: one tap on the screen of a
+    mechanic, whose phone may be fast."""
     op = job.operation
+    at = at or timezone.now()
     if job.state != Job.PLANNED:
         raise errors.business_rule("SERVICE_JOB_ALREADY_STARTED", state=job.state)
     _require_not_final(op)
@@ -903,6 +911,7 @@ def complete(
     contractor_cost: Decimal | None = None,
     fixed_damages: list[damages.Fix] | None = None,
     replacement: tuple[Decimal, Decimal] | None = None,
+    photos: tuple[UUID, ...] = (),
 ) -> ServiceJob:
     """«Done» with the actual time and odometer; the author is kept apart from the executor
     (§ 16.4.2–16.4.3). The odometer reading goes to the vehicle (§ 8.2.12). A contractor's work
@@ -946,7 +955,9 @@ def complete(
     _contractor_cost(job, contractor_cost)
     job.odometer = odometer
     job.state = Job.DONE
-    _save_job(ctx, job, "service_job.completed", before)
+    work_photos.attach(ctx, job, photos)
+    added = {"photos": [str(p) for p in photos]} if photos else None
+    _save_job(ctx, job, "service_job.completed", before, added)
     _charge(ctx, job, "service_job_done")
     materials.consume_for_done_job(ctx, job)
     if fixed_damages:

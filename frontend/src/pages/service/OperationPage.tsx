@@ -333,7 +333,12 @@ function Facts({
         ) : null}
         <dt>{t("service.order")}</dt>
         <dd>
-          <Link to={companyPath(company, `/orders/${op.order_id}`)}>{t("service.order_number", { number: op.order_number })}</Link>
+          {/* A mechanic does not see the orders: a link would lead nowhere. */}
+          {can("order.view") ? (
+            <Link to={companyPath(company, `/orders/${op.order_id}`)}>{t("service.order_number", { number: op.order_number })}</Link>
+          ) : (
+            t("service.order_number", { number: op.order_number })
+          )}
         </dd>
       </dl>
     </Card>

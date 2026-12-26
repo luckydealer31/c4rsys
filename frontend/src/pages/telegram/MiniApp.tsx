@@ -12,6 +12,7 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { ExpenseDrafts } from "../finance/ExpenseDrafts";
 import { useCashAccounts } from "../finance/FinancePage";
 import { InspectionList } from "../inspections/InspectionsPage";
+import { MyWorks } from "../service/MyWorks";
 
 /** The first page of the window of the Telegram bot (customer's decision of 23.11.2026): with one
  * company — its menu at once, with several — the choice of the company. */
@@ -54,6 +55,9 @@ export function MiniMenu() {
   const can = useCan();
   const done = (useLocation().state as { done?: string } | null)?.done;
   const items: [boolean, string, string][] = [
+    // The works of a mechanic come first: it is what the window is opened for in a workshop
+    // (customer's decision of 26.12.2026; the place is a PROPOSAL (agent)).
+    [can("service.work") && company.context_types.includes("service"), "/app/works", t("service.tab_my")],
     [can("vehicle.create"), "/vehicles/new", t("miniapp.add_vehicle")],
     [can("warehouse.receive"), "/warehouse/receipts/new", t("miniapp.add_invoice")],
     [true, "/app/receipts", t("miniapp.add_receipt")],
@@ -105,6 +109,18 @@ export function MiniReceipts() {
     <div className="page">
       <h1>{t("money.tab_drafts")}</h1>
       <ExpenseDrafts accounts={accounts.data?.cash_accounts ?? []} />
+    </div>
+  );
+}
+
+/** The works of the employee: the same screen as the tab of «Service» (customer's decision of
+ * 26.12.2026). */
+export function MiniWorks() {
+  const { t } = useTranslation();
+  return (
+    <div className="page">
+      <h1>{t("service.tab_my")}</h1>
+      <MyWorks />
     </div>
   );
 }

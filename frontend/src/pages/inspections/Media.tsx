@@ -80,7 +80,7 @@ type Targets = {
 /** Uploads the file, or keeps it in the local draft without connection (§ 10.4.2). */
 async function send(
   file: File,
-  purpose: "inspection_photo" | "inspection_video" | "finding_photo",
+  purpose: "inspection_photo" | "inspection_video" | "finding_photo" | "work_photo",
   { onUploaded, onLocal, local }: Targets,
   setProgress: (value: number | null) => void,
   setError: (error: ApiError | null) => void,
@@ -127,7 +127,7 @@ export function PhotoInput({
   local?: boolean;
   disabled?: boolean;
   compact?: boolean;
-  purpose?: "inspection_photo" | "finding_photo";
+  purpose?: "inspection_photo" | "finding_photo" | "work_photo";
   /** Where the photo is not the main thing of the form. */
   secondary?: boolean;
 }) {

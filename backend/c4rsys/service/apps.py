@@ -24,10 +24,12 @@ class ServiceConfig(AppConfig):
         from c4rsys.files import services as files
         from c4rsys.orders import approvals
         from c4rsys.rentals import issue_policies
-        from c4rsys.service import finding_views, findings
+        from c4rsys.service import finding_views, findings, mechanic_views
 
         vehicle_cards.register_card_records(findings.vehicles_with_any)
         files.register_reader(files.FINDING_PHOTO, finding_views.photo_reader)
+        # Photos of the done works (customer's decision of 26.12.2026): for the employees.
+        files.register_reader(files.WORK_PHOTO, mechanic_views.photo_reader)
         approvals.register_client_details("service_job", findings.for_client)
         issue_policies.register_vehicle_warnings(findings.issue_warnings)
         # § 16.6.5, § 17.3.1–17.3.2 (block 16): charges and expenses of service works.

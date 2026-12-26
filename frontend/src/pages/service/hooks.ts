@@ -1,12 +1,14 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 
+import { api, type ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type {
   Company,
   Counterparty,
   FitKind,
   Location,
+  MyWorks,
   OperationFit,
   QueueJob,
   ServiceFit,
@@ -18,7 +20,7 @@ import type {
   ServiceWorkSet,
   SystemWork,
 } from "../../api/types";
-import { useCompany } from "../../layout/CompanyShell";
+import { useCan, useCompany } from "../../layout/CompanyShell";
 import { deviceTimeZone } from "../../time";
 
 export const FINAL_STATES: ServiceOperation["state"][] = ["works_done", "cancelled", "terminated"];
@@ -90,6 +92,18 @@ export function useServiceQueue(enabled = true) {
   return useApi<{ jobs: QueueJob[] }>(["service-queue", company.public_id], `/c/${company.public_id}/service/queue`, enabled);
 }
 
+/** The works of the employee themself. The phone lies by the vehicle with the page open: what was
+ * appointed meanwhile comes by itself. */
+export function useMyWorks() {
+  const company = useCompany();
+  return useQuery<MyWorks, ApiError>({
+    queryKey: ["service-my-works", company.public_id],
+    queryFn: () => api<MyWorks>(`/c/${company.public_id}/service/my-works`),
+    refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
+  });
+}
+
 export function useExecutors(enabled = true) {
   const company = useCompany();
   return useApi<{ employees: { id: string; name: string }[] }>(
@@ -125,11 +139,19 @@ export function zoneOf(location: Location | undefined, company: Company): string
   return location?.timezone ?? company.timezone ?? deviceTimeZone();
 }
 
-/** The name of a work in the language of the interface: the company's own name. */
-export function workTerms(work: Pick<ServiceWork, "pricing" | "price" | "hours" | "currency">, t: TFunction): string {
+/** Whether the prices of the catalog are seen (customer's decision of 26.12.2026): with the right,
+ * or by whoever changes them. The server sends them empty to the others. */
+export function useCatalogPrices(): boolean {
+  const can = useCan();
+  return can("service.price.view") || can("service.price") || can("service.catalog");
+}
+
+/** What a work costs, or how long it takes; nothing — for one who does not see the prices. */
+export function workTerms(work: Pick<ServiceWork, "pricing" | "price" | "hours" | "currency">, t: TFunction, prices: boolean): string {
   if (work.pricing === "hours") {
     return work.hours ? t("service.terms_hours", { hours: Number(work.hours) }) : t("service.terms_hours_unknown");
   }
+  if (!prices) return "";
   return work.price !== null ? `${Number(work.price)} ${work.currency}` : t("service.price_unknown");
 }
 
@@ -143,6 +165,8 @@ export const OPERATION_KEYS = [
   "service-operation",
   "service-schedule",
   "service-queue",
+  "service-my-works",
+  "vehicle-service-history",
   "maintenance-due",
   "parts-stock",
   "service-operation-fit",

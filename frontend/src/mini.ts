@@ -1,7 +1,8 @@
 /** The short version of the site in the window of the Telegram bot (customer's decision of
- * 23.11.2026): only a vehicle, a delivery note and a receipt by a photo, the inspections, and —
- * since 28.11.2026 — a new client, investor or counterparty by a photo of a document; the
- * rest of the site — rental, service, finance, settings — is not opened from it. The mark lives
+ * 23.11.2026): only a vehicle, a delivery note and a receipt by a photo, the inspections, since
+ * 28.11.2026 — a new client, investor or counterparty by a photo of a document, and since
+ * 26.12.2026 — the works of a mechanic; the rest of the site — rental, the other pages of the
+ * service, finance, settings — is not opened from it. The mark lives
  * with the window: it is set when the window signs in and is gone when the window is closed.
  *
  * It is the look of the window, not a right: what the employee may do is checked by the server
@@ -26,7 +27,7 @@ export function isMini(): boolean {
 
 // What of a company is opened in the window, after `/c/<company>`.
 const PAGES = [
-  /^\/app(\/(inspections|receipts))?$/,
+  /^\/app(\/(inspections|receipts|works))?$/,
   /^\/vehicles\/new$/,
   // A client, an investor and a counterparty by a photo of a document (customer's decision of
   // 28.11.2026).

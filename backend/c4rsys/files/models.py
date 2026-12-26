@@ -44,6 +44,8 @@ class StoredFile(models.Model):
         PARTY_PAPER = "party_paper"
         # A photo of a finding of a mechanic (customer's decision of 26.12.2026).
         FINDING_PHOTO = "finding_photo"
+        # A photo of a done work of the service (§ 23.2.4; customer's decision of 26.12.2026).
+        WORK_PHOTO = "work_photo"
 
     class State(models.TextChoices):
         """Decision В-8.1: an inspection video is compressed on the server after its upload; until

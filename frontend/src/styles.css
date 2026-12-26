@@ -2214,3 +2214,21 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
   border-radius: var(--radius); cursor: pointer; }
 .finding-urgency label.chosen { border-color: var(--accent); }
 .finding-urgency label > span { display: grid; gap: 2px; min-width: 0; }
+/* The screen of a mechanic (customer's decision of 26.12.2026): a card for a vehicle, its works
+   under it, each with large buttons for a thumb. */
+.my-works > h2 { margin: calc(var(--gap) * 1.5) 0 var(--gap); }
+.my-vehicles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--gap); align-items: start; }
+.my-vehicle { display: grid; gap: 12px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.my-vehicle > header { display: grid; gap: 2px; }
+.my-vehicle-head { display: flex; justify-content: space-between; gap: 8px; font-size: 1.05rem; }
+.my-vehicle-head > .muted { white-space: nowrap; }
+.my-marks { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.my-work { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.my-work-name { font-weight: 600; }
+.my-work .media-row { margin: 0; }
+.my-parts { margin: 0; padding-left: 18px; font-size: 0.875rem; }
+.my-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.my-actions > button { flex: 1 1 130px; min-height: 48px; justify-content: center; text-align: center; }
+.my-vehicle > footer { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding-top: 12px;
+  border-top: 1px solid var(--border); }
+.my-vehicle > footer > button { min-height: 44px; }

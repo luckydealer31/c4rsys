@@ -13,6 +13,7 @@ import { formatMoment } from "../../time";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { VehicleFindings } from "./Findings";
 import { price, useServiceWorks, useSystemWorks } from "./hooks";
+import { WorkPhotos } from "./WorkPhotos";
 import { DateField } from "../../components/PeriodControl";
 
 type Rules = { unit: string; odometer: string | null; rules: MaintenanceRule[] };
@@ -361,7 +362,7 @@ function conflictsOf(error: ApiError | null): Conflict[] {
 function History({ vehicleId }: { vehicleId: string }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
-  const history = useApi<{ jobs: (ServiceJob & { operation_number: number })[] }>(
+  const history = useApi<{ jobs: (ServiceJob & { operation_number: number; prices_shown: boolean })[] }>(
     ["vehicle-service-history", company.public_id, vehicleId],
     `/c/${company.public_id}/service/vehicles/${vehicleId}/history`,
   );
@@ -380,10 +381,12 @@ function History({ vehicleId }: { vehicleId: string }) {
                 <td>
                   <Link to={companyPath(company, `/service/operations/${j.operation_id}`)}>{j.name}</Link>{" "}
                   {j.state === "terminated" ? <span className="badge">{t("service.job_terminated")}</span> : null}
+                  <WorkPhotos photos={j.photos} size={56} />
                 </td>
                 <td>{j.odometer ? Number(j.odometer) : "—"}</td>
                 <td>{j.contractor_name ?? j.executor_name ?? "—"}</td>
-                <td className="muted small">{price(j.price, j.currency, t)}</td>
+                {/* Without the right to see the prices — customer's decision of 26.12.2026. */}
+                <td className="muted small">{j.prices_shown ? price(j.price, j.currency, t) : ""}</td>
               </tr>
             ))}
           </tbody>

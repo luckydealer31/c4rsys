@@ -140,7 +140,7 @@ test("a completed service is cancelled in its order", async ({ page }) => {
   await page.goto(`${s.base}/service`);
   const serviceTabs = page.locator(".tabs-bar").first();
   await expect(serviceTabs.getByRole("tab")).toHaveText(
-    ["work", "zones", "catalog", "settings"].map((key) => t(`service.tab_${key}`)),
+    ["work", "zones", "my", "catalog", "settings"].map((key) => t(`service.tab_${key}`)),
   );
   await expect(serviceTabs.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true })).toBeVisible();
   await expect(page.locator(".topbar-search")).toHaveCount(0);

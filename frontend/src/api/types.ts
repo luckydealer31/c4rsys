@@ -2104,7 +2104,46 @@ export type ServiceJob = {
   /** Added to an order in work, it waits for the client's answer (§ 12.3.3). */
   awaiting_client?: boolean;
   end_reason: string;
+  /** Of the done work, for the employees only; in the card of the operation and the history. */
+  photos?: string[];
 };
+
+/** A work on the screen of a mechanic (customer's decision of 26.12.2026): without its price. */
+export type MyWork = Pick<
+  ServiceJob,
+  "id" | "version" | "name" | "system_work" | "state" | "actual_start" | "actual_end" | "comment" | "end_reason"
+> & {
+  awaiting_client: boolean;
+  parts: { id: string; item_name: string; label: string; unit: string; quantity: string; state: "planned" | "issued" | "removed" }[];
+  photos: string[];
+};
+
+/** The works of one operation: the mechanic comes to a vehicle, not to a work. */
+export type MyVehicle = Pick<
+  ServiceOperation,
+  | "id"
+  | "version"
+  | "number"
+  | "state"
+  | "reason"
+  | "location_id"
+  | "post_name"
+  | "accepted_at"
+  | "planned_start"
+  | "planned_end"
+  | "vehicle_card_id"
+> & {
+  vehicle_name: string;
+  plate: string;
+  odometer_unit: string;
+  odometer: { value: string; measured_at: string } | null;
+  /** How many faults are known and not put right. */
+  findings: number;
+  may_work: boolean;
+  jobs: MyWork[];
+};
+
+export type MyWorks = { mine: MyVehicle[]; free: MyVehicle[]; finished: MyVehicle[] };
 
 /** Goods of the order of a service: a line of the order with its price. */
 export type ServiceGoods = {
@@ -2113,7 +2152,8 @@ export type ServiceGoods = {
   unit: string;
   what: string;
   quantity: string;
-  amount: string;
+  /** Empty for one who does not see the prices. */
+  amount: string | null;
   currency: string;
   state: "reserved" | "sold";
   job_id: string | null;
@@ -2230,6 +2270,8 @@ export type ServiceOperation = {
   findings?: ServiceFinding[];
   /** Only in a list: the findings nobody has decided on. */
   new_findings?: number;
+  /** Without the right to see the prices they come empty, as the unknown ones do (§ 16.1.4). */
+  prices_shown: boolean;
 };
 
 /** A period of a part installed on a vehicle (§ 11.4.3). */

@@ -8,7 +8,7 @@ import { ErrorMessage, Field, IconButton, Loading, Modal } from "../../component
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { InSubBar } from "../../layout/SubBar";
 import { ItemPicker } from "../warehouse/Receipts";
-import { named, useServiceWorks, useWorkGroups, useWorkSets, workTerms } from "./hooks";
+import { named, useCatalogPrices, useServiceWorks, useWorkGroups, useWorkSets, workTerms } from "./hooks";
 import { groupWorks } from "./sets";
 import { WorkOptions } from "./WorkSets";
 
@@ -84,6 +84,7 @@ type LineForm = { work_id: string; name: string; parts: PartForm[] };
 
 function SetWindow({ set, onClose }: { set?: ServiceWorkSet; onClose: () => void }) {
   const { t } = useTranslation();
+  const prices = useCatalogPrices();
   const company = useCompany();
   const can = useCan();
   const refresh = useCatalogRefresh();
@@ -142,7 +143,7 @@ function SetWindow({ set, onClose }: { set?: ServiceWorkSet; onClose: () => void
             <fieldset key={line.work_id} className="intake-records" data-testid="set-line">
               <legend>{line.name}</legend>
               <div className="small set-line-head">
-                <span className="muted">{work ? workTerms(work, t) : ""}</span>
+                <span className="muted">{work ? workTerms(work, t, prices) : ""}</span>
                 <button type="button" className="link" onClick={() => setLines(lines.filter((x) => x.work_id !== line.work_id))}>
                   {t("service.set_remove_work")}
                 </button>

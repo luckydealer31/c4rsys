@@ -1,6 +1,6 @@
 from django.urls import path
 
-from c4rsys.service import finding_views, fit_views, set_views, views
+from c4rsys.service import finding_views, fit_views, mechanic_views, set_views, views
 
 urlpatterns = [
     path("c/<str:cmp>/service/system-works", views.system_works),
@@ -89,5 +89,6 @@ urlpatterns = [
     path("c/<str:cmp>/service/maintenance-due", views.maintenance_due),
     path("c/<str:cmp>/service/maintenance-due/arrange", views.maintenance_arrange),
     path("c/<str:cmp>/service/queue", views.queue),
+    path("c/<str:cmp>/service/my-works", mechanic_views.my_work_list),
     path("c/<str:cmp>/service/executors", views.executors),
 ]

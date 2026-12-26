@@ -248,8 +248,8 @@ export function OwnMaterials({ op, job }: { op: ServiceOperation; job: ServiceJo
       <strong>{t("parts.own_title")}</strong>
       {items.map((m: ContractorMaterial) => (
         <div key={m.id} className={m.removed_at ? "muted" : ""}>
-          {m.name} · {Number(m.quantity)} {m.unit} ·{" "}
-          {m.cost === null ? t("receipts.cost_not_given") : `${Number(m.cost)} ${m.currency}`}
+          {m.name} · {Number(m.quantity)} {m.unit}
+          {op.prices_shown ? ` · ${m.cost === null ? t("receipts.cost_not_given") : `${Number(m.cost)} ${m.currency}`}` : ""}
           {m.removed_at ? ` · ${t("parts.own_removed", { reason: m.remove_reason })}` : null}{" "}
           {!m.removed_at && can("service.create") ? (
             <button
@@ -277,9 +277,11 @@ export function OwnMaterials({ op, job }: { op: ServiceOperation; job: ServiceJo
             <Field label={t("warehouse.unit")}>
               <input value={unit} onChange={(e) => setUnit(e.target.value)} />
             </Field>
-            <Field label={`${t("parts.cost")}, ${job.currency}`} hint={t("parts.own_cost_hint")}>
-              <input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />
-            </Field>
+            {op.prices_shown ? (
+              <Field label={`${t("parts.cost")}, ${job.currency}`} hint={t("parts.own_cost_hint")}>
+                <input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />
+              </Field>
+            ) : null}
             <div className="actions">
               <button
                 type="button"

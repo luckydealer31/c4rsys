@@ -818,6 +818,23 @@ class ServiceOperationRule(models.Model):
         return f"rule {self.rule_id} of {self.operation_id}"
 
 
+class ServiceJobPhoto(models.Model):
+    """A photo of a done work, added with its result (§ 16.4.3, § 23.2.4). Seen by the employees
+    only (customer's decision of 26.12.2026)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    job = models.ForeignKey(ServiceJob, on_delete=models.PROTECT, related_name="photos")
+    file = models.OneToOneField("files.StoredFile", on_delete=models.PROTECT, related_name="+")
+    position = models.PositiveIntegerField()
+
+    class Meta:
+        db_table = "service_job_photo"
+
+    def __str__(self) -> str:
+        return f"{self.job_id}:{self.position}"
+
+
 class ServiceFinding(models.Model):
     """Something wrong with a vehicle that an employee has noticed (customer's decision of
     26.12.2026). It is not a damage: a damage is recorded by an inspection only (§ 10.5.2). While

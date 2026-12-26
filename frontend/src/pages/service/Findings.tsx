@@ -338,7 +338,7 @@ function Reopen({ finding }: { finding: ServiceFinding }) {
 
 /** «A problem is found»: the words, how urgent it is and the photos — by the camera of the phone
  * or from the files. */
-function FindingWindow({
+export function FindingWindow({
   vehicleId,
   operationId,
   finding,

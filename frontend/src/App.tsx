@@ -79,7 +79,7 @@ import { VehiclePage, VehiclesPage } from "./pages/vehicles/VehiclesPage";
 import { SchedulePage } from "./pages/vehicles/SchedulePage";
 import { DamagePage } from "./pages/inspections/DamagePage";
 import { isMini } from "./mini";
-import { AppHome, MiniInspections, MiniMenu, MiniReceipts } from "./pages/telegram/MiniApp";
+import { AppHome, MiniInspections, MiniMenu, MiniReceipts, MiniWorks } from "./pages/telegram/MiniApp";
 import { TelegramEntry } from "./pages/telegram/TelegramEntry";
 import { InspectionPage } from "./pages/inspections/InspectionPage";
 import { InspectionsPage } from "./pages/inspections/InspectionsPage";
@@ -221,6 +221,7 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
         <Route path="app" element={<MiniMenu />} />
         <Route path="app/inspections" element={<MiniInspections />} />
         <Route path="app/receipts" element={<MiniReceipts />} />
+        <Route path="app/works" element={<MiniWorks />} />
         <Route path="inspections" element={<InspectionsPage />} />
         <Route path="inspections/new" element={<NewInspectionPage />} />
         <Route path="inspections/drafts/:draftId" element={<OnlineDraftPage />} />

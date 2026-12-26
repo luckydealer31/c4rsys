@@ -41,6 +41,7 @@ from c4rsys.service import (
     operations,
     post_schedule,
     set_adding,
+    work_photos,
 )
 from c4rsys.service.models import (
     ContractorMaterial,
@@ -77,6 +78,32 @@ def _can(actor: Actor, permission: str, location_id: UUID | None = None) -> bool
     return access.RightsResolver().has_permission(
         actor, permission, location_id=location_id, context_id=context_id
     )
+
+
+# Customer's decision of 26.12.2026: the prices of works and parts are seen with a right. Whoever
+# changes them, or keeps the catalog with them, sees them too — PROPOSAL (agent).
+PRICE_RIGHTS = ("service.price.view", "service.price")
+CATALOG_PRICE_RIGHTS = (*PRICE_RIGHTS, "service.catalog")
+
+
+def _sees_prices(actor: Actor, location_id: UUID | None) -> bool:
+    return any(_can(actor, p, location_id) for p in PRICE_RIGHTS)
+
+
+def _sees_catalog_prices(actor: Actor) -> bool:
+    return any(_can(actor, p) for p in CATALOG_PRICE_RIGHTS)
+
+
+def _hidden(items: list[dict[str, Any]], keys: tuple[str, ...]) -> list[dict[str, Any]]:
+    return [{**item, **dict.fromkeys(keys)} for item in items]
+
+
+def _no_price_given(
+    actor: Actor, location_id: UUID | None, data: dict[str, Any], *keys: str
+) -> None:
+    """A price is not put by one who does not see it."""
+    if any(data.get(k) not in (None, "") for k in keys) and not _sees_prices(actor, location_id):
+        raise errors.permission_denied(PRICE_RIGHTS[0])
 
 
 def _require(actor: Actor, permission: str, location_id: UUID | None = None) -> None:
@@ -179,12 +206,13 @@ def system_works(request: HttpRequest, cmp: str) -> JsonResponse:
     return JsonResponse({"system_works": items})
 
 
-def _work_payload(work: ServiceWork) -> dict[str, Any]:
+def _work_payload(work: ServiceWork, prices: bool = True) -> dict[str, Any]:
     return {
         "id": str(work.id),
         "version": work.version,
         "system_names": catalog.system_names(work.system_work_id),
         **catalog.snapshot(work),
+        **({} if prices else {"price": None, "rate": None}),
     }
 
 
@@ -209,7 +237,8 @@ def work_list(request: HttpRequest, cmp: str) -> JsonResponse:
     if request.method == "GET":
         _require_any(actor, "service.view", "service.catalog", "service.create")
         works = ServiceWork.objects.filter(company=context.company).order_by("name")
-        return JsonResponse({"works": [_work_payload(w) for w in works]})
+        prices = _sees_catalog_prices(actor)
+        return JsonResponse({"works": [_work_payload(w, prices) for w in works]})
     _require(actor, "service.catalog")
     data = parse_json(request)
     work_data = _work_data(data)
@@ -231,7 +260,7 @@ def work_detail(request: HttpRequest, cmp: str, work_id: UUID) -> JsonResponse:
         work = ServiceWork.objects.filter(company=context.company, pk=work_id).first()
         if work is None:
             raise errors.not_found()
-        return JsonResponse({"work": _work_payload(work)})
+        return JsonResponse({"work": _work_payload(work, _sees_catalog_prices(actor))})
     _require(actor, "service.catalog")
     data = parse_json(request)
     work_data = _work_data(data)
@@ -300,7 +329,8 @@ def rates(request: HttpRequest, cmp: str) -> JsonResponse:
     context, actor = _actor(request, cmp)
     if request.method == "GET":
         _require_any(actor, "service.view", "service.catalog", "service.create")
-        return JsonResponse({"rates": _rates_payload(context.company.id)})
+        seen = _sees_catalog_prices(actor)
+        return JsonResponse({"rates": _rates_payload(context.company.id) if seen else []})
     data = parse_json(request)
     location_id = _uuid(data, "location_id", required=False)
     rate = _amount(data, "rate", positive=True)
@@ -412,6 +442,11 @@ def _job_payload(
     }
 
 
+# What of a work, a part, a contractor's part and a good of the order is a price.
+JOB_PRICES = ("price", "rate", "contractor_cost")
+MATERIAL_PRICES = ("price", "amount", "cost")
+
+
 def _materials_payload(job_ids: list[UUID]) -> list[dict[str, Any]]:
     result = []
     found = materials.of_jobs(job_ids)
@@ -504,9 +539,12 @@ def findings_payload(company_id: UUID, found: list[ServiceFinding]) -> list[dict
     ]
 
 
-def _operation_payload(op: ServiceOperation, *, detail: bool = True) -> dict[str, Any]:
+def _operation_payload(
+    op: ServiceOperation, actor: Actor, *, detail: bool = True, prices: bool | None = None
+) -> dict[str, Any]:
     order = orders.get_order(op.company_id, op.order_id)
     jobs = operations.jobs_of(op)
+    photos = work_photos.of_jobs(j.id for j in jobs) if detail else {}
     names = staff.employee_names(op.company_id, {j.executor_id for j in jobs if j.executor_id})
     awaiting = approvals.awaiting_items(op.company_id, "service_job", [j.id for j in jobs])
     handovers = list(ServiceHandover.objects.filter(operation=op).order_by("handed_at", "id"))
@@ -551,7 +589,12 @@ def _operation_payload(op: ServiceOperation, *, detail: bool = True) -> dict[str
         "created_at": op.created_at.isoformat(),
         # § 12.3.3: a work added to an order in work waits for the client's answer.
         "jobs": [
-            {**_job_payload(j, names, parties), "awaiting_client": j.id in awaiting} for j in jobs
+            {
+                **_job_payload(j, names, parties),
+                "awaiting_client": j.id in awaiting,
+                "photos": photos.get(j.id, []),
+            }
+            for j in jobs
         ],
         "awaiting_client": bool(awaiting),
         "handovers": [
@@ -579,6 +622,15 @@ def _operation_payload(op: ServiceOperation, *, detail: bool = True) -> dict[str
         result["set_parts"] = [] if final else set_adding.left_of_sets(op.company_id, jobs)
         # What is wrong with the vehicle (customer's decision of 26.12.2026).
         result["findings"] = findings_payload(op.company_id, findings.of_operation(op))
+    # Said apart from the empty prices: a price that is not known yet is empty too (§ 16.1.4).
+    result["prices_shown"] = _sees_prices(actor, op.location_id) if prices is None else prices
+    if not result["prices_shown"]:
+        result["jobs"] = _hidden(result["jobs"], JOB_PRICES)
+        result["materials"] = _hidden(result["materials"], MATERIAL_PRICES)
+        result["own_materials"] = _hidden(result["own_materials"], ("cost",))
+        result["goods"] = _hidden(result["goods"], ("amount",))
+        if detail:
+            result["blockers"] = [b for b in result["blockers"] if b != "service_price_missing"]
     return result
 
 
@@ -672,12 +724,15 @@ def operation_list(request: HttpRequest, cmp: str) -> JsonResponse:
         if order_param:
             query = query.filter(order_id=_required_uuid({"o": order_param}, "o"))
         allowed: dict[UUID | None, bool] = {}
+        prices: dict[UUID | None, bool] = {}
         items = []
         for op in query[:300]:
             if op.location_id not in allowed:
                 allowed[op.location_id] = _visible(actor, op)
+                prices[op.location_id] = _sees_prices(actor, op.location_id)
             if allowed[op.location_id]:
-                items.append(_operation_payload(op, detail=False))
+                shown = prices[op.location_id]
+                items.append(_operation_payload(op, actor, detail=False, prices=shown))
         # What the mechanic has found and the manager has not decided on, for the board.
         waiting = findings.new_by_operation(UUID(item["id"]) for item in items)
         for item in items:
@@ -722,7 +777,7 @@ def operation_list(request: HttpRequest, cmp: str) -> JsonResponse:
 
     def handler(ctx: CommandContext) -> CommandResult:
         op = operations.create_operation(ctx, context.company, new)
-        return CommandResult(201, {"operation": _operation_payload(op)})
+        return CommandResult(201, {"operation": _operation_payload(op, actor)})
 
     payload = _payload(
         data,
@@ -879,7 +934,7 @@ def intake_accept(request: HttpRequest, cmp: str) -> JsonResponse:
 
         def by_appointment(ctx: CommandContext) -> CommandResult:
             accepted = intake.by_appointment(ctx, company_id, op.id, version, post_id)
-            return CommandResult(200, {"operation": _operation_payload(accepted)})
+            return CommandResult(200, {"operation": _operation_payload(accepted, actor)})
 
         payload = _payload(data, "operation_id", "expected_version", "post_id")
         return run_and_respond(request, "service.intake", actor, payload, by_appointment)
@@ -925,7 +980,7 @@ def intake_accept(request: HttpRequest, cmp: str) -> JsonResponse:
 
     def handler(ctx: CommandContext) -> CommandResult:
         accepted = intake.take_in(ctx, context.company, new)
-        return CommandResult(201, {"operation": _operation_payload(accepted)})
+        return CommandResult(201, {"operation": _operation_payload(accepted, actor)})
 
     payload = _payload(
         data,
@@ -954,7 +1009,7 @@ def _operation_for(context: companies.CompanyContext, actor: Actor, op_id: UUID)
 def operation_detail(request: HttpRequest, cmp: str, operation_id: UUID) -> JsonResponse:
     context, actor = _actor(request, cmp)
     op = _operation_for(context, actor, operation_id)
-    return JsonResponse({"operation": _operation_payload(op)})
+    return JsonResponse({"operation": _operation_payload(op, actor)})
 
 
 def _operation_command(
@@ -978,7 +1033,7 @@ def _operation_command(
         locked = operations.locked_operation(context.company.id, operation_id, expected_version)
         action(ctx, locked, data)
         locked.refresh_from_db()
-        return CommandResult(200, {"operation": _operation_payload(locked)})
+        return CommandResult(200, {"operation": _operation_payload(locked, actor)})
 
     payload = {
         "operation_id": str(operation_id),
@@ -1211,6 +1266,8 @@ def _job_command(
     if own_or_others and job.executor_id is not None and job.executor_id != actor.employment_id:
         _require(actor, "service.work.others", location_id)
     data = parse_json(request)
+    if own_or_others:
+        _no_price_given(actor, location_id, data, "price", "contractor_cost")
     expected_version = get_int(data, "expected_version")
     action(None, None, data)
 
@@ -1218,7 +1275,7 @@ def _job_command(
         locked = operations.locked_job(context.company.id, job_id, expected_version)
         action(ctx, locked, data)
         op = operations.get_operation(context.company.id, locked.operation_id)
-        return CommandResult(200, {"operation": _operation_payload(op)})
+        return CommandResult(200, {"operation": _operation_payload(op, actor)})
 
     payload = {"job_id": str(job_id), "expected_version": expected_version, **_payload(data, *keys)}
     return run_and_respond(request, command, actor, payload, handler)
@@ -1248,8 +1305,8 @@ def job_take(request: HttpRequest, cmp: str, job_id: UUID) -> JsonResponse:
 @require_POST
 def job_start(request: HttpRequest, cmp: str, job_id: UUID) -> JsonResponse:
     def action(ctx: CommandContext | None, job: Any, data: dict[str, Any]) -> None:
-        at = _moment(data, "actual_start", required=True)
-        if ctx is not None and at is not None:
+        at = _moment(data, "actual_start", required=False)
+        if ctx is not None:
             operations.start(ctx, job, at)
 
     return _job_command(
@@ -1275,8 +1332,9 @@ def job_complete(request: HttpRequest, cmp: str, job_id: UUID) -> JsonResponse:
         fixed = damages.parse_fixes(data.get("fixed_damages"))
         # § 8.2.13: the system work «Odometer replacement».
         replacement = _replacement(data.get("odometer_replacement"))
+        photos = _uuids(data, "photos")
         if ctx is not None and at is not None:
-            operations.complete(ctx, job, at, odometer, comment, cost, fixed, replacement)
+            operations.complete(ctx, job, at, odometer, comment, cost, fixed, replacement, photos)
 
     return _job_command(
         request,
@@ -1292,6 +1350,7 @@ def job_complete(request: HttpRequest, cmp: str, job_id: UUID) -> JsonResponse:
             "contractor_cost",
             "fixed_damages",
             "odometer_replacement",
+            "photos",
         ),
         own_or_others=True,
     )
@@ -1371,15 +1430,20 @@ def queue(request: HttpRequest, cmp: str) -> JsonResponse:
         .order_by("created_at", "id")[:300]
     )
     allowed: dict[UUID | None, bool] = {}
+    prices: dict[UUID | None, bool] = {}
     items = []
     for job in jobs:
         location_id = job.operation.location_id
         if location_id not in allowed:
             allowed[location_id] = _can(actor, "service.work", location_id)
+            prices[location_id] = _sees_prices(actor, location_id)
         if allowed[location_id]:
+            payload = _job_payload(job, {})
+            if not prices[location_id]:
+                payload = _hidden([payload], JOB_PRICES)[0]
             items.append(
                 {
-                    **_job_payload(job, {}),
+                    **payload,
                     "operation_number": job.operation.number,
                     "location_id": str(location_id),
                     "vehicle_name": fleet.card_names(
@@ -1452,7 +1516,7 @@ def job_materials(request: HttpRequest, cmp: str, job_id: UUID) -> JsonResponse:
                 for m in added:
                     materials.set_replaces(ctx, m, replaces_id)
         op = operations.get_operation(context.company.id, locked.operation_id)
-        return CommandResult(201, {"operation": _operation_payload(op)})
+        return CommandResult(201, {"operation": _operation_payload(op, actor)})
 
     payload = {
         "job_id": str(job_id),
@@ -1487,7 +1551,7 @@ def _material_command(
         locked = materials.locked(context.company.id, material_id, expected_version)
         action(ctx, locked, data)
         op = operations.get_operation(context.company.id, found.job.operation_id)
-        return CommandResult(200, {"operation": _operation_payload(op)})
+        return CommandResult(200, {"operation": _operation_payload(op, actor)})
 
     payload = {
         "material_id": str(material_id),
@@ -1637,7 +1701,7 @@ def handover_return(request: HttpRequest, cmp: str, handover_id: UUID) -> JsonRe
         if at is not None:
             operations.mark_returned(ctx, locked, at)
         op = operations.get_operation(context.company.id, handover.operation_id)
-        return CommandResult(200, {"operation": _operation_payload(op)})
+        return CommandResult(200, {"operation": _operation_payload(op, actor)})
 
     payload = {
         "handover_id": str(handover_id),
@@ -1857,14 +1921,23 @@ def vehicle_history(request: HttpRequest, cmp: str, card_id: UUID) -> JsonRespon
     parties = counterparties.names(
         context.company.id, {j.contractor_id for j in jobs if j.contractor_id}
     )
-    return JsonResponse(
-        {
-            "jobs": [
-                {**_job_payload(j, names, parties), "operation_number": j.operation.number}
-                for j in jobs
-            ]
-        }
-    )
+    photos = work_photos.of_jobs(j.id for j in jobs)
+    prices: dict[UUID | None, bool] = {}
+    items = []
+    for j in jobs:
+        location_id = j.operation.location_id
+        if location_id not in prices:
+            prices[location_id] = _sees_prices(actor, location_id)
+        item = _job_payload(j, names, parties)
+        items.append(
+            {
+                **(item if prices[location_id] else _hidden([item], JOB_PRICES)[0]),
+                "operation_number": j.operation.number,
+                "photos": photos.get(j.id, []),
+                "prices_shown": prices[location_id],
+            }
+        )
+    return JsonResponse({"jobs": items})
 
 
 @require_GET
@@ -1943,7 +2016,7 @@ def maintenance_arrange(request: HttpRequest, cmp: str) -> JsonResponse:
 
         def to_operation(ctx: CommandContext) -> CommandResult:
             changed = arrange.add_to(ctx, company_id, card_id, op.id, version, chosen)
-            return CommandResult(200, {"operation": _operation_payload(changed)})
+            return CommandResult(200, {"operation": _operation_payload(changed, actor)})
 
         payload = _payload(data, "vehicle_card_id", "items", "operation_id", "expected_version")
         return run_and_respond(request, "service.arrange", actor, payload, to_operation)
@@ -1972,7 +2045,7 @@ def maintenance_arrange(request: HttpRequest, cmp: str) -> JsonResponse:
 
     def handler(ctx: CommandContext) -> CommandResult:
         op = arrange.new_service(ctx, context.company, new)
-        return CommandResult(201, {"operation": _operation_payload(op)})
+        return CommandResult(201, {"operation": _operation_payload(op, actor)})
 
     payload = _payload(
         data,
@@ -2093,7 +2166,7 @@ def job_goods(request: HttpRequest, cmp: str, job_id: UUID) -> JsonResponse:
             raise errors.business_rule("SERVICE_JOB_FINISHED", state=locked.state)
         sale_goods.link_to_job(ctx, context.company.id, line_id, locked.order_id, locked.id)
         op = operations.get_operation(context.company.id, locked.operation_id)
-        return CommandResult(200, {"operation": _operation_payload(op)})
+        return CommandResult(200, {"operation": _operation_payload(op, actor)})
 
     payload = {
         "job_id": str(job_id),
@@ -2119,7 +2192,7 @@ def goods_take_off(request: HttpRequest, cmp: str, line_id: UUID) -> JsonRespons
     def handler(ctx: CommandContext) -> CommandResult:
         sale_goods.take_off(ctx, context.company.id, line_id)
         op = operations.get_operation(context.company.id, job.operation_id)
-        return CommandResult(200, {"operation": _operation_payload(op)})
+        return CommandResult(200, {"operation": _operation_payload(op, actor)})
 
     return run_and_respond(
         request, "service_goods.take_off", actor, {"line_id": str(line_id)}, handler
@@ -2141,7 +2214,7 @@ def goods_unlink(request: HttpRequest, cmp: str, line_id: UUID) -> JsonResponse:
     def handler(ctx: CommandContext) -> CommandResult:
         sale_goods.link_to_job(ctx, context.company.id, line_id, job.order_id, None)
         op = operations.get_operation(context.company.id, job.operation_id)
-        return CommandResult(200, {"operation": _operation_payload(op)})
+        return CommandResult(200, {"operation": _operation_payload(op, actor)})
 
     return run_and_respond(
         request, "service_goods.unlink", actor, {"line_id": str(line_id)}, handler
@@ -2218,7 +2291,7 @@ def job_remove_part(request: HttpRequest, cmp: str, job_id: UUID) -> JsonRespons
             raise errors.validation_error("removed_at", code="FIELD_REQUIRED")
         materials.remove_part(ctx, locked, installation_id, at, odometer, comment)
         op = operations.get_operation(context.company.id, locked.operation_id)
-        return CommandResult(200, {"operation": _operation_payload(op)})
+        return CommandResult(200, {"operation": _operation_payload(op, actor)})
 
     payload = {
         "job_id": str(job_id),
@@ -2265,7 +2338,7 @@ def job_own_materials(request: HttpRequest, cmp: str, job_id: UUID) -> JsonRespo
             comment=comment,
         )
         op = operations.get_operation(context.company.id, locked.operation_id)
-        return CommandResult(201, {"operation": _operation_payload(op)})
+        return CommandResult(201, {"operation": _operation_payload(op, actor)})
 
     payload = {
         "job_id": str(job_id),
@@ -2299,7 +2372,7 @@ def own_material_remove(request: HttpRequest, cmp: str, material_id: UUID) -> Js
         operations.locked_operation(context.company.id, found.job.operation_id)
         materials.remove_own(ctx, context.company.id, material_id, expected, reason)
         op = operations.get_operation(context.company.id, found.job.operation_id)
-        return CommandResult(200, {"operation": _operation_payload(op)})
+        return CommandResult(200, {"operation": _operation_payload(op, actor)})
 
     payload = {"material_id": str(material_id), "expected_version": expected, "reason": reason}
     return run_and_respond(request, "service_contractor_material.remove", actor, payload, handler)

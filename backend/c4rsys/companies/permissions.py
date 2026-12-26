@@ -253,6 +253,9 @@ PERMISSIONS: dict[str, str] = {
     # does not give it. A separate right assigned to any employee (customer's decision of
     # 30.10.2026); of the system sets only «Company administrator» has it.
     "service.reopen": "service",
+    # Seeing the prices of works and parts (customer's decision of 26.12.2026; companies/0046): the
+    # mechanic does not. Whoever changes them, sees them without it.
+    "service.price.view": "service",
     "service.price": "service",
     "service.catalog": "service",
     # § 23.6.4: creating a service at an external counterparty; recording the handover to the
@@ -446,6 +449,7 @@ SYSTEM_SETS: dict[str, tuple[str, ...]] = {
         "service.assign",
         "service.work",
         "service.complete",
+        "service.price.view",
         "service.price",
         "service.catalog",
         "service.external",

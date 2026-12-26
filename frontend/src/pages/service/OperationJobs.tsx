@@ -11,12 +11,14 @@ import { useDismiss } from "../../components/useDismiss";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment, fromLocalInput, toLocalInput } from "../../time";
 import { FixedDamagesPicker, type FixedChoice } from "../inspections/Blocks";
+import { PhotoInput } from "../inspections/Media";
 import { StockAdder } from "../warehouse/Sales";
 import { progressOf, worksSum } from "./board";
 import { notBefore } from "./card";
 import { CLIENT_DECLINED } from "./findingRules";
 import { FINAL_STATES, HOLDING_STATES, price, useExecutors, useOperationRefresh } from "./hooks";
 import { MaterialExtras, OwnMaterials, RemovePart, ReplacesPicker, useWarehouseChoices } from "./Parts";
+import { WorkPhotos } from "./WorkPhotos";
 import { SetPartsNote } from "./WorkSets";
 
 type Result = { operation: ServiceOperation };
@@ -107,14 +109,19 @@ export function Jobs({
               {job.awaiting_client ? <span className="badge warn">{t("service.board_awaiting_client")}</span> : null}
               {job.editing_since ? <span className="badge warn">{t("service.job_editing")}</span> : null}
               <div className="small">
-                {price(job.price, job.currency, t)}
-                {job.pricing === "hours" && job.hours ? ` · ${t("service.terms_hours", { hours: Number(job.hours) })}` : ""}
-                {" · "}
-                {job.contractor_id
-                  ? `${t("service.contractor")}: ${job.contractor_name ?? "—"}`
-                  : (job.executor_name ?? t("service.no_executor"))}
-                {job.set_name ? ` · ${t("service.of_set", { name: job.set_name })}` : ""}
-                {job.contractor_cost !== null ? ` · ${t("service.contractor_cost_value", { cost: Number(job.contractor_cost), currency: job.currency })}` : ""}
+                {[
+                  op.prices_shown ? price(job.price, job.currency, t) : "",
+                  job.pricing === "hours" && job.hours ? t("service.terms_hours", { hours: Number(job.hours) }) : "",
+                  job.contractor_id
+                    ? `${t("service.contractor")}: ${job.contractor_name ?? "—"}`
+                    : (job.executor_name ?? t("service.no_executor")),
+                  job.set_name ? t("service.of_set", { name: job.set_name }) : "",
+                  job.contractor_cost !== null
+                    ? t("service.contractor_cost_value", { cost: Number(job.contractor_cost), currency: job.currency })
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </div>
               {job.actual_start ? (
                 <div className="muted small">
@@ -124,6 +131,7 @@ export function Jobs({
                 </div>
               ) : null}
               {job.comment ? <div className="small">{job.comment}</div> : null}
+              <WorkPhotos photos={job.photos} />
               {job.end_reason ? (
                 <div className="muted small">{job.end_reason === CLIENT_DECLINED ? t("service.client_declined") : job.end_reason}</div>
               ) : null}
@@ -158,7 +166,7 @@ function useGoodsLink() {
 }
 
 function goodsText(g: ServiceOperation["goods"][number]) {
-  return `${g.name}${g.what ? ` · ${g.what}` : ""} · ${Number(g.quantity)} · ${g.amount} ${g.currency}`;
+  return [g.name, g.what, String(Number(g.quantity)), g.amount === null ? "" : `${g.amount} ${g.currency}`].filter(Boolean).join(" · ");
 }
 
 /** The goods of the order linked to this work. */
@@ -280,7 +288,7 @@ function JobActions({ op, job, onOpen }: { op: ServiceOperation; job: ServiceJob
   if (mayStart && mayTake) others.push(taking);
   if (own && waiting && can("service.assign")) others.push(opens("assign"));
   if (job.state !== "cancelled" && orderOpen && can("service.price")) others.push(opens("price"));
-  if (!own && job.state !== "cancelled" && orderOpen && can("service.external")) others.push(opens("contractor-cost"));
+  if (!own && job.state !== "cancelled" && orderOpen && op.prices_shown && can("service.external")) others.push(opens("contractor-cost"));
   if (!waiting && job.state !== "cancelled" && !editing && orderOpen && can("service.reopen")) others.push(opens("open"));
   if (job.state === "in_progress" && can("service.work")) others.push(opens("terminate"));
   if (job.state === "planned" && can("service.cancel")) others.push(opens("cancel"));
@@ -368,7 +376,7 @@ export function JobWindow({
       {mode === "material" ? (
         <AddMaterial op={op} job={job} onDone={onClose} />
       ) : (
-        <JobForm mode={mode} op={op} job={job} zone={zone} onDone={onClose} />
+        <JobForm mode={mode} vehicleCardId={op.vehicle_card_id} acceptedAt={op.accepted_at} job={job} zone={zone} prices={op.prices_shown} onDone={onClose} />
       )}
     </Modal>
   );
@@ -382,30 +390,60 @@ const SAID: Partial<Record<JobMode, string>> = {
   cancel: "service.cancel_job",
 };
 
-function JobForm({
+/** What the form needs to know of a work. */
+export type FormJob = Pick<
+  ServiceJob,
+  | "id"
+  | "version"
+  | "state"
+  | "system_work"
+  | "actual_start"
+  | "actual_end"
+  | "odometer"
+  | "comment"
+  | "price"
+  | "currency"
+  | "executor_id"
+  | "contractor_id"
+  | "contractor_cost"
+>;
+
+const PHOTOS_MAX = 10;
+
+export function JobForm({
   mode,
-  op,
+  vehicleCardId,
+  acceptedAt,
   job,
   zone,
+  prices,
+  reading,
+  said = SAID[mode] ?? "common.save",
   onDone,
 }: {
   mode: Exclude<JobMode, "material">;
-  op: ServiceOperation;
-  job: ServiceJob;
+  vehicleCardId: string;
+  acceptedAt: string | null;
+  job: FormJob;
   zone: string;
+  /** One who does not see the prices is not asked for them. */
+  prices: boolean;
+  /** The odometer: what it was read as during this service, and the last known reading. */
+  reading?: { value: string; hint?: string };
+  /** What the button says. */
+  said?: string;
   onDone: () => void;
 }) {
   const { t } = useTranslation();
   const company = useCompany();
   const refresh = useOperationRefresh();
-  const vehicleCardId = op.vehicle_card_id;
   const executors = useExecutors(mode === "assign");
   // The values shown at the opening of the form: a correction sends only what was changed, so
   // that the seconds the form does not show and the odometer reading stay (§ 16.8.2).
   const [initial] = useState(() => ({
     at: toLocalInput(mode === "correct" && job.actual_end ? new Date(job.actual_end) : new Date(), zone),
     startAt: job.actual_start ? toLocalInput(new Date(job.actual_start), zone) : "",
-    odometer: mode === "correct" && job.odometer ? String(Number(job.odometer)) : "",
+    odometer: mode === "correct" && job.odometer ? String(Number(job.odometer)) : (reading?.value ?? ""),
     comment: mode === "correct" ? job.comment : "",
   }));
   const [at, setAt] = useState(initial.at);
@@ -418,6 +456,8 @@ function JobForm({
   const [cost, setCost] = useState(job.contractor_cost !== null ? String(Number(job.contractor_cost)) : "");
   // § 16.5.4: the damages fixed by the work are chosen explicitly, with photos of the result.
   const [fixed, setFixed] = useState<FixedChoice[]>([]);
+  // Of the done work, for the employees (customer's decision of 26.12.2026).
+  const [photos, setPhotos] = useState<string[]>([]);
   const contractor = job.contractor_id !== null;
   // § 8.2.13: the system work «Odometer replacement» takes two readings instead of one.
   const replacement = job.system_work === "odometer_replacement";
@@ -430,7 +470,7 @@ function JobForm({
   async function submit(event: FormEvent) {
     event.preventDefault();
     const body: Record<string, unknown> = { expected_version: job.version };
-    if (mode === "start") body.actual_start = notBefore(fromLocalInput(at, zone), op.accepted_at);
+    if (mode === "start") body.actual_start = notBefore(fromLocalInput(at, zone), acceptedAt);
     if (mode === "complete" || mode === "terminate") {
       body.actual_end = notBefore(fromLocalInput(at, zone), job.actual_start);
       body.comment = comment;
@@ -440,11 +480,12 @@ function JobForm({
       body.odometer_replacement = { old_final: number(oldFinal), new_start: number(newStart) };
     }
     if (mode === "complete" && fixed.length) body.fixed_damages = fixed;
-    if (contractor && (mode === "complete" || mode === "terminate" || mode === "contractor-cost")) {
+    if (mode === "complete" && photos.length) body.photos = photos;
+    if (contractor && prices && (mode === "complete" || mode === "terminate" || mode === "contractor-cost")) {
       body.contractor_cost = number(cost);
     }
     if (mode === "terminate" || mode === "cancel") body.reason = reason;
-    if (mode === "terminate" || mode === "price") body.price = number(amount);
+    if (mode === "price" || (mode === "terminate" && prices)) body.price = number(amount);
     if (mode === "assign") body.executor_id = executor || null;
     if (mode === "open") body.reason = reason;
     if (mode === "correct") {
@@ -507,7 +548,7 @@ function JobForm({
       </Field>,
     );
   }
-  if (contractor && (mode === "complete" || mode === "terminate" || mode === "contractor-cost")) {
+  if (contractor && prices && (mode === "complete" || mode === "terminate" || mode === "contractor-cost")) {
     fields.push(
       <Field key="cost" label={`${t("service.contractor_cost")}, ${job.currency}`} hint={t("service.contractor_cost_hint")}>
         <input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />
@@ -530,7 +571,7 @@ function JobForm({
       );
     } else {
       fields.push(
-        <Field key="odometer" label={t("service.odometer")} hint={contractor ? t("service.odometer_optional") : undefined}>
+        <Field key="odometer" label={t("service.odometer")} hint={contractor ? t("service.odometer_optional") : reading?.hint}>
           <input inputMode="decimal" value={odometer} onChange={(e) => setOdometer(e.target.value)} />
         </Field>,
       );
@@ -543,7 +584,14 @@ function JobForm({
       </Field>,
     );
   }
-  if (mode === "terminate" || mode === "price") {
+  if (mode === "terminate" && !prices) {
+    fields.push(
+      <p key="price" className="muted small" style={{ flexBasis: "100%" }}>
+        {t("service.price_by_manager")}
+      </p>,
+    );
+  }
+  if (mode === "price" || (mode === "terminate" && prices)) {
     fields.push(
       <Field key="price" label={`${t("service.price")}, ${job.currency}`} hint={t("service.zero_hint")}>
         <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
@@ -555,6 +603,20 @@ function JobForm({
       <Field key="comment" label={t("service.comment")}>
         <input value={comment} onChange={(e) => setComment(e.target.value)} />
       </Field>,
+    );
+  }
+  if (mode === "complete") {
+    fields.push(
+      <div key="photos" style={{ flexBasis: "100%" }}>
+        <span className="small muted">{t("service.work_photos")}</span>
+        <WorkPhotos photos={photos} onRemove={(id) => setPhotos(photos.filter((p) => p !== id))} />
+        <PhotoInput
+          purpose="work_photo"
+          secondary
+          disabled={photos.length >= PHOTOS_MAX}
+          onUploaded={(file) => setPhotos((before) => [...before, file.id])}
+        />
+      </div>,
     );
   }
   if (mode === "assign") {
@@ -584,7 +646,7 @@ function JobForm({
       {fields}
       <div className="actions">
         <button type="submit" className={mode === "terminate" || mode === "cancel" ? "danger" : ""} disabled={command.pending || blocked}>
-          {t(SAID[mode] ?? "common.save")}
+          {t(said)}
         </button>
       </div>
       <ErrorMessage error={command.error} />
@@ -724,8 +786,12 @@ function MaterialRow({ op, material, zone }: { op: ServiceOperation; material: S
         returned: Number(material.returned),
         unit,
       })}{" "}
-      · {material.price === null ? t("service.price_unknown") : `${Number(material.price)} ${material.currency}`}
-      {Number(material.price_per) !== 1 ? ` / ${Number(material.price_per)} ${unit}` : ""}
+      {op.prices_shown ? (
+        <>
+          · {material.price === null ? t("service.price_unknown") : `${Number(material.price)} ${material.currency}`}
+          {Number(material.price_per) !== 1 ? ` / ${Number(material.price_per)} ${unit}` : ""}
+        </>
+      ) : null}
       {outstanding ? <span className="badge warn">{t("service.material_outstanding", { quantity: Number(material.outstanding), unit })}</span> : null}{" "}
       <MaterialExtras op={op} material={material} zone={zone} />
       {outstanding && can("warehouse.issue") ? (

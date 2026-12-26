@@ -150,9 +150,11 @@ def company_document_type(content: bytes) -> str:
 
 INSPECTION_PHOTO = "inspection_photo"
 INSPECTION_VIDEO = "inspection_video"
-# A photo of a finding takes the types and the size of a photo of an inspection — PROPOSAL (agent).
+# A photo of a finding and of a done work takes the types and the size of a photo of an inspection
+# — PROPOSAL (agent).
 FINDING_PHOTO = "finding_photo"
-PHOTO_PURPOSES = {INSPECTION_PHOTO, FINDING_PHOTO}
+WORK_PHOTO = "work_photo"
+PHOTO_PURPOSES = {INSPECTION_PHOTO, FINDING_PHOTO, WORK_PHOTO}
 # § 10.4.2 limits a video by its duration (2 minutes, checked by `video.probe`), not by size. A
 # technical cap of the original only guards the server; PROPOSAL: 1 GB holds two minutes of 4K
 # from a phone.

@@ -22,6 +22,7 @@ import { FindingsList } from "./Findings";
 import { IntakeWindow } from "./IntakeWindow";
 import { OperationBoard, useBoardFacts } from "./OperationBoard";
 import { MaintenanceDue } from "./MaintenanceDue";
+import { MyWorks } from "./MyWorks";
 import { PostSchedule } from "./PostSchedule";
 import { ServiceSettings } from "./ServiceSettings";
 import { executorsOf } from "./board";
@@ -37,7 +38,7 @@ import {
 /** The tabs of «Service» (customer's decisions of 13.12.2026 and 25.12.2026): the operations; the
  * schedule of the posts, which was «Repair zones» — its key stays, so the order of the tabs its
  * users have put and the old addresses stay too; the catalogs; the settings. */
-type ServiceTab = "work" | "zones" | "catalog" | "settings" | "schedule" | "trips";
+type ServiceTab = "my" | "work" | "zones" | "catalog" | "settings" | "schedule" | "trips";
 
 /** A company without rental has the schedule and the trips here (decision of 14.11.2026): with
  * rental they are tabs of «Rental». */
@@ -46,9 +47,15 @@ export function ServicePage() {
   const company = useCompany();
   const can = useCan();
   const [params, setParams] = useSearchParams();
+  // The works of the employee (customer's decision of 26.12.2026): a mechanic opens the section on
+  // them. Who also arranges the service has them after the operations and the schedule.
+  const my: ServiceTab[] = can("service.work") ? ["my"] : [];
+  const arranges = can("service.create");
   const own: ServiceTab[] = [
+    ...(arranges ? [] : my),
     "work",
     "zones",
+    ...(arranges ? my : []),
     ...(can("service.view") || can("service.catalog") ? (["catalog"] as ServiceTab[]) : []),
     ...(can("service.policy.manage") ? (["settings"] as ServiceTab[]) : []),
   ];
@@ -77,6 +84,7 @@ export function ServicePage() {
       />
       <SubBar>
       {tab === "work" || tab === "zones" ? <Begin /> : null}
+      {tab === "my" ? <MyWorks q={q} /> : null}
       {tab === "work" ? <ServiceWork q={q} /> : null}
       {tab === "zones" ? <PostSchedule q={q} /> : null}
       {tab === "catalog" ? <ServiceCatalog q={q} /> : null}

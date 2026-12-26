@@ -11,7 +11,7 @@ import { InSubBar } from "../../layout/SubBar";
 import { useLocations } from "../settings/LocationsPage";
 import { GroupsWindow, Sets } from "./CatalogSets";
 import { Fits } from "./FitCatalog";
-import { named, serviceLocations, useServiceRates, useServiceWorks, useSystemWorks, useWorkGroups, workTerms } from "./hooks";
+import { named, serviceLocations, useCatalogPrices, useServiceRates, useServiceWorks, useSystemWorks, useWorkGroups, workTerms } from "./hooks";
 import { groupWorks } from "./sets";
 
 /** The old address of the catalog: it is a tab of «Service» now (customer's decision of
@@ -65,6 +65,7 @@ function Works({ q }: { q: string }) {
   const listed = (works.data?.works ?? []).filter((work) => named(work, q));
   const grouped = groupWorks(listed, groups.data?.groups ?? []);
   const may = can("service.catalog");
+  const prices = useCatalogPrices();
   const close = () => setShown(null);
   return (
     <>
@@ -93,8 +94,12 @@ function Works({ q }: { q: string }) {
                   <strong>{work.name}</strong>{" "}
                   {work.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
                   <div className="muted small">
-                    {workTerms(work, t)}
-                    {work.system_names ? ` · ${t("service.linked_to", { name: work.system_names[lang] ?? work.system_work })}` : ""}
+                    {[
+                      workTerms(work, t, prices),
+                      work.system_names ? t("service.linked_to", { name: work.system_names[lang] ?? work.system_work }) : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </div>
                 </div>
                 {may ? <IconButton icon="edit" label={`${t("common.edit")}: ${work.name}`} onClick={() => setShown(work)} /> : null}

@@ -7,7 +7,7 @@ import type { ServiceOperation, ServiceSetPart, ServiceWork, ServiceWorkSet } fr
 import { useCommand } from "../../api/useCommand";
 import { ErrorMessage, Field, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
-import { useContractors, useOperationRefresh, useServiceWorks, useWorkGroups, useWorkSets, workTerms } from "./hooks";
+import { useCatalogPrices, useContractors, useOperationRefresh, useServiceWorks, useWorkGroups, useWorkSets, workTerms } from "./hooks";
 import { useWarehouseChoices } from "./Parts";
 import { groupWorks, offered, toggleSet, toggleWork, worksOfSet, type Choice } from "./sets";
 
@@ -19,9 +19,10 @@ export function WorkOptions({ works }: { works: ServiceWork[] }) {
   const { t } = useTranslation();
   const groups = useWorkGroups();
   const found = groupWorks(works, groups.data?.groups ?? []);
+  const prices = useCatalogPrices();
   const option = (w: ServiceWork) => (
     <option key={w.id} value={w.id}>
-      {w.name} · {workTerms(w, t)}
+      {[w.name, workTerms(w, t, prices)].filter(Boolean).join(" · ")}
     </option>
   );
   if (found.every((g) => g.id === null)) return <>{works.map(option)}</>;
@@ -39,6 +40,7 @@ export function WorkOptions({ works }: { works: ServiceWork[] }) {
 /** The works of a new operation: a set chooses its works at once, any of them can be unticked. */
 export function WorkPicker({ value, onChange }: { value: Choice; onChange: (value: Choice) => void }) {
   const { t } = useTranslation();
+  const prices = useCatalogPrices();
   const works = useServiceWorks();
   const groups = useWorkGroups();
   const query = useWorkSets();
@@ -67,7 +69,7 @@ export function WorkPicker({ value, onChange }: { value: Choice; onChange: (valu
           {g.works.map((w) => (
             <label key={w.id} className="small">
               <input type="checkbox" checked={value.works.includes(w.id)} onChange={() => onChange(toggleWork(value, sets, w.id))} /> {w.name}{" "}
-              <span className="muted">{workTerms(w, t)}</span>
+              <span className="muted">{workTerms(w, t, prices)}</span>
             </label>
           ))}
         </div>
@@ -220,6 +222,7 @@ const rowOf = (part: Omit<ServiceSetPart, "job_id">, owner: string): Row => ({ .
 /** A set for an operation: its works and their parts are added by one press. */
 export function AddSet({ op, set, onAdded }: { op: ServiceOperation; set: ServiceWorkSet; onAdded: (names: string[]) => void }) {
   const { t } = useTranslation();
+  const prices = useCatalogPrices();
   const company = useCompany();
   const can = useCan();
   const refresh = useOperationRefresh();
@@ -263,7 +266,7 @@ export function AddSet({ op, set, onAdded }: { op: ServiceOperation; set: Servic
                   checked={on}
                   onChange={() => setChosen(on ? chosen.filter((id) => id !== line.work_id) : [...chosen, line.work_id])}
                 />{" "}
-                {line.name} {work ? <span className="muted small">{workTerms(work, t)}</span> : null}{" "}
+                {line.name} {work ? <span className="muted small">{workTerms(work, t, prices)}</span> : null}{" "}
                 {here.includes(line.work_id) ? <span className="badge">{t("service.set_work_here")}</span> : null}
               </label>
               {on ? line.parts.map((part) => <PartRow key={part.item_id} row={rowOf(part, line.work_id)} choice={choice} />) : null}
