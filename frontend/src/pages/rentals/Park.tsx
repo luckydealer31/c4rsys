@@ -10,7 +10,9 @@ import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { InSubBar } from "../../layout/SubBar";
 import { formatMoment } from "../../time";
-import { HOLDING_STATES, useServiceOperations } from "../service/hooks";
+import { DueMark, DueSwitch } from "../service/DueMark";
+import { dueByVehicle } from "../service/groups";
+import { HOLDING_STATES, useMaintenanceDue, useServiceOperations } from "../service/hooks";
 import { useLocations } from "../settings/LocationsPage";
 import { RowTags, TagsHead, useTagsOf } from "../tags/Tags";
 import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, rentalLimited, StateDot, type FleetLook, type StateTone } from "../vehicles/fleetColumns";
@@ -38,6 +40,9 @@ export function Park({ q = "" }: { q?: string }) {
   // The vehicles the service holds now: accepted or in work.
   const operations = useServiceOperations("", can("service.view")).data?.operations ?? [];
   const serviced = new Set(operations.filter((o) => HOLDING_STATES.includes(o.state)).map((o) => o.vehicle_card_id));
+  // The vehicles whose maintenance is required or soon (customer's decision of 26.12.2026).
+  const maintenance = useMaintenanceDue();
+  const due = dueByVehicle(maintenance.data?.due ?? []);
   // One list, as in the garage (customer's decision of 07.12.2026): the location is a column,
   // the headings open the order and the choice of their columns.
   // What the list is narrowed by — the columns, the tags and the occupancy — is kept for the
@@ -46,10 +51,11 @@ export function Park({ q = "" }: { q?: string }) {
   // those in a rental — they are among the rentals (customer's decisions of 11.12.2026). What
   // was kept of these two before is left unread.
   const cols = useColumns("park");
-  const [kept, keep] = useKept<{ look: FleetLook; tags: string[]; status: string }>(`rental:${company.public_id}`, {
+  const [kept, keep] = useKept<{ look: FleetLook; tags: string[]; status: string; due: boolean }>(`rental:${company.public_id}`, {
     look: NO_LOOK,
     tags: [],
     status: "",
+    due: false,
   });
   const look = { ...NO_LOOK, ...kept.look };
   const setLook = (next: FleetLook) => keep({ look: next });
@@ -96,7 +102,9 @@ export function Park({ q = "" }: { q?: string }) {
     [v.name, modelOf(v), v.characteristics.plate, v.characteristics.vin, v.vehicle_id, v.owner?.name, placeOf(v), ...tagsOf(v.id).map((tag) => tag.name)].some(
       (word) => (word ?? "").toLowerCase().includes(asked),
     );
-  const scoped = fleet.filter((v) => (!status || statusOf(v) === status) && found(v));
+  // Without an answer about the maintenance the list is not narrowed by it.
+  const dueOnly = kept.due && (maintenance.isLoading || Boolean(maintenance.data));
+  const scoped = fleet.filter((v) => (!status || statusOf(v) === status) && (!dueOnly || due.has(v.id)) && found(v));
   // The column of the tags offers the tags the vehicles of the park carry, as in the garage
   // (customer's remark of 07.12.2026).
   const carried = new Set(scoped.flatMap((v) => tagsOf(v.id).map((tag) => tag.id)));
@@ -140,9 +148,13 @@ export function Park({ q = "" }: { q?: string }) {
           value={status}
           onChange={setStatus}
         />
+        {/* Together with the occupancy: the free ones that need maintenance. */}
+        <div className="tabs-after">
+          <DueSwitch count={fleet.filter((v) => due.has(v.id)).length} on={dueOnly} onChange={(on) => keep({ due: on })} />
+        </div>
       </div>
       </InSubBar>
-      {vehicles.isLoading ? <Loading /> : null}
+      {vehicles.isLoading || (dueOnly && maintenance.isLoading) ? <Loading /> : null}
       {vehicles.data && fleet.length === 0 ? (
         <Card>
           <p className="muted">{t("vehicles.none")}</p>
@@ -255,6 +267,7 @@ export function Park({ q = "" }: { q?: string }) {
                               </Link>
                             </div>
                           ) : null}
+                          <DueMark rules={due.get(vehicle.id)} />
                         </td>
                         <td data-label={t("vehicles.model_column")}>
                           <span>{modelOf(vehicle)}</span>
@@ -262,8 +275,9 @@ export function Park({ q = "" }: { q?: string }) {
                         <td data-label={t("vehicles.plate_column")}>
                           {vehicle.characteristics.plate ? <span>{vehicle.characteristics.plate}</span> : null}
                         </td>
-                        <td data-label={t("vehicles.odometer")}>
+                        <td className="odometer-cell" data-label={t("vehicles.odometer")}>
                           {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : null}
+                          <DueMark rules={due.get(vehicle.id)} />
                         </td>
                         <td data-label={t("tags.title")}>
                           <RowTags tags={tagsOf(vehicle.id)} />
@@ -278,7 +292,7 @@ export function Park({ q = "" }: { q?: string }) {
               </tbody>
             </table>
           </div>
-          {list.length === 0 && (isNarrowed(look) || status || tagIds.length) ? <p className="muted">{t("rentals.none_found")}</p> : null}
+          {list.length === 0 && !(dueOnly && maintenance.isLoading) && (isNarrowed(look) || status || dueOnly || tagIds.length) ? <p className="muted">{t("rentals.none_found")}</p> : null}
         </Card>
       ) : null}
       {fleet

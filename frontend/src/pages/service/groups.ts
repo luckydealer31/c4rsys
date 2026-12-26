@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 
 import type { ApiError } from "../../api/client";
-import type { MaintenanceGroup, MaintenanceRule, MaintenanceTerms, ReadyRules, Vehicle } from "../../api/types";
+import type { DueRule, MaintenanceGroup, MaintenanceRule, MaintenanceTerms, ReadyRules, Vehicle } from "../../api/types";
 import { nameKey } from "./fit";
 
 /** «every 90 days or 3000 km»; `unit` — the name of the unit of distance. */
@@ -152,3 +152,13 @@ export function conflictsOf(error: ApiError | null): Conflict[] {
   if (error?.code !== "MAINTENANCE_COPY_CONFLICTS") return [];
   return (error.params as { conflicts?: Conflict[] }).conflicts ?? [];
 }
+
+/** What is due by the vehicles, in the order the server gives it: the required comes first. */
+export function dueByVehicle(due: DueRule[]): Map<string, DueRule[]> {
+  const found = new Map<string, DueRule[]>();
+  for (const rule of due) found.set(rule.vehicle_card_id, [...(found.get(rule.vehicle_card_id) ?? []), rule]);
+  return found;
+}
+
+/** One state for a vehicle: a required work comes before one that is soon. */
+export const dueState = (rules: DueRule[]) => (rules.some((r) => r.status.state === "required") ? "required" : "soon");

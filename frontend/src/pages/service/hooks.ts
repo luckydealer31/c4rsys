@@ -6,6 +6,7 @@ import { useApi } from "../../api/queries";
 import type {
   Company,
   Counterparty,
+  DueRule,
   FitKind,
   Location,
   MaintenanceGroup,
@@ -70,6 +71,13 @@ export function useMaintenanceGroup(id: string) {
 export function useMaintenanceRefresh() {
   const queryClient = useQueryClient();
   return () => Promise.all(["maintenance", "maintenance-due", "maintenance-groups"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+}
+
+/** The rules of the vehicles that are required or soon (§ 9.1.10, § 9.1.13). */
+export function useMaintenanceDue(enabled = true) {
+  const company = useCompany();
+  const may = useCan()("vehicle.view");
+  return useApi<{ due: DueRule[] }>(["maintenance-due", company.public_id], `/c/${company.public_id}/service/maintenance-due`, enabled && may);
 }
 
 export function useOperationFit(id: string, enabled = true) {

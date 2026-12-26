@@ -7608,6 +7608,9 @@
     "ready_others": "Other vehicles",
     "ready_take": "Take the rules",
     "ready_group_note": "The vehicle will join the group: changes in the group will change these rules too.",
-    "ready_vehicle_note": "The rules are copied without the history of works. From then on each vehicle has its own."
+    "ready_vehicle_note": "The rules are copied without the history of works. From then on each vehicle has its own.",
+    "mark_required": "Service due",
+    "mark_soon": "Service soon",
+    "mark_filter": "Due for maintenance ({{n}})"
   }
 }

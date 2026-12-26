@@ -20,6 +20,9 @@ import { useKept } from "../../components/kept";
 import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, type FleetLook } from "./fleetColumns";
 import { VehicleFinance } from "./VehicleFinance";
 import { VehicleJournal } from "./VehicleJournal";
+import { DueMark, DueSwitch } from "../service/DueMark";
+import { dueByVehicle } from "../service/groups";
+import { useMaintenanceDue } from "../service/hooks";
 import { VehicleService } from "../service/VehicleService";
 import { VehicleParts } from "../warehouse/Reserves";
 import { OwnerRequestCard } from "./OwnerRequestCard";
@@ -111,10 +114,11 @@ export function VehiclesPage() {
   // What the list is narrowed by — the columns, the tags and the kinds of vehicles — is kept
   // for the user (customer's decisions of 08.12.2026).
   const cols = useColumns("garage");
-  const [kept, keep] = useKept<{ look: FleetLook; tags: string[]; kinds: string[] }>(`garage:${company.public_id}`, {
+  const [kept, keep] = useKept<{ look: FleetLook; tags: string[]; kinds: string[]; due: boolean }>(`garage:${company.public_id}`, {
     look: NO_LOOK,
     tags: [],
     kinds: [...FLEET],
+    due: false,
   });
   const look = { ...NO_LOOK, ...kept.look };
   const setLook = (next: FleetLook) => keep({ look: next });
@@ -177,14 +181,21 @@ export function VehiclesPage() {
     places.find((l) => l.id === (v.storage?.location_id ?? v.location_id))?.name ?? t("vehicles.no_location");
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase();
-  const scoped = (vehicles.data?.vehicles ?? []).filter(
+  const listed = (vehicles.data?.vehicles ?? []).filter(
     // The archive holds every archived card, whatever it was and wherever it was left.
     (v) =>
       archive
         ? v.state === "archived"
         : (only ? v.storage === null : shown.has(v.relation as Relation) && (view === "list" || v.storage === null)) &&
           v.state !== "archived",
-  ).filter(
+  );
+  // The vehicles whose maintenance is required or soon, as in the park (customer's decision of
+  // 26.12.2026). Only the fleet has maintenance rules: neither the client vehicles nor the archive.
+  const maintenance = useMaintenanceDue(view === "list");
+  const due = dueByVehicle(maintenance.data?.due ?? []);
+  // Without an answer about the maintenance the list is not narrowed by it.
+  const dueOnly = kept.due && view === "list" && (maintenance.isLoading || Boolean(maintenance.data));
+  const scoped = listed.filter((v) => !dueOnly || due.has(v.id)).filter(
     // The search of the section (customer's decision of 13.12.2026); what it looks through is
     // the agent's choice, as in the park.
     (v) =>
@@ -254,12 +265,15 @@ export function VehiclesPage() {
         // end — the archive of the list shown and, at its right, a new vehicle.
         after={
           view !== "list" ? null : (
-            <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")} data-testid="garage-bar">
-              {FLEET.map((key) => (
-                <button key={key} type="button" aria-pressed={shown.has(key)} onClick={() => toggle(key)}>
-                  {t(`vehicles.tab_${key}`)}
-                </button>
-              ))}
+            <div className="list-filters">
+              <div className="toggle-group" role="group" aria-label={t("rentals.park_shown")} data-testid="garage-bar">
+                {FLEET.map((key) => (
+                  <button key={key} type="button" aria-pressed={shown.has(key)} onClick={() => toggle(key)}>
+                    {t(`vehicles.tab_${key}`)}
+                  </button>
+                ))}
+              </div>
+              <DueSwitch count={listed.filter((v) => due.has(v.id)).length} on={dueOnly} onChange={(on) => keep({ due: on })} />
             </div>
           )
         }
@@ -282,10 +296,10 @@ export function VehiclesPage() {
       {/* Inspections started on this device and not sent yet (§ 10.4.2–10.4.4): shown only
           while there are any, so that none is lost. */}
       <DraftsPanel scope={scope} base={companyPath(company)} zone={company.timezone ?? "UTC"} canCreate={can("inspection.create")} />
-      {vehicles.isLoading ? <Loading /> : null}
-      {vehicles.data && scoped.length === 0 ? (
+      {vehicles.isLoading || (dueOnly && maintenance.isLoading) ? <Loading /> : null}
+      {vehicles.data && scoped.length === 0 && !(dueOnly && maintenance.isLoading) ? (
         <Card>
-          <p className="muted">{t(archive ? "vehicles.archive_none" : "vehicles.none")}</p>
+          <p className="muted">{t(archive ? "vehicles.archive_none" : dueOnly && listed.length ? "rentals.none_found" : "vehicles.none")}</p>
         </Card>
       ) : null}
       {vehicles.data && scoped.length ? (
@@ -333,6 +347,7 @@ export function VehiclesPage() {
                         {vehicle.vehicle_id}
                         {!archive && vehicle.storage ? ` · ${t("vehicles.stored_badge")}` : ""}
                       </div>
+                      {view === "list" ? <DueMark rules={due.get(vehicle.id)} /> : null}
                     </td>
                     <td data-label={t("vehicles.model_column")}>
                       <span>{modelOf(vehicle)}</span>
@@ -340,8 +355,9 @@ export function VehiclesPage() {
                     <td data-label={t("vehicles.plate_column")}>
                       {vehicle.characteristics.plate ? <span>{vehicle.characteristics.plate}</span> : null}
                     </td>
-                    <td data-label={t("vehicles.odometer")}>
+                    <td className="odometer-cell" data-label={t("vehicles.odometer")}>
                       {vehicle.odometer ? `${Number(vehicle.odometer.value)} ${vehicle.odometer.unit}` : null}
+                      {view === "list" ? <DueMark rules={due.get(vehicle.id)} /> : null}
                     </td>
                     <td data-label={t("tags.title")}>
                       <RowTags tags={tagsOf(vehicle.id)} />

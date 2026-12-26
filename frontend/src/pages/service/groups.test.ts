@@ -2,8 +2,8 @@ import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "../../api/client";
-import type { MaintenanceGroup, ReadyRules, Vehicle } from "../../api/types";
-import { choicesByModel, conflictsOf, draftOf, intervalText, isReady, linkBody, linkOf, ownRulesOf, readyChoice, ruleBody, vehicleText } from "./groups";
+import type { DueRule, MaintenanceGroup, ReadyRules, Vehicle } from "../../api/types";
+import { choicesByModel, conflictsOf, draftOf, dueByVehicle, dueState, intervalText, isReady, linkBody, linkOf, ownRulesOf, readyChoice, ruleBody, vehicleText } from "./groups";
 
 const t = ((key: string, options?: Record<string, unknown>) => (options ? `${key}(${Object.values(options).join()})` : key)) as unknown as TFunction;
 
@@ -98,6 +98,15 @@ describe("maintenance groups", () => {
     expect(ownRulesOf(null)).toEqual([]);
     expect(conflictsOf(error("MAINTENANCE_COPY_CONFLICTS"))).toEqual(conflicts);
     expect(conflictsOf(error("OTHER"))).toEqual([]);
+  });
+
+  it("gathers what is due by the vehicles, the required first", () => {
+    const rule = (id: string, vehicle: string, state: string) => ({ id, vehicle_card_id: vehicle, status: { state } }) as DueRule;
+    const due = dueByVehicle([rule("oil", "a", "required"), rule("belt", "b", "soon"), rule("fluid", "a", "soon")]);
+    expect([...due.keys()]).toEqual(["a", "b"]);
+    expect(due.get("a")?.map((r) => r.id)).toEqual(["oil", "fluid"]);
+    expect(dueState(due.get("a") ?? [])).toBe("required");
+    expect(dueState(due.get("b") ?? [])).toBe("soon");
   });
 
   it("offers ready rules of the same model to a vehicle without rules", () => {

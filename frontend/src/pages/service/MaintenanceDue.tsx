@@ -3,7 +3,6 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
-import { useApi } from "../../api/queries";
 import type { DueRule, ServiceOperation } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { MomentField } from "../../components/MomentField";
@@ -13,7 +12,7 @@ import { formatMoment, fromLocalInput } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { chosenFirst, coveredBy, itemsOf, rulesOf, setOf, setsFor, setValue, targetsOf, workOf } from "./arrange";
 import { dueText } from "./groups";
-import { serviceLocations, useContractors, useOperationRefresh, useServicePosts, useWorkSets, zoneOf } from "./hooks";
+import { serviceLocations, useContractors, useMaintenanceDue, useOperationRefresh, useServicePosts, useWorkSets, zoneOf } from "./hooks";
 import { PostSelect } from "./OperationPage";
 
 /** Vehicles whose maintenance is required or soon; it does not block a rental (§ 9.1.13). A
@@ -23,7 +22,7 @@ export function MaintenanceDue() {
   const company = useCompany();
   const can = useCan();
   const locations = useLocations();
-  const due = useApi<{ due: DueRule[] }>(["maintenance-due", company.public_id], `/c/${company.public_id}/service/maintenance-due`);
+  const due = useMaintenanceDue();
   // The rows as they were when the button was pressed: a new reading does not change the window.
   const [opened, setOpened] = useState<{ rule: DueRule; rules: DueRule[] } | null>(null);
   const items = due.data?.due ?? [];
