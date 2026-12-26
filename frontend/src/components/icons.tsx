@@ -24,6 +24,15 @@ const PATHS: Record<string, ReactNode> = {
     </>
   ),
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  // A wheel with its tyre: the tyre fitting. A drawing of ours until the customer chooses one.
+  tyres: (
+    <>
+      <circle cx="12" cy="12" r="9.5" />
+      <circle cx="12" cy="12" r="5.5" />
+      <circle cx="12" cy="12" r="1.2" />
+      <path d="M12 6.5v3.2M12 14.3v3.2M6.5 12h3.2M14.3 12h3.2" />
+    </>
+  ),
   // A chain taken apart: to break the link of a service with its rental.
   unlink: (
     <path d="M18.8 12.3l1.7-1.7a5 5 0 0 0-7.1-7.1l-1.7 1.7M5.2 11.7l-1.7 1.7a5 5 0 0 0 7.1 7.1l1.7-1.7M8 2v3M2 8h3M16 19v3M19 16h3" />

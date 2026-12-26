@@ -52,8 +52,9 @@ export function useCompanyTabs(): StripTab[] {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
-  // The garage exists with a rental or a service context (decision of 24.10.2026).
-  const garage = (["rental", "service"] as const).some(
+  // The garage exists with a rental or a service context (decision of 24.10.2026), or with the
+  // tyre fitting, which takes in the vehicles of the clients too.
+  const garage = (["rental", "service", "tyres"] as const).some(
     (type) => contextAvailable(type) && company.context_types.includes(type),
   );
   // Decision Р-6: the registry of documents for whoever may see or add them.

@@ -50,7 +50,7 @@ type LinkedCompany = {
 };
 
 type Operation = {
-  type: "rental" | "extra_service" | "service" | "sale";
+  type: "rental" | "extra_service" | "service" | "tyres" | "sale";
   id: string;
   state: string;
   vehicle?: string;

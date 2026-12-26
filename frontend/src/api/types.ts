@@ -208,7 +208,7 @@ export type Session = {
   current: boolean;
 };
 
-export type ContextType = "rental" | "service" | "warehouse";
+export type ContextType = "rental" | "service" | "tyres" | "warehouse";
 
 export type Location = {
   id: string;
@@ -2921,4 +2921,175 @@ export type InspectionPolicy = {
   fuel_required: boolean;
   cleanliness_required: boolean;
   version: number;
+};
+
+// --- The tyre fitting (customer's decision of 26.12.2026; ТЗ § 25.8) ----------------------------
+
+type TyreEntry = { id: string; version: number; name: string; state: "active" | "archived" };
+/** A column of the table of prices: «Car», «SUV» — the company makes them itself. */
+export type TyreVehicleType = TyreEntry & { wheels: number };
+/** Special tyres add a percent to the price: RunFlat, a low profile. */
+export type TyreSurcharge = TyreEntry & { percent: string };
+export type TyrePost = TyreEntry & { location_id: string };
+export type TyreWork = TyreEntry & {
+  /** A ready complex has one price; the others are counted by the wheel. */
+  kind: "complex" | "wheel";
+  by_radius: boolean;
+  /** The special tyres make it dearer. */
+  surcharged: boolean;
+};
+export type TyrePrice = {
+  work_id: string;
+  vehicle_type_id: string;
+  radius: string | null;
+  /** Nothing — the price of the company; a location may have its own. */
+  location_id: string | null;
+  price: string;
+  currency: string;
+};
+
+export type TyreCatalog = {
+  radii: string[];
+  radii_version: number;
+  vehicle_types: TyreVehicleType[];
+  surcharges: TyreSurcharge[];
+  works: TyreWork[];
+  posts: TyrePost[];
+  /** Nothing — the employee does not see the prices. */
+  prices: TyrePrice[] | null;
+  currency: string | null;
+  minor_units: number;
+};
+
+export type TyreJob = {
+  id: string;
+  work_id: string;
+  name: string;
+  kind: "complex" | "wheel";
+  radius: string | null;
+  quantity: number;
+  unit_price: string | null;
+  price: string | null;
+  manual_price: boolean;
+  currency: string;
+  state: "planned" | "done" | "cancelled";
+  executors: { id: string; name: string }[];
+};
+
+export type TyreVisit = {
+  id: string;
+  version: number;
+  number: number;
+  state: "planned" | "waiting" | "in_progress" | "done" | "cancelled";
+  order_id: string;
+  order_number: number;
+  order_state: string;
+  is_internal: boolean;
+  client: { id: string; name: string; phone: string } | null;
+  vehicle_card_id: string;
+  vehicle_name: string;
+  plate: string;
+  location_id: string;
+  vehicle_type_id: string | null;
+  vehicle_type_name: string | null;
+  radius: string | null;
+  rear_radius: string | null;
+  surcharges: { id: string; name: string; percent: string }[];
+  note: string;
+  post_id: string | null;
+  post_name: string | null;
+  planned_start: string | null;
+  planned_end: string | null;
+  arrived_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  end_reason: string;
+  created_at: string;
+  jobs: TyreJob[];
+  totals: Record<string, string>;
+  price_missing: boolean;
+};
+
+/** A location now: its posts, whom to call next, who is to come. */
+export type TyreBoard = {
+  now: string;
+  posts: {
+    id: string;
+    name: string;
+    visit: TyreVisit | null;
+    next_appointment: { id: string; number: number; planned_start: string } | null;
+  }[];
+  working: TyreVisit[];
+  queue: (TyreVisit & { by_appointment: boolean })[];
+  planned: (TyreVisit & { late: boolean })[];
+};
+
+/** The tyre fitting of today in all the locations, for its dashboard. */
+export type TyresNow = {
+  now: string;
+  planned: (TyreVisit & { late: boolean })[];
+  /** `next` — of its location: each calls its own. */
+  queue: (TyreVisit & { next: boolean })[];
+  working: TyreVisit[];
+  /** The last ones; `done_count` — all of today. */
+  done: (TyreVisit & { unpaid: boolean })[];
+  done_count: number;
+};
+
+export type RentalBoardRow = {
+  id: string;
+  number: number | null;
+  /** A booking; a rental made ahead of its issue is called a rental. */
+  booking: boolean;
+  vehicle_card_id: string;
+  vehicle_name: string;
+  plate: string;
+  client: string | null;
+  location: string;
+  zone: string;
+  /** When it is to be issued or returned. */
+  at: string | null;
+  start: string | null;
+  end: string | null;
+  delivery: boolean;
+  late: boolean;
+  /** Why the vehicle cannot be issued now. */
+  vehicle_state: "rented" | "service" | "limited" | null;
+  next_booking: string | null;
+};
+
+type BoardOf<Row> = { count: number; items: Row[] };
+
+/** What is to be done in the rental today; `free` — for whoever may see the vehicles. */
+export type RentalBoard = {
+  now: string;
+  issue: BoardOf<RentalBoardRow>;
+  back: BoardOf<RentalBoardRow>;
+  late: BoardOf<RentalBoardRow>;
+  free: BoardOf<
+    Pick<RentalBoardRow, "vehicle_card_id" | "vehicle_name" | "plate" | "location" | "zone" | "next_booking"> & { since: string }
+  > | null;
+};
+
+export type TyreIntakeVehicle = {
+  id: string;
+  name: string;
+  plate: string;
+  relation: "own" | "managed" | "client";
+  state: string;
+  in_warehouse: boolean;
+  exact: boolean;
+  client: { id: string; name: string; phone: string; open_orders: { id: string; number: number }[] } | null;
+  /** The visits not finished: the vehicle is here, or is to come. */
+  current: Pick<TyreVisit, "id" | "version" | "number" | "state" | "location_id" | "planned_start">[];
+  last: {
+    id: string;
+    number: number;
+    at: string;
+    vehicle_type_id: string | null;
+    radius: string | null;
+    rear_radius: string | null;
+    surcharge_ids: string[];
+    works: string[];
+  } | null;
 };

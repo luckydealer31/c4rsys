@@ -17,6 +17,7 @@ import { RowSearch } from "../../components/RowSearch";
 const ICONS: Record<ContextType, IconName> = {
   rental: "rentals",
   service: "service",
+  tyres: "tyres",
   warehouse: "warehouse",
 };
 
@@ -24,10 +25,11 @@ const ICONS: Record<ContextType, IconName> = {
  * mark «Soon» and not switched on. A list of the interface only — a type enters the system
  * catalog of contexts with its module (§ 4.1.9); the clock stands for their icons until the
  * customer chooses them. */
-const UPCOMING = ["tyre_fitting", "car_wash", "parking", "shop"] as const;
+const UPCOMING = ["car_wash", "parking", "shop"] as const;
 
 /** Tab «Applications» of the company (customer's decisions of 16.11.2026): the directions of
- * work — rental, service, warehouse — are applications the company switches on itself. */
+ * work — rental, service, tyre fitting, warehouse — are applications the company switches on
+ * itself. */
 export function AppsPage() {
   const { t } = useTranslation();
   // The search of the section (customer's decision of 13.12.2026): by what a row shows.

@@ -1,3 +1,4 @@
+import { VisitIntake } from "../tyres/VisitIntake";
 import { ReopenOrder, SaleAdder, SaleGoods } from "../warehouse/Sales";
 import { OrderApprovals } from "./Approvals";
 import { NewTripForm } from "../trips/TripsPage";
@@ -392,7 +393,7 @@ export function OrderView({ id, onClose }: { id: string; onClose?: () => void })
     Boolean(data?.client_id) && (can("client.find") || can("client.list")),
   );
   const close = useCommand<Record<string, unknown>, { order: Order }>(`/c/${company.public_id}/orders/${id}/close`);
-  const [shown, setWindow] = useState<"pay" | "goods" | "service" | "delivery" | "discounts" | "cancel" | null>(null);
+  const [shown, setWindow] = useState<"pay" | "goods" | "service" | "tyres" | "delivery" | "discounts" | "cancel" | null>(null);
   const [tab, setTab] = useState<"payments" | "documents" | "tasks" | "history">("payments");
   const discounts = useOrderDiscounts(id);
   if (onClose && !data) {
@@ -441,7 +442,9 @@ export function OrderView({ id, onClose }: { id: string; onClose?: () => void })
   }
 
   const canPay = open && Boolean(current.client_id) && can("finance.payment.receive");
-  const canGoods = open && Boolean(current.client_id) && can("warehouse.sell");
+  // Of an application the company does not have nothing is offered (they are independent).
+  const canGoods =
+    open && Boolean(current.client_id) && company.context_types.includes("warehouse") && can("warehouse.sell");
   const canService =
     (open || current.state === "preliminary") && Boolean(current.client_id) && can("order.edit");
   const canWorks = editable(current) && can("order.edit");
@@ -515,10 +518,15 @@ export function OrderView({ id, onClose }: { id: string; onClose?: () => void })
                     + {t("orders.add_service")}
                   </button>
                 ) : null}
-                {canWorks && can("service.create") ? (
+                {canWorks && company.context_types.includes("service") && can("service.create") ? (
                   <Link className="button secondary small" to={companyPath(company, `/service/operations/new?order=${current.id}`)}>
                     + {t("orders.add_work")}
                   </Link>
+                ) : null}
+                {canWorks && company.context_types.includes("tyres") && can("tyres.create") ? (
+                  <button type="button" className="secondary small" onClick={() => setWindow("tyres")}>
+                    + {t("contexts.tyres")}
+                  </button>
                 ) : null}
                 {/* A delivery belongs to a rental: without a rental in the order there is none
                     (customer's decision of 09.12.2026). It is added in a window. */}
@@ -544,6 +552,8 @@ export function OrderView({ id, onClose }: { id: string; onClose?: () => void })
                           <Link to={companyPath(company, `/rentals/${op.id}`)}>{t("orders.line_rental")}</Link>
                         ) : op.type === "service_work" ? (
                           <Link to={companyPath(company, `/service/operations/${op.id}`)}>{t("orders.line_service_work")}</Link>
+                        ) : op.type === "tyre_visit" ? (
+                          <Link to={companyPath(company, `/tyres/visits/${op.id}`)}>{t("contexts.tyres")}</Link>
                         ) : op.type === "delivery" ? (
                           <Link to={companyPath(company, `/trips/${op.id}`)}>{t("orders.line_delivery")}</Link>
                         ) : (
@@ -555,6 +565,8 @@ export function OrderView({ id, onClose }: { id: string; onClose?: () => void })
                           ? t(`rentals.state_${op.state}`)
                           : op.type === "service_work"
                             ? t(`service.state_${op.state}`)
+                            : op.type === "tyre_visit"
+                            ? t(`tyres.state_${op.state}`)
                             : op.type === "delivery"
                               ? t(`trips.state_${op.state}`)
                               : t(`orders.op_state_${op.state}`)}
@@ -670,7 +682,7 @@ export function OrderView({ id, onClose }: { id: string; onClose?: () => void })
                 <ul className="small">
                   {current.closing_conditions.map((c) => (
                     <li key={`${c.id}-${c.condition}`}>
-                      {c.operation === "service" || c.operation === "service_work" || c.operation === "delivery"
+                      {c.operation === "service" || c.operation === "service_work" || c.operation === "tyre_visit" || c.operation === "delivery"
                         ? t(`orders.condition_${c.condition}_${c.operation}`)
                         : t(`orders.condition_${c.condition}`, { operation: t(`orders.operation_${c.operation}`) })}
                     </li>
@@ -710,6 +722,9 @@ export function OrderView({ id, onClose }: { id: string; onClose?: () => void })
             }}
           />
         </Modal>
+      ) : null}
+      {shown === "tyres" ? (
+        <VisitIntake order={{ id: current.id, number: current.number }} onClose={() => { setWindow(null); void refresh(); }} />
       ) : null}
       {shown === "service" ? (
         <Modal roomy title={`${t("orders.add_service")}: ${t("orders.order")} № ${current.number}`} onClose={() => setWindow(null)}>

@@ -6,6 +6,8 @@ contexts; an unfinished context does not block another (§ 22.1.12).
   vehicle (own or managed, bound to the location, allowed for rental, with that tariff), or a
   standalone additional service available to the location (§ 22.1.8–22.1.9).
 * Own service is ready with an active service work (§ 22.1.8, § 22.1.12).
+* A tyre fitting is ready with an active work of its own list. PROPOSAL (agent): § 25.8.10 leaves
+  the condition open.
 * A storage context is set up even empty (§ 22.1.9).
 A section of the wizard is done by its own rule; employees and documents by an explicit answer
 or by their settings (§ 22.1.10–22.1.11). Employees, cash, documents are not conditions of
@@ -60,6 +62,8 @@ def readiness(company: Company) -> dict[str, Any]:
                 missing = ["context_disabled"]
             elif context.type == ActivityContext.Type.SERVICE:
                 missing = [] if _has_service_work(company.id) else ["no_service_work"]
+            elif context.type == ActivityContext.Type.TYRES:
+                missing = [] if _has_tyre_work(company.id) else ["no_tyre_work"]
             elif context.type == ActivityContext.Type.WAREHOUSE:
                 missing = []
             else:
@@ -105,6 +109,12 @@ def _has_service_work(company_id: UUID) -> bool:
     return catalog.has_active_work(company_id, company_id)
 
 
+def _has_tyre_work(company_id: UUID) -> bool:
+    from c4rsys.tyres import catalog
+
+    return catalog.has_active_work(company_id, company_id)
+
+
 def sections(company: Company, result_locations: list[dict[str, Any]]) -> dict[str, bool]:
     """Completion of each section of the wizard (§ 22.1.4–22.1.12)."""
     from c4rsys.companies.models import Employment, Invitation
@@ -120,6 +130,8 @@ def sections(company: Company, result_locations: list[dict[str, Any]]) -> dict[s
         )
     if "service" in types:
         catalog_ok = catalog_ok and _has_service_work(company.id)
+    if "tyres" in types:
+        catalog_ok = catalog_ok and _has_tyre_work(company.id)
     vehicles_ok = not rental or any(c["ready"] for c in rental)
     staff = (
         Employment.objects.filter(company=company).count() > 1

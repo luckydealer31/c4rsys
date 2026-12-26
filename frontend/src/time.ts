@@ -92,6 +92,17 @@ export function toLocalInput(moment: Date, timeZone: string): string {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 
+/** The time alone when it is of today, with the day otherwise. */
+export function clockText(moment: string, now: string, zone: string, locale: string): string {
+  const today = toLocalInput(new Date(moment), zone).slice(0, 10) === toLocalInput(new Date(now), zone).slice(0, 10);
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: zone,
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(today ? {} : { day: "2-digit", month: "2-digit" }),
+  }).format(new Date(moment));
+}
+
 /** The day that is today in the company, whatever the device or the server shows (§ 2.7.5). */
 export function companyToday(timeZone: string | null | undefined, now: Date = new Date()): string {
   return toLocalInput(now, timeZone || "UTC").slice(0, 10);

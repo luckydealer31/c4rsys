@@ -211,6 +211,7 @@ LABELS = {
     },
     "sale_line": {"en": "Goods", "ru": "Товар", "th": "สินค้า"},
     "service_job": {"en": "Service work", "ru": "Сервисная работа", "th": "งานบริการ"},
+    "tyre_job": {"en": "Tyre fitting", "ru": "Шиномонтаж", "th": "งานยาง"},
     "service_material": {"en": "Part", "ru": "Запчасть", "th": "อะไหล่"},
     "delivery": {"en": "Delivery", "ru": "Доставка", "th": "การส่งรถ"},
     "damage": {"en": "Damage", "ru": "Повреждение", "th": "ความเสียหาย"},
@@ -540,10 +541,12 @@ def _estimate_lines(company_id: UUID, order_id: UUID) -> list[tuple[str, UUID, s
     from c4rsys.delivery import money as delivery
     from c4rsys.rentals import billing
     from c4rsys.service import operations
+    from c4rsys.tyres import links as tyres
 
     return [
         *billing.estimate_lines(company_id, order_id),
         *operations.estimate_lines(company_id, order_id),
+        *tyres.estimate_lines(company_id, order_id),
         *delivery.estimate_lines(company_id, order_id),
     ]
 

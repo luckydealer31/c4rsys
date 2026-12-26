@@ -98,7 +98,7 @@ def client_history(actor: Actor, company_id: UUID, client_id: UUID) -> dict[str,
     # 15.11.2026): a rental, a booking, a service, a sale — not the orders as such. The vehicle
     # of a rental or a service is named with it. Internal steps are left out.
     operations_by_order = orders.operations_of_orders(company_id, order_ids)
-    vehicle_source = {"rental": "rental", "service_work": "service"}
+    vehicle_source = {"rental": "rental", "service_work": "service", "tyre_visit": "tyres"}
     of_kind: dict[tuple[UUID, str], set[UUID]] = {}
     for provider in _order_vehicles:
         for order_id, vehicle_id, source in provider(company_id, order_ids):

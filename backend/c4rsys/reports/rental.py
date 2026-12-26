@@ -63,6 +63,10 @@ def _union(spans: list[Span]) -> timedelta:
     return total
 
 
+def _within(spans: list[Span], start: datetime, end: datetime) -> list[Span]:
+    return [part for s in spans if start < end and (part := s.clip(start, end)) is not None]
+
+
 def _money(rows: dict[str, Decimal]) -> list[dict[str, Any]]:
     return [{"currency": c, "amount": str(v.quantize(CENT))} for c, v in sorted(rows.items())]
 
@@ -316,8 +320,11 @@ def _fleet_blocks(
     for card in cards:
         own_start = max(start, card.created_at)
         accounting = end - own_start if own_start < end else timedelta(0)
-        rented = _union(rental_spans[card.id])
-        busy = _union(rental_spans[card.id] + service_spans[card.id])
+        # A rental begun before the vehicle was entered counts from its entry only: the share is of
+        # the accounting time (§ 21.4.1). Its whole time stays in the column of the hours.
+        rentals = _within(rental_spans[card.id], own_start, end)
+        rented = _union(rentals)
+        busy = _union(rentals + _within(service_spans[card.id], own_start, end))
         idle = max(accounting - busy, timedelta(0))
         total_accounting += accounting
         total_rental += rented
@@ -334,7 +341,7 @@ def _fleet_blocks(
                 "vehicle": card.name,
                 "vehicle_id": str(card.id),
                 "rentals": rental_count[card.id],
-                "rental_hours": str(_hours(rented)),
+                "rental_hours": str(_hours(_union(rental_spans[card.id]))),
                 "service_hours": str(_hours(_union(service_spans[card.id]))),
                 "utilization": str(share) if share is not None else None,
                 "expenses": ", ".join(

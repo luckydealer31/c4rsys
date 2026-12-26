@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "c4rsys.rentals",
     "c4rsys.warehouse",
     "c4rsys.service",
+    "c4rsys.tyres",
     "c4rsys.delivery",
     "c4rsys.tasks",
     "c4rsys.notifications",

@@ -1,11 +1,12 @@
 """Reports, part О3: «Rental and fleet» (ТЗ § 21.1.3, § 21.4.1–21.4.2; decisions О-3, О-6)."""
 
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.test import Client
@@ -57,6 +58,19 @@ def test_rental_time_utilisation_and_days(owner: Client, s: Scenario) -> None:
     assert total > 0
     assert abs(amounts[1] - total * 24 / 48) <= Decimal("0.02")
     assert abs(amounts[0] - total * 14 / 48) <= Decimal("0.02")
+
+
+def test_a_rental_begun_before_the_vehicle_was_entered(owner: Client, s: Scenario) -> None:
+    """The share is of the accounting time of the vehicle and never exceeds 100 % (§ 21.4.1)."""
+    _finished_rental(owner, s)  # 1 Nov 10:00 → 3 Nov 10:00, Bangkok
+    entered = datetime(2026, 11, 2, tzinfo=ZoneInfo("Asia/Bangkok"))
+    VehicleCard.objects.filter(company__public_id=s.cmp).update(created_at=entered)
+    blocks = _blocks(owner, s)
+    # Of 48 h of the accounting 34 h are rented and 14 h idle; the rental itself lasted 48 h.
+    assert blocks["fleet.utilization"]["value"] == "70.8"
+    assert blocks["fleet.idle_hours"]["value"] == "14.0"
+    row = blocks["fleet.by_vehicle"]["rows"][0]
+    assert row["utilization"] == "70.8" and row["rental_hours"] == "48.0"
 
 
 def test_filters_by_location_and_vehicle(owner: Client, s: Scenario) -> None:

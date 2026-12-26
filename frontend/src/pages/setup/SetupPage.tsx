@@ -82,6 +82,14 @@ export function SetupPage() {
             </Link>
           </>
         ) : null}
+        {types.has("tyres") ? (
+          <>
+            <p>{t("setup.catalog_tyres")}</p>
+            <Link className="button" to={companyPath(company, "/tyres?tab=prices")}>
+              {t("setup.tyre_works")}
+            </Link>
+          </>
+        ) : null}
       </Card>
     ),
     vehicles: (
@@ -235,6 +243,7 @@ function ReadinessCheck({ readiness }: { readiness: Readiness }) {
     no_vehicle: "/vehicles",
     no_vehicle_with_tariff: "/rentals/tariffs",
     no_service_work: "/service/works",
+    no_tyre_work: "/tyres?tab=prices",
   };
   const missingCompany = Object.entries(readiness.company.items).filter(([, ok]) => !ok);
   return (

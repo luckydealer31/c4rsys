@@ -68,17 +68,20 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await waitForServer(page);
   await registerUser(page, uniqueEmail("subbar"), "Анна", "Петрова");
   const s = await createCompany(page);
-  await ok(page, "POST", `/c/${s.cmp}/modules/service/connect`, { locations: [s.location] });
+  // An application that is off has no section and no dashboard (customer's decision of 26.12.2026).
+  for (const application of ["service", "tyres", "warehouse"])
+    await ok(page, "POST", `/c/${s.cmp}/modules/${application}/connect`, { locations: [s.location] });
 
   const finance = ["/finance?tab=money", "/finance?tab=accounts", "/finance?tab=settlements", "/finance?tab=articles", "/finance?tab=drafts", "/orders"];
   const rentals = ["/rentals?tab=schedule", "/rentals?tab=rentals", "/rentals?tab=services", "/rentals?tab=park", "/rentals?tab=catalog"];
   const service = ["/service?tab=work", "/service?tab=zones", "/service?tab=catalog", "/service?tab=catalog&list=rates", "/service?tab=settings"];
+  const tyres = ["/tyres", "/tyres?tab=visits", "/tyres?tab=prices", "/tyres?tab=settings"];
   // «Productivity», the company and the settings have the same line (customer's decision of
   // 23.12.2026): one look in every section, even where the line is empty for now.
   const productivity = ["/dashboards", "/tasks"];
   const own = ["/company", "/company/tags", "/company/apps"];
   const settings = ["/settings"];
-  for (const section of [finance, rentals, service, productivity, own, settings]) {
+  for (const section of [finance, rentals, service, tyres, productivity, own, settings]) {
     const lines = [];
     for (const path of section) lines.push(await lineOf(page, `${s.base}${path}`));
     for (const line of lines) {

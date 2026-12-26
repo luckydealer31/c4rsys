@@ -19,7 +19,7 @@ import { DateField } from "../../components/PeriodControl";
 export type ReportBlock = {
   code: string;
   section: string;
-  unit: "count" | "money" | "accounts" | "hours" | "percent" | "table";
+  unit: "count" | "money" | "accounts" | "hours" | "minutes" | "percent" | "table";
   value: number | string | { amount: string; currency: string; missing: string[] } | null;
   rows: Record<string, string | number | boolean | null>[];
   area: { whole: boolean; locations: string[] } | null;
@@ -250,11 +250,20 @@ function BlockTable({ block }: { block: ReportBlock }) {
 function BlockValue({ block }: { block: ReportBlock }) {
   const { t } = useTranslation();
   if (block.unit === "table") return <BlockTable block={block} />;
-  if (block.unit === "hours" || block.unit === "percent") {
+  if (block.unit === "hours" || block.unit === "minutes" || block.unit === "percent") {
     if (block.value === null) return <div className="metric">{t("reports.no_data")}</div>;
     return <div className="metric">{String(block.value)} {t(`reports.unit_${block.unit}`)}</div>;
   }
-  if (block.unit === "count") return <div className="metric">{block.value === null ? t("reports.no_data") : String(block.value)}</div>;
+  if (block.unit === "count") {
+    return (
+      <div>
+        <div className="metric">{block.value === null ? t("reports.no_data") : String(block.value)}</div>
+        {block.rows.length ? (
+          <div className="small muted">{block.rows.map((r) => `${t(`reports.part_${String(r.part)}`)}: ${r.count}`).join(", ")}</div>
+        ) : null}
+      </div>
+    );
+  }
   if (block.unit === "money") {
     const main = block.value && typeof block.value === "object" ? block.value : null;
     if (!block.rows.length && !main) return <div className="metric">{block.value === 0 ? "0" : t("reports.no_data")}</div>;
@@ -318,7 +327,8 @@ export function ReportView({ code, title }: { code: string; title: string }) {
     const labels: Record<string, string> = { [code]: title };
     for (const b of data.blocks) {
       labels[b.code] = metricLabel(t, b.code);
-      for (const key of Object.keys(b.rows[0] ?? {})) labels[`col_${key}`] = t(`reports.col_${key}`);
+      if (b.unit === "count") for (const row of b.rows) labels[`part_${String(row.part)}`] = t(`reports.part_${String(row.part)}`);
+      else for (const key of Object.keys(b.rows[0] ?? {})) labels[`col_${key}`] = t(`reports.col_${key}`);
     }
     const headers = {
       period: t("reports.period"),

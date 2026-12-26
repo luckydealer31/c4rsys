@@ -21,7 +21,17 @@ from c4rsys.companies import services as companies
 from c4rsys.companies.models import Company
 from c4rsys.platform import errors
 from c4rsys.platform.commands import Actor
-from c4rsys.reports import finance, overview, personal, rental, scope, service, warehouse
+from c4rsys.reports import (
+    finance,
+    overview,
+    personal,
+    rental,
+    rental_now,
+    scope,
+    service,
+    tyres,
+    warehouse,
+)
 
 Builder = Callable[[Actor, Company, scope.Filters], list[overview.Block]]
 DASHBOARDS: dict[str, Builder] = {
@@ -29,6 +39,7 @@ DASHBOARDS: dict[str, Builder] = {
     "rental": rental.build,
     "finance": finance.build,
     "service": service.build,
+    "tyres": tyres.build,
     "warehouse": warehouse.build,
 }
 
@@ -96,6 +107,15 @@ def dashboard(request: HttpRequest, cmp: str, code: str) -> JsonResponse:
     return JsonResponse(_report(request, cmp, code, "reports.view"))
 
 
+@require_GET
+def rental_board(request: HttpRequest, cmp: str) -> JsonResponse:
+    """What is to be done in the rental today: the board over the figures of the dashboard."""
+    context, actor = _actor(request, cmp)
+    _require(actor, "reports.view")
+    _require(actor, "rental.view")
+    return JsonResponse(rental_now.board(actor, context.company))
+
+
 @require_POST
 def dashboard_xlsx(request: HttpRequest, cmp: str, code: str) -> HttpResponse:
     """`{labels: {code: text}, headers: {…}}` from the interface; the period and filters are in
@@ -145,7 +165,7 @@ def dashboard_xlsx(request: HttpRequest, cmp: str, code: str) -> HttpResponse:
             for row in b["rows"]:
                 sheet.append(["", *[_cell(row.get(k)) for k in keys]])
             continue
-        if b["unit"] in ("hours", "percent"):
+        if b["unit"] in ("hours", "minutes", "percent"):
             value = b["value"]
             sheet.append(
                 [label(b["code"]), float(value) if value is not None else label("no_data"), where]
@@ -159,6 +179,9 @@ def dashboard_xlsx(request: HttpRequest, cmp: str, code: str) -> HttpResponse:
                     where,
                 ]
             )
+            # What the number is made of: by an appointment and from the queue.
+            for row in b["rows"]:
+                sheet.append(["", label(f"part_{row['part']}"), row["count"]])
         elif b["unit"] == "money":
             if not b["rows"]:
                 sheet.append([label(b["code"]), 0, where])

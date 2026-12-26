@@ -152,7 +152,7 @@ test("a completed service is cancelled in its order", async ({ page }) => {
   const filters = page.getByTestId("sub-bar").getByRole("group", { name: t("service.operations"), exact: true });
   const show = (key: string) => filters.getByRole("button", { name: t(`service.show_${key}`), exact: true }).click();
   await expect(filters.getByRole("button")).toHaveText(["current", "planned", "in_service", "finished"].map((key) => t(`service.show_${key}`)));
-  await expect(page.locator(".service-board")).toHaveCount(0);
+  await expect(page.locator(".vehicle-board")).toHaveCount(0);
   await expect(row).toContainText("Петров");
   await expect(row).toContainText(t("service.board_progress", { done: 0, total: 1 }));
   await expect(row).toContainText(t("service.state_planned"));

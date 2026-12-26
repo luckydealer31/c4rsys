@@ -62,6 +62,7 @@ PREFERRED = [
     "order",
     "rental",
     "service_operation",
+    "tyre_visit",
     "trip",
     "payment",
     "document",

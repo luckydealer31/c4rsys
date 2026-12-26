@@ -34,7 +34,8 @@ export const company: Company = {
   "modules": [
     "rental",
     "service",
-    "warehouse"
+    "warehouse",
+    "tyres"
   ],
   "phone": "",
   "phone_label": "",

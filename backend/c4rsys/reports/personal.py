@@ -98,6 +98,18 @@ CATALOG: dict[str, tuple[str, ...]] = {
         "service.by_executor",
         "service.maintenance_soon",
     ),
+    "tyres": (
+        "tyres.served",
+        "tyres.charges",
+        "tyres.payments",
+        "tyres.debt",
+        "tyres.average_check",
+        "tyres.wait_avg",
+        "tyres.post_avg",
+        "tyres.by_work",
+        "tyres.by_executor",
+        "tyres.posts",
+    ),
     "warehouse": (
         "warehouse.stock",
         "warehouse.value",

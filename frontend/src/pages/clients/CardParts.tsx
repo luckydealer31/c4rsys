@@ -788,6 +788,8 @@ export function ClientInteractionsCard({ clientId }: { clientId: string }) {
       ? `/rentals/${row.id}`
       : row.type === "service_work"
         ? `/service/operations/${row.id}`
+        : row.type === "tyre_visit"
+        ? `/tyres/visits/${row.id}`
         : row.type === "service"
           ? `/rentals/service-lines/${row.id}`
           : `/orders/${row.order_id}`;

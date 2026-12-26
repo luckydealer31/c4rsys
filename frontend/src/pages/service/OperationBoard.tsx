@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 
 import type { RentalSummary, ServiceOperation } from "../../api/types";
+import { Board, BoardCard, BoardColumn, secondLine } from "../../components/Board";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { useClientNames } from "../clients/useClientNames";
@@ -56,23 +56,19 @@ export function OperationBoard({
   const { t } = useTranslation();
   const now = new Date();
   return (
-    <div className="service-board">
+    <Board>
       {boardColumns(items).map(({ state, operations }) => (
-        <section key={state} className="board-column" data-state={state} aria-labelledby={`board-${state}`}>
-          <h3 id={`board-${state}`}>
-            <span>{t(`service.state_${state}`)}</span> <span className="muted">{operations.length}</span>
-          </h3>
+        <BoardColumn key={state} id={state} title={t(`service.state_${state}`)} count={operations.length} shown={operations.length}>
           {operations.map((op) => (
-            <BoardCard key={op.id} op={op} now={now} facts={facts} />
+            <OperationCard key={op.id} op={op} now={now} facts={facts} />
           ))}
-          {operations.length === 0 ? <p className="muted small">{t("service.board_empty")}</p> : null}
-        </section>
+        </BoardColumn>
       ))}
-    </div>
+    </Board>
   );
 }
 
-function BoardCard({ op, now, facts }: { op: ServiceOperation; now: Date; facts: BoardFacts }) {
+function OperationCard({ op, now, facts }: { op: ServiceOperation; now: Date; facts: BoardFacts }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const locations = useLocations();
@@ -87,20 +83,15 @@ function BoardCard({ op, now, facts }: { op: ServiceOperation; now: Date; facts:
   const days = daysIn(op, now);
   const booking = facts.bookingOf(op);
   const waits = waitsShown(op);
-  // The name of a vehicle may be made with its plate (§ 8.1.10): it is not written twice.
-  const second = [plate && !op.vehicle_name?.includes(plate) ? plate : "", whose].filter(Boolean);
+  const second = secondLine(op.vehicle_name ?? "", plate, whose);
   const place = [op.counterparty_name ?? (several ? location?.name : ""), op.post_name].filter(Boolean);
   const moment =
     op.state === "planned"
       ? op.planned_start && t("service.board_start", { at: when(op.planned_start) })
       : op.state !== "works_done" && op.planned_end && t("service.board_due", { at: when(op.planned_end) });
   return (
-    <Link className="board-card" to={companyPath(company, `/service/operations/${op.id}`)}>
-      <span className="board-card-head">
-        <strong>{op.vehicle_name ?? "—"}</strong>
-        <span className="muted">№ {op.number}</span>
-      </span>
-      {second.length ? <span>{second.join(" · ")}</span> : null}
+    <BoardCard to={companyPath(company, `/service/operations/${op.id}`)} name={op.vehicle_name ?? "—"} side={`№ ${op.number}`}>
+      {second ? <span>{second}</span> : null}
       <span className="board-reason">{op.reason}</span>
       {moment ? <span className="muted">{moment}</span> : null}
       {place.length ? <span className="muted">{place.join(" · ")}</span> : null}
@@ -133,6 +124,6 @@ function BoardCard({ op, now, facts }: { op: ServiceOperation; now: Date; facts:
           {booking ? <span className="badge">{t("service.board_booking", { at: when(booking) })}</span> : null}
         </span>
       ) : null}
-    </Link>
+    </BoardCard>
   );
 }

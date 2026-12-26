@@ -1,17 +1,9 @@
 import type { IntakeRecord, IntakeVehicle } from "../../api/types";
 
+export { typedAs } from "../vehicles/typedAs";
+
 /** The intake of a vehicle by its plate (customer's decision of 25.12.2026): what the window
  * reckons without the page. */
-
-/** What was typed in the search, put into the card of a new vehicle: 17 letters and digits are
- * a VIN, anything with a digit a plate, a bare word neither. An ID of the system is not a plate. */
-export function typedAs(text: string): { plate: string; vin: string } {
-  const value = text.trim();
-  const bare = value.replace(/[\s-]/g, "").toUpperCase();
-  if (/^[A-HJ-NPR-Z0-9]{17}$/.test(bare)) return { plate: "", vin: bare };
-  if (/^VHL-/i.test(value) || !/\d/.test(value)) return { plate: "", vin: "" };
-  return { plate: value, vin: "" };
-}
 
 /** The operation the vehicle is in the service with now: it is not accepted twice. */
 export function insideNow(vehicle: IntakeVehicle): IntakeRecord | null {

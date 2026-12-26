@@ -1,19 +1,27 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 
-import { api } from "../../api/client";
-import { useApi } from "../../api/queries";
-import type { CatalogMake, CatalogModel, IntakeVehicle, ServiceOperation, VehicleOptions } from "../../api/types";
+import type { IntakeVehicle, ServiceOperation } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { ErrorMessage, Field, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
-import { clientName } from "../clients/ClientsPage";
-import { ClientFinder } from "../rentals/IssuePage";
 import { useLocations } from "../settings/LocationsPage";
-import { NO_OWNER, OwnerCardPicker, ownerBody, type OwnerValue } from "../vehicles/OwnerCardPicker";
+import {
+  carBody,
+  carNamed,
+  ClientChoice,
+  clientBody,
+  clientNamed,
+  NewCar,
+  NO_CAR,
+  VehicleFinder,
+  type ChosenClient,
+  type NewVehicle,
+} from "../vehicles/IntakeParts";
+import type { OwnerValue } from "../vehicles/OwnerCardPicker";
 import { IntakeFindings } from "./Findings";
 import {
   HOLDING_STATES,
@@ -28,21 +36,52 @@ import { insideNow, recordsOf, refusalOf, typedAs } from "./intake";
 import { NOTHING_CHOSEN } from "./sets";
 import { WorkPicker } from "./WorkSets";
 
-const OTHER = "__other";
-// A phone is what a client is asked for at the gate: its row stands ready.
-const NEW_CLIENT: OwnerValue = { ...NO_OWNER, party: "person", contacts: [{ choice: "phone", value: "" }] };
-
 /** The intake of a vehicle by its plate (customer's decision of 25.12.2026): the plate finds the
  * vehicle with its client and earlier visits; what is not found is entered here; then the reason
  * and «Accept». Everything is written by one command, so a refusal leaves nothing half-made. */
 export function IntakeWindow({ onClose }: { onClose: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
   const [text, setText] = useState("");
   const [chosen, setChosen] = useState<IntakeVehicle | "new" | null>(null);
+  const zone = zoneOf(undefined, company);
+  /** What stands beside the name of a found vehicle: it is in the service, or has a record. */
+  const mark = (v: IntakeVehicle) => {
+    const inside = insideNow(v);
+    const [record] = recordsOf(v);
+    const refusal = refusalOf(v);
+    if (inside) return <span className="badge warn">{t("service.intake_inside", { number: inside.number })}</span>;
+    if (refusal) return <span className="badge">{t(`errors.${refusal}`)}</span>;
+    if (!record) return null;
+    return (
+      <span className="badge ok">
+        {record.planned_start
+          ? t("service.intake_record_at", { at: formatMoment(record.planned_start, zone, i18n.language) })
+          : t("service.intake_record", { number: record.number })}
+      </span>
+    );
+  };
+  const line = (v: IntakeVehicle) => {
+    const last = v.visits[0];
+    return last
+      ? t("service.intake_last_visit", { at: formatMoment(last.at, zone, i18n.language), reason: last.reason })
+      : t("service.intake_no_visits");
+  };
   return (
     <Modal roomy title={t("service.accept_title")} onClose={onClose}>
       {chosen === null ? (
-        <Finder text={text} setText={setText} onChoose={setChosen} />
+        <VehicleFinder<IntakeVehicle>
+          name="service-intake"
+          path={`/c/${company.public_id}/service/intake/search`}
+          text={text}
+          setText={setText}
+          onChoose={setChosen}
+          mark={mark}
+          line={line}
+          mayCreate={can("vehicle.create") || can("service.client_vehicle")}
+          createRight={t("permissions.service_client_vehicle")}
+        />
       ) : (
         <IntakeForm
           vehicle={chosen === "new" ? null : chosen}
@@ -53,135 +92,6 @@ export function IntakeWindow({ onClose }: { onClose: () => void }) {
     </Modal>
   );
 }
-
-function Finder({
-  text,
-  setText,
-  onChoose,
-}: {
-  text: string;
-  setText: (text: string) => void;
-  onChoose: (vehicle: IntakeVehicle | "new") => void;
-}) {
-  const { t, i18n } = useTranslation();
-  const company = useCompany();
-  const can = useCan();
-  const input = useRef<HTMLInputElement>(null);
-  const value = text.trim();
-  const [asked, setAsked] = useState(value);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setAsked(value), 300);
-    return () => window.clearTimeout(timer);
-  }, [value]);
-  // After the window itself has opened: an opened window takes the focus to its cross.
-  useEffect(() => {
-    const timer = window.setTimeout(() => input.current?.focus(), 0);
-    return () => window.clearTimeout(timer);
-  }, []);
-  const search = useQuery({
-    queryKey: ["service-intake", company.public_id, asked],
-    enabled: asked.length >= 2,
-    retry: false,
-    // The vehicle may have been accepted by somebody else a minute ago.
-    staleTime: 0,
-    queryFn: () =>
-      api<{ vehicles: IntakeVehicle[] }>(`/c/${company.public_id}/service/intake/search`, {
-        method: "POST",
-        body: { text: asked },
-      }),
-  });
-  const settled = asked === value && value.length >= 2 && search.data !== undefined;
-  const found = settled ? search.data.vehicles : [];
-  const whole = found.filter((v) => v.exact);
-  const zone = zoneOf(undefined, company);
-
-  return (
-    <div className="stack">
-      <Field label={t("service.intake_find")} hint={t("service.intake_find_hint")}>
-        <input
-          ref={input}
-          value={text}
-          autoComplete="off"
-          autoCapitalize="characters"
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            const [only] = whole;
-            if (e.key === "Enter" && settled && whole.length === 1 && only) {
-              e.preventDefault();
-              onChoose(only);
-            }
-          }}
-        />
-      </Field>
-      <ErrorMessage error={asked === value ? (search.error as never) : null} />
-      <div role="status">
-        {settled && found.length === 0 ? <p>{t("service.intake_none", { text: value })}</p> : null}
-      </div>
-      {found.length ? (
-        <ul className="intake-found" aria-label={t("service.vehicle")}>
-          {found.map((v) => {
-            const inside = insideNow(v);
-            const [record] = recordsOf(v);
-            const refusal = refusalOf(v);
-            const last = v.visits[0];
-            return (
-              <li key={v.id}>
-                <button type="button" onClick={() => onChoose(v)}>
-                  <span className="intake-name">
-                    <strong>{v.name}</strong>
-                    {v.plate && !v.name.includes(v.plate) ? <span>{v.plate}</span> : null}
-                    {inside ? (
-                      <span className="badge warn">{t("service.intake_inside", { number: inside.number })}</span>
-                    ) : refusal ? (
-                      <span className="badge">{t(`errors.${refusal}`)}</span>
-                    ) : record ? (
-                      <span className="badge ok">
-                        {record.planned_start
-                          ? t("service.intake_record_at", { at: formatMoment(record.planned_start, zone, i18n.language) })
-                          : t("service.intake_record", { number: record.number })}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="small muted">
-                    {[
-                      v.client ? [v.client.name, v.client.phone].filter(Boolean).join(", ") : t(`vehicles.relation_${v.relation}`),
-                      last
-                        ? t("service.intake_last_visit", { at: formatMoment(last.at, zone, i18n.language), reason: last.reason })
-                        : t("service.intake_no_visits"),
-                    ].join(" · ")}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-      {settled && whole.length === 0 ? (
-        // Only a vehicle of a client is made here: a right of its own (decision of 25.12.2026).
-        can("vehicle.create") || can("service.client_vehicle") ? (
-          <div className="actions">
-            <button type="button" className={found.length ? "secondary" : ""} onClick={() => onChoose("new")}>
-              {t("service.intake_new")}
-            </button>
-          </div>
-        ) : (
-          <p className="muted small">{t("service.intake_new_no_right", { right: t("permissions.service_client_vehicle") })}</p>
-        )
-      ) : null}
-    </div>
-  );
-}
-
-type NewVehicle = {
-  vehicle_type: string;
-  make: string;
-  make_other: string;
-  model: string;
-  model_other: string;
-  plate: string;
-  vin: string;
-  odometer_unit: string;
-};
 
 function IntakeForm({
   vehicle,
@@ -194,7 +104,6 @@ function IntakeForm({
 }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
-  const can = useCan();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const locations = useLocations();
@@ -206,21 +115,13 @@ function IntakeForm({
   const inside = vehicle ? insideNow(vehicle) : null;
   const refusal = vehicle ? refusalOf(vehicle) : null;
 
-  const [car, setCar] = useState<NewVehicle>({
-    vehicle_type: "passenger_car",
-    make: "",
-    make_other: "",
-    model: "",
-    model_other: "",
-    odometer_unit: "km",
-    ...typedAs(typed),
-  });
+  const [car, setCar] = useState<NewVehicle>({ ...NO_CAR, ...typedAs(typed) });
   // A vehicle that has a record came by it, unless another reason is chosen — PROPOSAL (agent).
   const [recordId, setRecordId] = useState(records[0]?.id ?? "");
   const record = records.find((r) => r.id === recordId) ?? null;
   // An own or managed vehicle is served for the company itself, unless a client is chosen (§ 16.6.8).
   const [internal, setInternal] = useState(vehicle !== null && vehicle.relation !== "client");
-  const [client, setClient] = useState<{ id: string; name: string; phone: string } | null>(vehicle?.client ?? null);
+  const [client, setClient] = useState<ChosenClient | null>(vehicle?.client ?? null);
   const [newClient, setNewClient] = useState<OwnerValue | null>(null);
   const [reason, setReason] = useState("");
   const [chosen, setChosen] = useState(NOTHING_CHOSEN);
@@ -251,10 +152,9 @@ function IntakeForm({
   const post = placePosts.some((p) => p.id === wanted) ? wanted : "";
   const active = (works.data?.works ?? []).filter((w) => w.state === "active");
 
-  const named = Boolean(car.make && car.make !== OTHER) || [car.make_other, car.model_other, car.plate].some((x) => x.trim());
   const clientReady =
-    internal || client !== null || (newClient !== null && Boolean(newClient.card_id || newClient.last_name.trim() || newClient.first_name.trim() || newClient.company_name.trim()));
-  const ready = record ? Boolean(place) : Boolean(place && reason.trim() && clientReady && (vehicle || named));
+    internal || client !== null || clientNamed(newClient);
+  const ready = record ? Boolean(place) : Boolean(place && reason.trim() && clientReady && (vehicle || carNamed(car)));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -267,12 +167,7 @@ function IntakeForm({
       if (vehicle) body.vehicle_card_id = vehicle.id;
       else body.vehicle = carBody(car);
       if (internal) body.internal = true;
-      else if (client) body.client_id = client.id;
-      else if (newClient) {
-        const owner = ownerBody("client", newClient);
-        if (owner.owner_client_id) body.client_id = owner.owner_client_id;
-        else body.client = owner.owner_card;
-      }
+      else Object.assign(body, clientBody(client, newClient));
     }
     const result = await accept.run(body);
     if (!result) return;
@@ -341,48 +236,8 @@ function IntakeForm({
                   {t("orders.internal_order")}
                 </label>
               ) : null}
-              {internal ? null : client ? (
-                <div className="intake-client">
-                  <span>
-                    <span className="muted">{t("rentals.client")}:</span> <strong>{client.name}</strong>
-                    {client.phone ? <span className="muted small"> {client.phone}</span> : null}
-                  </span>
-                  <button type="button" className="secondary" onClick={() => setClient(null)}>
-                    {t("rentals.change_client")}
-                  </button>
-                </div>
-              ) : newClient ? (
-                <div className="intake-new-client">
-                  <OwnerCardPicker
-                    relation="client"
-                    required
-                    brief
-                    title={t("rentals.new_client")}
-                    value={newClient}
-                    set={(change) => setNewClient({ ...newClient, ...change })}
-                  />
-                  <button type="button" className="secondary" onClick={() => setNewClient(null)}>
-                    {t("service.intake_client_from_list")}
-                  </button>
-                </div>
-              ) : (
-                <ClientFinder
-                  onPick={(c) =>
-                    setClient({
-                      id: c.id,
-                      name: clientName(c),
-                      phone: c.contacts.find((x) => x.kind === "phone")?.value ?? "",
-                    })
-                  }
-                  onCreate={() => setNewClient(NEW_CLIENT)}
-                  aside={
-                    can("client.create") ? (
-                      <button type="button" className="secondary" onClick={() => setNewClient(NEW_CLIENT)}>
-                        {t("rentals.new_client")}
-                      </button>
-                    ) : undefined
-                  }
-                />
+              {internal ? null : (
+                <ClientChoice client={client} setClient={setClient} newClient={newClient} setNewClient={setNewClient} />
               )}
               <Field label={t("service.reason")}>
                 <textarea ref={reasonField} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />
@@ -451,19 +306,6 @@ function IntakeForm({
   );
 }
 
-function carBody(car: NewVehicle): Record<string, unknown> {
-  const listed = car.make !== "" && car.make !== OTHER;
-  return {
-    transport_class: "ground",
-    vehicle_type: car.vehicle_type,
-    odometer_unit: car.odometer_unit,
-    plate: car.plate.trim(),
-    vin: car.vin.trim(),
-    ...(listed ? { make: car.make } : { make_other: car.make_other.trim() }),
-    ...(listed && car.model && car.model !== OTHER ? { model: car.model } : { model_other: car.model_other.trim() }),
-  };
-}
-
 /** The earlier visits of the vehicle: what it came with and what was done. */
 function Visits({ vehicle, zone }: { vehicle: IntakeVehicle; zone: string }) {
   const { t, i18n } = useTranslation();
@@ -481,100 +323,6 @@ function Visits({ vehicle, zone }: { vehicle: IntakeVehicle; zone: string }) {
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-/** The least of a new client vehicle; the rest is filled in its card later (§ 8.1.10). */
-function NewCar({ car, set }: { car: NewVehicle; set: (change: Partial<NewVehicle>) => void }) {
-  const { t, i18n } = useTranslation();
-  const options = useApi<VehicleOptions>(["vehicle-options"], "/catalog/vehicle-options");
-  const hasCatalog = options.data?.catalog_types.includes(car.vehicle_type) ?? false;
-  const makes = useApi<{ makes: CatalogMake[] }>(
-    ["vehicle-makes", car.vehicle_type],
-    `/catalog/vehicle-makes?type=${car.vehicle_type}`,
-    hasCatalog,
-  );
-  const listed = hasCatalog && car.make !== "" && car.make !== OTHER;
-  const models = useApi<{ models: CatalogModel[] }>(
-    ["vehicle-models", car.make],
-    `/catalog/vehicle-makes/${encodeURIComponent(car.make)}/models`,
-    listed,
-  );
-  const all = makes.data?.makes ?? [];
-  const popular = all.filter((m) => m.popular);
-  const label = (m: CatalogMake) =>
-    i18n.language === "ru" && m.name_cyrillic && m.name_cyrillic !== m.name ? `${m.name} (${m.name_cyrillic})` : m.name;
-  const option = (m: CatalogMake) => (
-    <option key={m.code} value={m.code}>
-      {label(m)}
-    </option>
-  );
-  return (
-    <div className="stack">
-      <div className="row thirds">
-        <Field label={t("vehicles.plate_column")}>
-          <input autoFocus value={car.plate} autoComplete="off" onChange={(e) => set({ plate: e.target.value })} />
-        </Field>
-        <Field label={t("vehicles.vehicle_type")}>
-          <select
-            value={car.vehicle_type}
-            onChange={(e) => set({ vehicle_type: e.target.value, make: "", make_other: "", model: "", model_other: "" })}
-          >
-            {(options.data?.vehicle_types ?? [car.vehicle_type]).map((code) => (
-              <option key={code} value={code}>
-                {t(`vehicles.type_${code}`)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {hasCatalog ? (
-          <Field label={t("vehicles.make")}>
-            <select value={car.make} onChange={(e) => set({ make: e.target.value, make_other: "", model: "", model_other: "" })}>
-              <option value="">—</option>
-              {popular.length ? <optgroup label={t("vehicles.popular_makes")}>{popular.map(option)}</optgroup> : null}
-              <optgroup label={t("vehicles.all_makes")}>{all.map(option)}</optgroup>
-              <option value={OTHER}>{t("vehicles.other_value")}</option>
-            </select>
-          </Field>
-        ) : null}
-        {!hasCatalog || car.make === OTHER ? (
-          <Field label={t("vehicles.make_other")}>
-            <input value={car.make_other} onChange={(e) => set({ make_other: e.target.value })} />
-          </Field>
-        ) : null}
-        {hasCatalog && car.make !== OTHER ? (
-          <Field label={t("vehicles.model")}>
-            {/* Its place is kept while no make is chosen, so the fields do not jump. */}
-            <select value={car.model} disabled={!listed} onChange={(e) => set({ model: e.target.value, model_other: "" })}>
-              <option value="">—</option>
-              {(models.data?.models ?? []).map((m) => (
-                <option key={m.code} value={m.code}>
-                  {m.name}
-                </option>
-              ))}
-              <option value={OTHER}>{t("vehicles.other_value")}</option>
-            </select>
-          </Field>
-        ) : null}
-        {!hasCatalog || car.make === OTHER || car.model === OTHER ? (
-          <Field label={t("vehicles.model_other")}>
-            <input value={car.model_other} onChange={(e) => set({ model_other: e.target.value })} />
-          </Field>
-        ) : null}
-        <Field label={t("vehicles.vin")}>
-          <input value={car.vin} autoComplete="off" onChange={(e) => set({ vin: e.target.value })} />
-        </Field>
-        <Field label={t("vehicles.odometer_unit")}>
-          <select value={car.odometer_unit} onChange={(e) => set({ odometer_unit: e.target.value })}>
-            {["km", "mi"].map((unit) => (
-              <option key={unit} value={unit}>
-                {t(`vehicles.unit_${unit}`)}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
     </div>
   );
 }

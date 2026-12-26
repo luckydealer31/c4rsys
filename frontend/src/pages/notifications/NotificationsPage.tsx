@@ -285,7 +285,7 @@ export function NotificationsPage({ current = "" }: { current?: string }) {
         <Field label={t("notifications.context")}>
           <select value={contextType} onChange={(e) => setContextType(e.target.value)}>
             <option value="">{t("notifications.all")}</option>
-            {(["rental", "service", "warehouse"] as const).map((c) => (
+            {(["rental", "service", "tyres", "warehouse"] as const).map((c) => (
               <option key={c} value={c}>
                 {t(`contexts.${c}`)}
               </option>

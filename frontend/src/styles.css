@@ -379,6 +379,11 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 /* Reports (§ 21.2.6): blocks of a dashboard; the print view keeps every block (§ 21.2.11). */
 .metric-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .metric { font-size: 22px; font-weight: 600; }
+/* A table of four columns and more does not fit a card of one figure: it takes two places. */
+@media screen and (min-width: 720px) {
+  .metric-grid { grid-auto-flow: dense; }
+  .metric-grid > :has(th:nth-child(4)) { grid-column: span 2; }
+}
 @media print {
   .no-print { display: none !important; }
   .metric-grid { display: block; }
@@ -1992,6 +1997,11 @@ table.fit { width: auto; }
 .sub-bar-main > .tabs-bar > .tabs, .tabs-bar.second > .tabs { align-items: stretch; }
 .sub-bar-main > .tabs-bar > .tabs button, .tabs-bar.second > .tabs button { padding-top: 2px; padding-bottom: 0; }
 .tabs-bar.second > .tabs-order { align-self: center; margin-bottom: 0; }
+/* The dashboards of a company with every application on: seven tabs beside two buttons stay in
+   one line on a laptop. */
+@media (min-width: 901px) and (max-width: 1400px) {
+  .sub-bar-main > .tabs-bar > .tabs:has(> :nth-child(7)) button { padding-left: 10px; padding-right: 10px; }
+}
 /* With no tabs before them, the filters begin at the left edge of the line. */
 .sub-bar-main > .tabs-bar > .tabs-after:first-child { margin-left: 0; }
 /* A choice in the line under the tabs: a quarter of the line wide, whatever stands at its right
@@ -2024,13 +2034,13 @@ table.fit { width: auto; }
 
 /* The parts of a dashboard: what is there now and the figures of a period. */
 .dashboard-part { margin: 0 0 12px; font-size: 1.1rem; }
-/* The board of the service (customer's decision of 23.12.2026): a column for each state of an
-   operation: four side by side, two by two where there is no room for four, one under another
+/* A board of vehicles on a dashboard (customer's decisions of 23.12.2026 and 26.12.2026): the
+   columns stand four side by side, two by two where there is no room for four, one under another
    on a phone. */
-.service-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+.vehicle-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
   align-items: start; margin-bottom: var(--gap); }
-@media (max-width: 1080px) { .service-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .service-board { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1080px) { .vehicle-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .vehicle-board { grid-template-columns: minmax(0, 1fr); } }
 .board-column { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px;
   border-radius: var(--radius); background: color-mix(in srgb, var(--text) 5%, var(--bg)); }
 .board-column h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 0.95rem; }
@@ -2039,6 +2049,7 @@ table.fit { width: auto; }
   border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text);
   text-decoration: none; overflow-wrap: anywhere; }
 .board-card:hover { border-color: var(--accent); }
+.board-column > a.small { align-self: flex-start; }
 .board-card-head { display: flex; justify-content: space-between; gap: 8px; }
 .board-card-head > .muted { white-space: nowrap; }
 .board-reason { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -2316,3 +2327,69 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
   .last-done { grid-template-columns: 1fr 1fr; }
   .last-done > strong { grid-column: 1 / -1; }
 }
+
+/* The tyre fitting (customer's decision of 26.12.2026): the posts at the left, the queue and those
+   who are to come at the right; one under another on a phone. */
+.tyre-today { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--gap); align-items: start; }
+.tyre-today > .card, .tyre-post { margin: 0; }
+.tyre-posts { grid-row: span 2; align-items: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: var(--gap); }
+.tyre-post { display: flex; flex-direction: column; gap: 8px; }
+.tyre-post.free { border-style: dashed; }
+/* The windows of the steps open inside the post: only its own children are meant. */
+.tyre-post > p { margin: 0; }
+.tyre-post > .actions { margin: 4px 0 0; }
+.tyre-post > .actions > button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.tyre-kept { margin-top: auto; }
+.tyre-post-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tyre-post-head h2 { margin: 0; overflow-wrap: anywhere; }
+.tyre-about { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.tyre-list { list-style: none; margin: 0; padding: 0; }
+.tyre-list > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--border); }
+.tyre-list > li:first-child { border-top: 0; padding-top: 0; }
+.tyre-list > li:last-child { padding-bottom: 0; }
+.tyre-list .tyre-about { flex: 1 1 200px; }
+.tyre-list > li > .alert { flex-basis: 100%; margin: 0; }
+.tyre-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.tyre-queue h2 { margin-top: 0; }
+@media (max-width: 1080px) { .tyre-today { grid-template-columns: minmax(0, 1fr); } }
+/* The choice of the wheels and the works. */
+.tyre-choice-name { margin-bottom: 4px; font-size: 0.875rem; }
+.tyre-composition > label { display: block; }
+.tyre-composition .toggle-chip.plain[aria-pressed="true"] { font-weight: 600; }
+.tyre-composition .toggle-chip.plain { min-width: 48px; justify-content: center; }
+.tyre-works { margin: 0; padding: 4px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.tyre-works ul { list-style: none; margin: 0; padding: 0; }
+.tyre-work { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 44px; padding: 4px 0; border-top: 1px solid var(--border); }
+.tyre-work:first-child { border-top: 0; }
+.tyre-work > label { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.tyre-work-lines { display: grid; gap: 4px; }
+.tyre-work-line { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.tyre-line-price { min-width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
+.tyre-count { display: inline-flex; align-items: center; gap: 6px; }
+.tyre-count output { min-width: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.tyre-total { display: flex; justify-content: flex-end; gap: 8px; margin: 0; font-size: 1.05rem; }
+.tyre-when { justify-self: start; }
+.tyre-done { margin: 0; padding-left: 20px; }
+.tyre-cell { display: inline-flex; align-items: center; gap: 4px; }
+.tyre-cell.end { justify-content: flex-end; }
+.tyre-jobs .num { text-align: right; }
+/* The works at the left, the table of the chosen one at the right. */
+.tyre-prices { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.tyre-prices > .card { margin: 0; }
+.tyre-prices nav { padding: 8px; }
+.tyre-prices nav ul { list-style: none; margin: 0; padding: 0; }
+.tyre-prices nav button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 8px 10px; text-align: left; font-weight: 400;
+  border: 0; border-radius: 6px; background: transparent; color: var(--text); overflow-wrap: anywhere; }
+.tyre-prices nav button:hover { background: var(--bg); }
+.tyre-prices nav button[aria-current] { background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: 600; }
+.tyre-table { overflow-x: auto; }
+.tyre-table table { width: auto; min-width: 100%; }
+.tyre-table th { text-align: left; white-space: nowrap; }
+.tyre-table td { padding: 4px; min-width: 110px; }
+.tyre-table td input { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .tyre-prices { grid-template-columns: minmax(0, 1fr); } }
+.tyre-entries { max-width: 720px; }
+.tyre-radii { list-style: none; margin: 0 0 12px; padding: 0; }
+.tyre-radii .chip { cursor: default; padding: 4px 4px 4px 12px; }
+.tyre-radius-form { display: flex; align-items: flex-end; gap: 8px; max-width: 320px; }
+.tyre-radius-form > .field { margin: 0; }

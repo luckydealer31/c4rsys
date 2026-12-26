@@ -1,0 +1,13 @@
+[
+  { "base": "1000", "percents": [], "quantity": 1, "minor_units": 2, "price": "1000" },
+  { "base": "1400", "percents": ["20", "15"], "quantity": 1, "minor_units": 2, "price": "1890" },
+  { "base": "100", "percents": ["20"], "quantity": 4, "minor_units": 2, "price": "480" },
+  { "base": "33.33", "percents": ["12.5"], "quantity": 4, "minor_units": 2, "price": "150" },
+  { "base": "0.05", "percents": ["10"], "quantity": 3, "minor_units": 2, "price": "0.18" },
+  { "base": "0.045", "percents": [], "quantity": 2, "minor_units": 2, "price": "0.1" },
+  { "base": "1250", "percents": ["7.25"], "quantity": 2, "minor_units": 0, "price": "2682" },
+  { "base": "1250", "percents": ["7.24"], "quantity": 2, "minor_units": 0, "price": "2682" },
+  { "base": "1230", "percents": ["15"], "quantity": 1, "minor_units": 0, "price": "1415" },
+  { "base": "0", "percents": ["20"], "quantity": 4, "minor_units": 2, "price": "0" },
+  { "base": "999.999", "percents": ["0.01"], "quantity": 1, "minor_units": 3, "price": "1000.099" }
+]

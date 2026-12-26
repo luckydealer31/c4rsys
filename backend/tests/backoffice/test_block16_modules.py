@@ -30,7 +30,7 @@ def test_modules_are_connected_by_the_platform_administrator(
 ) -> None:
     company = owner.get(f"/api/c/{s.cmp}").json()["company"]
     # The company of the tests has the applications of the first launch connected (helpers).
-    assert company["modules"] == ["rental", "service", "warehouse"]
+    assert company["modules"] == ["rental", "service", "warehouse", "tyres"]
     # Only with the permission of the platform administrator.
     assert _modules(support, s.cmp, ["rental"]).status_code == 403
     # A module with enabled contexts is not disconnected.

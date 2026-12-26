@@ -46,7 +46,7 @@ type CompanyCardData = CompanySummary & {
   modules: string[];
 };
 
-const MODULES = ["rental", "service", "warehouse"];
+const MODULES = ["rental", "service", "tyres", "warehouse"];
 
 /** § 4.1.9 (block 16): the platform administrator connects the modules of the company. */
 function CompanyModules({ cmp, modules, onChanged }: { cmp: string; modules: string[]; onChanged: () => void }) {

@@ -15,8 +15,9 @@ from c4rsys.files.models import StoredFile
 from c4rsys.platform.ids import uuid7
 from c4rsys.platform.models import Currency
 
-# § 4.1.6, § 4.1.9: the modules of the first launch — the applications a company can connect.
-MVP_MODULES = ("rental", "service", "warehouse")
+# § 4.1.6, § 4.1.9: the applications a company can connect: those of the first launch and the tyre
+# fitting, made before it by the customer's decision of 26.12.2026 (§ 25.8).
+MVP_MODULES = ("rental", "service", "warehouse", "tyres")
 
 
 def default_modules() -> list[str]:
@@ -401,6 +402,7 @@ class ActivityContext(models.Model):
         RENTAL = "rental"
         SERVICE = "service"
         WAREHOUSE = "warehouse"
+        TYRES = "tyres"  # the tyre fitting (§ 25.8)
 
     class State(models.TextChoices):
         ENABLED = "enabled"

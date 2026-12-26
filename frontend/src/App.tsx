@@ -45,6 +45,8 @@ import { ServiceCatalogPage } from "./pages/service/Catalog";
 import { MaintenanceGroupsPage } from "./pages/service/MaintenanceGroups";
 import { NewServiceOperationPage } from "./pages/service/NewOperation";
 import { ServiceOperationPage } from "./pages/service/OperationPage";
+import { TyresPage } from "./pages/tyres/TyresPage";
+import { TyreVisitPage } from "./pages/tyres/VisitPage";
 import { ServicePage } from "./pages/service/ServicePage";
 import { DocumentPage, DocumentsPage } from "./pages/documents/DocumentsPage";
 import { TaskPage, TasksPage } from "./pages/tasks/TasksPage";
@@ -254,6 +256,8 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
         <Route path="service/works" element={<ServiceCatalogPage />} />
         <Route path="service/operations/new" element={<NewServiceOperationPage />} />
         <Route path="service/operations/:id" element={<ServiceOperationPage />} />
+        <Route path="tyres" element={<TyresPage />} />
+        <Route path="tyres/visits/:id" element={<TyreVisitPage />} />
         <Route path="warehouse" element={<WarehousePage />} />
         <Route path="warehouse/items/new" element={<NewItemPage />} />
         <Route path="warehouse/import" element={<ImportPage />} />

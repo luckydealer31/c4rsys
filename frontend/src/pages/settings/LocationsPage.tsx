@@ -169,6 +169,7 @@ export function CreateLocationForm({ onDone, bare = false }: { onDone: () => voi
 const CONTEXT_ICONS: Record<ContextType, IconName> = {
   rental: "rentals",
   service: "service",
+  tyres: "tyres",
   warehouse: "warehouse",
 };
 

@@ -107,6 +107,8 @@ def test_system_sets_of_stage_one() -> None:
         "storekeeper",
         "service_manager",
         "mechanic",
+        "tyre_manager",
+        "tyre_fitter",
     }
     admin = set(sets["company_admin"].permissions.values_list("code", flat=True))
     assert admin == set(PERMISSIONS)
@@ -477,5 +479,7 @@ def test_permission_catalog_for_the_rights_editor(owner: Client, cmp: str) -> No
         "storekeeper",
         "service_manager",
         "mechanic",
+        "tyre_manager",
+        "tyre_fitter",
     ]
     assert "order.close_with_debt" in body["permissions"]

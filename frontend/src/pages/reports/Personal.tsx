@@ -5,11 +5,13 @@ import { useTranslation } from "react-i18next";
 import { useApi } from "../../api/queries";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
-import { useCompany } from "../../layout/CompanyShell";
+import { hasContext, useCompany } from "../../layout/CompanyShell";
 import { metricLabel, ReportView } from "./Report";
 
 type Dashboard = { id: string; name: string; metrics: string[]; version: number };
 type Metric = { id: string; dashboard: string; code: string };
+/** The applications that have a dashboard. */
+const CONTEXTS = ["rental", "service", "tyres", "warehouse"] as const;
 
 /** Personal dashboards: the employee's own choice of system metrics (§ 21.2.4–21.2.5; О-8). */
 export function PersonalDashboards() {
@@ -84,7 +86,10 @@ function Editor({ dashboard, catalog, onDone }: { dashboard: Dashboard; catalog:
   const remove = useCommand<Record<string, unknown>, unknown>(path, "DELETE");
   const [name, setName] = useState(dashboard.name);
   const [metrics, setMetrics] = useState<string[]>(dashboard.metrics);
-  const groups = [...new Set(catalog.map((m) => m.dashboard))];
+  // The metrics of an application that is off are not offered; the chosen ones may be taken away.
+  const offered = (dashboard: string) =>
+    !CONTEXTS.some((type) => type === dashboard && !hasContext(company, type)) || metrics.some((id) => id.startsWith(`${dashboard}:`));
+  const groups = [...new Set(catalog.map((m) => m.dashboard))].filter(offered);
   const toggle = (id: string) => setMetrics(metrics.includes(id) ? metrics.filter((x) => x !== id) : [...metrics, id]);
   return (
     <Card title={t("reports.personal_edit")}>

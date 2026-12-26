@@ -105,6 +105,7 @@ class ChargeEntry(models.Model):
         RENTAL_MANUAL = "rental_manual"  # § 13.5.1: fuel or another manual charge
         RENTAL_SERVICE = "rental_service"  # § 13.4.5: a line of an additional service
         SERVICE_JOB = "service_job"  # § 16.1.3: a work of a service operation
+        TYRE_JOB = "tyre_job"  # a work of the tyre fitting (§ 25.8)
         SERVICE_MATERIAL = "service_material"  # § 16.5.1: a part used in a service work
         DELIVERY = "delivery"  # § 15.2.2: a delivery of a client order
         DAMAGE = "damage"  # § 10.5.3: the estimate of a damage charged in a rental

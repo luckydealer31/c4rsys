@@ -26,6 +26,8 @@ export function hitPath(hit: SearchHit): string {
       return `/rentals/${hit.id}`;
     case "service_operation":
       return `/service/operations/${hit.id}`;
+    case "tyre_visit":
+      return `/tyres/visits/${hit.id}`;
     case "service_line":
       return `/rentals/service-lines/${hit.id}`;
     case "trip":
@@ -128,7 +130,7 @@ export function SearchPage() {
 type T = ReturnType<typeof useTranslation>["t"];
 
 export function hitTitle(hit: SearchHit, t: T): string {
-  const numbered = ["order", "rental", "service_operation", "trip", "payment", "document", "task"];
+  const numbered = ["order", "rental", "service_operation", "tyre_visit", "trip", "payment", "document", "task"];
   if (numbered.includes(hit.kind)) return t(`search.numbered_${hit.kind}`, { number: hit.label || "—" });
   return hit.label;
 }

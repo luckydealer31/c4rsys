@@ -53,8 +53,13 @@ export function useMayTasks(): boolean {
 
 /** Whether some dashboard is open to the employee (§ 21.1.1): otherwise «Home» is the tasks. */
 export function useMayDashboards(): boolean {
-  const { permissions } = useActive();
-  return permissions.has("reports.view") || permissions.has("warehouse.view");
+  const { permissions, company } = useActive();
+  return permissions.has("reports.view") || (permissions.has("warehouse.view") && hasContext(company, "warehouse"));
+}
+
+/** Whether the application works in some location of the company. */
+export function hasContext(company: Pick<Company, "context_types">, type: ContextType): boolean {
+  return contextAvailable(type) && company.context_types.includes(type);
 }
 
 export function companyPath(company: Pick<Company, "public_id">, path = ""): string {
@@ -66,7 +71,7 @@ export function companyPath(company: Pick<Company, "public_id">, path = ""): str
  * wizard; rental, service and warehouse with such a context in some location; the garage with
  * a rental or a service context. The order of items is a PROPOSAL. */
 export function companyMenu(company: Company): [key: string, path: string, icon: IconName][] {
-  const has = (type: ContextType) => contextAvailable(type) && company.context_types.includes(type);
+  const has = (type: ContextType) => hasContext(company, type);
   // Order of the customer (24.10.2026): company, dashboards, contacts, garage, finance, then
   // the directions and settings. Orders keep their place after finance (PROPOSAL).
   const items: [string, string, IconName, boolean][] = [
@@ -79,6 +84,7 @@ export function companyMenu(company: Company): [key: string, path: string, icon:
     // «Rental» (customer's decision of 14.11.2026): the menu holds the daily work only.
     ["rentals", "/rentals", "rentals", has("rental")],
     ["service", "/service", "service", has("service")],
+    ["tyres", "/tyres", "tyres", has("tyres")],
     ["warehouse", "/warehouse", "warehouse", has("warehouse")],
     ["settings", "/settings", "settings", true],
   ];

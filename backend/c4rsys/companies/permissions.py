@@ -264,6 +264,18 @@ PERMISSIONS: dict[str, str] = {
     "service.handover": "service",
     # § 23.3.7 (block 14): the service policies — posts and the service act setting (PROPOSAL).
     "service.policy.manage": "service",
+    # Tyre fitting (§ 25.8; customer's decision of 26.12.2026; companies/0047). The list of the
+    # rights is a PROPOSAL (agent). `create` — appointments, the intake and the cancellation;
+    # `work` — calling onto a post, the executors and «Done»; both change what is done.
+    "tyres.view": "tyres",
+    "tyres.create": "tyres",
+    "tyres.client_vehicle": "tyres",
+    "tyres.work": "tyres",
+    "tyres.price.view": "tyres",
+    "tyres.price": "tyres",
+    "tyres.reopen": "tyres",
+    "tyres.catalog": "tyres",
+    "tyres.policy.manage": "tyres",
     # Delivery and internal move (§ 23.6.6; customer's decision Д-8 of 29.10.2026). `drive` —
     # the driver's own trips: seeing them and recording their start and end (§ 23.2.5).
     "delivery.view": "delivery",
@@ -326,6 +338,8 @@ ACCOUNTANT = "accountant"
 STOREKEEPER = "storekeeper"
 SERVICE_MANAGER = "service_manager"
 MECHANIC = "mechanic"
+TYRE_MANAGER = "tyre_manager"
+TYRE_FITTER = "tyre_fitter"
 
 SYSTEM_SETS: dict[str, tuple[str, ...]] = {
     # § 23.2.1: full operational access, settings and employee management.
@@ -477,6 +491,36 @@ SYSTEM_SETS: dict[str, tuple[str, ...]] = {
         "service.work",
         *TASK_BASIC,
     ),
+    # The starting sets of the tyre fitting (§ 25.8): PROPOSAL (agent). The manager takes the
+    # clients in, keeps the prices and takes the payment, as the service manager does.
+    TYRE_MANAGER: (
+        "vehicle.view",
+        "client.find",
+        "client.list",
+        "client.create",
+        "client.edit",
+        "client.link.request",
+        "order.view",
+        "order.create",
+        "order.edit",
+        "order.form",
+        "order.assign_responsible",
+        "finance.payment.receive",
+        "tyres.view",
+        "tyres.create",
+        "tyres.client_vehicle",
+        "tyres.work",
+        "tyres.price.view",
+        "tyres.price",
+        "tyres.catalog",
+        "documents.view",
+        "documents.upload",
+        "documents.create",
+        *TASK_ALL,
+        "reports.view",
+    ),
+    # The fitter works on the posts, without prices or payments, as the mechanic does.
+    TYRE_FITTER: ("vehicle.view", "tyres.view", "tyres.work", *TASK_BASIC),
 }
 
 # Especially broad authority (§ 23.3.5): full access to the company and management of employee
