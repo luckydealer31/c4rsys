@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 
 import type { ApiError } from "../../api/client";
-import type { MaintenanceGroup, MaintenanceRule, MaintenanceTerms, Vehicle } from "../../api/types";
+import type { MaintenanceGroup, MaintenanceRule, MaintenanceTerms, ReadyRules, Vehicle } from "../../api/types";
 import { nameKey } from "./fit";
 
 /** «every 90 days or 3000 km»; `unit` — the name of the unit of distance. */
@@ -133,4 +133,22 @@ export function ownRulesOf(error: ApiError | null): { name: string; rules: strin
     found.set(id, row);
   }
   return [...found.values()];
+}
+
+/** What is offered first to a vehicle without rules: a group of its model, else a vehicle of its
+ * model; nothing of another model is offered by itself. */
+export function readyChoice(ready: ReadyRules | undefined, empty: boolean): string {
+  if (!ready || !empty) return "";
+  const group = ready.groups.find((g) => g.same_model);
+  if (group) return `group:${group.id}`;
+  const vehicle = ready.vehicles.find((v) => v.same_model);
+  return vehicle ? `vehicle:${vehicle.id}` : "";
+}
+
+export type Conflict = { rule: string; name: string; existing: string };
+
+/** The rules of the other vehicle that this one has already (§ 9.1.12). */
+export function conflictsOf(error: ApiError | null): Conflict[] {
+  if (error?.code !== "MAINTENANCE_COPY_CONFLICTS") return [];
+  return (error.params as { conflicts?: Conflict[] }).conflicts ?? [];
 }

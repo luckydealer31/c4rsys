@@ -1827,10 +1827,6 @@ def _rules_response(company_id: UUID, card_id: UUID) -> dict[str, Any]:
         "unit": card.odometer_unit,
         "odometer": catalog.amount_text(maintenance.odometer_of(card.id)),
         "group": {"id": str(group.id), "name": group.name} if group else None,
-        "offered_groups": [
-            {"id": str(g.id), "name": g.name}
-            for g in ([] if group else maintenance_groups.offered_to(company_id, card))
-        ],
         "rules": rules,
     }
 

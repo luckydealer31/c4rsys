@@ -364,10 +364,25 @@ def test_the_vehicles_of_the_model_are_offered(owner: Client, s: Scenario) -> No
     assert group["outside"] == 1
     offered = _ok(owner.get(_url(s, group["id"])))["offered"]
     assert [v["id"] for v in offered] == [second]
-    assert _rules(owner, s, second)["offered_groups"] == [{"id": group["id"], "name": "Scooters"}]
-    assert _rules(owner, s, other)["offered_groups"] == []
-    assert _rules(owner, s, first)["offered_groups"] == []
-    _ok(_add(owner, s, group, second))
+    # The rules of a vehicle are taken from what the company has: those of the model come first.
+    third = scooter("Another Click", "Click 125")
+    _add_rule(owner, s, vehicle=other)
+
+    def ready(client: Client, vehicle: str) -> tuple[list[Any], list[Any]]:
+        found = _ok(client.get(f"/api/c/{s.cmp}/service/vehicles/{vehicle}/maintenance/ready"))
+        groups = [(g["name"], len(g["rules"]), g["same_model"]) for g in found["groups"]]
+        return groups, [(v["name"], v["same_model"]) for v in found["vehicles"]]
+
+    assert ready(owner, third) == ([("Scooters", 2, True)], [("Click 1", True), ("PCX", False)])
+    assert ready(owner, other) == ([("Scooters", 2, False)], [("Click 1", False)])
+    # A vehicle is in one group: another one is not offered to it.
+    assert ready(owner, first) == ([], [("PCX", False)])
+    seer, _ = hire(
+        owner, s.cmp, "seer@example.com", [{"type": "grant", "permission": "vehicle.view"}]
+    )
+    url = f"/api/c/{s.cmp}/service/vehicles/{third}/maintenance/ready"
+    assert seer.get(url).status_code == 403
+    _ok(_add(owner, s, group, second, third))
     assert _ok(owner.get(_url(s)))["groups"][0]["outside"] == 0
 
 

@@ -42,6 +42,7 @@ import { SaleStartPage } from "./pages/warehouse/Sales";
 import { WarehousePage } from "./pages/warehouse/WarehousePage";
 import { DashboardsPage } from "./pages/company/DashboardsPage";
 import { ServiceCatalogPage } from "./pages/service/Catalog";
+import { MaintenanceGroupsPage } from "./pages/service/MaintenanceGroups";
 import { NewServiceOperationPage } from "./pages/service/NewOperation";
 import { ServiceOperationPage } from "./pages/service/OperationPage";
 import { ServicePage } from "./pages/service/ServicePage";
@@ -287,6 +288,7 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
         <Route path="settings/holdings" element={<HoldingsPage />} />
         <Route path="settings/state" element={<CompanyStatePage />} />
         <Route path="settings/rental" element={<RentalPolicyPage />} />
+        <Route path="settings/maintenance-groups" element={<MaintenanceGroupsPage />} />
         <Route path="settings/notifications" element={<NotificationRulesPage />} />
         <Route path="settings/export" element={<ExportPage />} />
         <Route path="settings/staff-access" element={<StaffAccessPage />} />

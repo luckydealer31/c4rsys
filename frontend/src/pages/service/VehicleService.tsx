@@ -2,20 +2,18 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
-import type { ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { MaintenanceRule, ServiceJob, Vehicle, VehicleRules } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
-import { useVehicles } from "../vehicles/VehiclesPage";
 import { VehicleFindings } from "./Findings";
 import { dueText, intervalText, linkBody, linkOf } from "./groups";
 import { price, useMaintenanceRefresh } from "./hooks";
 import { GiveBack } from "./MaintenanceGroups";
 import { RuleWork } from "./RuleWork";
-import { VehicleGroup } from "./VehicleGroup";
+import { TakeReadyRules, VehicleGroup } from "./VehicleGroup";
 import { WorkPhotos } from "./WorkPhotos";
 import { DateField } from "../../components/PeriodControl";
 
@@ -74,7 +72,7 @@ function Maintenance({ vehicle }: { vehicle: Vehicle }) {
     <Card title={t("service.maintenance")}>
       <p className="muted small">{t("service.maintenance_hint")}</p>
       {rules.isLoading ? <Loading /> : null}
-      {rules.data ? <VehicleGroup vehicle={vehicle} rules={rules.data} /> : null}
+      {group ? <VehicleGroup vehicleId={vehicle.id} group={group} /> : null}
       {rules.data?.rules.length === 0 ? <p className="muted">{t("service.no_rules")}</p> : null}
       {(rules.data?.rules ?? []).map((rule) => (
         <div key={rule.id} className="list-link">
@@ -99,6 +97,9 @@ function Maintenance({ vehicle }: { vehicle: Vehicle }) {
           ) : null}
         </div>
       ))}
+      {can("vehicle.maintenance.rules") && rules.data && !editing ? (
+        <TakeReadyRules vehicleId={vehicle.id} empty={rules.data.rules.length === 0} />
+      ) : null}
       {/* § 23.5.1 (block 14): the rules and a recorded done work are separate rights. */}
       {can("vehicle.maintenance.rules") || (editing && can("vehicle.maintenance.record")) ? (
         <RuleForm
@@ -111,7 +112,6 @@ function Maintenance({ vehicle }: { vehicle: Vehicle }) {
           onDone={() => setEditing(null)}
         />
       ) : null}
-      {can("vehicle.maintenance.rules") ? <CopyRules vehicleId={vehicle.id} /> : null}
     </Card>
   );
 }
@@ -261,72 +261,6 @@ function RuleForm({
   );
 }
 
-type Conflict = { rule: string; name: string; existing: string };
-
-/** Rules of another vehicle without its history; a matching rule is kept or replaced only by
- * an explicit choice (§ 9.1.12). */
-function CopyRules({ vehicleId }: { vehicleId: string }) {
-  const { t } = useTranslation();
-  const company = useCompany();
-  const refresh = useMaintenanceRefresh();
-  const vehicles = useVehicles();
-  const [source, setSource] = useState("");
-  const [choices, setChoices] = useState<Record<string, string>>({});
-  const copy = useCommand<Record<string, unknown>, VehicleRules>(`/c/${company.public_id}/service/vehicles/${vehicleId}/maintenance/copy`);
-  const conflicts = conflictsOf(copy.error);
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const result = await copy.run({ from_vehicle_id: source, choices });
-    if (result) {
-      setChoices({});
-      await refresh();
-    }
-  }
-  return (
-    <form className="stack" onSubmit={submit} style={{ marginTop: 12 }}>
-      <h3>{t("service.copy_rules")}</h3>
-      <div className="row">
-        <Field label={t("service.copy_from")}>
-          <select value={source} onChange={(e) => { setSource(e.target.value); setChoices({}); }}>
-            <option value="">—</option>
-            {(vehicles.data?.vehicles ?? [])
-              .filter((v) => v.id !== vehicleId && (v.relation === "own" || v.relation === "managed"))
-              .map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-          </select>
-        </Field>
-      </div>
-      {conflicts.map((c) => (
-        <div key={c.rule} className="small">
-          {t("service.copy_conflict", { name: c.name })}{" "}
-          <label>
-            <input type="radio" checked={choices[c.rule] === "keep"} onChange={() => setChoices({ ...choices, [c.rule]: "keep" })} />{" "}
-            {t("service.keep_existing")}
-          </label>{" "}
-          <label>
-            <input type="radio" checked={choices[c.rule] === "replace"} onChange={() => setChoices({ ...choices, [c.rule]: "replace" })} />{" "}
-            {t("service.replace_existing")}
-          </label>
-        </div>
-      ))}
-      {conflicts.length === 0 ? <ErrorMessage error={copy.error} /> : null}
-      <div className="actions">
-        <button type="submit" className="secondary" disabled={copy.pending || !source}>
-          {t("service.copy")}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function conflictsOf(error: ApiError | null): Conflict[] {
-  if (error?.code !== "MAINTENANCE_COPY_CONFLICTS") return [];
-  const found = (error.params as { conflicts?: Conflict[] } | undefined)?.conflicts;
-  return found ?? [];
-}
 
 function History({ vehicleId }: { vehicleId: string }) {
   const { t, i18n } = useTranslation();

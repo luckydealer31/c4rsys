@@ -2436,13 +2436,17 @@ export type VehicleRules = {
   unit: string;
   odometer: string | null;
   group: { id: string; name: string } | null;
-  /** The vehicle is in no group, and these have vehicles of its model. */
-  offered_groups: { id: string; name: string }[];
   /** `instead_of` — an own rule stands instead of a rule of the group: what the group has. */
   rules: (MaintenanceRule & { instead_of: MaintenanceTerms | null })[];
 };
 
 export type MaintenanceGroupRule = MaintenanceTerms & Pick<MaintenanceRule, "id" | "name" | "system_work" | "work_id">;
+
+/** What the rules of a vehicle may be taken from; those of its model come first. */
+export type ReadyRules = {
+  groups: (Pick<MaintenanceGroup, "id" | "name" | "unit" | "rules"> & { same_model: boolean })[];
+  vehicles: (Pick<GroupVehicle, "id" | "name" | "plate" | "unit"> & { same_model: boolean })[];
+};
 
 /** One maintenance schedule of several vehicles (customer's decisions of 26.12.2026). */
 export type MaintenanceGroup = {

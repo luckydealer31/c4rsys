@@ -1,5 +1,6 @@
-"""One maintenance schedule of several vehicles: the groups in the catalogs of the service and what
-a vehicle takes from its group (customer's decisions of 26.12.2026).
+"""One maintenance schedule of several vehicles: the groups in the settings of the garage and what
+a vehicle takes from its group (customer's decisions of 26.12.2026). They belong to the vehicles,
+not to the application «Service»: a company without it has them too.
 
 The groups are seen with the right to view vehicles, as the reminders are (§ 9.1.13), and only
 with the vehicles the employee sees; they are changed with «Maintenance rules» (§ 23.5.1) — in the
@@ -11,7 +12,7 @@ from typing import Any
 from uuid import UUID
 
 from django.http import HttpRequest, JsonResponse
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from c4rsys.companies import access
 from c4rsys.companies.views import run_and_respond
@@ -71,6 +72,19 @@ def _worst(rows: list[Row]) -> str:
     return next((state for state in STATES if state in states), "ok")
 
 
+def _group_rules(group: MaintenanceGroup) -> list[dict[str, Any]]:
+    return [
+        {
+            "id": str(r.id),
+            "name": r.name,
+            "system_work": r.system_work_id,
+            "work_id": str(r.work_id) if r.work_id else None,
+            **{name: getattr(r, name) for name in maintenance.TERMS},
+        }
+        for r in maintenance_groups.rules_in(group)
+    ]
+
+
 def _group_payload(
     group: MaintenanceGroup,
     seen: list[VehicleCard],
@@ -86,16 +100,7 @@ def _group_payload(
         "name": group.name,
         "unit": group.unit,
         "state": group.state,
-        "rules": [
-            {
-                "id": str(r.id),
-                "name": r.name,
-                "system_work": r.system_work_id,
-                "work_id": str(r.work_id) if r.work_id else None,
-                **{name: getattr(r, name) for name in maintenance.TERMS},
-            }
-            for r in maintenance_groups.rules_in(group)
-        ],
+        "rules": _group_rules(group),
         "vehicle_ids": [str(card.id) for card in seen],
         "hidden": len(hidden),
         "counts": {state: worst.count(state) for state in STATES},
@@ -328,6 +333,36 @@ def group_remove(request: HttpRequest, cmp: str, group_id: UUID) -> JsonResponse
 
 
 # --- One vehicle ----------------------------------------------------------------------------------
+
+
+@require_GET
+def vehicle_ready_rules(request: HttpRequest, cmp: str, card_id: UUID) -> JsonResponse:
+    """What the rules of the vehicle may be taken from: the groups and the vehicles that have
+    rules, those of the same model first."""
+    from c4rsys.fleet import services as fleet
+
+    context, actor = _actor(request, cmp)
+    company_id = context.company.id
+    _require(actor, RULES)
+    ready = maintenance_groups.ready_for(company_id, fleet.get_card(company_id, card_id))
+    rights = _Rights(actor)
+    seen = [(card, alike) for card, alike in ready.vehicles if rights.has("vehicle.view", card)]
+    plates = _plates(card for card, _ in seen)
+    return JsonResponse(
+        {
+            "groups": [
+                {
+                    "id": str(group.id),
+                    "name": group.name,
+                    "unit": group.unit,
+                    "rules": _group_rules(group),
+                    "same_model": alike,
+                }
+                for group, alike in ready.groups
+            ],
+            "vehicles": [{**_vehicle(card, plates), "same_model": alike} for card, alike in seen],
+        }
+    )
 
 
 @require_POST

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import type { ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
@@ -9,16 +9,15 @@ import { useCommand } from "../../api/useCommand";
 import { DateField } from "../../components/PeriodControl";
 import { ErrorMessage, Field, IconButton, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
-import { InSubBar } from "../../layout/SubBar";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { choicesByModel, draftOf, dueText, intervalText, isReady, ownRulesOf, ruleBody, vehicleText, type RuleDraft } from "./groups";
-import { named, useMaintenanceGroup, useMaintenanceGroups, useMaintenanceRefresh } from "./hooks";
+import { useMaintenanceGroup, useMaintenanceGroups, useMaintenanceRefresh } from "./hooks";
 import { RuleWork } from "./RuleWork";
 
 /** One maintenance schedule of several vehicles (customer's decisions of 26.12.2026). The look is
  * a PROPOSAL (agent). */
 
-export const GROUPS_PATH = "/service?tab=catalog&list=maintenance";
+export const GROUPS_PATH = "/settings/maintenance-groups";
 const PRESSING = ["required", "soon", "unknown"] as const;
 
 function StateBadge({ state, n }: { state: MaintenanceRule["status"]["state"]; n?: number }) {
@@ -31,41 +30,43 @@ function StateBadge({ state, n }: { state: MaintenanceRule["status"]["state"]; n
   );
 }
 
-/** The list «Maintenance groups» of the catalogs, or one of them; `q` — the search of the
- * section, by the name. */
-export function MaintenanceGroups({ q, group }: { q: string; group: string | null }) {
-  return group ? <GroupPage key={group} id={group} /> : <GroupList q={q} />;
+/** The maintenance groups — in the settings of the garage: they are of the vehicles, not of the
+ * application «Service», and have no tab of their own (customer's decision of 26.12.2026). */
+export function MaintenanceGroupsPage() {
+  const group = useSearchParams()[0].get("group");
+  return <div className="page">{group ? <GroupPage key={group} id={group} /> : <GroupList />}</div>;
 }
 
-function GroupList({ q }: { q: string }) {
+function GroupList() {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
   const groups = useMaintenanceGroups();
   const [creating, setCreating] = useState(false);
-  const all = groups.data?.groups ?? [];
-  const listed = all.filter((g) => named(g, q));
+  const listed = groups.data?.groups ?? [];
   return (
     <>
-      {can("vehicle.maintenance.rules") && groups.data ? (
-        <InSubBar end>
-          <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
-            <button type="button" className="secondary" onClick={() => setCreating(true)}>
-              {t("upkeep.new_group")}
-            </button>
-          </div>
-        </InSubBar>
-      ) : null}
+      <p>
+        <Link to={companyPath(company, "/settings?tab=garage")}>← {t("nav.settings")}</Link>
+      </p>
+      <div className="catalog-row group-title">
+        <h1>{t("settings.maintenance_groups")}</h1>
+        {can("vehicle.maintenance.rules") && groups.data ? (
+          <button type="button" className="secondary" onClick={() => setCreating(true)}>
+            {t("upkeep.new_group")}
+          </button>
+        ) : null}
+      </div>
+      <p className="muted">{t("upkeep.hint")}</p>
       {groups.isLoading ? <Loading /> : null}
       <ErrorMessage error={groups.error as ApiError | null} />
-      {groups.data && all.length === 0 ? <p className="muted">{t("upkeep.hint")}</p> : null}
-      {all.length && listed.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
+      {groups.data && listed.length === 0 ? <p>{t("upkeep.none")}</p> : null}
       {listed.length ? (
         <section className="card" data-testid="maintenance-groups">
           {listed.map((g) => (
             <div key={g.id} className="list-link catalog-row" data-testid="maintenance-group">
               <div>
-                <Link to={companyPath(company, `${GROUPS_PATH}&group=${g.id}`)}>
+                <Link to={companyPath(company, `${GROUPS_PATH}?group=${g.id}`)}>
                   <strong>{g.name}</strong>
                 </Link>{" "}
                 {g.state === "archived" ? (
@@ -115,8 +116,8 @@ function GroupPage({ id }: { id: string }) {
   const [shown, setShown] = useState<Shown>(null);
   const close = () => setShown(null);
   const back = (
-    <p className="group-back">
-      <Link to={companyPath(company, GROUPS_PATH)}>← {t("service.list_maintenance")}</Link>
+    <p>
+      <Link to={companyPath(company, GROUPS_PATH)}>← {t("settings.maintenance_groups")}</Link>
     </p>
   );
   if (!query.data) {
@@ -134,11 +135,12 @@ function GroupPage({ id }: { id: string }) {
   return (
     <>
       {back}
-      <section className="card" aria-label={group.name} data-testid="group-rules">
+      <h1>
+        {group.name} {active ? null : <span className="badge">{t("tariffs.archived")}</span>}
+      </h1>
+      <section className="card" aria-label={t("upkeep.works")} data-testid="group-rules">
         <div className="catalog-row">
-          <h2>
-            {group.name} {active ? null : <span className="badge">{t("tariffs.archived")}</span>}
-          </h2>
+          <h2>{t("upkeep.works")}</h2>
           {may && group.changeable ? <IconButton icon="edit" label={`${t("common.edit")}: ${group.name}`} onClick={() => setShown("edit")} /> : null}
         </div>
         <GroupRules group={group} />

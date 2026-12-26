@@ -84,6 +84,10 @@ urlpatterns = [
     path("c/<str:cmp>/service/handovers/<uuid:handover_id>/return", views.handover_return),
     path("c/<str:cmp>/service/vehicles/<uuid:card_id>/maintenance", views.vehicle_rules),
     path("c/<str:cmp>/service/vehicles/<uuid:card_id>/maintenance/copy", views.vehicle_rules_copy),
+    path(
+        "c/<str:cmp>/service/vehicles/<uuid:card_id>/maintenance/ready",
+        group_views.vehicle_ready_rules,
+    ),
     path("c/<str:cmp>/service/vehicles/<uuid:card_id>/history", views.vehicle_history),
     path("c/<str:cmp>/service/vehicles/<uuid:card_id>/findings", finding_views.vehicle_findings),
     path("c/<str:cmp>/service/findings", finding_views.finding_list),

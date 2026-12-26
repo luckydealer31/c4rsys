@@ -2,8 +2,8 @@ import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "../../api/client";
-import type { MaintenanceGroup, Vehicle } from "../../api/types";
-import { choicesByModel, draftOf, intervalText, isReady, linkBody, linkOf, ownRulesOf, ruleBody, vehicleText } from "./groups";
+import type { MaintenanceGroup, ReadyRules, Vehicle } from "../../api/types";
+import { choicesByModel, conflictsOf, draftOf, intervalText, isReady, linkBody, linkOf, ownRulesOf, readyChoice, ruleBody, vehicleText } from "./groups";
 
 const t = ((key: string, options?: Record<string, unknown>) => (options ? `${key}(${Object.values(options).join()})` : key)) as unknown as TFunction;
 
@@ -96,5 +96,18 @@ describe("maintenance groups", () => {
     ]);
     expect(ownRulesOf(error("OTHER"))).toEqual([]);
     expect(ownRulesOf(null)).toEqual([]);
+    expect(conflictsOf(error("MAINTENANCE_COPY_CONFLICTS"))).toEqual(conflicts);
+    expect(conflictsOf(error("OTHER"))).toEqual([]);
+  });
+
+  it("offers ready rules of the same model to a vehicle without rules", () => {
+    const row = (id: string, same: boolean) => ({ id, name: id, same_model: same });
+    const ready = (groups: unknown[], vehicles: unknown[]) => ({ groups, vehicles }) as ReadyRules;
+    const both = ready([row("g1", false), row("g2", true)], [row("v1", true)]);
+    expect(readyChoice(both, true)).toBe("group:g2");
+    expect(readyChoice(both, false)).toBe("");
+    expect(readyChoice(ready([row("g1", false)], [row("v1", true)]), true)).toBe("vehicle:v1");
+    expect(readyChoice(ready([row("g1", false)], [row("v1", false)]), true)).toBe("");
+    expect(readyChoice(undefined, true)).toBe("");
   });
 });

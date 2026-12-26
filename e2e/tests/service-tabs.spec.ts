@@ -26,7 +26,7 @@ test("the catalogs, the settings and a new operation of the service", async ({ p
   await page.goto(`${s.base}/service`);
   await tabs.getByRole("tab", { name: t("service.tab_catalog"), exact: true }).click();
   const lists = bar.getByRole("group", { name: t("service.tab_catalog"), exact: true }).getByRole("button");
-  await expect(lists).toHaveText(["works", "sets", "rates", "fits", "maintenance"].map((key) => t(`service.list_${key}`)));
+  await expect(lists).toHaveText(["works", "sets", "rates", "fits"].map((key) => t(`service.list_${key}`)));
   await expect(page.getByTestId("work-catalog")).toContainText("Замена масла");
   // The rate of the company is in force in a location until it has its own.
   await bar.getByRole("button", { name: t("service.list_rates"), exact: true }).click();

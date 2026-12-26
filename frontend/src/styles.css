@@ -2233,7 +2233,8 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
   border-top: 1px solid var(--border); }
 .my-vehicle > footer > button { min-height: 44px; }
 /* The maintenance groups (customer's decisions of 26.12.2026): one schedule of several vehicles. */
-.group-back { margin: 0 0 var(--gap); }
+.group-title { align-items: center; }
+.group-title > h1 { margin: 0; }
 .group-vehicles > .catalog-row { margin-bottom: 12px; }
 .group-marks { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; }
 .group-marks + .set-lines + p { margin: 6px 0 0; }
@@ -2258,6 +2259,10 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
   padding: 12px 0; border: 0; border-top: 1px solid var(--border); }
 .last-done > strong { align-self: center; min-width: 0; overflow-wrap: anywhere; }
 .vehicle-group { margin: 0 0 12px; }
+.ready-rules { display: grid; gap: 8px; margin: 16px 0; }
+.ready-rules > :is(h3, p, ul) { margin: 0; }
+.copy-conflict { grid-template-columns: repeat(auto-fit, minmax(160px, max-content)); gap: 4px 16px; }
+.copy-conflict > legend { padding: 0; }
 @media (max-width: 640px) {
   .last-done { grid-template-columns: 1fr 1fr; }
   .last-done > strong { grid-column: 1 / -1; }

@@ -5,13 +5,14 @@ import { bangkokIso, createCompany, ok, registerUser, uniqueEmail, waitForServer
 import { t } from "../lib/i18n";
 import { sideScroll } from "../lib/mobile";
 
-// Customer's decisions of 26.12.2026: one maintenance schedule of a group of vehicles.
+// Customer's decisions of 26.12.2026: one maintenance schedule of a group of vehicles. The groups
+// stand in the settings of the garage and are chosen where the maintenance of a vehicle is set up;
+// the company here has a rental and no «Service», and needs none for it.
 test("a maintenance group keeps the schedule of its vehicles", async ({ page, browser, baseURL }) => {
   await waitForServer(page);
   await registerUser(page, uniqueEmail("groups"), "Анна", "Петрова");
   const s = await createCompany(page);
   const c = `/c/${s.cmp}`;
-  await ok(page, "POST", `${c}/modules/service/connect`, { locations: [s.location] });
   const scooter = async (name: string, model: string) =>
     (
       (await ok(page, "POST", `${c}/vehicles`, {
@@ -37,8 +38,11 @@ test("a maintenance group keeps the schedule of its vehicles", async ({ page, br
   const row = (name: string) => rows.filter({ hasText: name });
 
   // The group is made from the rules of a vehicle that has them.
-  await page.goto(`${s.base}/service?tab=catalog&list=maintenance`);
-  await expect(page.getByText(t("upkeep.hint"))).toBeVisible();
+  await page.goto(`${s.base}/settings`);
+  await expect(page.getByRole("link", { name: t("nav.service"), exact: true })).toHaveCount(0);
+  await page.getByRole("tab", { name: t("settings.tab_garage"), exact: true }).click();
+  await page.getByRole("link", { name: t("settings.maintenance_groups") }).click();
+  await expect(page.getByText(t("upkeep.none"))).toBeVisible();
   await page.getByRole("button", { name: t("upkeep.new_group"), exact: true }).click();
   await window.getByLabel(t("tariffs.name"), { exact: true }).first().fill("Скутеры");
   await window.getByLabel(t("upkeep.take_from")).selectOption({ label: "Скутер 1" });
@@ -60,7 +64,7 @@ test("a maintenance group keeps the schedule of its vehicles", async ({ page, br
   const group = page.getByTestId("maintenance-group");
   await expect(group).toContainText("Моторное масло");
   await group.getByRole("link", { name: "Скутеры" }).click();
-  await expect(page).toHaveURL(/list=maintenance&group=/);
+  await expect(page).toHaveURL(/settings\/maintenance-groups\?group=/);
 
   // The whole model is chosen at once; who has a rule of its own is told, and it is kept.
   await page.getByRole("button", { name: t("upkeep.add_vehicles"), exact: true }).click();
@@ -131,17 +135,51 @@ test("a maintenance group keeps the schedule of its vehicles", async ({ page, br
   await expect(page.getByRole("button", { name: new RegExp(t("upkeep.give_back")) })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 
-  // Out of the group: the rules stay, and the group is offered again as the one of the model.
+  // Out of the group: the rules stay, and the group may be taken again as the one of the model.
   await card.getByRole("button", { name: t("upkeep.take_out"), exact: true }).click();
   await expect(card).toContainText(t("upkeep.out_note"));
   await card.getByRole("button", { name: t("upkeep.take_out"), exact: true }).click();
-  await expect(card).toContainText(t("upkeep.model_in", { names: "«Скутеры»" }));
+  await expect(card).toHaveCount(0);
   await expect(page.getByText(t("upkeep.from_group"), { exact: true })).toHaveCount(0);
   await expect(page.getByText("Моторное масло", { exact: true })).toBeVisible();
-  await card.getByRole("button", { name: t("upkeep.join"), exact: true }).click();
-  await card.getByRole("radio", { name: t("upkeep.own_replace") }).check();
-  await card.getByRole("button", { name: t("upkeep.join"), exact: true }).click();
+  const ready = page.getByTestId("ready-rules");
+  const from = ready.getByLabel(t("upkeep.ready_from"));
+  const take = ready.getByRole("button", { name: t("upkeep.ready_take"), exact: true });
+  await expect(take).toBeDisabled();
+  await from.selectOption({ label: t("upkeep.ready_same", { name: "Скутеры" }) });
+  await expect(ready).toContainText(t("upkeep.ready_group_note"));
+  await take.click();
+  await ready.getByRole("radio", { name: t("upkeep.own_replace") }).check();
+  expect(await violations(page)).toEqual([]);
+  await take.click();
+  await expect(card).toContainText("Скутеры");
   await expect(page.getByText(t("upkeep.from_group"), { exact: true })).toHaveCount(2);
+
+  // A new vehicle of the model: the group of the model stands chosen, its rules are seen before
+  // they are taken.
+  const fourth = await scooter("Скутер 4", "Click");
+  await page.goto(`${s.base}/vehicles/${fourth}?tab=service`);
+  await expect(from).toHaveValue(/^group:/);
+  await expect(ready.getByRole("listitem")).toHaveCount(2);
+  // The rules of another vehicle are copied and belong to no group.
+  await from.selectOption({ label: "Скутер 2" });
+  await expect(ready).toContainText(t("upkeep.ready_vehicle_note"));
+  await expect(ready.getByRole("listitem")).toHaveCount(2);
+  expect(await violations(page)).toEqual([]);
+  await take.click();
+  await expect(page.getByText(t("service.no_rules"))).toHaveCount(0);
+  await expect(page.getByText("Моторное масло", { exact: true })).toBeVisible();
+  await expect(card).toHaveCount(0);
+  // Once more: what is here already is kept or replaced by a choice for each rule.
+  await from.selectOption({ label: "Скутер 1" });
+  await take.click();
+  await expect(ready.getByRole("group")).toHaveCount(2);
+  await expect(take).toBeDisabled();
+  for (const conflict of await ready.getByRole("group").all()) {
+    await conflict.getByRole("radio", { name: t("service.keep_existing") }).check();
+  }
+  await take.click();
+  await expect(ready.getByRole("group")).toHaveCount(0);
 
   // Who only sees the vehicles reads the group and changes nothing; the phone shows it whole.
   const context = await browser.newContext({ baseURL, locale: "ru-RU", timezoneId: "Asia/Bangkok", ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 } });
@@ -153,11 +191,15 @@ test("a maintenance group keeps the schedule of its vehicles", async ({ page, br
     await ok(page, "POST", `${c}/employees/invitations`, {
       target: me.public_id,
       position_name: "Диспетчер",
-      rights: ["service.view", "vehicle.view"].map((permission) => ({ type: "grant", permission })),
+      rights: ["vehicle.view"].map((permission) => ({ type: "grant", permission })),
     })
   ).invitation as { id: string };
   await ok(seer, "POST", `/invitations/${invitation.id}/accept`);
-  await seer.goto(`${s.base}/service?tab=catalog&list=maintenance`);
+  await seer.goto(`${s.base}/vehicles/${second}?tab=service`);
+  await expect(seer.getByTestId("vehicle-group")).toContainText("Скутеры");
+  await expect(seer.getByTestId("vehicle-group").getByRole("link")).toHaveCount(0);
+  await expect(seer.getByTestId("ready-rules")).toHaveCount(0);
+  await seer.goto(`${s.base}/settings/maintenance-groups`);
   await seer.getByRole("link", { name: "Скутеры" }).click();
   await expect(seer.getByTestId("group-vehicle")).toHaveCount(3);
   await expect(seer.getByTestId("group-vehicles").getByRole("button")).toHaveCount(0);
@@ -166,7 +208,7 @@ test("a maintenance group keeps the schedule of its vehicles", async ({ page, br
   await context.close();
 
   // Into the archive: asked once more, the vehicles are let out.
-  await page.goto(`${s.base}/service?tab=catalog&list=maintenance`);
+  await page.goto(`${s.base}/settings/maintenance-groups`);
   await group.getByRole("link", { name: "Скутеры" }).click();
   await page.getByRole("button", { name: `${t("common.edit")}: Скутеры` }).click();
   await press(t("service.archive"));

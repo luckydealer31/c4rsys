@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { ProfileHistoryCard, PublicFieldsCard, SearchCardPreview } from "./CompanyProfilePage";
 
+import { contextAvailable } from "../../contexts";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionSearch } from "../search/SearchPage";
 import { SubBar } from "../../layout/SubBar";
@@ -70,6 +71,19 @@ export function SettingsPage() {
         // § 10.3.1, § 10.3.5: templates and policy of inspections (§ 23.3.7).
         ["inspection_templates", "/settings/inspection-templates", can("inspection.policy.manage") || can("inspection.conduct")],
         ["inspection_policy", "/settings/inspection-policy", can("inspection.policy.manage") || can("inspection.conduct")],
+      ],
+    },
+    {
+      // The garage exists with a rental or a service (decision of 24.10.2026); its settings do
+      // not depend on «Service» (customer's decision of 26.12.2026).
+      key: "garage",
+      shown: false,
+      rows: [
+        [
+          "maintenance_groups",
+          "/settings/maintenance-groups",
+          can("vehicle.maintenance.rules") && (["rental", "service"] as const).some((type) => contextAvailable(type) && company.context_types.includes(type)),
+        ],
       ],
     },
     {

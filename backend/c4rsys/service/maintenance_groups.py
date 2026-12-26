@@ -124,14 +124,34 @@ def outside(cards: Collection[VehicleCard], of: dict[UUID, UUID]) -> dict[UUID, 
     return found
 
 
-def offered_to(company_id: UUID, card: VehicleCard) -> list[MaintenanceGroup]:
-    """The groups with vehicles of the model of this one, while it is in none."""
+@dataclass(frozen=True)
+class Ready:
+    """What the rules of a vehicle may be taken from: the groups — while it is in none — and the
+    vehicles that have rules; with each — whether it is of the same model, those come first
+    (customer's decision of 26.12.2026)."""
+
+    groups: list[tuple[MaintenanceGroup, bool]]
+    vehicles: list[tuple[VehicleCard, bool]]
+
+
+def ready_for(company_id: UUID, card: VehicleCard) -> Ready:
     of = group_ids(company_id)
-    if not of or card.id in of:
-        return []
-    found = outside(list(kept_cards(company_id)), of)
-    ids = {group_id for group_id, cards in found.items() if card in cards}
-    return [group for group in groups_of(company_id) if group.id in ids]
+    model = _model(card)
+    cards = [c for c in kept_cards(company_id) if c.id != card.id]
+    alike = {c.id for c in cards if model is not None and _model(c) == model}
+    near = {of[card_id] for card_id in alike if card_id in of}
+    ruled = set(
+        MaintenanceRule.objects.filter(company_id=company_id, state=RuleState.ACTIVE).values_list(
+            "vehicle_card_id", flat=True
+        )
+    )
+    groups = [] if card.id in of else groups_of(company_id).filter(state=State.ACTIVE)
+    return Ready(
+        groups=sorted(((g, g.id in near) for g in groups), key=lambda row: not row[1]),
+        vehicles=sorted(
+            ((c, c.id in alike) for c in cards if c.id in ruled), key=lambda row: not row[1]
+        ),
+    )
 
 
 @dataclass(frozen=True)
