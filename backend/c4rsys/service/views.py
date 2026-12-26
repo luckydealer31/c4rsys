@@ -42,6 +42,7 @@ from c4rsys.service import (
     operations,
     post_schedule,
     set_adding,
+    waits,
     work_photos,
 )
 from c4rsys.service.models import (
@@ -52,6 +53,7 @@ from c4rsys.service.models import (
     ServiceJob,
     ServiceMaterial,
     ServiceOperation,
+    ServiceOperationWait,
     ServicePost,
     ServiceWork,
     SystemWork,
@@ -540,6 +542,13 @@ def findings_payload(company_id: UUID, found: list[ServiceFinding]) -> list[dict
     ]
 
 
+def waits_payload(found: list[ServiceOperationWait]) -> list[dict[str, Any]]:
+    """What the operation waits for (customer's decision of 26.12.2026)."""
+    return [
+        {"kind": w.kind, "comment": w.comment, "since": w.created_at.isoformat()} for w in found
+    ]
+
+
 def _operation_payload(
     op: ServiceOperation, actor: Actor, *, detail: bool = True, prices: bool | None = None
 ) -> dict[str, Any]:
@@ -623,6 +632,7 @@ def _operation_payload(
         result["set_parts"] = [] if final else set_adding.left_of_sets(op.company_id, jobs)
         # What is wrong with the vehicle (customer's decision of 26.12.2026).
         result["findings"] = findings_payload(op.company_id, findings.of_operation(op))
+        result["waits"] = waits_payload(waits.of_operations([op.id]).get(op.id, []))
     # Said apart from the empty prices: a price that is not known yet is empty too (§ 16.1.4).
     result["prices_shown"] = _sees_prices(actor, op.location_id) if prices is None else prices
     if not result["prices_shown"]:
@@ -718,6 +728,8 @@ def operation_list(request: HttpRequest, cmp: str) -> JsonResponse:
             query = query.filter(location_id=_required_uuid({"l": location}, "l"))
         if request.GET.get("active") == "1":
             query = query.exclude(state__in=operations.FINAL_OPERATION)
+        if request.GET.get("finished") == "1":
+            query = query.filter(state__in=operations.FINAL_OPERATION)
         vehicle = request.GET.get("vehicle_card_id")
         if vehicle:
             query = query.filter(vehicle_card_id=_required_uuid({"v": vehicle}, "v"))
@@ -736,8 +748,10 @@ def operation_list(request: HttpRequest, cmp: str) -> JsonResponse:
                 items.append(_operation_payload(op, actor, detail=False, prices=shown))
         # What the mechanic has found and the manager has not decided on, for the board.
         waiting = findings.new_by_operation(UUID(item["id"]) for item in items)
+        marks = waits.of_operations(UUID(item["id"]) for item in items)
         for item in items:
             item["new_findings"] = waiting.get(UUID(item["id"]), 0)
+            item["waits"] = waits_payload(marks.get(UUID(item["id"]), []))
         return JsonResponse({"operations": items})
 
     data = parse_json(request)
@@ -1058,6 +1072,41 @@ def operation_plan(request: HttpRequest, cmp: str, operation_id: UUID) -> JsonRe
     keys = ("planned_start", "planned_end", "post_id")
     return _operation_command(
         request, cmp, operation_id, "service.create", "service_operation.plan", action, keys
+    )
+
+
+def _waits(data: dict[str, Any]) -> dict[str, str]:
+    """The kinds with their comments; an empty list takes every mark off."""
+    items = data.get("waits")
+    if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+        raise errors.validation_error("waits")
+    wanted: dict[str, str] = {}
+    for item in items:
+        kind = get_str(item, "kind", max_length=10)
+        if kind not in waits.Kind.values or kind in wanted:
+            raise errors.validation_error("waits", code="CHOICE_REQUIRED")
+        wanted[kind] = get_str(item, "comment", max_length=waits.COMMENT_MAX, required=False)
+    return wanted
+
+
+@require_POST
+def operation_waits(request: HttpRequest, cmp: str, operation_id: UUID) -> JsonResponse:
+    """What the service waits for (customer's decision of 26.12.2026). PROPOSAL (agent): the
+    right of the manager who plans the operation and adds its works."""
+
+    def action(ctx: CommandContext | None, op: Any, data: dict[str, Any]) -> None:
+        wanted = _waits(data)
+        if ctx is not None:
+            waits.change(ctx, op, wanted)
+
+    return _operation_command(
+        request,
+        cmp,
+        operation_id,
+        "service.create",
+        "service_operation.waits",
+        action,
+        ("waits",),
     )
 
 

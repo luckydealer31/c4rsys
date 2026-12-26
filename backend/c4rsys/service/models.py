@@ -16,6 +16,7 @@
 * `ServicePost` — an optional post of a service location; the general zone of the location is
   not a row: an operation placed without a post is in it (§ 16.3).
 * `ServiceOperation` — the works on one vehicle in an order (§ 16.1.6, § 16.4.8).
+* `ServiceOperationWait` — what an operation waits for: a mark, not a state.
 * `ServiceJob` — one work of an operation with its executor, snapshot of the price and result
   (§ 16.1.3, § 16.4).
 """
@@ -487,6 +488,40 @@ class ServiceOperation(models.Model):
 
     def __str__(self) -> str:
         return f"service {self.number}"
+
+
+class ServiceOperationWait(models.Model):
+    """What the service of a vehicle waits for (customer's decision of 26.12.2026): a mark, not
+    a state. A mark taken off keeps its row with the end."""
+
+    class Kind(models.TextChoices):
+        PARTS = "parts"
+        CLIENT = "client"
+        CONTRACTOR = "contractor"
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    operation = models.ForeignKey(ServiceOperation, on_delete=models.PROTECT, related_name="+")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    comment = models.CharField(max_length=300, blank=True, default="")
+    created_by_user_id = models.UUIDField()
+    created_at = models.DateTimeField(default=now)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    ended_by_user_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        db_table = "service_operation_wait"
+        constraints = [
+            # Serves the reading of the standing marks too.
+            models.UniqueConstraint(
+                fields=["operation", "kind"],
+                condition=Q(ended_at__isnull=True),
+                name="service_operation_wait_standing_uniq",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} of {self.operation_id}"
 
 
 class ServiceJob(models.Model):

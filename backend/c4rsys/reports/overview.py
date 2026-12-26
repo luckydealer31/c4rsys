@@ -138,7 +138,14 @@ def _fleet(company: Company, where: Area, filters: Filters) -> list[Block]:
             area=where,
             link="/rentals",
         ),
-        Block("fleet.in_service", "fleet", "count", len(in_service), area=where, link="/service"),
+        Block(
+            "fleet.in_service",
+            "fleet",
+            "count",
+            len(in_service),
+            area=where,
+            link="/service?tab=work&show=in_service",
+        ),
         Block(
             "fleet.unavailable",
             "fleet",
@@ -207,7 +214,7 @@ def _maintenance(company: Company, where: Area, filters: Filters) -> list[Block]
             "count",
             len({c.id for c in overdue}),
             area=where,
-            link="/service",
+            link="/service?tab=work",
         )
     ]
 

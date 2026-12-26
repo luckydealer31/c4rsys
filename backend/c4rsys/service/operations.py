@@ -46,7 +46,7 @@ from c4rsys.parties import counterparties
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
 from c4rsys.platform.counters import next_number
-from c4rsys.service import catalog, materials, work_photos, work_sets
+from c4rsys.service import catalog, materials, waits, work_photos, work_sets
 from c4rsys.service.models import (
     OPEN_STATES,
     ServiceHandover,
@@ -1246,6 +1246,7 @@ def finish(ctx: CommandContext, op: ServiceOperation) -> ServiceOperation:
     # finish stays the end of the vehicle's and the post's interval (§ 16.8.2).
     op.finished_at = op.finished_at or timezone.now()
     _bump(op, "state", "finished_at")
+    waits.end_all(ctx, op)
     ctx.audit(
         "service_operation.works_done",
         object_type="service_operation",
@@ -1285,6 +1286,7 @@ def _cancel(ctx: CommandContext, op: ServiceOperation, reason: str) -> None:
     op.end_reason = reason
     op.finished_at = timezone.now()
     _bump(op, "state", "end_reason", "finished_at")
+    waits.end_all(ctx, op)
     ctx.audit(
         "service_operation.cancelled",
         object_type="service_operation",
@@ -1354,6 +1356,7 @@ def terminate_operation(ctx: CommandContext, op: ServiceOperation, reason: str) 
     # A reopened service keeps its historical occupancy (§ 16.8.2).
     op.finished_at = op.finished_at or now
     _bump(op, "state", "end_reason", "finished_at")
+    waits.end_all(ctx, op)
     ctx.audit(
         "service_operation.terminated",
         object_type="service_operation",

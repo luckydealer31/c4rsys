@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
 
 import { companyPath, useCan, useCompany, useMayTasks } from "../../layout/CompanyShell";
 import { ProductivityTabs } from "../../layout/CompanyTabs";
@@ -8,6 +8,7 @@ import { SubBar } from "../../layout/SubBar";
 import { FilterTabs } from "../../components/ui";
 import { PersonalDashboards } from "../reports/Personal";
 import { ExportButton, ReportView } from "../reports/Report";
+import { ServiceNow, useSeesBoard } from "../service/ServiceNow";
 import { WarehouseDashboard } from "../warehouse/Dashboard";
 import { SectionSearch } from "../search/SearchPage";
 import { RowSearch } from "../../components/RowSearch";
@@ -26,7 +27,10 @@ export function DashboardsPage() {
     ["warehouse", can("warehouse.view")],
   ] as const;
   const visible = tabs.filter(([, shown]) => shown).map(([key]) => key);
-  const [tab, setTab] = useState<string>(visible[0] ?? "");
+  // The open dashboard stands in the address: «Back» from a vehicle of the board returns to it.
+  const [params, setParams] = useSearchParams();
+  const tab = visible.find((key) => key === params.get("tab")) ?? visible[0] ?? "";
+  const board = useSeesBoard();
   const company = useCompany();
   // The search of the section (customer's decision of 13.12.2026): by what a row shows.
   const [q, setQ] = useState("");
@@ -54,7 +58,7 @@ export function DashboardsPage() {
                 label={t("nav.dashboards")}
                 items={visible.map((key) => [key, t(`reports.dashboard_${key}`)] as [string, string])}
                 value={tab}
-                onChange={setTab}
+                onChange={(key) => setParams({ tab: key })}
               />
             </div>
           ) : null
@@ -65,7 +69,19 @@ export function DashboardsPage() {
       {tab === "overview" ? <ReportView code="overview" title={t("reports.dashboard_overview")} /> : null}
       {tab === "rental" ? <ReportView code="rental" title={t("reports.dashboard_rental")} /> : null}
       {tab === "finance" ? <ReportView code="finance" title={t("reports.dashboard_finance")} /> : null}
-      {tab === "service" ? <ReportView code="service" title={t("reports.dashboard_service")} /> : null}
+      {tab === "service" ? (
+        <>
+          {/* What is there now — the board of the vehicles, under it the figures of a period
+              (customer's decision of 26.12.2026). */}
+          {board ? (
+            <>
+              <ServiceNow q={q} />
+              <h2 className="dashboard-part">{t("reports.service_figures")}</h2>
+            </>
+          ) : null}
+          <ReportView code="service" title={t("reports.dashboard_service")} />
+        </>
+      ) : null}
       {tab === "personal" ? <PersonalDashboards /> : null}
       {tab === "warehouse" ? (
         <>

@@ -13,9 +13,9 @@ from c4rsys.fleet import odometer
 from c4rsys.fleet.models import VehicleCard
 from c4rsys.orders import approvals
 from c4rsys.platform.commands import Actor
-from c4rsys.service import catalog, findings, materials, my_works, work_photos
+from c4rsys.service import catalog, findings, materials, my_works, waits, work_photos
 from c4rsys.service.models import ServiceJob, ServiceOperation, ServicePost
-from c4rsys.service.views import _actor, _can, _iso, _require, _visible
+from c4rsys.service.views import _actor, _can, _iso, _require, _visible, waits_payload
 
 
 def photo_reader(user_id: UUID, item: StoredFile) -> bool:
@@ -119,6 +119,7 @@ def my_work_list(request: HttpRequest, cmp: str) -> JsonResponse:
     faults = {k: len(v) for k, v in findings.waiting_by_vehicle(company_id, cards).items()}
     vehicles = {card_id: _vehicle(card, faults.get(card_id, 0)) for card_id, card in cards.items()}
     awaiting = approvals.awaiting_items(company_id, "service_job", [j.id for j in jobs])
+    marks = waits.of_operations({j.operation_id for j in jobs})
     parts = _parts([*mine, *free])
     photos = work_photos.of_jobs(j.id for j in done)
 
@@ -149,6 +150,7 @@ def my_work_list(request: HttpRequest, cmp: str) -> JsonResponse:
                     **vehicles[op.vehicle_card_id],
                     # Appointed in a location where the employee does not work any more.
                     "may_work": works[op.location_id],
+                    "waits": waits_payload(marks.get(op.id, [])),
                     "jobs": [],
                 },
             )

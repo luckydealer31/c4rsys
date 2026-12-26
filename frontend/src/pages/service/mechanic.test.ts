@@ -27,6 +27,7 @@ const vehicle = (over: Partial<MyVehicle> = {}): MyVehicle => ({
   reason: "Плановое ТО",
   location_id: "l",
   post_name: "Пост 1",
+  waits: [],
   accepted_at: "2026-12-26T03:00:00Z",
   planned_start: null,
   planned_end: null,

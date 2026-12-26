@@ -13,6 +13,7 @@ import { FindingWindow } from "./Findings";
 import { serviceLocations, useMyWorks, useOperationRefresh, zoneOf } from "./hooks";
 import { foundVehicles, isLate, knownReading, waitsFor } from "./mechanic";
 import { JobForm, type FormJob } from "./OperationJobs";
+import { WaitLines } from "./Waits";
 import { WorkPhotos } from "./WorkPhotos";
 
 /** The screen of a mechanic, first of all on a phone (customer's decisions of 26.12.2026): their
@@ -103,6 +104,11 @@ function Vehicle({ vehicle, kind }: { vehicle: MyVehicle; kind: Kind }) {
             {moment ? <span className="muted">{moment}</span> : null}
             {late ? <span className="badge danger">{t("service.board_overdue")}</span> : null}
             {kind !== "finished" && vehicle.findings ? <span className="badge warn">{t("findings.board", { n: vehicle.findings })}</span> : null}
+          </div>
+        ) : null}
+        {kind !== "finished" && vehicle.waits.length ? (
+          <div className="wait-lines">
+            <WaitLines waits={vehicle.waits} />
           </div>
         ) : null}
       </header>

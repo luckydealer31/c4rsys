@@ -3,36 +3,32 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
-import type { QueueJob, ServiceOperation } from "../../api/types";
+import type { QueueJob } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, FilterTabs, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
-import { useColumns } from "../../components/columns";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { InSubBar, SubBar } from "../../layout/SubBar";
 import { SectionSearch } from "../search/SearchPage";
-import { useTagMatch } from "../tags/Tags";
 import { useFirstTab } from "../../layout/tabOrder";
-import { formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { mayTrips, TripsView } from "../trips/TripsPage";
 import { ScheduleTab } from "../vehicles/SchedulePage";
 import { ServiceCatalog } from "./Catalog";
 import { FindingsList } from "./Findings";
 import { IntakeWindow } from "./IntakeWindow";
-import { OperationBoard, useBoardFacts } from "./OperationBoard";
+import { useBoardFacts } from "./OperationBoard";
+import { OperationTable } from "./OperationList";
+import { useOperationSearch } from "./operationSearch";
 import { MaintenanceDue } from "./MaintenanceDue";
 import { MyWorks } from "./MyWorks";
 import { PostSchedule } from "./PostSchedule";
 import { ServiceSettings } from "./ServiceSettings";
-import { executorsOf } from "./board";
 import {
-  FINAL_STATES,
   OPERATION_KEYS,
   serviceLocations,
   useServiceOperations,
   useServiceQueue,
-  zoneOf,
 } from "./hooks";
 
 /** The tabs of «Service» (customer's decisions of 13.12.2026 and 25.12.2026): the operations; the
@@ -125,131 +121,56 @@ function Begin() {
   );
 }
 
-/** The service operations: a board by the states, or a list. */
+/** What of the operations is listed. The current ones are those not finished — the planned and
+ * those in the service; they are not mixed with the finished ones, which only grow in number. */
+const SHOWN = ["current", "planned", "in_service", "finished"] as const;
+type Shown = (typeof SHOWN)[number];
+
+/** The working list of the operations. What is in the service now is looked at on the dashboard
+ * «Service» (customer's decision of 26.12.2026). */
 function ServiceWork({ q }: { q: string }) {
   const { t } = useTranslation();
   const can = useCan();
   const locations = useLocations();
-  const [all, setAll] = useState(false);
-  // The operations as a board or as a list (customer's decision of 23.12.2026). The board comes
-  // first — PROPOSAL (agent); the choice stands in the address, so «Back» returns to it.
+  // The choice stands in the address, so «Back» returns to it.
   const [params, setParams] = useSearchParams();
-  const board = params.get("view") !== "list";
-  const operations = useServiceOperations(board ? "board=1" : all ? "" : "active=1");
-  const facts = useBoardFacts(board);
-  // The search of the section (customer's decision of 17.11.2026): by what a row shows and by a tag.
-  const tagged = useTagMatch("service_operation");
-  const needle = q.trim().toLowerCase();
-  const found = (operations.data?.operations ?? []).filter(
-    (op) =>
-      !needle ||
-      [
-        op.number,
-        op.vehicle_name,
-        op.reason,
-        op.order_number,
-        op.post_name,
-        // What only a card of the board shows.
-        ...(board ? [facts.plateOf(op), facts.clientOf(op), op.counterparty_name, ...executorsOf(op)] : []),
-      ].some((word) => word !== null && word !== undefined && String(word).toLowerCase().includes(needle)) ||
-      tagged(op.id, q),
+  const shown = SHOWN.find((key) => key === params.get("show")) ?? "current";
+  const finished = shown === "finished";
+  const operations = useServiceOperations(finished ? "finished=1" : "active=1");
+  const facts = useBoardFacts(true, false);
+  const fits = useOperationSearch(q, facts);
+  const listed = (operations.data?.operations ?? []).filter(
+    (op) => finished || shown === "current" || (shown === "planned") === (op.state === "planned"),
   );
+  const found = listed.filter(fits);
   const places = serviceLocations(locations.data?.locations);
   return (
     <>
       <InSubBar>
-          <div className="tabs-bar">
-            <FilterTabs
-              label={t("service.view")}
-              items={[
-                ["board", t("service.view_board")],
-                ["list", t("service.view_list")],
-              ]}
-              value={board ? "board" : "list"}
-              onChange={(view) => setParams({ tab: "work", view })}
-            />
-          </div>
-        </InSubBar>
-      {locations.isLoading || operations.isLoading ? <Loading /> : null}
+        <div className="tabs-bar">
+          <FilterTabs
+            label={t("service.operations")}
+            items={SHOWN.map((key): [Shown, string] => [key, t(`service.show_${key}`)])}
+            value={shown}
+            onChange={(key) => setParams({ tab: "work", ...(key === "current" ? {} : { show: key }) })}
+          />
+        </div>
+      </InSubBar>
       {places.length === 0 && locations.data ? <p className="muted">{t("service.no_locations")}</p> : null}
-      {board ? (
+      <Card>
+        {locations.isLoading || operations.isLoading ? <Loading /> : null}
+        {operations.data && listed.length === 0 ? <p className="muted">{t("service.no_operations")}</p> : null}
+        {listed.length > 0 && found.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
+        {found.length ? <OperationTable items={found} facts={facts} finished={finished} /> : null}
+      </Card>
+      {/* What waits for somebody to begin it stands under the operations in hand. */}
+      {finished ? null : (
         <>
-          {operations.data ? <OperationBoard items={found} facts={facts} /> : null}
           {can("service.work") ? <Queue /> : null}
           <FindingsList q={q} />
           {can("vehicle.view") ? <MaintenanceDue /> : null}
-        </>
-      ) : (
-        <>
-          <FindingsList q={q} />
-          {can("vehicle.view") ? <MaintenanceDue /> : null}
-          {can("service.work") ? <Queue /> : null}
-          <Card>
-            <div className="list-bar">
-              <label className="small">
-                <input type="checkbox" checked={all} onChange={() => setAll(!all)} /> {t("service.show_finished")}
-              </label>
-            </div>
-            <OperationTable items={found} />
-          </Card>
         </>
       )}
-    </>
-  );
-}
-
-/** The list of the section: a table with headings whose columns are its user's own (customer's
- * decision of 13.12.2026). */
-function OperationTable({ items }: { items: ServiceOperation[] }) {
-  const { t, i18n } = useTranslation();
-  const company = useCompany();
-  const locations = useLocations();
-  const cols = useColumns("service_operations");
-  if (items.length === 0) return <p className="muted">{t("service.no_operations")}</p>;
-  return (
-    <>
-    {cols.button}
-    <table ref={cols.ref}>
-      <thead>
-        <tr>
-          <th data-col="number" data-lock="">
-            {t("rentals.number_column")}
-          </th>
-          <th data-col="vehicle">{t("service.vehicle")}</th>
-          <th data-col="reason">{t("service.reason")}</th>
-          <th data-col="start">{t("trips.planned_start")}</th>
-          <th data-col="state">{t("orders.state")}</th>
-          <th data-col="order">{t("orders.order")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((op) => {
-          const location = locations.data?.locations.find((l) => l.id === op.location_id);
-          const zone = zoneOf(location, company);
-          return (
-            <tr key={op.id}>
-              <td>
-                <Link to={companyPath(company, `/service/operations/${op.id}`)}>№ {op.number}</Link>
-              </td>
-              <td>{op.vehicle_name ?? "—"}</td>
-              <td>{op.reason}</td>
-              <td className="small">
-                {op.planned_start ? formatMoment(op.planned_start, zone, i18n.language) : "—"}
-                {op.post_name ? ` · ${op.post_name}` : ""}
-              </td>
-              <td>
-                <span className={`badge ${FINAL_STATES.includes(op.state) ? "" : "warn"}`}>{t(`service.state_${op.state}`)}</span>
-              </td>
-              <td>
-                <Link to={companyPath(company, `/orders/${op.order_id}`)}>
-                  {t("service.order_number", { number: op.order_number })}
-                </Link>
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
     </>
   );
 }

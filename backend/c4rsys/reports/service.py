@@ -216,6 +216,7 @@ def build(actor: Actor, company: Company, filters: Filters) -> list[Block]:
         if where.includes(card.accounting_location_id)
         and (filters.vehicle_id is None or card.id == filters.vehicle_id)
     ]
+    # The list of the operations is opened with the filter nearest to the figure (О-5).
     blocks = [
         Block(
             "service.operations_by_state",
@@ -224,7 +225,7 @@ def build(actor: Actor, company: Company, filters: Filters) -> list[Block]:
             None,
             [{"state": s, "count": n} for s, n in sorted(by_state.items())],
             where,
-            "/service",
+            "/service?tab=work",
         ),
         Block(
             "service.jobs_by_state",
@@ -233,7 +234,7 @@ def build(actor: Actor, company: Company, filters: Filters) -> list[Block]:
             None,
             [{"state": s, "count": n} for s, n in sorted(job_states.items())],
             where,
-            "/service",
+            "/service?tab=work",
         ),
         Block(
             "service.planned_today",
@@ -243,7 +244,7 @@ def build(actor: Actor, company: Company, filters: Filters) -> list[Block]:
                 state="planned", planned_start__gte=day_start, planned_start__lt=day_end
             ).count(),
             area=where,
-            link="/service",
+            link="/service?tab=work&show=planned",
         ),
         Block(
             "service.in_progress",
@@ -251,10 +252,15 @@ def build(actor: Actor, company: Company, filters: Filters) -> list[Block]:
             "count",
             ops.filter(state="in_progress").count(),
             area=where,
-            link="/service",
+            link="/service?tab=work&show=in_service",
         ),
         Block(
-            "service.finished", "service", "count", finished.count(), area=where, link="/service"
+            "service.finished",
+            "service",
+            "count",
+            finished.count(),
+            area=where,
+            link="/service?tab=work&show=finished",
         ),
         Block(
             "service.overdue",
@@ -262,7 +268,7 @@ def build(actor: Actor, company: Company, filters: Filters) -> list[Block]:
             "count",
             ops.filter(state__in=OPEN, planned_end__lt=now).count(),
             area=where,
-            link="/service",
+            link="/service?tab=work",
         ),
         Block(
             "service.general_zone",
@@ -270,7 +276,7 @@ def build(actor: Actor, company: Company, filters: Filters) -> list[Block]:
             "count",
             held.filter(post__isnull=True).count(),
             area=where,
-            link="/service",
+            link="/service?tab=work&show=in_service",
         ),
         Block(
             "service.on_posts",
@@ -278,7 +284,7 @@ def build(actor: Actor, company: Company, filters: Filters) -> list[Block]:
             "count",
             held.filter(post__isnull=False).count(),
             area=where,
-            link="/service",
+            link="/service?tab=work&show=in_service",
         ),
         Block("service.posts", "service", "table", None, post_rows, where),
         Block("service.planned_hours_avg", "service", "hours", average(planned_hours), area=where),
@@ -295,7 +301,7 @@ def build(actor: Actor, company: Company, filters: Filters) -> list[Block]:
             "count",
             len({c.id for c, st in due if st.state == "soon"}),
             area=where,
-            link="/service",
+            link="/service?tab=work",
         ),
         Block(
             "service.maintenance_overdue",
@@ -303,7 +309,7 @@ def build(actor: Actor, company: Company, filters: Filters) -> list[Block]:
             "count",
             len({c.id for c, st in due if st.state == "required"}),
             area=where,
-            link="/service",
+            link="/service?tab=work",
         ),
     ]
     for b in blocks:

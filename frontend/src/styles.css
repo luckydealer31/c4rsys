@@ -2022,6 +2022,8 @@ table.fit { width: auto; }
 .sub-bar .multi-pick { flex: 0 1 max(180px, calc(25vw - 28px)); min-width: 0; }
 /* The name of a choice before its particular value, inside the button. */
 
+/* The parts of a dashboard: what is there now and the figures of a period. */
+.dashboard-part { margin: 0 0 12px; font-size: 1.1rem; }
 /* The board of the service (customer's decision of 23.12.2026): a column for each state of an
    operation: four side by side, two by two where there is no room for four, one under another
    on a phone. */
@@ -2031,7 +2033,7 @@ table.fit { width: auto; }
 @media (max-width: 600px) { .service-board { grid-template-columns: minmax(0, 1fr); } }
 .board-column { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px;
   border-radius: var(--radius); background: color-mix(in srgb, var(--text) 5%, var(--bg)); }
-.board-column h2 { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 0.95rem; }
+.board-column h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 0.95rem; }
 .board-column > p { margin: 0; }
 .board-card { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; font-size: 0.9rem;
   border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text);
@@ -2041,6 +2043,33 @@ table.fit { width: auto; }
 .board-card-head > .muted { white-space: nowrap; }
 .board-reason { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .board-marks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+td .board-marks { margin-top: 0; }
+/* The working list of the operations (customer's decision of 26.12.2026). On a phone an operation
+   is a block: the number with the vehicle, then the client, the reason, the time and the state —
+   nothing of it goes past the edge. */
+.operation-list td:first-child { white-space: nowrap; }
+.operation-list td .board-marks { margin-top: 4px; }
+@media (max-width: 760px) {
+  .operation-list, .operation-list tbody { display: block; }
+  .operation-list thead { display: none; }
+  .operation-list tr { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .operation-list tr:last-child { border-bottom: 0; }
+  .operation-list td { flex: 1 1 100%; padding: 0; border: 0; }
+  .operation-list td:first-child { flex: none; }
+  .operation-list td:nth-child(2) { flex: 1 1 60%; }
+  .operation-list td:empty { display: none; }
+  .operation-list [data-label]::before { content: attr(data-label) ": "; }
+}
+/* What the service waits for: the bare marks side by side, a mark with its comment on lines of its own. */
+.wait-lines { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px; min-width: 0; }
+.board-card .wait-lines { margin-top: 6px; }
+.wait-line { min-width: 0; overflow-wrap: anywhere; }
+.wait-line:has(.wait-comment), .wait-line:has(.wait-since) { flex-basis: 100%; }
+.wait-comment, .wait-since { display: block; }
+.board-card .wait-comment { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.fact-waits { display: flex; align-items: flex-start; gap: 4px; }
+.wait-choice { display: grid; gap: 8px; margin-bottom: 16px; }
+.wait-choice p { margin: 0; }
 /* The card of a service operation (customer's decision of 25.12.2026): the next step under the
    head, then the layout of the page of an order. */
 .service-card .card-head { align-items: center; }

@@ -88,9 +88,11 @@ test("a finding of a mechanic goes from the phone to the client and stays with t
   expect(await sideScroll(mechanic)).toBe(0);
   expect(await violations(mechanic)).toEqual([]);
 
-  // The manager sees it on the board and adds a work.
-  await page.goto(`${s.base}/service?tab=service&view=board`);
-  await expect(page.getByText(t("findings.board", { n: "1" }))).toBeVisible();
+  // The manager sees it on the board and in the list, and adds a work.
+  for (const path of ["/dashboards?tab=service", "/service?tab=work"]) {
+    await page.goto(`${s.base}${path}`);
+    await expect(page.getByText(t("findings.board", { n: "1" }))).toBeVisible();
+  }
   await page.goto(`${s.base}/service/operations/${made.id}`);
   const card = page.getByTestId("findings");
   const finding = card.getByTestId("finding").filter({ hasText: "Стёрты передние колодки" });

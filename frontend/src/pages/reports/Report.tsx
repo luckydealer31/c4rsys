@@ -223,7 +223,8 @@ function BlockTable({ block }: { block: ReportBlock }) {
   if (!block.rows.length) return <div className="muted">{t("reports.no_data")}</div>;
   const keys = Object.keys(block.rows[0] ?? {}).filter((k) => !k.endsWith("_id"));
   return (
-    <div style={{ overflowX: "auto" }}>
+    // A table wider than its card is scrolled from the keyboard too.
+    <div style={{ overflowX: "auto" }} role="group" tabIndex={0} aria-label={metricLabel(t, block.code)}>
       <table className="small">
         <thead>
           <tr>

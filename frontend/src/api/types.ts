@@ -2132,6 +2132,7 @@ export type MyVehicle = Pick<
   | "planned_start"
   | "planned_end"
   | "vehicle_card_id"
+  | "waits"
 > & {
   vehicle_name: string;
   plate: string;
@@ -2228,6 +2229,10 @@ export type ServiceFinding = {
   open_operations?: { id: string; number: number; state: string }[];
 };
 
+/** What the service of a vehicle waits for (customer's decision of 26.12.2026): a mark of an
+ * employee, not a state. */
+export type ServiceWait = { kind: "parts" | "client" | "contractor"; comment: string; since: string };
+
 export type ServiceOperation = {
   id: string;
   version: number;
@@ -2257,6 +2262,8 @@ export type ServiceOperation = {
   jobs: ServiceJob[];
   /** A work added to the order in work waits for the client's answer (§ 12.3.3). */
   awaiting_client: boolean;
+  /** The marks of the employees; none when the operation is over. */
+  waits: ServiceWait[];
   materials: ServiceMaterial[];
   handovers: ServiceHandover[];
   installed_parts: PartInstallation[];

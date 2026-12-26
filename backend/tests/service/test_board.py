@@ -21,6 +21,12 @@ def _board(owner: Client, s: Scenario) -> dict[int, dict[str, Any]]:
     return {op["number"]: op for op in response.json()["operations"]}
 
 
+def _listed(owner: Client, s: Scenario, which: str) -> set[int]:
+    response = owner.get(f"/api/c/{s.cmp}/service/operations?{which}=1")
+    assert response.status_code == 200, response.content
+    return {op["number"] for op in response.json()["operations"]}
+
+
 def test_board_keeps_done_works_until_the_order_is_closed(owner: Client, s: Scenario) -> None:
     oil = _work(owner, s)
     op = _op(owner, s, [oil["id"]])
@@ -30,6 +36,8 @@ def test_board_keeps_done_works_until_the_order_is_closed(owner: Client, s: Scen
         op["number"]: "planned",
         other["number"]: "planned",
     }
+    assert _listed(owner, s, "active") == {op["number"], other["number"]}
+    assert _listed(owner, s, "finished") == set()
 
     # A cancelled operation leaves the board at once.
     _ok(_do(owner, s, other, "cancel", reason="by mistake"))
@@ -39,9 +47,9 @@ def test_board_keeps_done_works_until_the_order_is_closed(owner: Client, s: Scen
     op = _done(owner, s, op)
     op = _ok(_do(owner, s, op, "finish"))
     assert _board(owner, s)[op["number"]]["state"] == "works_done"
-    # Not among the active ones of the list, as before.
-    active = owner.get(f"/api/c/{s.cmp}/service/operations?active=1").json()["operations"]
-    assert active == []
+    # The list has the operations in hand and the finished ones apart (decision of 26.12.2026).
+    assert _listed(owner, s, "active") == set()
+    assert _listed(owner, s, "finished") == {op["number"], other["number"]}
 
     order = _order(owner, s, op["order_id"])
     closed = post(

@@ -21,7 +21,8 @@ export function RowSearch({ q, children }: { q: string; children: ReactNode }) {
         if (row.hidden === fits) row.hidden = !fits;
         if (fits) left += 1;
       }
-      setNone(Boolean(needle) && rows.length > 0 && left === 0);
+      // The board of the service looks for its cards itself: one of them is found too.
+      setNone(Boolean(needle) && rows.length > 0 && left === 0 && !root.querySelector(".board-card"));
     };
     look();
     const watch = new MutationObserver(look);

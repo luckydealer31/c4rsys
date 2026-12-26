@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 
@@ -38,12 +38,13 @@ import {
 } from "./hooks";
 import { Jobs, JobWindow, type JobMode } from "./OperationJobs";
 import { worksOfSet } from "./sets";
+import { WaitLines, WaitsWindow } from "./Waits";
 import { AddSet, TakeParts, WorkOptions } from "./WorkSets";
 
 type Result = { operation: ServiceOperation };
 
 /** The windows of the card besides those of its works. */
-type Shown = "add_job" | "set_parts" | "plan" | "place" | "hand_over" | "end" | "reopen" | { mode: JobMode; job: string };
+type Shown = "add_job" | "set_parts" | "plan" | "place" | "waits" | "hand_over" | "end" | "reopen" | { mode: JobMode; job: string };
 
 /** A service operation: plan, acceptance, place, works and their results (§ 16.2–16.4). Its next
  * step and its main facts are in sight at once (customer's decision of 25.12.2026). The layout
@@ -73,6 +74,12 @@ export function ServiceOperationPage() {
         <h1>
           {t("service.operation_title", { number: op.number })}{" "}
           <span className={`badge ${final ? "" : "warn"}`}>{t(`service.state_${op.state}`)}</span>
+          {op.waits.map((wait) => (
+            <Fragment key={wait.kind}>
+              {" "}
+              <span className="badge warn">{t(`service.wait_${wait.kind}`)}</span>
+            </Fragment>
+          ))}
         </h1>
         <TagsLine kind="service_operation" id={op.id} />
         <div className="actions">
@@ -116,7 +123,14 @@ export function ServiceOperationPage() {
           <Attached op={op} />
         </div>
         <aside className="order-aside" aria-label={t("service.about")} data-testid="service-facts">
-          <Facts op={op} zone={zone} locationName={location?.name} onPlan={() => setShown("plan")} onPlace={() => setShown("place")} />
+          <Facts
+            op={op}
+            zone={zone}
+            locationName={location?.name}
+            onPlan={() => setShown("plan")}
+            onPlace={() => setShown("place")}
+            onWaits={() => setShown("waits")}
+          />
         </aside>
       </div>
 
@@ -127,6 +141,7 @@ export function ServiceOperationPage() {
       {shown === "set_parts" ? <TakeParts op={op} onClose={close} /> : null}
       {shown === "plan" ? <Plan op={op} zone={zone} onClose={close} /> : null}
       {shown === "place" ? <Place op={op} onClose={close} /> : null}
+      {shown === "waits" ? <WaitsWindow op={op} onClose={close} /> : null}
       {shown === "hand_over" ? <HandOver op={op} zone={zone} onClose={close} /> : null}
       {shown === "end" ? <End op={op} onClose={close} /> : null}
       {shown === "reopen" ? <Reopen op={op} onClose={close} /> : null}
@@ -214,12 +229,14 @@ function Facts({
   locationName,
   onPlan,
   onPlace,
+  onWaits,
 }: {
   op: ServiceOperation;
   zone: string;
   locationName?: string;
   onPlan: () => void;
   onPlace: () => void;
+  onWaits: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
@@ -238,6 +255,7 @@ function Facts({
   const phones = (person?.contacts ?? []).filter((c) => c.kind === "phone");
   const days = daysIn(op, now);
   const mayPlan = (op.state === "planned" || op.state === "accepted") && can("service.create");
+  const mayWait = !final && can("service.create");
   const mayPlace = Boolean(op.location_id && op.accepted_at) && HOLDING_STATES.includes(op.state) && can("service.place");
   return (
     <Card>
@@ -283,6 +301,17 @@ function Facts({
           <>
             <dt>{t("service.contractor")}</dt>
             <dd>{op.counterparty_name}</dd>
+          </>
+        ) : null}
+        {op.waits.length || mayWait ? (
+          <>
+            <dt>{t("service.waits")}</dt>
+            <dd className="fact-waits">
+              <span className="wait-lines">
+                {op.waits.length ? <WaitLines waits={op.waits} sinceOf={(since) => t("service.wait_since", { at: when(since) })} /> : t("service.waits_nothing")}
+              </span>
+              {mayWait ? <IconButton icon="edit" label={t("service.waits_change")} onClick={onWaits} /> : null}
+            </dd>
           </>
         ) : null}
         <dt>{t("service.plan")}</dt>

@@ -9,6 +9,8 @@ import { useLocations } from "../settings/LocationsPage";
 import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 import { boardColumns, daysIn, executorsOf, isOverdue, progressOf, worksSum } from "./board";
 import { serviceLocations, zoneOf } from "./hooks";
+import { WaitLines } from "./Waits";
+import { waitsShown } from "./waitRules";
 
 /** What a card of the board and a record of the schedule of the posts say from other lists. */
 export type BoardFacts = {
@@ -19,13 +21,13 @@ export type BoardFacts = {
 
 /** What a card of the board says besides the operation itself: the plate, the client and the
  * nearest booking of the vehicle — each only for whoever has the right to its list. Nothing is
- * loaded while the board is not shown. */
-export function useBoardFacts(shown: boolean): BoardFacts {
+ * loaded while it is not shown; the bookings — only for what shows them. */
+export function useBoardFacts(shown: boolean, bookings = true): BoardFacts {
   const can = useCan();
   const company = useCompany();
   const vehicles = useVehicles(shown && can("vehicle.view"));
   const clients = useClientNames(shown);
-  const rentals = useRentals(shown && company.context_types.includes("rental") && can("rental.view"));
+  const rentals = useRentals(shown && bookings && company.context_types.includes("rental") && can("rental.view"));
   const plates = new Map((vehicles.data?.vehicles ?? []).map((v) => [v.id, v.characteristics.plate]));
   const next = new Map<string, RentalSummary>();
   for (const rental of rentals.data?.rentals ?? []) {
@@ -57,9 +59,9 @@ export function OperationBoard({
     <div className="service-board">
       {boardColumns(items).map(({ state, operations }) => (
         <section key={state} className="board-column" data-state={state} aria-labelledby={`board-${state}`}>
-          <h2 id={`board-${state}`}>
+          <h3 id={`board-${state}`}>
             <span>{t(`service.state_${state}`)}</span> <span className="muted">{operations.length}</span>
-          </h2>
+          </h3>
           {operations.map((op) => (
             <BoardCard key={op.id} op={op} now={now} facts={facts} />
           ))}
@@ -84,6 +86,7 @@ function BoardCard({ op, now, facts }: { op: ServiceOperation; now: Date; facts:
   const sum = worksSum(op);
   const days = daysIn(op, now);
   const booking = facts.bookingOf(op);
+  const waits = waitsShown(op);
   // The name of a vehicle may be made with its plate (§ 8.1.10): it is not written twice.
   const second = [plate && !op.vehicle_name?.includes(plate) ? plate : "", whose].filter(Boolean);
   const place = [op.counterparty_name ?? (several ? location?.name : ""), op.post_name].filter(Boolean);
@@ -116,10 +119,15 @@ function BoardCard({ op, now, facts }: { op: ServiceOperation; now: Date; facts:
           })}
         </span>
       ) : null}
-      {isOverdue(op, now) || op.awaiting_client || op.new_findings || days > 0 || booking ? (
+      {/* Why the vehicle stands and whom to hurry (customer's decision of 26.12.2026). */}
+      {waits.length ? (
+        <span className="wait-lines">
+          <WaitLines waits={waits} />
+        </span>
+      ) : null}
+      {isOverdue(op, now) || op.new_findings || days > 0 || booking ? (
         <span className="board-marks">
           {isOverdue(op, now) ? <span className="badge danger">{t("service.board_overdue")}</span> : null}
-          {op.awaiting_client ? <span className="badge warn">{t("service.board_awaiting_client")}</span> : null}
           {op.new_findings ? <span className="badge warn">{t("findings.board", { n: op.new_findings })}</span> : null}
           {days > 0 ? <span className="badge">{t("service.board_days", { days })}</span> : null}
           {booking ? <span className="badge">{t("service.board_booking", { at: when(booking) })}</span> : null}

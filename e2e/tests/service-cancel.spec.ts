@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { violations } from "../lib/a11y";
 import { createCompany, ok, registerUser, uniqueEmail, waitForServer } from "../lib/api";
 import { t } from "../lib/i18n";
 
@@ -144,41 +145,81 @@ test("a completed service is cancelled in its order", async ({ page }) => {
   );
   await expect(serviceTabs.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true })).toBeVisible();
   await expect(page.locator(".topbar-search")).toHaveCount(0);
-  // The operations open as a board (customer's decision of 23.12.2026): a column for each state,
-  // the card says the vehicle, the client, the reason and how the works go. It is found by the
-  // client too, whom the list does not show.
+  // The section opens on the working list (customer's decision of 26.12.2026): the vehicle, the
+  // client, the reason with how the works go, the time and the state; the filters are those of
+  // the operations in hand, the finished ones stand apart.
+  const row = page.locator("table[data-cols=service_operations] tbody tr", { hasText: "Плановое обслуживание" });
+  const filters = page.getByTestId("sub-bar").getByRole("group", { name: t("service.operations"), exact: true });
+  const show = (key: string) => filters.getByRole("button", { name: t(`service.show_${key}`), exact: true }).click();
+  await expect(filters.getByRole("button")).toHaveText(["current", "planned", "in_service", "finished"].map((key) => t(`service.show_${key}`)));
+  await expect(page.locator(".service-board")).toHaveCount(0);
+  await expect(row).toContainText("Петров");
+  await expect(row).toContainText(t("service.board_progress", { done: 0, total: 1 }));
+  await expect(row).toContainText(t("service.state_planned"));
+  const search = async (words: string) => {
+    const field = page.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true });
+    await field.fill(words);
+    await field.press("Enter");
+  };
+  await search("Петров");
+  await expect(row).toHaveCount(1);
+  await search("нет такой машины");
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText(t("rentals.none_found"))).toBeVisible();
+  await search("");
+  await show("in_service");
+  await expect(page).toHaveURL(/show=in_service/);
+  await expect(row).toHaveCount(0);
+  await show("planned");
+  await expect(row).toHaveCount(1);
+
+  // The vehicles by the state of their operation are a board of the dashboard «Service», over
+  // its figures: a column for each state (customer's decisions of 23.12.2026 and 26.12.2026).
+  await page.goto(`${s.base}/dashboards`);
+  await page.getByTestId("sub-bar").getByRole("button", { name: t("reports.dashboard_service"), exact: true }).click();
+  await expect(page).toHaveURL(/dashboards\?tab=service$/);
   const column = (state: string) => page.locator(`.board-column[data-state=${state}]`);
-  await expect(page.locator(".board-column h2 span:first-child")).toHaveText(
+  await expect(page.locator(".board-column h3 span:first-child")).toHaveText(
     ["planned", "accepted", "in_progress", "works_done"].map((state) => t(`service.state_${state}`)),
   );
+  await expect(page.getByRole("heading", { name: t("reports.service_figures"), exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: t("reports.metric_service_planned_today"), exact: true })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
   const boardCard = column("planned").locator(".board-card");
   await expect(boardCard).toHaveCount(1);
   await expect(boardCard).toContainText("Плановое обслуживание");
   await expect(boardCard).toContainText("Петров");
   await expect(boardCard).toContainText(t("service.board_progress", { done: 0, total: 1 }));
   await expect(boardCard).toContainText(t("service.board_sum", { sum: 500, currency: "THB" }));
-  const boardSearch = serviceTabs.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true });
-  await boardSearch.fill("Петров");
-  await boardSearch.press("Enter");
+  await search("Петров");
   await expect(boardCard).toHaveCount(1);
-  await boardSearch.fill("нет такой машины");
-  await boardSearch.press("Enter");
+  await expect(page.getByText(t("rentals.none_found"))).toHaveCount(0);
+  await search("нет такой машины");
   await expect(page.locator(".board-card")).toHaveCount(0);
-  await boardSearch.fill("");
-  await boardSearch.press("Enter");
-  // A card opens its operation; the vehicle accepted there stands in the next column.
+  await search("");
+  // A card opens its operation; the vehicle accepted there stands in the next column, and «Back»
+  // returns to the same dashboard.
   await boardCard.click();
   await expect(page).toHaveURL(new RegExp(`/service/operations/${operation.id}$`));
   await page.getByRole("button", { name: t("service.accept"), exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(t("service.state_accepted"));
-  await page.goto(`${s.base}/service`);
+  await page.getByRole("button", { name: t("common.back"), exact: true }).click();
+  await expect(page).toHaveURL(/dashboards\?tab=service$/);
   await expect(column("accepted").locator(".board-card")).toHaveCount(1);
   await expect(column("planned").locator(".board-card")).toHaveCount(0);
-  // The list is a press away; the address keeps the choice.
-  await page.getByTestId("sub-bar").getByRole("button", { name: t("service.view_list"), exact: true }).click();
-  await expect(page).toHaveURL(/view=list/);
-  await expect(page.locator(".service-board")).toHaveCount(0);
-  await expect(page.locator("table[data-cols=service_operations] tbody tr", { hasText: "Плановое обслуживание" })).toHaveCount(1);
+  // A figure leads to the list with its filter.
+  await page
+    .locator(".card", { has: page.getByRole("heading", { name: t("reports.metric_service_general_zone"), exact: true }) })
+    .getByRole("link", { name: t("reports.open_list"), exact: true })
+    .click();
+  await expect(page).toHaveURL(/service\?tab=work&show=in_service$/);
+  await expect(row).toContainText(t("service.state_accepted"));
+  await show("finished");
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText(t("service.no_operations"))).toBeVisible();
+  await show("current");
+  await expect(page).toHaveURL(/service\?tab=work$/);
+  await expect(row).toHaveCount(1);
   await expect(page.getByText(t("service.general_zone"))).toHaveCount(0);
   // No heading on the screen; the button that begins an operation stands at the right, under
   // the search of the section; the operations are a table with headings and the columns of its
@@ -192,7 +233,7 @@ test("a completed service is cancelled in its order", async ({ page }) => {
   await expect(page.locator(".card > .cols-menu")).toBeVisible();
   await serviceTabs.getByRole("tab", { name: t("service.tab_zones"), exact: true }).click();
   await expect(page.getByText(t("service.general_zone")).first()).toBeVisible();
-  await expect(page.getByText(t("service.show_finished"))).toHaveCount(0);
+  await expect(filters).toHaveCount(0);
   await serviceTabs.getByRole("tab", { name: t("service.tab_catalog"), exact: true }).click();
   await expect(page.locator(".list-link", { hasText: "Замена фильтра" })).toBeVisible();
   const serviceSearch = serviceTabs.getByRole("searchbox", { name: t("search.section_placeholder"), exact: true });
