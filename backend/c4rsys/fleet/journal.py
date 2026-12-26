@@ -11,8 +11,8 @@ LIMIT = 300
 
 
 def _subject(entry: AuditEvent) -> str:
-    """The name of the document the entry is about, if it is about one."""
-    if not entry.action.startswith("vehicle_document."):
+    """The name of the document, or of the maintenance group, the entry is about."""
+    if not entry.action.startswith(("vehicle_document.", "vehicle.maintenance_group_")):
         return ""
     for values in (entry.after, entry.before):
         if isinstance(values, dict) and isinstance(values.get("name"), str):

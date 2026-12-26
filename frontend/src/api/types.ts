@@ -2417,6 +2417,8 @@ export type MaintenanceRule = {
   next_due_on: string | null;
   next_due_odometer: string | null;
   state: "active" | "archived";
+  /** The rule is kept by the maintenance group of the vehicle. */
+  from_group: boolean;
   status: {
     state: "ok" | "soon" | "required" | "unknown";
     base: "work" | "manual_last" | "manual_next" | "none";
@@ -2425,6 +2427,55 @@ export type MaintenanceRule = {
     due_on: string | null;
     due_odometer: string | null;
   };
+};
+
+export type MaintenanceTerms = Pick<MaintenanceRule, "interval_distance" | "interval_days" | "remind_distance" | "remind_days">;
+
+/** The rules of a vehicle with the group they come from (customer's decisions of 26.12.2026). */
+export type VehicleRules = {
+  unit: string;
+  odometer: string | null;
+  group: { id: string; name: string } | null;
+  /** The vehicle is in no group, and these have vehicles of its model. */
+  offered_groups: { id: string; name: string }[];
+  /** `instead_of` — an own rule stands instead of a rule of the group: what the group has. */
+  rules: (MaintenanceRule & { instead_of: MaintenanceTerms | null })[];
+};
+
+export type MaintenanceGroupRule = MaintenanceTerms & Pick<MaintenanceRule, "id" | "name" | "system_work" | "work_id">;
+
+/** One maintenance schedule of several vehicles (customer's decisions of 26.12.2026). */
+export type MaintenanceGroup = {
+  id: string;
+  version: number;
+  name: string;
+  unit: string;
+  state: "active" | "archived";
+  rules: MaintenanceGroupRule[];
+  /** Those the employee sees; `hidden` — how many more there are. */
+  vehicle_ids: string[];
+  hidden: number;
+  /** The vehicles by the state of the most pressing of their works. */
+  counts: Record<MaintenanceRule["status"]["state"], number>;
+  /** Vehicles of the same models that are in no group. */
+  outside: number;
+  /** The rules may be changed: the employee keeps them in the locations of all its vehicles. */
+  changeable: boolean;
+};
+
+export type GroupVehicle = {
+  id: string;
+  name: string;
+  plate: string;
+  unit: string;
+  odometer: string | null;
+  rules: (MaintenanceRule & { group_rule_id: string })[];
+};
+
+export type MaintenanceGroupDetail = {
+  group: MaintenanceGroup;
+  vehicles: GroupVehicle[];
+  offered: Pick<GroupVehicle, "id" | "name" | "plate" | "unit">[];
 };
 
 /** A row of «Maintenance required». The works that fit the rule and the open services of the

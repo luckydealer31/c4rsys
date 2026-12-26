@@ -37,6 +37,7 @@ from c4rsys.service import (
     findings,
     intake,
     maintenance,
+    maintenance_groups,
     materials,
     operations,
     post_schedule,
@@ -1735,6 +1736,7 @@ def _rule_payload(rule: MaintenanceRule, status: maintenance.Status) -> dict[str
         "next_due_on": _iso_date(rule.next_due_on),
         "next_due_odometer": catalog.amount_text(rule.next_due_odometer),
         "state": rule.state,
+        "from_group": rule.group_rule_id is not None,
         "status": {
             "state": status.state,
             "base": status.base,
@@ -1803,11 +1805,33 @@ RULE_KEYS = (
 
 
 def _rules_response(company_id: UUID, card_id: UUID) -> dict[str, Any]:
+    """The rules of a vehicle, the group they come from and — for an own rule that stands instead
+    of one of the group — what the group has (customer's decisions of 26.12.2026)."""
     card = fleet.get_card(company_id, card_id)
+    group = maintenance_groups.group_of(company_id, card_id)
+    of_group = maintenance_groups.rules_in(group) if group else []
+    identities = maintenance.Identities(company_id)
+    rules = []
+    for rule, status in maintenance.statuses(company_id, card):
+        kept = maintenance.kept_by_group(rule, identities, of_group)
+        instead = kept is not None and rule.group_rule_id is None
+        rules.append(
+            {
+                **_rule_payload(rule, status),
+                "instead_of": maintenance.terms_for(kept, card.odometer_unit)
+                if kept is not None and instead
+                else None,
+            }
+        )
     return {
         "unit": card.odometer_unit,
         "odometer": catalog.amount_text(maintenance.odometer_of(card.id)),
-        "rules": [_rule_payload(r, st) for r, st in maintenance.statuses(company_id, card)],
+        "group": {"id": str(group.id), "name": group.name} if group else None,
+        "offered_groups": [
+            {"id": str(g.id), "name": g.name}
+            for g in ([] if group else maintenance_groups.offered_to(company_id, card))
+        ],
+        "rules": rules,
     }
 
 

@@ -17,7 +17,8 @@ of its unit (ТЗ § 8.2.9–8.2.10, § 8.2.12–8.2.13, § 13.4.3).
   kept. Inspections and signed documents keep their original form.
 """
 
-from collections.abc import Callable
+from collections import defaultdict
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
@@ -233,6 +234,45 @@ def accumulated_of_sources(
         r.source_id: r.value + _offset(reps, r.measured_at, inclusive=True)
         for r in OdometerReading.objects.filter(
             vehicle_card_id=card_id,
+            source_type=source_type,
+            source_id__in=source_ids,
+            replaced_by__isnull=True,
+        )
+        if r.source_id is not None
+    }
+
+
+def _replacements_of(card_ids: Collection[UUID]) -> dict[UUID, list[OdometerReplacement]]:
+    found: dict[UUID, list[OdometerReplacement]] = defaultdict(list)
+    for r in OdometerReplacement.objects.filter(vehicle_card_id__in=card_ids).order_by(
+        "replaced_at"
+    ):
+        found[r.vehicle_card_id].append(r)
+    return found
+
+
+def current_accumulated_of(card_ids: Collection[UUID]) -> dict[UUID, Decimal]:
+    """`current_accumulated` of many vehicles by one reading of the data."""
+    replacements = _replacements_of(card_ids)
+    return {
+        r.vehicle_card_id: accumulated(r, replacements.get(r.vehicle_card_id, []))
+        for r in OdometerReading.objects.filter(
+            vehicle_card_id__in=card_ids, replaced_by__isnull=True
+        )
+        .order_by("vehicle_card_id", "-measured_at", "-entered_at")
+        .distinct("vehicle_card_id")
+    }
+
+
+def accumulated_of_sources_of(
+    card_ids: Collection[UUID], source_type: str, source_ids: Collection[UUID]
+) -> dict[UUID, Decimal]:
+    """`accumulated_of_sources` of many vehicles by one reading of the data."""
+    replacements = _replacements_of(card_ids)
+    return {
+        r.source_id: accumulated(r, replacements.get(r.vehicle_card_id, []))
+        for r in OdometerReading.objects.filter(
+            vehicle_card_id__in=card_ids,
             source_type=source_type,
             source_id__in=source_ids,
             replaced_by__isnull=True,

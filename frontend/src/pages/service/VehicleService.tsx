@@ -1,26 +1,27 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
-import type { MaintenanceRule, ServiceJob, Vehicle } from "../../api/types";
+import type { MaintenanceRule, ServiceJob, Vehicle, VehicleRules } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { VehicleFindings } from "./Findings";
-import { price, useServiceWorks, useSystemWorks } from "./hooks";
+import { dueText, intervalText, linkBody, linkOf } from "./groups";
+import { price, useMaintenanceRefresh } from "./hooks";
+import { GiveBack } from "./MaintenanceGroups";
+import { RuleWork } from "./RuleWork";
+import { VehicleGroup } from "./VehicleGroup";
 import { WorkPhotos } from "./WorkPhotos";
 import { DateField } from "../../components/PeriodControl";
 
-type Rules = { unit: string; odometer: string | null; rules: MaintenanceRule[] };
-
 function useRules(vehicleId: string, enabled: boolean) {
   const company = useCompany();
-  return useApi<Rules>(
+  return useApi<VehicleRules>(
     ["maintenance", company.public_id, vehicleId],
     `/c/${company.public_id}/service/vehicles/${vehicleId}/maintenance`,
     enabled,
@@ -61,23 +62,19 @@ export function VehicleService({ vehicle }: { vehicle: Vehicle }) {
   );
 }
 
-export function dueText(rule: MaintenanceRule, unit: string, t: ReturnType<typeof useTranslation>["t"], locale: string): string {
-  const parts = [];
-  if (rule.status.due_on) parts.push(new Date(`${rule.status.due_on}T00:00:00`).toLocaleDateString(locale));
-  if (rule.status.due_odometer) parts.push(`${Number(rule.status.due_odometer)} ${t(`vehicles.unit_${unit}`)}`);
-  return parts.length ? parts.join(" · ") : t("service.due_unknown");
-}
-
 function Maintenance({ vehicle }: { vehicle: Vehicle }) {
   const { t, i18n } = useTranslation();
   const can = useCan();
   const rules = useRules(vehicle.id, true);
-  const [editing, setEditing] = useState<MaintenanceRule | null>(null);
+  const [editing, setEditing] = useState<VehicleRules["rules"][number] | null>(null);
   const unit = rules.data?.unit ?? "km";
+  const unitLabel = t(`vehicles.unit_${unit}`);
+  const group = rules.data?.group;
   return (
     <Card title={t("service.maintenance")}>
       <p className="muted small">{t("service.maintenance_hint")}</p>
       {rules.isLoading ? <Loading /> : null}
+      {rules.data ? <VehicleGroup vehicle={vehicle} rules={rules.data} /> : null}
       {rules.data?.rules.length === 0 ? <p className="muted">{t("service.no_rules")}</p> : null}
       {(rules.data?.rules ?? []).map((rule) => (
         <div key={rule.id} className="list-link">
@@ -86,17 +83,17 @@ function Maintenance({ vehicle }: { vehicle: Vehicle }) {
             {t(`service.rule_${rule.status.state}`)}
           </span>
           <div className="small">
-            {t("service.every", {
-              interval: [
-                rule.interval_days ? t("service.days", { count: rule.interval_days }) : null,
-                rule.interval_distance ? `${rule.interval_distance} ${t(`vehicles.unit_${unit}`)}` : null,
-              ]
-                .filter(Boolean)
-                .join(` ${t("service.or")} `),
-            })}
+            {intervalText(rule, unitLabel, t)}
             {" · "}
             {t("service.due", { when: dueText(rule, unit, t, i18n.language) })}
           </div>
+          {rule.from_group ? <div className="muted small">{t("upkeep.from_group")}</div> : null}
+          {rule.instead_of ? (
+            <div className="small">
+              {t("upkeep.instead", { interval: intervalText(rule.instead_of, unitLabel, t) })}{" "}
+              {can("vehicle.maintenance.rules") ? <GiveBack rule={rule} /> : null}
+            </div>
+          ) : null}
           {can("vehicle.maintenance.rules") || can("vehicle.maintenance.record") ? (
             <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(rule)} />
           ) : null}
@@ -109,6 +106,7 @@ function Maintenance({ vehicle }: { vehicle: Vehicle }) {
           vehicleId={vehicle.id}
           unit={unit}
           rule={editing ?? undefined}
+          group={editing && (editing.from_group || editing.instead_of) ? group?.name : undefined}
           others={(rules.data?.rules ?? []).filter((r) => r.id !== editing?.id)}
           onDone={() => setEditing(null)}
         />
@@ -125,22 +123,23 @@ function RuleForm({
   vehicleId,
   unit,
   rule,
+  group,
   others,
   onDone,
 }: {
   vehicleId: string;
   unit: string;
   rule?: MaintenanceRule;
+  /** The rule is of the group of this name, or stands instead of its rule: the work is changed
+   * in the group, and one vehicle is not left without it. */
+  group?: string;
   others: MaintenanceRule[];
   onDone: () => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const company = useCompany();
-  const queryClient = useQueryClient();
-  const system = useSystemWorks();
-  const works = useServiceWorks();
-  const lang = i18n.language.slice(0, 2);
-  const [link, setLink] = useState(rule?.system_work ? `system:${rule.system_work}` : rule?.work_id ? `work:${rule.work_id}` : "");
+  const refresh = useMaintenanceRefresh();
+  const [link, setLink] = useState(rule ? linkOf(rule) : "");
   const [name, setName] = useState(rule?.name ?? "");
   const [days, setDays] = useState(rule?.interval_days ? String(rule.interval_days) : "");
   const [distance, setDistance] = useState(rule?.interval_distance ? String(rule.interval_distance) : "");
@@ -150,39 +149,18 @@ function RuleForm({
   const [lastOdometer, setLastOdometer] = useState(rule?.last_done_odometer ?? "");
   const [nextOn, setNextOn] = useState(rule?.next_due_on ?? "");
   const [nextOdometer, setNextOdometer] = useState(rule?.next_due_odometer ?? "");
-  const save = useCommand<Record<string, unknown>, Rules>(
+  const save = useCommand<Record<string, unknown>, VehicleRules>(
     rule ? `/c/${company.public_id}/service/maintenance/${rule.id}` : `/c/${company.public_id}/service/vehicles/${vehicleId}/maintenance`,
     rule ? "PATCH" : "POST",
   );
-  const archive = useCommand<Record<string, unknown>, Rules>(`/c/${company.public_id}/service/maintenance/${rule?.id ?? ""}`, "PATCH");
+  const archive = useCommand<Record<string, unknown>, VehicleRules>(`/c/${company.public_id}/service/maintenance/${rule?.id ?? ""}`, "PATCH");
   const unitLabel = t(`vehicles.unit_${unit}`);
-  const takenSystem = new Set(others.map((r) => r.system_work).filter(Boolean));
-  const takenWorks = new Set(others.map((r) => r.work_id).filter(Boolean));
-
-  function pick(value: string) {
-    setLink(value);
-    if (name.trim()) return;
-    const [kind, id] = value.split(":");
-    if (kind === "system") {
-      const found = system.data?.system_works.find((w) => w.code === id);
-      if (found) setName(found.names[lang] ?? found.names.en ?? "");
-    } else if (kind === "work") {
-      setName(works.data?.works.find((w) => w.id === id)?.name ?? "");
-    }
-  }
-
-  async function refresh() {
-    await queryClient.invalidateQueries({ queryKey: ["maintenance"] });
-    await queryClient.invalidateQueries({ queryKey: ["maintenance-due"] });
-  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const [kind, id] = link.split(":");
     const body: Record<string, unknown> = {
       name,
-      system_work: kind === "system" ? id : null,
-      work_id: kind === "work" ? id : null,
+      ...linkBody(link),
       interval_days: days || null,
       interval_distance: distance || null,
       remind_days: remindDays || null,
@@ -205,32 +183,21 @@ function RuleForm({
       <h3>{rule ? t("service.edit_rule") : t("service.new_rule")}</h3>
       <div className="row">
         <Field label={t("service.rule_work")} hint={t("service.rule_work_hint")}>
-          <select value={link} onChange={(e) => pick(e.target.value)}>
-            <option value="">{t("service.rule_own")}</option>
-            <optgroup label={t("service.system_work")}>
-              {(system.data?.system_works ?? [])
-                .filter((w) => !takenSystem.has(w.code))
-                .map((w) => (
-                <option key={w.code} value={`system:${w.code}`}>
-                  {w.names[lang] ?? w.names.en}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label={t("service.catalog")}>
-              {(works.data?.works ?? [])
-                .filter((w) => !w.system_work && !takenWorks.has(w.id))
-                .map((w) => (
-                  <option key={w.id} value={`work:${w.id}`}>
-                    {w.name}
-                  </option>
-                ))}
-            </optgroup>
-          </select>
+          <RuleWork
+            value={link}
+            taken={others.map(linkOf)}
+            disabled={Boolean(group)}
+            onPick={(picked, workName) => {
+              setLink(picked);
+              if (!name.trim()) setName(workName);
+            }}
+          />
         </Field>
         <Field label={t("tariffs.name")}>
-          <input value={name} onChange={(e) => setName(e.target.value)} />
+          <input value={name} disabled={Boolean(group)} onChange={(e) => setName(e.target.value)} />
         </Field>
       </div>
+      {group ? <p className="muted small">{t("upkeep.rule_note", { name: group })}</p> : null}
       <div className="row">
         <Field label={t("service.interval_days")}>
           <input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
@@ -267,21 +234,23 @@ function RuleForm({
         </button>
         {rule ? (
           <>
-            <button
-              type="button"
-              className="secondary"
-              disabled={archive.pending}
-              onClick={() =>
-                void archive.run({ archived: true, expected_version: rule.version }).then(async (r) => {
-                  if (r) {
-                    await refresh();
-                    onDone();
-                  }
-                })
-              }
-            >
-              {t("service.archive")}
-            </button>
+            {group ? null : (
+              <button
+                type="button"
+                className="secondary"
+                disabled={archive.pending}
+                onClick={() =>
+                  void archive.run({ archived: true, expected_version: rule.version }).then(async (r) => {
+                    if (r) {
+                      await refresh();
+                      onDone();
+                    }
+                  })
+                }
+              >
+                {t("service.archive")}
+              </button>
+            )}
             <button type="button" className="secondary" onClick={onDone}>
               {t("common.cancel")}
             </button>
@@ -299,18 +268,18 @@ type Conflict = { rule: string; name: string; existing: string };
 function CopyRules({ vehicleId }: { vehicleId: string }) {
   const { t } = useTranslation();
   const company = useCompany();
-  const queryClient = useQueryClient();
+  const refresh = useMaintenanceRefresh();
   const vehicles = useVehicles();
   const [source, setSource] = useState("");
   const [choices, setChoices] = useState<Record<string, string>>({});
-  const copy = useCommand<Record<string, unknown>, Rules>(`/c/${company.public_id}/service/vehicles/${vehicleId}/maintenance/copy`);
+  const copy = useCommand<Record<string, unknown>, VehicleRules>(`/c/${company.public_id}/service/vehicles/${vehicleId}/maintenance/copy`);
   const conflicts = conflictsOf(copy.error);
   async function submit(event: FormEvent) {
     event.preventDefault();
     const result = await copy.run({ from_vehicle_id: source, choices });
     if (result) {
       setChoices({});
-      await queryClient.invalidateQueries({ queryKey: ["maintenance"] });
+      await refresh();
     }
   }
   return (

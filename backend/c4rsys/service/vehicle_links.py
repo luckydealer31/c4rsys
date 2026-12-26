@@ -10,6 +10,7 @@ from uuid import UUID
 from django.db.models import Q
 
 from c4rsys.fleet.odometer import Conversion
+from c4rsys.service.maintenance import terms_for
 from c4rsys.service.models import MaintenanceRule, ServiceJob, ServiceMaterial, ServiceOperation
 
 Op = ServiceOperation.State
@@ -51,10 +52,12 @@ def unit_values(
         rules, jobs = rules.select_for_update(), jobs.select_for_update()
     for rule in rules:
         fields: dict[str, Any] = {}
+        # A rule of the group follows the group, whatever the way the unit is changed.
+        of_group = terms_for(rule.group_rule, conv.to_unit) if rule.group_rule else {}
         for name in ("interval_distance", "remind_distance"):
             value = getattr(rule, name)
             if value is not None:
-                fields[name] = _int(conv.distance(Decimal(value)))
+                fields[name] = of_group.get(name) or _int(conv.distance(Decimal(value)))
         for name in ("last_done_odometer", "next_due_odometer"):
             value = getattr(rule, name)
             if value is not None:

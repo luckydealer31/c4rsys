@@ -2232,3 +2232,33 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
 .my-vehicle > footer { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding-top: 12px;
   border-top: 1px solid var(--border); }
 .my-vehicle > footer > button { min-height: 44px; }
+/* The maintenance groups (customer's decisions of 26.12.2026): one schedule of several vehicles. */
+.group-back { margin: 0 0 var(--gap); }
+.group-vehicles > .catalog-row { margin-bottom: 12px; }
+.group-marks { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; }
+.group-marks + .set-lines + p { margin: 6px 0 0; }
+.group-offer { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin: 0 0 12px;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.group-offer > span { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.group-vehicle { display: grid; gap: 8px; justify-items: start; padding: 12px 0; border-top: 1px solid var(--border); }
+.group-vehicle > .catalog-row { width: 100%; }
+.group-vehicle > .link { font-size: 0.875rem; }
+.group-works { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px 16px; width: 100%; margin: 0;
+  padding: 0; list-style: none; }
+.group-works > li { min-width: 0; overflow-wrap: anywhere; }
+.group-work-name { font-weight: 600; }
+.group-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 12px; align-items: end; }
+.group-source { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+.group-source > .field { flex: 1 1 260px; margin: 0; }
+.group-choices { display: grid; gap: 12px; max-height: 46vh; overflow: auto; }
+.own-rules { display: grid; gap: 6px; margin: 0; }
+.own-rules > p { margin: 0; }
+.plain-fields { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.last-done { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(150px, 200px) minmax(130px, 180px); gap: 8px 12px; align-items: end; margin: 0;
+  padding: 12px 0; border: 0; border-top: 1px solid var(--border); }
+.last-done > strong { align-self: center; min-width: 0; overflow-wrap: anywhere; }
+.vehicle-group { margin: 0 0 12px; }
+@media (max-width: 640px) {
+  .last-done { grid-template-columns: 1fr 1fr; }
+  .last-done > strong { grid-column: 1 / -1; }
+}

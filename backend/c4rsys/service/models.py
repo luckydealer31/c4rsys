@@ -733,13 +733,120 @@ class ServiceHandover(models.Model):
         return f"handover {self.kind}"
 
 
+class MaintenanceGroup(models.Model):
+    """One maintenance schedule of several vehicles (customer's decisions of 26.12.2026): a rule
+    of the group is a rule of every vehicle in it, and a change of the group changes them all —
+    but for the vehicles with an own rule of the same work. Distances are in the unit of the group
+    and turned into the unit of each vehicle."""
+
+    class State(models.TextChoices):
+        ACTIVE = "active"
+        ARCHIVED = "archived"
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=200)
+    name_key = models.CharField(max_length=200)
+    unit = models.CharField(max_length=2, choices=[("km", "km"), ("mi", "mi")])
+    state = models.CharField(max_length=10, choices=State.choices, default=State.ACTIVE)
+    created_by_user_id = models.UUIDField()
+    created_at = models.DateTimeField(default=now)
+    updated_at = models.DateTimeField(auto_now=True)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = "service_maintenance_group"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "id"], name="service_maintenance_group_company_id_uniq"
+            ),
+            models.UniqueConstraint(
+                fields=["company", "name_key"],
+                condition=Q(state="active"),
+                name="service_maintenance_group_name_uniq",
+            ),
+            models.CheckConstraint(
+                condition=~Q(name=""), name="service_maintenance_group_name_not_empty"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class MaintenanceGroupRule(models.Model):
+    """A rule of a group: the work and the periodicity, as `MaintenanceRule` has them. The base
+    of the count is of each vehicle."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    group = models.ForeignKey(MaintenanceGroup, on_delete=models.CASCADE, related_name="rules")
+    name = models.CharField(max_length=200)
+    system_work = models.ForeignKey(
+        SystemWork, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    work = models.ForeignKey(
+        ServiceWork, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    interval_distance = models.PositiveIntegerField(null=True, blank=True)
+    interval_days = models.PositiveIntegerField(null=True, blank=True)
+    remind_distance = models.PositiveIntegerField(null=True, blank=True)
+    remind_days = models.PositiveIntegerField(null=True, blank=True)
+    position = models.PositiveIntegerField()
+
+    class Meta:
+        db_table = "service_maintenance_group_rule"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "id"], name="service_maintenance_group_rule_company_id_uniq"
+            ),
+            models.CheckConstraint(
+                condition=~Q(name=""), name="service_maintenance_group_rule_name_not_empty"
+            ),
+            models.CheckConstraint(
+                condition=Q(interval_distance__gt=0) | Q(interval_days__gt=0),
+                name="service_maintenance_group_rule_has_interval",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class MaintenanceGroupVehicle(models.Model):
+    """A vehicle of a group; it is in one group only (customer's decision of 26.12.2026)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    group = models.ForeignKey(MaintenanceGroup, on_delete=models.PROTECT, related_name="vehicles")
+    vehicle_card = models.ForeignKey(
+        "fleet.VehicleCard", on_delete=models.PROTECT, related_name="+"
+    )
+    added_by_user_id = models.UUIDField()
+    added_at = models.DateTimeField(default=now)
+
+    class Meta:
+        db_table = "service_maintenance_group_vehicle"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["vehicle_card"], name="service_maintenance_group_vehicle_once"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.group_id}:{self.vehicle_card_id}"
+
+
 class MaintenanceRule(models.Model):
     """A periodic maintenance rule of a vehicle (ТЗ гл. 9). The work is a system one, or the
     company's own linked to its catalog for the automatic count, or only a name and a
     periodicity (§ 9.1.5). By distance and/or time; required at the first of the two (§ 9.1.9).
     Without done works the count starts from the last execution or the first coming service given
     by hand, or nothing (§ 9.1.7–9.1.8); a done work of the rule restarts it (§ 9.1.11).
-    Distances are in the odometer unit of the vehicle (§ 9.1.10)."""
+    Distances are in the odometer unit of the vehicle (§ 9.1.10).
+
+    `group_rule` — the rule is kept by the group of the vehicle (customer's decisions of
+    26.12.2026); empty — it is the own rule of the vehicle."""
 
     class State(models.TextChoices):
         ACTIVE = "active"
@@ -756,6 +863,9 @@ class MaintenanceRule(models.Model):
     )
     work = models.ForeignKey(
         ServiceWork, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    group_rule = models.ForeignKey(
+        MaintenanceGroupRule, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     interval_distance = models.PositiveIntegerField(null=True, blank=True)
     interval_days = models.PositiveIntegerField(null=True, blank=True)

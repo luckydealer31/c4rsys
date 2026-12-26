@@ -12,9 +12,9 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment, fromLocalInput } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { chosenFirst, coveredBy, itemsOf, rulesOf, setOf, setsFor, setValue, targetsOf, workOf } from "./arrange";
+import { dueText } from "./groups";
 import { serviceLocations, useContractors, useOperationRefresh, useServicePosts, useWorkSets, zoneOf } from "./hooks";
 import { PostSelect } from "./OperationPage";
-import { dueText } from "./VehicleService";
 
 /** Vehicles whose maintenance is required or soon; it does not block a rental (§ 9.1.13). A
  * service is made right from the row (customer's decision of 25.12.2026). */

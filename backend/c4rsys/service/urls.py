@@ -1,6 +1,13 @@
 from django.urls import path
 
-from c4rsys.service import finding_views, fit_views, mechanic_views, set_views, views
+from c4rsys.service import (
+    finding_views,
+    fit_views,
+    mechanic_views,
+    set_views,
+    views,
+)
+from c4rsys.service import maintenance_group_views as group_views
 
 urlpatterns = [
     path("c/<str:cmp>/service/system-works", views.system_works),
@@ -86,6 +93,21 @@ urlpatterns = [
     path("c/<str:cmp>/service/findings/<uuid:finding_id>/close", finding_views.finding_close),
     path("c/<str:cmp>/service/findings/<uuid:finding_id>/reopen", finding_views.finding_reopen),
     path("c/<str:cmp>/service/maintenance/<uuid:rule_id>", views.rule_detail),
+    path("c/<str:cmp>/service/maintenance/<uuid:rule_id>/give-back", group_views.rule_give_back),
+    path(
+        "c/<str:cmp>/service/vehicles/<uuid:card_id>/maintenance/last-done",
+        group_views.vehicle_last_done,
+    ),
+    path("c/<str:cmp>/service/maintenance-groups", group_views.group_list),
+    path("c/<str:cmp>/service/maintenance-groups/<uuid:group_id>", group_views.group_detail),
+    path(
+        "c/<str:cmp>/service/maintenance-groups/<uuid:group_id>/archive", group_views.group_archive
+    ),
+    path(
+        "c/<str:cmp>/service/maintenance-groups/<uuid:group_id>/restore", group_views.group_restore
+    ),
+    path("c/<str:cmp>/service/maintenance-groups/<uuid:group_id>/add", group_views.group_add),
+    path("c/<str:cmp>/service/maintenance-groups/<uuid:group_id>/remove", group_views.group_remove),
     path("c/<str:cmp>/service/maintenance-due", views.maintenance_due),
     path("c/<str:cmp>/service/maintenance-due/arrange", views.maintenance_arrange),
     path("c/<str:cmp>/service/queue", views.queue),

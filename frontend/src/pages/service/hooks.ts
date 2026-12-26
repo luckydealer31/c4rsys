@@ -8,6 +8,8 @@ import type {
   Counterparty,
   FitKind,
   Location,
+  MaintenanceGroup,
+  MaintenanceGroupDetail,
   MyWorks,
   OperationFit,
   QueueJob,
@@ -52,6 +54,22 @@ export function useWorkSets() {
 export function useServiceFits() {
   const company = useCompany();
   return useApi<{ fits: ServiceFit[]; kinds: FitKind[] }>(["service-fits", company.public_id], `/c/${company.public_id}/service/fits`);
+}
+
+export function useMaintenanceGroups(enabled = true) {
+  const company = useCompany();
+  return useApi<{ groups: MaintenanceGroup[] }>(["maintenance-groups", company.public_id], `/c/${company.public_id}/service/maintenance-groups`, enabled);
+}
+
+export function useMaintenanceGroup(id: string) {
+  const company = useCompany();
+  return useApi<MaintenanceGroupDetail>(["maintenance-groups", company.public_id, id], `/c/${company.public_id}/service/maintenance-groups/${id}`);
+}
+
+/** After the rules of a vehicle or of a group were changed. */
+export function useMaintenanceRefresh() {
+  const queryClient = useQueryClient();
+  return () => Promise.all(["maintenance", "maintenance-due", "maintenance-groups"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
 }
 
 export function useOperationFit(id: string, enabled = true) {
@@ -168,6 +186,7 @@ export const OPERATION_KEYS = [
   "service-my-works",
   "vehicle-service-history",
   "maintenance-due",
+  "maintenance-groups",
   "parts-stock",
   "service-operation-fit",
   "service-findings",

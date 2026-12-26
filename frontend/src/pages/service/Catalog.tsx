@@ -12,6 +12,7 @@ import { useLocations } from "../settings/LocationsPage";
 import { GroupsWindow, Sets } from "./CatalogSets";
 import { Fits } from "./FitCatalog";
 import { named, serviceLocations, useCatalogPrices, useServiceRates, useServiceWorks, useSystemWorks, useWorkGroups, workTerms } from "./hooks";
+import { MaintenanceGroups } from "./MaintenanceGroups";
 import { groupWorks } from "./sets";
 
 /** The old address of the catalog: it is a tab of «Service» now (customer's decision of
@@ -21,18 +22,24 @@ export function ServiceCatalogPage() {
   return <Navigate to={companyPath(company, "/service?tab=catalog")} replace />;
 }
 
-type CatalogList = "works" | "sets" | "rates" | "fits";
+type CatalogList = "works" | "sets" | "rates" | "fits" | "maintenance";
 
 /** The tab «Catalogs» of «Service» (customer's decision of 25.12.2026): the works, their sets,
- * the hourly rates (§ 16.1.1–16.1.5; decisions С-1, С-2) and what suits each model, each under a tab of its own, as the
- * catalog of «Rental» is. The list stands in the address. `q` — the search of the section, by
+ * the hourly rates (§ 16.1.1–16.1.5; decisions С-1, С-2), what suits each model and the
+ * maintenance groups, each under a tab of its own, as the catalog of «Rental» is. The list stands in the address. `q` — the search of the section, by
  * the name. */
 export function ServiceCatalog({ q = "" }: { q?: string }) {
   const { t } = useTranslation();
   const can = useCan();
   const [params, setParams] = useSearchParams();
   // The rates are seen by whoever sets them, as before.
-  const lists: CatalogList[] = ["works", "sets", ...(can("service.catalog") ? (["rates"] as CatalogList[]) : []), "fits"];
+  const lists: CatalogList[] = [
+    "works",
+    "sets",
+    ...(can("service.catalog") ? (["rates"] as CatalogList[]) : []),
+    "fits",
+    ...(can("vehicle.view") ? (["maintenance"] as CatalogList[]) : []),
+  ];
   const list = lists.find((key) => key === params.get("list")) ?? "works";
   return (
     <>
@@ -50,6 +57,7 @@ export function ServiceCatalog({ q = "" }: { q?: string }) {
       {list === "sets" ? <Sets q={q} /> : null}
       {list === "rates" ? <Rates q={q} /> : null}
       {list === "fits" ? <Fits q={q} /> : null}
+      {list === "maintenance" ? <MaintenanceGroups q={q} group={params.get("group")} /> : null}
     </>
   );
 }
