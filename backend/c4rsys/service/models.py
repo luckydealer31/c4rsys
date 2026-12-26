@@ -9,6 +9,8 @@
   their parts (customer's decision of 25.12.2026).
 * `ServiceFit` — what suits a model of vehicles: the oil and its amount, the filters, the pads,
   with the items of the warehouse (customer's decision of 25.12.2026).
+* `ServiceFinding` — what is wrong with a vehicle, noticed in the service or in its card: words,
+  photos, the urgency (customer's decision of 26.12.2026).
 * `ServiceRate` — the hourly rate of the company (no location) or of a service location; a work
   may have its own (§ 16.1.2).
 * `ServicePost` — an optional post of a service location; the general zone of the location is
@@ -814,3 +816,83 @@ class ServiceOperationRule(models.Model):
 
     def __str__(self) -> str:
         return f"rule {self.rule_id} of {self.operation_id}"
+
+
+class ServiceFinding(models.Model):
+    """Something wrong with a vehicle that an employee has noticed (customer's decision of
+    26.12.2026). It is not a damage: a damage is recorded by an inspection only (§ 10.5.2). While
+    a work for it is waited for, done or cancelled, the state follows that work (`findings`), so
+    only the decisions made without a work are kept here."""
+
+    class Urgency(models.TextChoices):
+        NOW = "now"
+        SOON = "soon"
+        WATCH = "watch"
+
+    class Decision(models.TextChoices):
+        DEFERRED = "deferred"
+        CLOSED = "closed"  # without a work: not confirmed, or put right otherwise
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    vehicle_card = models.ForeignKey(
+        "fleet.VehicleCard", on_delete=models.PROTECT, related_name="+"
+    )
+    # Where it was noticed; empty — recorded in the card of the vehicle.
+    operation = models.ForeignKey(
+        ServiceOperation, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    description = models.TextField()
+    urgency = models.CharField(max_length=10, choices=Urgency.choices)
+    # The last work added for it; one work may put right several findings.
+    job = models.ForeignKey(
+        ServiceJob, on_delete=models.PROTECT, null=True, blank=True, related_name="findings"
+    )
+    decision = models.CharField(max_length=10, choices=Decision.choices, blank=True, default="")
+    comment = models.TextField(blank=True, default="")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decided_by_user_id = models.UUIDField(null=True, blank=True)
+    recorded_by = models.ForeignKey(
+        Employment, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    created_by_user_id = models.UUIDField()
+    created_at = models.DateTimeField(default=now)
+    updated_at = models.DateTimeField(auto_now=True)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = "service_finding"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "id"], name="service_finding_company_id_uniq"
+            ),
+            models.CheckConstraint(condition=~Q(description=""), name="service_finding_described"),
+            models.CheckConstraint(
+                condition=Q(decision="", decided_at__isnull=True)
+                | ~Q(decision="") & Q(decided_at__isnull=False),
+                name="service_finding_decided",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["company", "vehicle_card"], name="service_finding_vehicle_idx"),
+            models.Index(fields=["operation"], name="service_finding_operation_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"finding {self.id}"
+
+
+class ServiceFindingPhoto(models.Model):
+    """A photo of a finding (customer's decision of 26.12.2026)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    finding = models.ForeignKey(ServiceFinding, on_delete=models.PROTECT, related_name="photos")
+    file = models.OneToOneField("files.StoredFile", on_delete=models.PROTECT, related_name="+")
+    position = models.PositiveIntegerField()
+
+    class Meta:
+        db_table = "service_finding_photo"
+
+    def __str__(self) -> str:
+        return f"{self.finding_id}:{self.position}"

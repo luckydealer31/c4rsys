@@ -24,7 +24,7 @@ from c4rsys.platform.middleware import get_request_id
 
 
 def _limit(purpose: str) -> int:
-    if purpose in services.OFFICE_PURPOSES or purpose == services.INSPECTION_PHOTO:
+    if purpose in services.OFFICE_PURPOSES or purpose in services.PHOTO_PURPOSES:
         return services.MAX_PHOTO_BYTES
     if purpose == services.INSPECTION_VIDEO:
         return services.MAX_VIDEO_BYTES
@@ -36,7 +36,7 @@ def _limit(purpose: str) -> int:
 def _content_type(purpose: str, data: bytes) -> str:
     if purpose in services.OFFICE_PURPOSES:
         return services.company_document_type(data)
-    if purpose == services.INSPECTION_PHOTO:
+    if purpose in services.PHOTO_PURPOSES:
         return services.inspection_photo_type(data)
     if purpose in services.DOCUMENT_PURPOSES:
         return services.document_type(data)

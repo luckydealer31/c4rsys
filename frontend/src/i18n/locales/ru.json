@@ -281,7 +281,14 @@
     "service_work_set_created": "Набор работ создан",
     "service_work_set_changed": "Набор работ изменён",
     "service_work_set_archived": "Набор работ в архиве",
-    "service_work_set_restored": "Набор работ возвращён из архива"
+    "service_work_set_restored": "Набор работ возвращён из архива",
+    "service_finding_recorded": "Находка записана",
+    "service_finding_changed": "Находка изменена",
+    "service_finding_work_added": "По находке добавлена работа",
+    "service_finding_deferred": "Находка отложена",
+    "service_finding_closed": "Находка закрыта",
+    "service_finding_reopened": "Находка возвращена",
+    "service_finding_vehicle_card_assigned": "Находка отнесена к карточке Т/С"
   },
   "finance_articles": {
     "archive": "В архив",
@@ -1460,7 +1467,10 @@
     "service_fit_repeated": "Одна и та же строка или товар указаны дважды.",
     "service_fit_line_empty": "В строке нужна характеристика или товар.",
     "service_fit_kind_unknown": "Такого вида строки нет.",
-    "service_fit_state_unchanged": "Подбор уже в этом состоянии. Обновите страницу."
+    "service_fit_state_unchanged": "Подбор уже в этом состоянии. Обновите страницу.",
+    "service_finding_state": "Находка уже в другом состоянии. Обновите страницу.",
+    "service_finding_job": "Эта работа уже завершена или отменена.",
+    "too_many_photos": "Не больше {{max}} фото."
   },
   "history": {
     "action": "Действие",
@@ -3127,7 +3137,8 @@
     "end_clients_hint": "Владелец Т/С станет клиентом. Среди клиентов есть похожие на него: выберите того же человека или компанию — либо создайте нового клиента с данными инвестора. Выбранная карточка не изменяется.",
     "end_clients_new": "Создать нового клиента",
     "filter_reset": "Все",
-    "sort_by": "Сортировка: {{column}}"
+    "sort_by": "Сортировка: {{column}}",
+    "split_kind_finding": "Находка"
   },
   "warehouse": {
     "action_create": "Создать",
@@ -3260,7 +3271,8 @@
     "payment_incomplete": "Аренда оплачена не полностью: не хватает {{amounts}}. Останется долгом по заказу.",
     "payment_not_checked": "Нет планового окончания: оплату аренды проверить нельзя.",
     "inspection_not_done": "Требуемая проверка состояния не проведена: зафиксирован конфликт.",
-    "documents_missing": "Нет обязательных документов: {{documents}}."
+    "documents_missing": "Нет обязательных документов: {{documents}}.",
+    "urgent_findings": "Срочная неисправность не устранена: {{findings}}."
   },
   "counterparties": {
     "search": "Поиск",
@@ -4434,7 +4446,8 @@
     "mark_accepted": "Принято",
     "mark_in_progress": "В работе",
     "mark_works_done": "Готово",
-    "list_fits": "Подбор по моделям"
+    "list_fits": "Подбор по моделям",
+    "client_declined": "Клиент отказался"
   },
   "trips": {
     "new": "Новая поездка",
@@ -5135,7 +5148,9 @@
     "event_link_answered_yes": "Связь подтверждена ({{target}}): получены данные из профиля",
     "event_link_answered_no": "Связь отклонена ({{target}})",
     "event_link_data_given": "Переданы обновлённые сведения профиля ({{target}})",
-    "event_vehicle_owner_withdrew": "Владелец отозвал согласие на управление ({{target}})"
+    "event_vehicle_owner_withdrew": "Владелец отозвал согласие на управление ({{target}})",
+    "event_service_finding_recorded": "Находка: {{vehicle}} — {{finding}}",
+    "rule_service_finding_recorded": "Находка механика"
   },
   "reports": {
     "metric_rental_issues_today": "Ожидаемые сегодня выдачи (брони на сегодня)",
@@ -5635,7 +5650,8 @@
     "withdraw_start": "Отозвать согласие на управление",
     "withdraw_load": "Сейчас по этой машине: действующих аренд — {{rentals}}, броней — {{bookings}}.",
     "withdraw_warning": "Компания «{{company}}» перестанет получать ваше подтверждение, а вы — новые данные от неё. Уже полученное останется у вас. Отзыв происходит сразу.",
-    "withdraw_comment": "Комментарий"
+    "withdraw_comment": "Комментарий",
+    "found": "Что найдено: {{text}}"
   },
   "exports": {
     "title": "Полная выгрузка данных",
@@ -5981,7 +5997,8 @@
     "act_create": "Создать акт",
     "act_no_signer": "нет подписанта: отправьте из карточки документа",
     "act_of_invalid": "Осмотр признан недействительным; его акт и подписи сохраняются.",
-    "no_scheme_card": "Схемы для этого вида Т/С и типа кузова нет."
+    "no_scheme_card": "Схемы для этого вида Т/С и типа кузова нет.",
+    "open_photo": "Открыть фото"
   },
   "offline": {
     "app_hint": "Нет связи с сервером. На этом устройстве доступны только локальные черновики осмотров; аренда, сервис и другие операции требуют связи.",
@@ -7455,5 +7472,53 @@
     "kind_tyre_pressure": "Давление в шинах",
     "kind_wipers": "Щётки стеклоочистителя",
     "kind_bulbs": "Лампы"
+  },
+  "findings": {
+    "title": "Находки",
+    "none": "Неустранённых находок нет.",
+    "add": "Записать находку",
+    "edit": "Изменить находку",
+    "what": "Что найдено",
+    "urgency": "Срочность",
+    "urgency_now": "Сейчас",
+    "urgency_now_hint": "Ездить нельзя или опасно",
+    "urgency_soon": "Скоро",
+    "urgency_soon_hint": "Ездить можно, но надолго не откладывать",
+    "urgency_watch": "Наблюдать",
+    "urgency_watch_hint": "Проверить в следующий раз",
+    "state_new": "Ждёт решения",
+    "state_in_work": "В работе",
+    "state_deferred": "Отложена",
+    "state_fixed": "Устранена",
+    "state_closed": "Закрыта",
+    "over": "Устранённые и закрытые: {{n}}",
+    "in_operation": "сервис № {{number}}",
+    "job_in_work": "Работа: {{work}}",
+    "job_fixed": "Сделано: {{work}}",
+    "job_declined": "Клиент отказался от работы «{{work}}»",
+    "job_dropped": "Работа «{{work}}» не выполнена",
+    "defer": "Отложить",
+    "defer_title": "Отложить находку",
+    "defer_hint": "Находка останется в карточке Т/С и появится при следующем приёме.",
+    "defer_text": "Комментарий",
+    "close": "Закрыть без работы",
+    "close_title": "Закрыть находку без работы",
+    "close_hint": "Например, не подтвердилась или уже устранена. Закрытую находку можно вернуть.",
+    "close_text": "Причина",
+    "reopen": "Вернуть",
+    "forbid": "Запретить выдачу",
+    "forbidden": "Выдача в аренду запрещена.",
+    "forbidden_where": "Снять запрет в карточке Т/С",
+    "work_here": "Уже в этой операции",
+    "before_finish": "Находок без решения: {{n}}. Они останутся в карточке Т/С и появятся при следующем приёме.",
+    "board": "Находки: {{n}}",
+    "list_title": "Неисправности Т/С",
+    "list_whose": "Чьи Т/С",
+    "list_own": "Свой парк ({{n}})",
+    "list_client": "Клиентские ({{n}})",
+    "list_nothing": "Ничего не найдено.",
+    "list_all": "Показать все Т/С ({{n}})",
+    "intake_title": "Не устранено с прошлого раза",
+    "intake_hint": "После приёма эти находки будут в карточке операции."
   }
 }

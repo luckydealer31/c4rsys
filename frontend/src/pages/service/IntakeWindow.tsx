@@ -14,6 +14,7 @@ import { clientName } from "../clients/ClientsPage";
 import { ClientFinder } from "../rentals/IssuePage";
 import { useLocations } from "../settings/LocationsPage";
 import { NO_OWNER, OwnerCardPicker, ownerBody, type OwnerValue } from "../vehicles/OwnerCardPicker";
+import { IntakeFindings } from "./Findings";
 import {
   HOLDING_STATES,
   OPERATION_KEYS,
@@ -298,6 +299,7 @@ function IntakeForm({
           {t("service.intake_other")}
         </button>
       </div>
+      {vehicle ? <IntakeFindings findings={vehicle.findings} /> : null}
       {vehicle ? <Visits vehicle={vehicle} zone={zone} /> : <NewCar car={car} set={(change) => setCar({ ...car, ...change })} />}
 
       {inside ? (

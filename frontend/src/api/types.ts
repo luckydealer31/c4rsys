@@ -1415,6 +1415,7 @@ export type Warning = {
   code: string;
   amounts?: Record<string, string>;
   documents?: { template?: string; kind_code?: string | null; kind_name?: string | null }[];
+  findings?: string[];
 };
 
 export type OrderAmounts = { charged: string; paid: string; to_pay: string; overpaid: string };
@@ -2150,6 +2151,41 @@ export type IntakeVehicle = {
   current: IntakeRecord[];
   visits: { id: string; number: number; at: string; reason: string; works: string[] }[];
   visits_count: number;
+  /** Noticed before and not put right. */
+  findings: Pick<ServiceFinding, "id" | "description" | "urgency">[];
+};
+
+/** What is wrong with a vehicle, noticed by an employee (customer's decision of 26.12.2026). */
+export type ServiceFinding = {
+  id: string;
+  version: number;
+  vehicle_card_id: string;
+  vehicle_name: string;
+  vehicle_relation: "own" | "managed" | "client";
+  /** The issue into a rental is forbidden by hand (§ 8.8). */
+  rental_forbidden: boolean;
+  operation_id: string | null;
+  operation_number: number | null;
+  description: string;
+  urgency: "now" | "soon" | "watch";
+  state: "new" | "in_work" | "deferred" | "fixed" | "closed";
+  photos: string[];
+  /** The last work for it. */
+  job: {
+    id: string;
+    name: string;
+    state: ServiceJob["state"];
+    operation_id: string;
+    operation_number: number;
+    end_reason: string;
+    awaiting_client: boolean;
+  } | null;
+  comment: string;
+  decided_at: string | null;
+  recorded_by_name: string | null;
+  created_at: string;
+  /** Outside an operation: the services of the vehicle that are not over. */
+  open_operations?: { id: string; number: number; state: string }[];
 };
 
 export type ServiceOperation = {
@@ -2191,6 +2227,9 @@ export type ServiceOperation = {
   blockers?: string[];
   /** Only in the card of the operation. */
   set_parts?: ServiceSetPart[];
+  findings?: ServiceFinding[];
+  /** Only in a list: the findings nobody has decided on. */
+  new_findings?: number;
 };
 
 /** A period of a part installed on a vehicle (§ 11.4.3). */

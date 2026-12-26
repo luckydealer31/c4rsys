@@ -29,6 +29,7 @@ const vehicle = (change: Partial<IntakeVehicle>): IntakeVehicle => ({
   current: [],
   visits: [],
   visits_count: 0,
+  findings: [],
   ...change,
 });
 

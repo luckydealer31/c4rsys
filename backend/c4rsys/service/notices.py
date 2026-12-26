@@ -16,7 +16,7 @@ from c4rsys.notifications import services as notifications
 from c4rsys.notifications.models import Notification
 from c4rsys.platform.models import AuditEvent
 from c4rsys.service import maintenance
-from c4rsys.service.models import MaintenanceRule, ServiceOperation
+from c4rsys.service.models import MaintenanceRule, ServiceFinding, ServiceOperation
 
 EVENT = "service.maintenance_due"
 
@@ -97,6 +97,51 @@ def on_works_done(entry: AuditEvent) -> int:
                 "vehicle": op.vehicle_card.name if op.vehicle_card_id else None,
             },
             responsible=[order.responsible_employment_id] if order else [],
+            done=True,
+        )
+    )
+
+
+FINDING = "service.finding_recorded"
+FINDING_TEXT = 200
+
+
+def on_finding(entry: AuditEvent) -> int:
+    """To the others: whoever recorded it knows it already."""
+    from c4rsys.orders import services as orders
+
+    finding = (
+        ServiceFinding.objects.select_related("vehicle_card", "operation")
+        .filter(pk=entry.object_id)
+        .first()
+    )
+    if finding is None:
+        return 0
+    op, card = finding.operation, finding.vehicle_card
+    location_id = op.location_id if op is not None else card.accounting_location_id
+    people = rules.recipients_for(
+        finding.company_id,
+        FINDING,
+        location_id=location_id,
+        responsible=[orders.responsible_of(op.order_id)] if op is not None else [],
+        context_id=rules.context_of(finding.company_id, FINDING, location_id)
+        if location_id is not None
+        else None,
+    )
+    return int(
+        rules.raise_event(
+            finding.company_id,
+            FINDING,
+            condition=f"{FINDING}:{finding.id}",
+            location_id=location_id,
+            object_type="service_operation" if op is not None else "vehicle",
+            object_id=op.id if op is not None else card.id,
+            params={
+                "vehicle": card.name,
+                "finding": finding.description[:FINDING_TEXT],
+                "urgency": finding.urgency,
+            },
+            recipients=[p for p in people if p != finding.recorded_by_id],
             done=True,
         )
     )

@@ -146,10 +146,15 @@ export const OPERATION_KEYS = [
   "maintenance-due",
   "parts-stock",
   "service-operation-fit",
+  "service-findings",
+  "service-vehicle-findings",
   "orders",
   "order",
   "vehicles",
 ] as const;
+
+/** What a decision on a finding changes: also the restriction and the warning at the issue. */
+export const FINDING_KEYS = [...OPERATION_KEYS, "vehicle", "vehicle-warnings"] as const;
 
 /** Everything a command on an operation changes is read again. */
 export function useOperationRefresh() {

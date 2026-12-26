@@ -14,7 +14,7 @@ import { ClientForm, clientName } from "../clients/ClientsPage";
 import { useLocations } from "../settings/LocationsPage";
 import { unitShort } from "../tariffs/TariffsPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
-import { CalculationView, ClientFinder, IssuePage } from "./IssuePage";
+import { CalculationView, ClientFinder, IssuePage, VehicleWarnings } from "./IssuePage";
 import {
   EMPTY_PLACE,
   GrantException,
@@ -299,6 +299,7 @@ export function BookingPage({ mode = "booking" }: { mode?: "booking" | "rental" 
                 </select>
               </Field>
             </div>
+            {direct ? <VehicleWarnings vehicleId={vehicleId} /> : null}
             {vehicleId && tariffs.data && tariffs.data.tariffs.length === 0 ? (
               <div className="alert warn">
                 {t("rentals.no_tariff_for_vehicle")}{" "}

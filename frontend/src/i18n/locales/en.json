@@ -281,7 +281,14 @@
     "service_work_set_created": "Work set created",
     "service_work_set_changed": "Work set changed",
     "service_work_set_archived": "Work set archived",
-    "service_work_set_restored": "Work set restored"
+    "service_work_set_restored": "Work set restored",
+    "service_finding_recorded": "Finding recorded",
+    "service_finding_changed": "Finding changed",
+    "service_finding_work_added": "Work added for a finding",
+    "service_finding_deferred": "Finding put off",
+    "service_finding_closed": "Finding closed",
+    "service_finding_reopened": "Finding returned",
+    "service_finding_vehicle_card_assigned": "Finding assigned to a vehicle card"
   },
   "finance_articles": {
     "archive": "Archive",
@@ -1460,7 +1467,10 @@
     "service_fit_repeated": "The same line or item is entered twice.",
     "service_fit_line_empty": "A line needs a specification or an item.",
     "service_fit_kind_unknown": "There is no such kind of line.",
-    "service_fit_state_unchanged": "The fit list is already in this state. Refresh the page."
+    "service_fit_state_unchanged": "The fit list is already in this state. Refresh the page.",
+    "service_finding_state": "The finding is already in another state. Refresh the page.",
+    "service_finding_job": "This work is already finished or cancelled.",
+    "too_many_photos": "No more than {{max}} photos."
   },
   "history": {
     "action": "Action",
@@ -3127,7 +3137,8 @@
     "end_clients_hint": "The owner of the vehicle becomes a client. Some clients are alike: choose the same person or company, or create a new client with the data of the investor. The chosen card is not changed.",
     "end_clients_new": "Create a new client",
     "filter_reset": "All",
-    "sort_by": "Sort: {{column}}"
+    "sort_by": "Sort: {{column}}",
+    "split_kind_finding": "Finding"
   },
   "warehouse": {
     "action_create": "Create",
@@ -3260,7 +3271,8 @@
     "payment_incomplete": "The rental is not paid in full: {{amounts}} missing. It stays a debt of the order.",
     "payment_not_checked": "No planned end: the payment of the rental cannot be checked.",
     "inspection_not_done": "The required condition check was not done: a conflict is recorded.",
-    "documents_missing": "No required documents: {{documents}}."
+    "documents_missing": "No required documents: {{documents}}.",
+    "urgent_findings": "An urgent fault is not fixed: {{findings}}."
   },
   "counterparties": {
     "search": "Search",
@@ -4434,7 +4446,8 @@
     "mark_accepted": "Accepted",
     "mark_in_progress": "In progress",
     "mark_works_done": "Done",
-    "list_fits": "Fit by model"
+    "list_fits": "Fit by model",
+    "client_declined": "The client declined"
   },
   "trips": {
     "new": "New trip",
@@ -5135,7 +5148,9 @@
     "event_link_answered_yes": "Link confirmed ({{target}}): profile data received",
     "event_link_answered_no": "Link declined ({{target}})",
     "event_link_data_given": "Updated data of the profile are given ({{target}})",
-    "event_vehicle_owner_withdrew": "The owner took back his consent to the management ({{target}})"
+    "event_vehicle_owner_withdrew": "The owner took back his consent to the management ({{target}})",
+    "event_service_finding_recorded": "Finding: {{vehicle}} — {{finding}}",
+    "rule_service_finding_recorded": "Finding of a mechanic"
   },
   "reports": {
     "metric_rental_issues_today": "Issues expected today",
@@ -5635,7 +5650,8 @@
     "withdraw_start": "Take back the consent to the management",
     "withdraw_load": "For this vehicle now: rentals that last — {{rentals}}, bookings — {{bookings}}.",
     "withdraw_warning": "“{{company}}” loses your confirmation, and you get no new data from it. What you already got stays with you. The consent is taken back at once.",
-    "withdraw_comment": "Comment"
+    "withdraw_comment": "Comment",
+    "found": "What was found: {{text}}"
   },
   "exports": {
     "title": "Full data export",
@@ -5981,7 +5997,8 @@
     "act_create": "Create act",
     "act_no_signer": "no signer: send it from the document card",
     "act_of_invalid": "The inspection is recognised invalid; its act and signatures are kept.",
-    "no_scheme_card": "There is no scheme for this kind of vehicle and body type."
+    "no_scheme_card": "There is no scheme for this kind of vehicle and body type.",
+    "open_photo": "Open the photo"
   },
   "offline": {
     "app_hint": "No connection to the server. Only local drafts of inspections are available on this device; rentals, service and other operations need the connection.",
@@ -7455,5 +7472,53 @@
     "kind_tyre_pressure": "Tyre pressure",
     "kind_wipers": "Wiper blades",
     "kind_bulbs": "Bulbs"
+  },
+  "findings": {
+    "title": "Findings",
+    "none": "Nothing left to fix.",
+    "add": "Record a finding",
+    "edit": "Edit the finding",
+    "what": "What was found",
+    "urgency": "Urgency",
+    "urgency_now": "Now",
+    "urgency_now_hint": "Not safe to drive",
+    "urgency_soon": "Soon",
+    "urgency_soon_hint": "Can be driven, but do not put it off for long",
+    "urgency_watch": "Watch",
+    "urgency_watch_hint": "Check next time",
+    "state_new": "Awaits a decision",
+    "state_in_work": "In work",
+    "state_deferred": "Put off",
+    "state_fixed": "Fixed",
+    "state_closed": "Closed",
+    "over": "Fixed and closed: {{n}}",
+    "in_operation": "service № {{number}}",
+    "job_in_work": "Work: {{work}}",
+    "job_fixed": "Done: {{work}}",
+    "job_declined": "The client declined «{{work}}»",
+    "job_dropped": "«{{work}}» was not done",
+    "defer": "Put off",
+    "defer_title": "Put off the finding",
+    "defer_hint": "The finding stays in the vehicle card and comes up at the next intake.",
+    "defer_text": "Comment",
+    "close": "Close without work",
+    "close_title": "Close the finding without work",
+    "close_hint": "For example, not confirmed or already fixed. A closed finding can be returned.",
+    "close_text": "Reason",
+    "reopen": "Return",
+    "forbid": "Forbid rental",
+    "forbidden": "Issue into a rental is forbidden.",
+    "forbidden_where": "Lift the ban in the vehicle card",
+    "work_here": "Already in this operation",
+    "before_finish": "Findings without a decision: {{n}}. They stay in the vehicle card and come up at the next intake.",
+    "board": "Findings: {{n}}",
+    "list_title": "Vehicle faults",
+    "list_whose": "Whose vehicles",
+    "list_own": "Own fleet ({{n}})",
+    "list_client": "Clients ({{n}})",
+    "list_nothing": "Nothing found.",
+    "list_all": "Show all vehicles ({{n}})",
+    "intake_title": "Not fixed since last time",
+    "intake_hint": "After the intake these findings are in the card of the operation."
   }
 }

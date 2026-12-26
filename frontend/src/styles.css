@@ -2195,3 +2195,22 @@ button.post-day[data-today] { color: var(--accent); font-weight: 700; }
 @media (max-width: 600px) {
   .fit-lines > div { grid-template-columns: 1fr; }
 }
+/* What is wrong with a vehicle, noticed by an employee (customer's decision of 26.12.2026). */
+.finding { padding: 12px 0; border-top: 1px solid var(--border); display: grid; gap: 6px; }
+.finding-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; min-height: 32px; }
+.finding-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.finding .media-row { margin: 0; }
+.finding-outcome { display: flex; flex-wrap: wrap; gap: 4px 12px; overflow-wrap: anywhere; }
+.finding-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.finding-actions .button.small { font-size: 0.875rem; }
+.finding-line { margin-top: 4px; overflow-wrap: anywhere; }
+.findings-over { padding-top: 12px; border-top: 1px solid var(--border); }
+.findings-over > summary { cursor: pointer; color: var(--muted); }
+.findings-over > .finding:first-of-type { border-top: 0; }
+.alert.warn .finding-line .badge { background: var(--surface); }
+fieldset:has(> .finding-urgency) > legend { padding: 0; }
+.finding-urgency { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 4px; }
+.finding-urgency label { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius); cursor: pointer; }
+.finding-urgency label.chosen { border-color: var(--accent); }
+.finding-urgency label > span { display: grid; gap: 2px; min-width: 0; }

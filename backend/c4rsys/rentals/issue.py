@@ -251,7 +251,7 @@ def issue(ctx: CommandContext, request: IssueRequest) -> Issued:
     # TODO(spec): may a direct issue into an order in work be made before the client's answer
     # or «Do without the client's confirmation» (§ 12.3.2–12.3.3)?
     approvals.on_added(ctx, order.id, "rental", rental.id, card.name, required=required)
-    return Issued(rental, inspection, created_order, _warnings(assessment, request))
+    return Issued(rental, inspection, created_order, _warnings(card, assessment, request))
 
 
 def _assess(
@@ -275,10 +275,12 @@ def _assess(
     )
 
 
-def _warnings(assessment: issue_policies.Assessment, request: IssueRequest) -> list[dict[str, Any]]:
-    """Warnings of the policies; a required condition check not done is a conflict, not a
-    refusal (§ 10.3.3)."""
-    result = list(assessment.warnings)
+def _warnings(
+    card: VehicleCard, assessment: issue_policies.Assessment, request: IssueRequest
+) -> list[dict[str, Any]]:
+    """Warnings of the policies and of the vehicle itself; a required condition check not done is
+    a conflict, not a refusal (§ 10.3.3)."""
+    result = [*assessment.warnings, *issue_policies.vehicle_warnings(card.company_id, card.id)]
     if assessment.inspection_required and not request.inspection_conducted:
         result.append({"code": "INSPECTION_NOT_DONE"})
     return result
@@ -362,7 +364,7 @@ def _issue_booking(
         },
     )
     issue_policies.resolve(ctx, booking, assessment, request.exception)
-    return Issued(booking, inspection, False, _warnings(assessment, request))
+    return Issued(booking, inspection, False, _warnings(card, assessment, request))
 
 
 def _after_issue(

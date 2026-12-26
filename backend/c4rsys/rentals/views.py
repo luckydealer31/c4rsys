@@ -7,7 +7,7 @@ from uuid import UUID
 
 from django.http import HttpRequest, JsonResponse
 from django.utils import timezone
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from c4rsys.accounts.middleware import require_user
 from c4rsys.companies import access, history, locations
@@ -933,6 +933,19 @@ def company_setup_complete(request: HttpRequest, cmp: str) -> JsonResponse:
         )
 
     return run_and_respond(request, "company.complete_setup", actor, {}, handler)
+
+
+@require_GET
+def vehicle_warnings(request: HttpRequest, cmp: str, card_id: UUID) -> JsonResponse:
+    """What to know of the chosen vehicle before it is issued (customer's decision of 26.12.2026:
+    an urgent fault warns and does not forbid). Apart from the quote, which needs a tariff and a
+    planned end."""
+    context, actor = _actor(request, cmp)
+    resolver = access.RightsResolver()
+    if not any(resolver.has_permission(actor, p) for p in ("rental.issue", "rental.view")):
+        raise errors.permission_denied("rental.issue")
+    card = fleet.get_card(context.company.id, card_id)
+    return JsonResponse({"warnings": issue_policies.vehicle_warnings(context.company.id, card.id)})
 
 
 @require_POST

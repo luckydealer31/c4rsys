@@ -22,6 +22,8 @@ import { LinkedTasks } from "../tasks/TasksPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { daysIn, isOverdue } from "./board";
 import { nextStep } from "./card";
+import { undecidedNew } from "./findingRules";
+import { OperationFindings } from "./Findings";
 import { FitCard } from "./FitCard";
 import {
   FINAL_STATES,
@@ -108,6 +110,7 @@ export function ServiceOperationPage() {
             onOpen={(mode, job) => setShown({ mode, job: job.id })}
             onSetParts={() => setShown("set_parts")}
           />
+          <OperationFindings op={op} />
           <FitCard op={op} />
           <Handovers op={op} zone={zone} />
           <Attached op={op} />
@@ -190,6 +193,10 @@ function NextStepCard({
           </div>
           {action}
         </div>
+      ) : null}
+      {/* They are kept with the vehicle, so they do not forbid the finish — PROPOSAL (agent). */}
+      {step?.kind === "finish" && undecidedNew(op) ? (
+        <p className="alert warn">{t("findings.before_finish", { n: undecidedNew(op) })}</p>
       ) : null}
       {blockers.map((b) => (
         <p key={b} className="alert warn">

@@ -18,6 +18,7 @@ import { useLocations } from "../settings/LocationsPage";
 import { mayTrips, TripsView } from "../trips/TripsPage";
 import { ScheduleTab } from "../vehicles/SchedulePage";
 import { ServiceCatalog } from "./Catalog";
+import { FindingsList } from "./Findings";
 import { IntakeWindow } from "./IntakeWindow";
 import { OperationBoard, useBoardFacts } from "./OperationBoard";
 import { MaintenanceDue } from "./MaintenanceDue";
@@ -167,10 +168,12 @@ function ServiceWork({ q }: { q: string }) {
         <>
           {operations.data ? <OperationBoard items={found} facts={facts} /> : null}
           {can("service.work") ? <Queue /> : null}
+          <FindingsList q={q} />
           {can("vehicle.view") ? <MaintenanceDue /> : null}
         </>
       ) : (
         <>
+          <FindingsList q={q} />
           {can("vehicle.view") ? <MaintenanceDue /> : null}
           {can("service.work") ? <Queue /> : null}
           <Card>

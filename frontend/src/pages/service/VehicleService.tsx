@@ -11,6 +11,7 @@ import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { useVehicles } from "../vehicles/VehiclesPage";
+import { VehicleFindings } from "./Findings";
 import { price, useServiceWorks, useSystemWorks } from "./hooks";
 import { DateField } from "../../components/PeriodControl";
 
@@ -26,7 +27,7 @@ function useRules(vehicleId: string, enabled: boolean) {
 }
 
 /** The block «Service and maintenance» of a vehicle card (§ 9.1.1): the way to a service operation
- * of the company or at an external counterparty (§ 16.6.1), the periodic rules with their
+ * of the company or at an external counterparty (§ 16.6.1), the findings, the periodic rules with their
  * reminders (§ 9.1.5–9.1.15) and the history of done works (§ 9.1.2). */
 export function VehicleService({ vehicle }: { vehicle: Vehicle }) {
   const { t } = useTranslation();
@@ -52,6 +53,7 @@ export function VehicleService({ vehicle }: { vehicle: Vehicle }) {
           ) : null}
         </div>
       ) : null}
+      <VehicleFindings vehicleId={vehicle.id} active={vehicle.state === "active"} />
       {managed && vehicle.state === "active" && can("vehicle.view") ? <Maintenance vehicle={vehicle} /> : null}
       {can("service.view") ? <History vehicleId={vehicle.id} /> : null}
     </>

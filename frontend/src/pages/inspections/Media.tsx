@@ -15,12 +15,23 @@ import {
   videoDuration,
 } from "./data";
 
-export function PhotoThumb({ fileId, size = 96, onRemove }: { fileId: string; size?: number; onRemove?: () => void }) {
+export function PhotoThumb({
+  fileId,
+  url = fileUrl(fileId),
+  size = 96,
+  onRemove,
+}: {
+  fileId: string;
+  /** An address of its own: a client has no access to the files of the company. */
+  url?: string;
+  size?: number;
+  onRemove?: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <span className="media-thumb" style={{ width: size, height: size }}>
-      <a href={fileUrl(fileId)} target="_blank" rel="noreferrer">
-        <img src={fileUrl(fileId)} alt="" loading="lazy" />
+      <a href={url} target="_blank" rel="noreferrer" aria-label={t("inspections.open_photo")}>
+        <img src={url} alt="" loading="lazy" />
       </a>
       {onRemove ? (
         <button type="button" className="media-remove" aria-label={t("inspections.remove_file")} onClick={onRemove}>
@@ -69,7 +80,7 @@ type Targets = {
 /** Uploads the file, or keeps it in the local draft without connection (§ 10.4.2). */
 async function send(
   file: File,
-  purpose: "inspection_photo" | "inspection_video",
+  purpose: "inspection_photo" | "inspection_video" | "finding_photo",
   { onUploaded, onLocal, local }: Targets,
   setProgress: (value: number | null) => void,
   setError: (error: ApiError | null) => void,
@@ -106,6 +117,8 @@ export function PhotoInput({
   local,
   disabled,
   compact,
+  purpose = "inspection_photo",
+  secondary = false,
 }: {
   onUploaded?: (file: UploadedFile) => void | Promise<void>;
   /** Without connection the chosen file is kept in the local draft (§ 10.4.2). */
@@ -114,6 +127,9 @@ export function PhotoInput({
   local?: boolean;
   disabled?: boolean;
   compact?: boolean;
+  purpose?: "inspection_photo" | "finding_photo";
+  /** Where the photo is not the main thing of the form. */
+  secondary?: boolean;
 }) {
   const { t } = useTranslation();
   const camera = useRef<HTMLInputElement>(null);
@@ -133,7 +149,7 @@ export function PhotoInput({
         setError(localError("FILE_TOO_LARGE", { max_mb: 5 }));
         continue;
       }
-      await send(file, "inspection_photo", { onUploaded, onLocal, local }, setProgress, setError);
+      await send(file, purpose, { onUploaded, onLocal, local }, setProgress, setError);
     }
     if (camera.current) camera.current.value = "";
     if (chooser.current) chooser.current.value = "";
@@ -158,7 +174,7 @@ export function PhotoInput({
         hidden
         onChange={(e) => void take(e.target.files)}
       />
-      <button type="button" disabled={busy} onClick={() => camera.current?.click()}>
+      <button type="button" className={secondary ? "secondary" : undefined} disabled={busy} onClick={() => camera.current?.click()}>
         {compact ? t("inspections.take_photo_short") : t("inspections.take_photo")}
       </button>
       <button type="button" className="secondary" disabled={busy} onClick={() => chooser.current?.click()}>

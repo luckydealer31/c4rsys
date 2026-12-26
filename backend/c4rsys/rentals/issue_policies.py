@@ -8,6 +8,7 @@ employee, or recorded after the transfer by the issuing employee and then confir
 (§ 14.3.7). Insufficient deposit (§ 14.3.3) and a missing inspection (§ 10.3.3) never block.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -143,6 +144,20 @@ class Assessment:
     @property
     def inspection_required(self) -> bool:
         return bool(self.policy["inspection"] == IssuePolicy.Inspection.REQUIRED)
+
+
+# (company_id, vehicle card) -> warnings about the vehicle itself; the modules that know something
+# of it register them. They forbid nothing: a ban is the restriction of the vehicle (§ 8.8.7).
+VehicleWarnings = Callable[[UUID, UUID], list[dict[str, Any]]]
+_vehicle_warnings: list[VehicleWarnings] = []
+
+
+def register_vehicle_warnings(warnings: VehicleWarnings) -> None:
+    _vehicle_warnings.append(warnings)
+
+
+def vehicle_warnings(company_id: UUID, card_id: UUID) -> list[dict[str, Any]]:
+    return [item for w in _vehicle_warnings for item in w(company_id, card_id)]
 
 
 def zone_of(company_id: UUID, location_id: UUID | None) -> str:

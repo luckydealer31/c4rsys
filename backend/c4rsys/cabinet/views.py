@@ -152,6 +152,30 @@ def approval_answer(request: HttpRequest, approval_id: UUID) -> JsonResponse:
 
 
 @require_GET
+def approval_photo(request: HttpRequest, approval_id: UUID, file_id: UUID) -> HttpResponse:
+    """A photo of what the added work is for, while the request waits for the client's answer
+    (customer's decision of 26.12.2026); seen by whoever sees the order in the history."""
+    from c4rsys.files import services as files
+    from c4rsys.orders import approvals
+    from c4rsys.orders.models import OrderApproval
+
+    user, _session = require_user(request)
+    approval = OrderApproval.objects.filter(pk=approval_id).first()
+    seen = approval is not None and any(
+        orders.client_orders(company_id, [card], until).filter(pk=approval.order_id).exists()
+        for company_id, card, until in links.client_cards_of_user(user.id)
+        if company_id == approval.company_id
+    )
+    if approval is None or not seen:
+        raise errors.not_found()
+    shown = {photo for f in approvals.client_details(approval)["findings"] for photo in f["photos"]}
+    item = files.of_company(approval.company_id, file_id) if str(file_id) in shown else None
+    if item is None:
+        raise errors.not_found()
+    return files.file_response(item)
+
+
+@require_GET
 def document_list(request: HttpRequest) -> JsonResponse:
     user, _session = require_user(request)
     return JsonResponse(

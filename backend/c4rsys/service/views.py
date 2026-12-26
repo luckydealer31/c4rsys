@@ -19,7 +19,7 @@ from c4rsys.accounts.middleware import require_user
 from c4rsys.companies import access, locations, staff
 from c4rsys.companies import services as companies
 from c4rsys.companies.views import run_and_respond
-from c4rsys.fleet import characteristics
+from c4rsys.fleet import characteristics, restrictions
 from c4rsys.fleet import search as fleet_search
 from c4rsys.fleet import services as fleet
 from c4rsys.fleet.models import VehicleCard
@@ -34,6 +34,7 @@ from c4rsys.platform.http import get_int, get_str, parse_json
 from c4rsys.service import (
     arrange,
     catalog,
+    findings,
     intake,
     maintenance,
     materials,
@@ -44,6 +45,7 @@ from c4rsys.service import (
 from c4rsys.service.models import (
     ContractorMaterial,
     MaintenanceRule,
+    ServiceFinding,
     ServiceHandover,
     ServiceJob,
     ServiceMaterial,
@@ -459,6 +461,49 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value else None
 
 
+def findings_payload(company_id: UUID, found: list[ServiceFinding]) -> list[dict[str, Any]]:
+    names = staff.employee_names(company_id, {f.recorded_by_id for f in found if f.recorded_by_id})
+    awaiting = approvals.awaiting_items(
+        company_id, "service_job", [f.job_id for f in found if f.job_id]
+    )
+    cards = {f.id: findings.main_card(f) for f in found}
+    forbidden = restrictions.issue_forbidden({c.id for c in cards.values()}, timezone.now())
+    return [
+        {
+            "id": str(f.id),
+            "version": f.version,
+            "vehicle_card_id": str(cards[f.id].id),
+            "vehicle_name": cards[f.id].name,
+            "vehicle_relation": cards[f.id].relation,
+            # The issue into a rental is forbidden by hand (§ 8.8), for this or another reason.
+            "rental_forbidden": cards[f.id].id in forbidden,
+            "operation_id": str(f.operation_id) if f.operation_id else None,
+            "operation_number": f.operation.number if f.operation else None,
+            "description": f.description,
+            "urgency": f.urgency,
+            "state": findings.state_of(f),
+            "photos": findings.photo_ids(f),
+            # The last work for it: under way, done, or cancelled with the reason.
+            "job": {
+                "id": str(f.job.id),
+                "name": f.job.snapshot.get("name"),
+                "state": f.job.state,
+                "operation_id": str(f.job.operation_id),
+                "operation_number": f.job.operation.number,
+                "end_reason": f.job.end_reason,
+                "awaiting_client": f.job.id in awaiting,
+            }
+            if f.job
+            else None,
+            "comment": f.comment,
+            "decided_at": _iso(f.decided_at),
+            "recorded_by_name": names.get(f.recorded_by_id) if f.recorded_by_id else None,
+            "created_at": f.created_at.isoformat(),
+        }
+        for f in found
+    ]
+
+
 def _operation_payload(op: ServiceOperation, *, detail: bool = True) -> dict[str, Any]:
     order = orders.get_order(op.company_id, op.order_id)
     jobs = operations.jobs_of(op)
@@ -532,6 +577,8 @@ def _operation_payload(op: ServiceOperation, *, detail: bool = True) -> dict[str
         # The parts of the sets the works were not given yet (customer's decision of 25.12.2026).
         final = op.state in operations.FINAL_OPERATION
         result["set_parts"] = [] if final else set_adding.left_of_sets(op.company_id, jobs)
+        # What is wrong with the vehicle (customer's decision of 26.12.2026).
+        result["findings"] = findings_payload(op.company_id, findings.of_operation(op))
     return result
 
 
@@ -631,6 +678,10 @@ def operation_list(request: HttpRequest, cmp: str) -> JsonResponse:
                 allowed[op.location_id] = _visible(actor, op)
             if allowed[op.location_id]:
                 items.append(_operation_payload(op, detail=False))
+        # What the mechanic has found and the manager has not decided on, for the board.
+        waiting = findings.new_by_operation(UUID(item["id"]) for item in items)
+        for item in items:
+            item["new_findings"] = waiting.get(UUID(item["id"]), 0)
         return JsonResponse({"operations": items})
 
     data = parse_json(request)
@@ -729,6 +780,7 @@ def intake_search(request: HttpRequest, cmp: str) -> JsonResponse:
         card_id: [op for op in ops if not intake.is_current(op)] for card_id, ops in shown.items()
     }
     works = intake.works_of(op.id for ops in past.values() for op in ops[:INTAKE_VISITS])
+    waiting = findings.waiting_by_vehicle(company_id, [card.id for card, _ in found])
 
     def client(card_id: UUID) -> dict[str, Any] | None:
         client_id = offered.get(card_id)
@@ -783,6 +835,11 @@ def intake_search(request: HttpRequest, cmp: str) -> JsonResponse:
                 for op in past[card.id][:INTAKE_VISITS]
             ],
             "visits_count": len(past[card.id]),
+            # Noticed before and not put right (customer's decision of 25.12.2026).
+            "findings": [
+                {"id": str(f.id), "description": f.description, "urgency": f.urgency}
+                for f in waiting.get(card.id, [])
+            ],
         }
 
     return JsonResponse({"vehicles": [payload(card, whole) for card, whole in found]})

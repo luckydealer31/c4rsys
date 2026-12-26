@@ -79,9 +79,10 @@ function NewOperationForm({ params, replace = false }: { params: URLSearchParams
   // A free time pressed on the schedule of the posts gives the location, the post and the start.
   const [locationId, setLocationId] = useState(params.get("location") ?? "");
   const [vehicleId, setVehicleId] = useState(params.get("vehicle") ?? "");
-  const [internal, setInternal] = useState(false);
+  const [internal, setInternal] = useState(params.get("internal") === "1");
   const [client, setClient] = useState<Client | null>(null);
-  const [reason, setReason] = useState("");
+  // A finding of the vehicle is the reason it is served for.
+  const [reason, setReason] = useState(params.get("reason") ?? "");
   const [chosen, setChosen] = useState(NOTHING_CHOSEN);
   const [start, setStart] = useState(params.get("start") ?? "");
   const [end, setEnd] = useState("");

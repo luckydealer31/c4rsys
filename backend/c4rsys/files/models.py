@@ -42,6 +42,8 @@ class StoredFile(models.Model):
         # A photo or a PDF of a document of a client, an investor or a counterparty, read to
         # fill a new card and kept with it (customer's decision of 28.11.2026).
         PARTY_PAPER = "party_paper"
+        # A photo of a finding of a mechanic (customer's decision of 26.12.2026).
+        FINDING_PHOTO = "finding_photo"
 
     class State(models.TextChoices):
         """Decision В-8.1: an inspection video is compressed on the server after its upload; until

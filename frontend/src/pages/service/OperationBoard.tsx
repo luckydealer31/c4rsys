@@ -116,10 +116,11 @@ function BoardCard({ op, now, facts }: { op: ServiceOperation; now: Date; facts:
           })}
         </span>
       ) : null}
-      {isOverdue(op, now) || op.awaiting_client || days > 0 || booking ? (
+      {isOverdue(op, now) || op.awaiting_client || op.new_findings || days > 0 || booking ? (
         <span className="board-marks">
           {isOverdue(op, now) ? <span className="badge danger">{t("service.board_overdue")}</span> : null}
           {op.awaiting_client ? <span className="badge warn">{t("service.board_awaiting_client")}</span> : null}
+          {op.new_findings ? <span className="badge warn">{t("findings.board", { n: op.new_findings })}</span> : null}
           {days > 0 ? <span className="badge">{t("service.board_days", { days })}</span> : null}
           {booking ? <span className="badge">{t("service.board_booking", { at: when(booking) })}</span> : null}
         </span>

@@ -140,6 +140,23 @@ def untouched(card_ids: list[UUID]) -> set[UUID]:
     return left
 
 
+def with_duplicates(company_id: UUID, card_ids: Iterable[UUID]) -> dict[UUID, UUID]:
+    """Card -> its main card: the given cards and the duplicates merged into them, for records
+    that must not be lost with a duplicate (§ 8.6.6)."""
+    mains = {card_id: card_id for card_id in card_ids}
+    level = dict(mains)
+    while level:
+        level = {
+            duplicate: level[main]
+            for duplicate, main in VehicleCard.objects.filter(
+                company_id=company_id, merged_into_id__in=list(level)
+            ).values_list("id", "merged_into_id")
+            if main is not None and duplicate not in mains
+        }
+        mains |= level
+    return mains
+
+
 def cards_of(company_id: UUID, *, include_merged: bool = False) -> QuerySet[VehicleCard]:
     """Cards of the company; a duplicate merged into another card is left out of the lists: it
     redirects to the main card (§ 8.6.6)."""

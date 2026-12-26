@@ -19,6 +19,17 @@ class ServiceConfig(AppConfig):
                 "vehicle_card_id", flat=True
             )
         )
+        # What is wrong with a vehicle (customer's decisions of 25–26.12.2026): kept with its card,
+        # shown to the client with the work to agree, told at the issue into a rental.
+        from c4rsys.files import services as files
+        from c4rsys.orders import approvals
+        from c4rsys.rentals import issue_policies
+        from c4rsys.service import finding_views, findings
+
+        vehicle_cards.register_card_records(findings.vehicles_with_any)
+        files.register_reader(files.FINDING_PHOTO, finding_views.photo_reader)
+        approvals.register_client_details("service_job", findings.for_client)
+        issue_policies.register_vehicle_warnings(findings.issue_warnings)
         # § 16.6.5, § 17.3.1–17.3.2 (block 16): charges and expenses of service works.
         from c4rsys.finance import attribution
         from c4rsys.service import finance_links
@@ -68,6 +79,7 @@ class ServiceConfig(AppConfig):
         from c4rsys.service import card_records
 
         merges.register_card_records(card_records.PROVIDER)
+        merges.register_card_records(card_records.FINDINGS)
         # § 8.1.2: the vehicles of the client's orders in the client card.
         from c4rsys.parties import history as client_history
         from c4rsys.service import client_cards
@@ -93,6 +105,7 @@ class ServiceConfig(AppConfig):
         # § 20.3.5, § 19.1.9 (block 16 B): overdue service works.
         notifications.register_check(notices.overdue)
         rules.on_journal("service_operation.works_done", notices.on_works_done)
+        rules.on_journal("service_finding.recorded", notices.on_finding)
         # Chapter 10: inspections of a service operation (§ 10.1.1).
         from c4rsys.inspections import links as inspection_links
 

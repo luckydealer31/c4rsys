@@ -133,6 +133,9 @@ EVENTS: dict[str, Event] = {
     "rental.schedule_conflict": Event(Kind.WARNING, "rental.book", task=True),
     "service.maintenance_due": Event(Kind.WARNING, "service.create", task=True),
     "service.works_done": Event(Kind.INFO, "service.view"),
+    # Customer's decision of 26.12.2026: a finding goes to the manager first. PROPOSAL (agent):
+    # working, on by default; to the responsible of the order, else to those who add works.
+    "service.finding_recorded": Event(Kind.INFO, "service.create"),
     # § 20.3.5, § 19.1.9 (block 16 B): an unfinished service operation past its planned end.
     # PROPOSAL: working, on by default, to the responsible of the order, else to those who see
     # the service in the location; an automatic task by the company's rule.

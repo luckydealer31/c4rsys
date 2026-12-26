@@ -17,6 +17,7 @@
 * Setting, changing and lifting are three separate rights (§ 23.5.5); every action is journaled.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -91,6 +92,16 @@ def active_at(card_id: UUID, at: datetime) -> VehicleRestriction | None:
         .filter(vehicle_card_id=card_id, period__contains=at)
         .first()
     )
+
+
+def issue_forbidden(card_ids: Iterable[UUID], at: datetime) -> set[UUID]:
+    """Those of the cards a restriction acting at the moment does not let into a rental."""
+    acting = VehicleRestriction.objects.filter(vehicle_card_id__in=list(card_ids))
+    return {
+        r.vehicle_card_id
+        for r in acting.filter(period__contains=at)
+        if _forbids(r, "rental_issue", None)
+    }
 
 
 def overlapping(card_id: UUID, start: datetime, end: datetime | None) -> list[VehicleRestriction]:

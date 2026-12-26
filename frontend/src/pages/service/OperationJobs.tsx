@@ -14,6 +14,7 @@ import { FixedDamagesPicker, type FixedChoice } from "../inspections/Blocks";
 import { StockAdder } from "../warehouse/Sales";
 import { progressOf, worksSum } from "./board";
 import { notBefore } from "./card";
+import { CLIENT_DECLINED } from "./findingRules";
 import { FINAL_STATES, HOLDING_STATES, price, useExecutors, useOperationRefresh } from "./hooks";
 import { MaterialExtras, OwnMaterials, RemovePart, ReplacesPicker, useWarehouseChoices } from "./Parts";
 import { SetPartsNote } from "./WorkSets";
@@ -123,7 +124,9 @@ export function Jobs({
                 </div>
               ) : null}
               {job.comment ? <div className="small">{job.comment}</div> : null}
-              {job.end_reason ? <div className="muted small">{job.end_reason}</div> : null}
+              {job.end_reason ? (
+                <div className="muted small">{job.end_reason === CLIENT_DECLINED ? t("service.client_declined") : job.end_reason}</div>
+              ) : null}
             </div>
             <JobActions op={op} job={job} onOpen={(mode) => onOpen(mode, job)} />
           </div>

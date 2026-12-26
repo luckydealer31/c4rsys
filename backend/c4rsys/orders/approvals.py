@@ -44,6 +44,16 @@ def register_canceller(item_type: str, canceller: Canceller) -> None:
     _cancellers[item_type] = canceller
 
 
+# item_type -> what the client sees of a waiting position besides its title: the reason of a work
+# with its photos (customer's decision of 26.12.2026), `{"findings": [{"description", "photos"}]}`.
+ClientDetails = Callable[[UUID, UUID], dict[str, Any]]
+_client_details: dict[str, ClientDetails] = {}
+
+
+def register_client_details(item_type: str, details: ClientDetails) -> None:
+    _client_details[item_type] = details
+
+
 # --- The policy -------------------------------------------------------------------------------
 
 
@@ -411,6 +421,13 @@ def payload(a: OrderApproval) -> dict[str, Any]:
     }
 
 
+def client_details(a: OrderApproval) -> dict[str, Any]:
+    """While the request waits: what was decided on is not told again. TODO(spec): whether the
+    client keeps seeing the reason and the photos after the answer is OPEN."""
+    details = _client_details.get(a.item_type) if a.state == State.PENDING else None
+    return {"findings": [], **(details(a.company_id, a.item_id) if details else {})}
+
+
 def client_payload(a: OrderApproval) -> dict[str, Any]:
     """For the client: what waits for the answer and what was answered; no employees."""
     return {
@@ -421,4 +438,5 @@ def client_payload(a: OrderApproval) -> dict[str, Any]:
         "requested_at": a.requested_at.isoformat(),
         "answered_at": a.answered_at.isoformat() if a.answered_at else None,
         "answer_source": a.answer_source,
+        **client_details(a),
     }

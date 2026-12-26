@@ -329,6 +329,7 @@ function IssueForm({
                 </select>
               </Field>
             </div>
+            <VehicleWarnings vehicleId={vehicleId} />
             {/* A rental tariff is chosen among those assigned to the vehicle (§ 13.1.2): say so
                 and lead there when there is none (decision of 24.10.2026). */}
             {vehicleId && tariffs.data && tariffs.data.tariffs.length === 0 ? (
@@ -655,6 +656,18 @@ export function CalculationView({ calculation, inline = false }: { calculation: 
   );
 }
 
+/** What is wrong with the vehicle is told as soon as it is chosen for a rental (customer's
+ * decision of 26.12.2026): it warns and does not forbid. */
+export function VehicleWarnings({ vehicleId }: { vehicleId: string }) {
+  const company = useCompany();
+  const query = useApi<{ warnings: Warning[] }>(
+    ["vehicle-warnings", company.public_id, vehicleId],
+    `/c/${company.public_id}/rentals/vehicle-warnings/${vehicleId}`,
+    Boolean(vehicleId),
+  );
+  return <Warnings warnings={query.data?.warnings ?? []} />;
+}
+
 export function Warnings({ warnings }: { warnings: Warning[] }) {
   const { t } = useTranslation();
   return (
@@ -668,6 +681,7 @@ export function Warnings({ warnings }: { warnings: Warning[] }) {
             documents: (warning.documents ?? [])
               .map((d) => d.template ?? d.kind_name ?? t(`documents.kind_${d.kind_code ?? ""}`))
               .join(", "),
+            findings: (warning.findings ?? []).join("; "),
           })}
         </div>
       ))}

@@ -14,6 +14,7 @@ import { LinkRequests } from "../pages/account/LinkRequests";
 import { OwnerRequests } from "../pages/account/OwnerRequests";
 import { GiveFreshData } from "../pages/clients/DataRequests";
 import { ProfilePage } from "../pages/account/ProfilePage";
+import { PhotoThumb } from "../pages/inspections/Media";
 import { downloadKey, signedName } from "../pages/documents/SignedPdf";
 import { deviceTimeZone, formatMoment } from "../time";
 import { GarageVehicle } from "./GarageVehicle";
@@ -75,7 +76,15 @@ type HistoryOrder = {
   lines: { source: string; name: string; currency: string; amount: string }[];
   amounts: Record<string, { charged: string; paid: string; to_pay: string; overpaid: string }>;
   cost_changes: { at: string; source: string; name: string; currency: string; difference: string; reason: string }[];
-  approvals: { id: string; item_type: string; title: string; state: string; answered_at: string | null }[];
+  approvals: {
+    id: string;
+    item_type: string;
+    title: string;
+    state: string;
+    answered_at: string | null;
+    /** While the request waits: what the work is for (customer's decision of 26.12.2026). */
+    findings: { description: string; photos: string[] }[];
+  }[];
 };
 
 type CabinetDocument = {
@@ -479,6 +488,18 @@ function ClientApproval({
       <span className={`badge ${approval.state === "pending" ? "warn" : approval.state === "approved" ? "ok" : ""}`}>
         {t(`approvals.state_${approval.state}`)}
       </span>
+      {approval.findings.map((finding, i) => (
+        <div key={i} data-testid="approval-finding">
+          <div className="finding-text">{t("cabinet.found", { text: finding.description })}</div>
+          {finding.photos.length ? (
+            <div className="media-row">
+              {finding.photos.map((id) => (
+                <PhotoThumb key={id} fileId={id} url={`/api/cabinet/approvals/${approval.id}/photos/${id}`} />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ))}
       {approval.state === "pending" ? (
         <div className="actions">
           <button type="button" disabled={answer.pending} onClick={() => void reply("approved")}>

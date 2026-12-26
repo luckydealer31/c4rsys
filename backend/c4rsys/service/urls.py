@@ -1,6 +1,6 @@
 from django.urls import path
 
-from c4rsys.service import fit_views, set_views, views
+from c4rsys.service import finding_views, fit_views, set_views, views
 
 urlpatterns = [
     path("c/<str:cmp>/service/system-works", views.system_works),
@@ -78,6 +78,13 @@ urlpatterns = [
     path("c/<str:cmp>/service/vehicles/<uuid:card_id>/maintenance", views.vehicle_rules),
     path("c/<str:cmp>/service/vehicles/<uuid:card_id>/maintenance/copy", views.vehicle_rules_copy),
     path("c/<str:cmp>/service/vehicles/<uuid:card_id>/history", views.vehicle_history),
+    path("c/<str:cmp>/service/vehicles/<uuid:card_id>/findings", finding_views.vehicle_findings),
+    path("c/<str:cmp>/service/findings", finding_views.finding_list),
+    path("c/<str:cmp>/service/findings/<uuid:finding_id>", finding_views.finding_detail),
+    path("c/<str:cmp>/service/findings/<uuid:finding_id>/work", finding_views.finding_work),
+    path("c/<str:cmp>/service/findings/<uuid:finding_id>/defer", finding_views.finding_defer),
+    path("c/<str:cmp>/service/findings/<uuid:finding_id>/close", finding_views.finding_close),
+    path("c/<str:cmp>/service/findings/<uuid:finding_id>/reopen", finding_views.finding_reopen),
     path("c/<str:cmp>/service/maintenance/<uuid:rule_id>", views.rule_detail),
     path("c/<str:cmp>/service/maintenance-due", views.maintenance_due),
     path("c/<str:cmp>/service/maintenance-due/arrange", views.maintenance_arrange),

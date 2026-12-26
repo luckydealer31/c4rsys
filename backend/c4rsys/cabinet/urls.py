@@ -29,4 +29,5 @@ urlpatterns = [
     path("cabinet/reversals", garage_views.reversals),
     path("cabinet/reversals/<uuid:reversal_id>/answer", garage_views.reversal_answer),
     path("cabinet/approvals/<uuid:approval_id>/answer", views.approval_answer),
+    path("cabinet/approvals/<uuid:approval_id>/photos/<uuid:file_id>", views.approval_photo),
 ]

@@ -188,10 +188,10 @@ export type UploadedFile = {
   duration_seconds?: string | null;
 };
 
-/** Upload of an inspection photo or video with its progress (0..1): a phone may send a large
+/** Upload of a photo or a video with its progress (0..1): a phone may send a large
  * original over a slow connection (§ 10.4.2). */
 export async function uploadWithProgress(
-  purpose: "inspection_photo" | "inspection_video",
+  purpose: "inspection_photo" | "inspection_video" | "finding_photo",
   file: File,
   onProgress: (share: number) => void,
   idempotencyKey: string = crypto.randomUUID(),

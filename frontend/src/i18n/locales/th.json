@@ -281,7 +281,14 @@
     "service_work_set_created": "สร้างชุดงานแล้ว",
     "service_work_set_changed": "แก้ไขชุดงานแล้ว",
     "service_work_set_archived": "เก็บชุดงานถาวรแล้ว",
-    "service_work_set_restored": "กู้คืนชุดงานแล้ว"
+    "service_work_set_restored": "กู้คืนชุดงานแล้ว",
+    "service_finding_recorded": "บันทึกสิ่งที่ตรวจพบ",
+    "service_finding_changed": "แก้ไขสิ่งที่ตรวจพบ",
+    "service_finding_work_added": "เพิ่มงานจากสิ่งที่ตรวจพบ",
+    "service_finding_deferred": "เลื่อนสิ่งที่ตรวจพบ",
+    "service_finding_closed": "ปิดสิ่งที่ตรวจพบ",
+    "service_finding_reopened": "เปิดสิ่งที่ตรวจพบกลับ",
+    "service_finding_vehicle_card_assigned": "กำหนดสิ่งที่ตรวจพบให้การ์ดรถ"
   },
   "finance_articles": {
     "archive": "เก็บเข้าคลัง",
@@ -1460,7 +1467,10 @@
     "service_fit_repeated": "ระบุบรรทัดหรือสินค้าเดียวกันสองครั้ง",
     "service_fit_line_empty": "บรรทัดต้องมีรายละเอียดหรือสินค้า",
     "service_fit_kind_unknown": "ไม่มีบรรทัดประเภทนี้",
-    "service_fit_state_unchanged": "รายการอยู่ในสถานะนี้แล้ว กรุณารีเฟรชหน้า"
+    "service_fit_state_unchanged": "รายการอยู่ในสถานะนี้แล้ว กรุณารีเฟรชหน้า",
+    "service_finding_state": "รายการอยู่ในสถานะอื่นแล้ว โปรดรีเฟรชหน้า",
+    "service_finding_job": "งานนี้เสร็จสิ้นหรือถูกยกเลิกแล้ว",
+    "too_many_photos": "รูปถ่ายไม่เกิน {{max}} รูป"
   },
   "history": {
     "action": "Action",
@@ -3127,7 +3137,8 @@
     "end_clients_hint": "เจ้าของรถจะกลายเป็นลูกค้า มีลูกค้าที่คล้ายกันอยู่แล้ว: เลือกบุคคลหรือบริษัทเดียวกัน หรือสร้างลูกค้าใหม่ด้วยข้อมูลของนักลงทุน บัตรที่เลือกจะไม่ถูกแก้ไข",
     "end_clients_new": "สร้างลูกค้าใหม่",
     "filter_reset": "ทั้งหมด",
-    "sort_by": "เรียงลำดับ: {{column}}"
+    "sort_by": "เรียงลำดับ: {{column}}",
+    "split_kind_finding": "สิ่งที่ตรวจพบ"
   },
   "warehouse": {
     "action_create": "Create",
@@ -3260,7 +3271,8 @@
     "payment_incomplete": "ชำระค่าเช่าไม่ครบ: ขาด {{amounts}} จะเป็นหนี้ของคำสั่ง",
     "payment_not_checked": "ไม่มีวันสิ้นสุดตามแผน: ตรวจสอบการชำระค่าเช่าไม่ได้",
     "inspection_not_done": "ยังไม่ได้ตรวจสภาพตามที่กำหนด: บันทึกข้อขัดแย้งแล้ว",
-    "documents_missing": "ไม่มีเอกสารที่ต้องมี: {{documents}}"
+    "documents_missing": "ไม่มีเอกสารที่ต้องมี: {{documents}}",
+    "urgent_findings": "ข้อบกพร่องเร่งด่วนยังไม่ได้แก้ไข: {{findings}}"
   },
   "counterparties": {
     "search": "ค้นหา",
@@ -4434,7 +4446,8 @@
     "mark_accepted": "รับรถแล้ว",
     "mark_in_progress": "กำลังทำ",
     "mark_works_done": "เสร็จแล้ว",
-    "list_fits": "ใช้ได้ตามรุ่น"
+    "list_fits": "ใช้ได้ตามรุ่น",
+    "client_declined": "ลูกค้าปฏิเสธ"
   },
   "trips": {
     "new": "การเดินทางใหม่",
@@ -5135,7 +5148,9 @@
     "event_link_answered_yes": "ยืนยันการเชื่อมโยงแล้ว ({{target}}): ได้รับข้อมูลจากโปรไฟล์",
     "event_link_answered_no": "ปฏิเสธการเชื่อมโยง ({{target}})",
     "event_link_data_given": "ได้รับข้อมูลโปรไฟล์ที่อัปเดต ({{target}})",
-    "event_vehicle_owner_withdrew": "เจ้าของถอนความยินยอมให้บริหาร ({{target}})"
+    "event_vehicle_owner_withdrew": "เจ้าของถอนความยินยอมให้บริหาร ({{target}})",
+    "event_service_finding_recorded": "สิ่งที่ตรวจพบ: {{vehicle}} — {{finding}}",
+    "rule_service_finding_recorded": "สิ่งที่ช่างตรวจพบ"
   },
   "reports": {
     "metric_rental_issues_today": "การส่งมอบที่คาดว่าจะมีวันนี้",
@@ -5635,7 +5650,8 @@
     "withdraw_start": "ถอนความยินยอมให้บริหาร",
     "withdraw_load": "ขณะนี้ยานพาหนะนี้มีการเช่าที่ดำเนินอยู่ {{rentals}} รายการ และการจอง {{bookings}} รายการ",
     "withdraw_warning": "«{{company}}» จะไม่ได้รับการยืนยันจากคุณอีก และคุณจะไม่ได้รับข้อมูลใหม่จากบริษัท ข้อมูลที่ได้รับแล้วยังคงอยู่ การถอนมีผลทันที",
-    "withdraw_comment": "ความคิดเห็น"
+    "withdraw_comment": "ความคิดเห็น",
+    "found": "สิ่งที่ตรวจพบ: {{text}}"
   },
   "exports": {
     "title": "ส่งออกข้อมูลทั้งหมด",
@@ -5981,7 +5997,8 @@
     "act_create": "สร้างบันทึก",
     "act_no_signer": "ไม่มีผู้ลงนาม: ส่งจากหน้าเอกสาร",
     "act_of_invalid": "การตรวจสภาพนี้ไม่ถูกต้อง บันทึกและลายมือชื่อยังคงเก็บไว้",
-    "no_scheme_card": "ไม่มีแผนผังสำหรับประเภทยานพาหนะและตัวถังนี้"
+    "no_scheme_card": "ไม่มีแผนผังสำหรับประเภทยานพาหนะและตัวถังนี้",
+    "open_photo": "เปิดรูปถ่าย"
   },
   "offline": {
     "app_hint": "No connection to the server. Only local drafts of inspections are available on this device; rentals, service and other operations need the connection.",
@@ -7455,5 +7472,53 @@
     "kind_tyre_pressure": "แรงดันลมยาง",
     "kind_wipers": "ใบปัดน้ำฝน",
     "kind_bulbs": "หลอดไฟ"
+  },
+  "findings": {
+    "title": "สิ่งที่ตรวจพบ",
+    "none": "ไม่มีรายการที่ยังไม่ได้แก้ไข",
+    "add": "บันทึกสิ่งที่ตรวจพบ",
+    "edit": "แก้ไขสิ่งที่ตรวจพบ",
+    "what": "พบอะไร",
+    "urgency": "ความเร่งด่วน",
+    "urgency_now": "ตอนนี้",
+    "urgency_now_hint": "ขับไม่ได้หรือไม่ปลอดภัย",
+    "urgency_soon": "เร็ว ๆ นี้",
+    "urgency_soon_hint": "ขับได้ แต่ไม่ควรรอนาน",
+    "urgency_watch": "เฝ้าดู",
+    "urgency_watch_hint": "ตรวจครั้งต่อไป",
+    "state_new": "รอการตัดสินใจ",
+    "state_in_work": "กำลังดำเนินการ",
+    "state_deferred": "เลื่อนออกไป",
+    "state_fixed": "แก้ไขแล้ว",
+    "state_closed": "ปิดแล้ว",
+    "over": "แก้ไขแล้วและปิดแล้ว: {{n}}",
+    "in_operation": "งานบริการ № {{number}}",
+    "job_in_work": "งาน: {{work}}",
+    "job_fixed": "ทำแล้ว: {{work}}",
+    "job_declined": "ลูกค้าปฏิเสธงาน «{{work}}»",
+    "job_dropped": "งาน «{{work}}» ไม่ได้ทำ",
+    "defer": "เลื่อน",
+    "defer_title": "เลื่อนสิ่งที่ตรวจพบ",
+    "defer_hint": "รายการจะอยู่ในการ์ดรถและแสดงเมื่อรับรถครั้งต่อไป",
+    "defer_text": "ความคิดเห็น",
+    "close": "ปิดโดยไม่มีงาน",
+    "close_title": "ปิดสิ่งที่ตรวจพบโดยไม่มีงาน",
+    "close_hint": "เช่น ไม่พบปัญหาจริงหรือแก้ไขแล้ว รายการที่ปิดแล้วเปิดกลับได้",
+    "close_text": "เหตุผล",
+    "reopen": "เปิดกลับ",
+    "forbid": "ห้ามปล่อยเช่า",
+    "forbidden": "ห้ามปล่อยรถเช่า",
+    "forbidden_where": "ยกเลิกการห้ามในการ์ดรถ",
+    "work_here": "มีในงานบริการนี้แล้ว",
+    "before_finish": "สิ่งที่ตรวจพบที่ยังไม่ได้ตัดสินใจ: {{n}} รายการจะอยู่ในการ์ดรถและแสดงเมื่อรับรถครั้งต่อไป",
+    "board": "ตรวจพบ: {{n}}",
+    "list_title": "ข้อบกพร่องของรถ",
+    "list_whose": "รถของใคร",
+    "list_own": "รถของบริษัท ({{n}})",
+    "list_client": "รถลูกค้า ({{n}})",
+    "list_nothing": "ไม่พบข้อมูล",
+    "list_all": "แสดงรถทั้งหมด ({{n}})",
+    "intake_title": "ยังไม่ได้แก้ไขจากครั้งก่อน",
+    "intake_hint": "หลังรับรถ รายการเหล่านี้จะอยู่ในการ์ดงานบริการ"
   }
 }
