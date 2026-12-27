@@ -8,6 +8,7 @@ import { api } from "../../api/client";
 import type { Location, Schedule, ScheduleConflict, ScheduleInterval } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { ErrorMessage } from "../../components/ui";
+import { inOrder } from "../../contexts";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { DateField } from "../../components/PeriodControl";
@@ -248,7 +249,7 @@ export function ScheduleEditor({ location, editable }: { location: Location; edi
       ) : null}
       <table>
         <tbody>
-          {location.contexts.map((c) => (
+          {inOrder(location.contexts).map((c) => (
             <tr key={c.id}>
               <td>{t(`contexts.${c.type}`)}</td>
               <td>

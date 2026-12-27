@@ -13,6 +13,12 @@ export function contextAvailable(type: ContextType): boolean {
   return AVAILABLE_CONTEXTS.includes(type);
 }
 
+/** Always in one order — as the applications are listed above — not in the order the contexts
+ * were added to the location (customer's decision of 14.11.2026). */
+export function inOrder<T extends { type: ContextType }>(contexts: readonly T[]): T[] {
+  return [...contexts].sort((a, b) => AVAILABLE_CONTEXTS.indexOf(a.type) - AVAILABLE_CONTEXTS.indexOf(b.type));
+}
+
 export function moduleWorks(type: ContextType): boolean {
   return WORKING_MODULES.includes(type);
 }

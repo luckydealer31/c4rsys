@@ -12,7 +12,7 @@ import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { Icon, type IconName } from "../../components/icons";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect";
-import { AVAILABLE_CONTEXTS, contextAvailable, moduleWorks } from "../../contexts";
+import { AVAILABLE_CONTEXTS, contextAvailable, inOrder, moduleWorks } from "../../contexts";
 import { ScheduleEditor } from "./ScheduleEditor";
 
 // Only types whose modules work are offered (§ 4.1.9).
@@ -23,12 +23,7 @@ const CONTEXT_TYPES = AVAILABLE_CONTEXTS;
 function connected(company: { modules?: string[] }, type: string): boolean {
   return !company.modules || company.modules.includes(type);
 }
-// Always in one order — rental, service, warehouse — not in the order the contexts were added
-// to the location (customer's decision of 14.11.2026).
-const shown = (contexts: Location["contexts"]) =>
-  contexts
-    .filter((c) => contextAvailable(c.type))
-    .sort((a, b) => CONTEXT_TYPES.indexOf(a.type) - CONTEXT_TYPES.indexOf(b.type));
+const shown = (contexts: Location["contexts"]) => inOrder(contexts.filter((c) => contextAvailable(c.type)));
 
 export function useLocations() {
   const company = useCompany();
@@ -98,6 +93,9 @@ export function CreateLocationForm({ onDone, bare = false }: { onDone: () => voi
   const [address, setAddress] = useState("");
   // Nothing is chosen in advance (decision 23.10.2026); any combination or none (§ 4.1.1, § 4.1.3).
   const [contexts, setContexts] = useState<ContextType[]>([]);
+  // The applications the company has not connected are named, with the way to switch them on.
+  const may = useCan()("company.settings");
+  const others = CONTEXT_TYPES.filter((type) => !connected(company, type));
   const create = useCommand<Record<string, unknown>, { location: Location }>(
     `/c/${company.public_id}/locations`,
   );
@@ -150,6 +148,12 @@ export function CreateLocationForm({ onDone, bare = false }: { onDone: () => voi
               <Link to={companyPath(company, "/company/apps")}>{t("company.tab_apps")}</Link>
             </p>
           )}
+          {may && others.length && others.length < CONTEXT_TYPES.length ? (
+            <p className="muted small">
+              {t("locations.other_apps", { apps: others.map((type) => t(`contexts.${type}`)).join(", ") })}{" "}
+              <Link to={companyPath(company, "/company/apps")}>{t("company.tab_apps")}</Link>
+            </p>
+          ) : null}
           <p className="muted small">{t("locations.contexts_hint")}</p>
         </div>
         <ErrorMessage error={create.error} />
@@ -268,11 +272,18 @@ function LocationCard({
   const contextState = useCommand<{ id: string; action: string }, unknown>(
     (body) => `${base}/contexts/${body.id}/${body.action}`,
   );
+  const connect = useCommand<{ module: ContextType; locations: string[] }, unknown>(
+    (body) => `/c/${company.public_id}/modules/${body.module}/connect`,
+  );
+  const maySettings = useCan()("company.settings");
   const remove = useCommand<Record<string, never>, unknown>(base, "DELETE");
   const deactivated = location.state === "deactivated";
-  const missingTypes = CONTEXT_TYPES.filter(
-    (type) => connected(company, type) && !location.contexts.some((c) => c.type === type),
-  );
+  // Whoever manages the contexts sees every application, also one the company has not connected
+  // yet: it is switched on right here (customer's remark of 27.12.2026).
+  const rows = CONTEXT_TYPES.map((type) => ({
+    type,
+    context: location.contexts.find((c) => c.type === type),
+  })).filter((row) => row.context || (contexts && !deactivated));
   // Whether the location has history is asked when «Delete» is pressed: with history it is
   // only deactivated (§ 4.4.1).
   const check = useApi<{ location: Location; has_history: boolean }>(
@@ -282,7 +293,7 @@ function LocationCard({
   );
   const withHistory = Boolean(check.data?.has_history) || remove.error?.code === "LOCATION_HAS_HISTORY";
   const error =
-    update.error ?? addContext.error ?? state.error ?? contextState.error ?? (remove.error?.code === "LOCATION_HAS_HISTORY" ? null : remove.error);
+    update.error ?? addContext.error ?? connect.error ?? state.error ?? contextState.error ?? (remove.error?.code === "LOCATION_HAS_HISTORY" ? null : remove.error);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -297,6 +308,15 @@ function LocationCard({
     if ((await command.run(body)) !== null) await refresh();
   }
 
+  /** An application the company has not connected yet is connected together with this location;
+   * the server creates the context or switches the former one on again (§ 4.1.7). */
+  async function switchOn(type: ContextType, context?: { id: string }) {
+    if (!connected(company, type)) await run(connect, { module: type, locations: [location.id] });
+    else if (context) await run(contextState, { id: context.id, action: "enable" });
+    else await run(addContext, { type });
+  }
+  const switching = connect.pending || addContext.pending || contextState.pending;
+
   return (
     <Card>
       <h2>
@@ -307,53 +327,53 @@ function LocationCard({
       </h2>
       <table>
         <tbody>
-          {shown(location.contexts).length === 0 ? (
+          {rows.length === 0 ? (
             <tr>
               <td className="muted">
                 {t("locations.contexts")}: {t("locations.no_contexts")}
               </td>
             </tr>
           ) : null}
-          {shown(location.contexts).map((c) => (
-            <tr key={c.id}>
-              <td>{t(`contexts.${c.type}`)}</td>
-              <td>{t(`locations.context_${c.state}`)}</td>
+          {rows.map(({ type, context: c }) => (
+            <tr key={type}>
+              <td>{t(`contexts.${type}`)}</td>
+              <td>{t(`locations.context_${c?.state ?? "absent"}`)}</td>
               <td>
-                {!moduleWorks(c.type)
+                {!moduleWorks(type)
                   ? t("contexts.state_module_later")
-                  : c.state === "enabled"
+                  : c?.state === "enabled"
                     ? c.ready
                       ? t("locations.ready")
                       : t("locations.not_ready")
                     : "—"}
               </td>
               <td>
-                {contexts && !(deactivated && c.state === "disabled") ? (
+                {!contexts ? null : c?.state === "enabled" ? (
                   <button
                     type="button"
                     className="secondary"
-                    disabled={contextState.pending}
-                    onClick={() =>
-                      void run(contextState, { id: c.id, action: c.state === "enabled" ? "disable" : "enable" })
-                    }
+                    disabled={switching}
+                    onClick={() => void run(contextState, { id: c.id, action: "disable" })}
                   >
-                    {c.state === "enabled" ? t("locations.disable_context") : t("locations.enable_context")}
+                    {t("locations.disable_context")}
                   </button>
-                ) : null}
+                ) : deactivated ? null : connected(company, type) || maySettings ? (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={switching}
+                    onClick={() => void switchOn(type, c)}
+                  >
+                    {t("locations.enable_context")}
+                  </button>
+                ) : (
+                  <span className="muted small">{t("locations.app_by_settings")}</span>
+                )}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      {contexts && !deactivated && missingTypes.length ? (
-        <div className="actions">
-          {missingTypes.map((type) => (
-            <button key={type} type="button" className="secondary" onClick={() => void run(addContext, { type })}>
-              {t("locations.add_context", { context: t(`contexts.${type}`) })}
-            </button>
-          ))}
-        </div>
-      ) : null}
       {/* § 4.2.3, § 22.1.6 (block 16 B): weekly schedule, date exceptions, contexts' own ones. */}
       <ScheduleEditor location={location} editable={editable && !deactivated} />
       {!editable && (contexts || error) ? <Refusal error={error} /> : null}

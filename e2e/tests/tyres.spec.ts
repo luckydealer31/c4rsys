@@ -223,3 +223,60 @@ test("the tyre fitter sees neither the prices nor the orders", async ({ page, br
   expect(await violations(fitter)).toEqual([]);
   await own.close();
 });
+
+// Customer's remark of 27.12.2026: an application the company has not connected was not to be
+// seen in the location at all. Its page lists every application and switches it on right there.
+test("an application is switched on from the page of the location", async ({ page }) => {
+  await waitForServer(page);
+  await registerUser(page, uniqueEmail("tyre-place"), "Анна", "Петрова");
+  const company = (
+    await ok(page, "POST", "/companies", { display_name: "Шина", timezone: "Asia/Bangkok", main_currency: "THB" })
+  ).company as { public_id: string };
+  const c = `/c/${company.public_id}`;
+  const place = async (name: string) =>
+    ((await ok(page, "POST", `${c}/locations`, { name })).location as { id: string }).id;
+  const [first, second] = [await place("Чалонг"), await place("Патонг")];
+  for (const module of ["warehouse", "rental"]) {
+    await ok(page, "POST", `${c}/modules/${module}/connect`, { locations: [first] });
+  }
+
+  // The rows of the applications stand above the schedule, which names the contexts too.
+  const row = (type: string) =>
+    page.getByRole("table").first().getByRole("row").filter({ has: page.getByText(t(`contexts.${type}`), { exact: true }) });
+  const on = (type: string) => row(type).getByRole("button", { name: t("locations.enable_context"), exact: true });
+  const off = (type: string) => row(type).getByRole("button", { name: t("locations.disable_context"), exact: true });
+  const menu = page.getByRole("link", { name: t("nav.tyres"), exact: true });
+
+  // The company has not connected it: connected together with this location only.
+  await page.goto(`${c}/company/locations/${first}`);
+  await expect(off("rental")).toBeVisible();
+  for (const type of ["service", "tyres"]) {
+    await expect(row(type)).toContainText(t("locations.context_absent"));
+  }
+  await expect(menu).toHaveCount(0);
+  await on("tyres").click();
+  await expect(row("tyres")).toContainText(t("locations.context_enabled"));
+  await expect(menu).toBeVisible();
+  // The schedule lists them in the same order, not in the order they were added.
+  await expect(page.getByRole("table").nth(1).getByRole("cell", { name: /./ }).filter({
+    hasText: new RegExp(`^(${["rental", "tyres", "warehouse"].map((type) => t(`contexts.${type}`)).join("|")})$`),
+  })).toHaveText(["rental", "tyres", "warehouse"].map((type) => t(`contexts.${type}`)));
+  expect(await violations(page)).toEqual([]);
+
+  // In the second location the application is only added.
+  await page.goto(`${c}/company/locations/${second}`);
+  await expect(row("tyres")).toContainText(t("locations.context_absent"));
+  await on("tyres").click();
+  await expect(off("tyres")).toBeVisible();
+
+  // Switched off everywhere and disconnected — the same button brings the context back.
+  await off("tyres").click();
+  await expect(row("tyres")).toContainText(t("locations.context_disabled"));
+  await page.goto(`${c}/company/locations/${first}`);
+  await off("tyres").click();
+  await expect(on("tyres")).toBeVisible();
+  await ok(page, "POST", `${c}/modules/tyres/disconnect`, {});
+  await page.reload();
+  await on("tyres").click();
+  await expect(off("tyres")).toBeVisible();
+});

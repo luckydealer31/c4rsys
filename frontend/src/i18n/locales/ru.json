@@ -1616,7 +1616,6 @@
   },
   "locations": {
     "add": "Добавить локацию",
-    "add_context": "Добавить контекст «{{context}}»",
     "address": "Адрес (необязательно)",
     "blocker_rentals_not_finished": "есть невозвращённые или неоформленные аренды",
     "blocker_vehicles_in_location": "в локации числятся Т/С — переместите их в другую локацию",
@@ -1673,7 +1672,10 @@
     "conflict_role_end": "плановое окончание",
     "no_apps": "Приложения ещё не включены, поэтому выбирать здесь пока нечего.",
     "blocker_tyre_visits_not_finished": "есть незавершённые визиты шиномонтажа",
-    "blocker_service_operations_not_finished": "есть незавершённые сервисные операции"
+    "blocker_service_operations_not_finished": "есть незавершённые сервисные операции",
+    "context_absent": "не включён",
+    "app_by_settings": "Включает сотрудник с правом настройки компании",
+    "other_apps": "Компания пока не включила: {{apps}}. Включить можно на вкладке"
   },
   "money": {
     "account": "Касса или счёт",

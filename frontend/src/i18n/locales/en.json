@@ -1616,7 +1616,6 @@
   },
   "locations": {
     "add": "Add location",
-    "add_context": "Add context «{{context}}»",
     "address": "Address (optional)",
     "blocker_rentals_not_finished": "there are rentals not returned or not formalized",
     "blocker_vehicles_in_location": "vehicles are registered in the location — move them to another location",
@@ -1673,7 +1672,10 @@
     "conflict_role_end": "planned end",
     "no_apps": "No application is switched on yet, so there is nothing to choose here.",
     "blocker_tyre_visits_not_finished": "there are unfinished visits of the tyre fitting",
-    "blocker_service_operations_not_finished": "there are unfinished service operations"
+    "blocker_service_operations_not_finished": "there are unfinished service operations",
+    "context_absent": "not switched on",
+    "app_by_settings": "Switched on by an employee who may change the company settings",
+    "other_apps": "Not switched on for the company yet: {{apps}}. Switch on in the tab"
   },
   "money": {
     "account": "Cash desk or account",

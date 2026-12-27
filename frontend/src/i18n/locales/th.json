@@ -1616,7 +1616,6 @@
   },
   "locations": {
     "add": "Add location",
-    "add_context": "Add context «{{context}}»",
     "address": "Address (optional)",
     "blocker_rentals_not_finished": "there are rentals not returned or not formalized",
     "blocker_vehicles_in_location": "vehicles are registered in the location — move them to another location",
@@ -1673,7 +1672,10 @@
     "conflict_role_end": "กำหนดสิ้นสุด",
     "no_apps": "ยังไม่ได้เปิดใช้งานแอปใด จึงยังไม่มีให้เลือกที่นี่",
     "blocker_tyre_visits_not_finished": "มีงานยางที่ยังไม่เสร็จ",
-    "blocker_service_operations_not_finished": "มีงานบริการที่ยังไม่เสร็จ"
+    "blocker_service_operations_not_finished": "มีงานบริการที่ยังไม่เสร็จ",
+    "context_absent": "ยังไม่ได้เปิดใช้งาน",
+    "app_by_settings": "เปิดใช้งานโดยพนักงานที่มีสิทธิ์ตั้งค่าบริษัท",
+    "other_apps": "บริษัทยังไม่ได้เปิดใช้งาน: {{apps}} เปิดได้ที่แท็บ"
   },
   "money": {
     "account": "เงินสดหรือบัญชี",
