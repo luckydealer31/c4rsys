@@ -8,7 +8,7 @@ import { useApi } from "../../api/queries";
 import type { ContextType, Location } from "../../api/types";
 import { MotionIcon } from "../../components/motion/MotionIcon";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal } from "../../components/ui";
+import { Card, ErrorMessage, Field, IconButton, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
 import { SubBar } from "../../layout/SubBar";
@@ -17,6 +17,7 @@ import { TimeZoneSelect } from "../../components/TimeZoneSelect";
 import { AVAILABLE_CONTEXTS, CONTEXT_ICONS } from "../../contexts";
 import { SectionSearch } from "../search/SearchPage";
 import { ScheduleEditor, hoursOf } from "./ScheduleEditor";
+import { SubTabs } from "../../layout/SectionTabs";
 
 // Only types whose modules work are offered (§ 4.1.9).
 const CONTEXT_TYPES = AVAILABLE_CONTEXTS;
@@ -45,7 +46,8 @@ export function LocationsViews({ current }: { current: "locations" | "apps" }) {
   if (!useCan()("company.settings")) return null;
   return (
     <div className="tabs-bar">
-      <FilterTabs
+      <SubTabs
+                section="locations_views"
         label={t("company.tab_locations")}
         items={[
           ["locations", t("company.tab_locations")],

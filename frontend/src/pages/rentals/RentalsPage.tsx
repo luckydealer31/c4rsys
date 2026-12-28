@@ -14,7 +14,7 @@ function TextCell({ text }: { text: string | null | undefined }) {
   return <td>{text && text !== "—" ? text : null}</td>;
 }
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
-import { SectionTabs } from "../../layout/SectionTabs";
+import { SectionTabs, SubTabs } from "../../layout/SectionTabs";
 import { InSubBar, SubBar } from "../../layout/SubBar";
 import { useFirstTab } from "../../layout/tabOrder";
 import { useColumns } from "../../components/columns";
@@ -630,7 +630,8 @@ function Catalog({ q }: { q: string }) {
     <>
       <InSubBar>
       <div className="tabs-bar">
-        <FilterTabs
+        <SubTabs
+          section="rental_catalog"
           label={t("rentals.tab_catalog")}
           items={[
             ["tariffs", t("settings.tariffs")],

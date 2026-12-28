@@ -4,11 +4,12 @@ import { Link, useSearchParams } from "react-router";
 
 import type { Location, TyreCatalog, TyrePost, TyreSurcharge, TyreVehicleType } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal } from "../../components/ui";
+import { ErrorMessage, Field, IconButton, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { InSubBar } from "../../layout/SubBar";
 import { useTyreCatalog } from "./hooks";
 import { useCatalogRefresh } from "./Prices";
+import { SubTabs } from "../../layout/SectionTabs";
 
 type List = "posts" | "types" | "special" | "radii";
 
@@ -28,7 +29,8 @@ export function TyreSettings({ places, q }: { places: Location[]; q: string }) {
     <>
       <InSubBar>
         <div className="tabs-bar">
-          <FilterTabs
+          <SubTabs
+                section="tyre_settings"
             label={t("tyres.tab_settings")}
             items={lists.map((key): [List, string] => [key, t(`tyres.settings_${key}`)])}
             value={list ?? "posts"}

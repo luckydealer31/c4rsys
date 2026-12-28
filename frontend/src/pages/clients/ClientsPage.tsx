@@ -186,6 +186,7 @@ export function ClientsPage() {
       />
       <SectionTabs
         second
+        sub
         section="contacts"
         current={tab}
         tabs={tabs.map((key) => ({ key, text: t(key === "archive" ? "vehicles.archive_switch" : `clients.tab_${key}`) }))}

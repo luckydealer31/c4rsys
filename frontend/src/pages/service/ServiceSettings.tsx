@@ -5,12 +5,13 @@ import { Link, useSearchParams } from "react-router";
 
 import type { Location, ServicePost } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal } from "../../components/ui";
+import { ErrorMessage, Field, IconButton, Loading, Modal } from "../../components/ui";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
 import { InSubBar } from "../../layout/SubBar";
 import { ServiceActCard } from "../documents/Requirements";
 import { useLocations } from "../settings/LocationsPage";
 import { named, serviceLocations, useServicePosts } from "./hooks";
+import { SubTabs } from "../../layout/SectionTabs";
 
 type SettingsList = "posts" | "act";
 const LISTS: SettingsList[] = ["posts", "act"];
@@ -25,7 +26,8 @@ export function ServiceSettings({ q }: { q: string }) {
     <>
       <InSubBar>
         <div className="tabs-bar">
-          <FilterTabs
+          <SubTabs
+                section="service_settings"
             label={t("service.tab_settings")}
             items={[
               ["posts", t("service.settings_posts")],

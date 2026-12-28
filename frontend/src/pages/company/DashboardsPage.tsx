@@ -5,7 +5,6 @@ import { Navigate, useSearchParams } from "react-router";
 import { companyPath, hasContext, useCan, useCompany, useMayTasks } from "../../layout/CompanyShell";
 import { ProductivityTabs } from "../../layout/CompanyTabs";
 import { SubBar } from "../../layout/SubBar";
-import { FilterTabs } from "../../components/ui";
 import { PersonalDashboards } from "../reports/Personal";
 import { ExportButton, ReportView } from "../reports/Report";
 import { RentalNow } from "../rentals/RentalNow";
@@ -14,6 +13,7 @@ import { TyresNow } from "../tyres/TyresNow";
 import { WarehouseDashboard } from "../warehouse/Dashboard";
 import { SectionSearch } from "../search/SearchPage";
 import { RowSearch } from "../../components/RowSearch";
+import { SubTabs } from "../../layout/SectionTabs";
 
 /** The dashboards of the applications: one look for each — what is there now over the figures of
  * a period (customer's decision of 26.12.2026). */
@@ -66,7 +66,8 @@ export function DashboardsPage() {
         main={
           visible.length ? (
             <div className="tabs-bar">
-              <FilterTabs
+              <SubTabs
+                section="dashboards"
                 label={t("nav.dashboards")}
                 items={visible.map((key) => [key, t(`reports.dashboard_${key}`)] as [string, string])}
                 value={tab}

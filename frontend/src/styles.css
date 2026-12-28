@@ -2550,3 +2550,6 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
 .upload-picker .actions { flex-wrap: nowrap; }
 .upload-picker .actions input { flex: 1; width: auto; min-width: 0; }
 .upload-hits { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; justify-items: start; }
+/* In the mode of the order the frames of the tabs of the line under the tabs stay inside the
+   line, as those of the tabs above (customer's remark of 28.12.2026). */
+.sub-bar-main > .tabs-bar > .tabs.ordering button, .tabs-bar.second > .tabs.ordering button { margin-top: 8px; margin-bottom: 8px; padding-top: 0; }

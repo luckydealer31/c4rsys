@@ -7,7 +7,7 @@ import { ApiError, uploadFile } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { WorkTask } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, FilterTabs, Loading } from "../../components/ui";
+import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
 import { SubBar } from "../../layout/SubBar";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { ProductivityTabs } from "../../layout/CompanyTabs";
@@ -16,6 +16,7 @@ import { useLocations } from "../settings/LocationsPage";
 import { ChecklistCard, DependenciesCard, GroupsTagsAdmin, GroupTagsCard, SeriesCard, TaskTagChip, useGroups, useTags, WEEKDAYS } from "./Extensions";
 import { SectionSearch } from "../search/SearchPage";
 import { DateField } from "../../components/PeriodControl";
+import { SubTabs } from "../../layout/SectionTabs";
 
 type Result = { task: WorkTask };
 export type TaskTarget = { objectType: string; objectId: string };
@@ -138,7 +139,8 @@ export function TasksPage() {
         main={
           visible.length ? (
             <div className="tabs-bar">
-              <FilterTabs
+              <SubTabs
+                section="tasks"
                 label={t("nav.tasks")}
                 items={visible.map(([key]) => [key, t(`tasks.tab_${key}`)] as [string, string])}
                 value={current?.[0] ?? ""}

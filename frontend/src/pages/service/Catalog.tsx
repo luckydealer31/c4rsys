@@ -5,7 +5,7 @@ import { Navigate, useSearchParams } from "react-router";
 
 import type { ServiceRate, ServiceWork } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal, UnconfiguredConfirm } from "../../components/ui";
+import { ErrorMessage, Field, IconButton, Loading, Modal, UnconfiguredConfirm } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { InSubBar } from "../../layout/SubBar";
 import { useLocations } from "../settings/LocationsPage";
@@ -13,6 +13,7 @@ import { GroupsWindow, Sets } from "./CatalogSets";
 import { Fits } from "./FitCatalog";
 import { named, serviceLocations, useCatalogPrices, useServiceRates, useServiceWorks, useSystemWorks, useWorkGroups, workTerms } from "./hooks";
 import { groupWorks } from "./sets";
+import { SubTabs } from "../../layout/SectionTabs";
 
 /** The old address of the catalog: it is a tab of «Service» now (customer's decision of
  * 13.12.2026). */
@@ -38,7 +39,8 @@ export function ServiceCatalog({ q = "" }: { q?: string }) {
     <>
       <InSubBar>
         <div className="tabs-bar">
-          <FilterTabs
+          <SubTabs
+                section="service_catalog"
             label={t("service.tab_catalog")}
             items={lists.map((key) => [key, t(`service.list_${key}`)] as [CatalogList, string])}
             value={list}

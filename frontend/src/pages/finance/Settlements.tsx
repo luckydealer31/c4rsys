@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { useApi } from "../../api/queries";
 import type { CashAccount, Client, Counterparty, Payment } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, FilterTabs, Info, Loading } from "../../components/ui";
+import { Card, ErrorMessage, Field, Info, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { InSubBar } from "../../layout/SubBar";
 import { companyToday, currencies, formatMoment } from "../../time";
@@ -18,6 +18,7 @@ import { DateField } from "../../components/PeriodControl";
 import { useArticleName, useArticles } from "./Articles";
 import { useCashAccounts } from "./FinancePage";
 import { RateAmount, RateField, effectiveRate, useRateSuggestion } from "./Rates";
+import { SubTabs } from "../../layout/SectionTabs";
 
 type Money = Record<string, string>;
 
@@ -137,7 +138,8 @@ export function Settlements({ q = "" }: { q?: string }) {
     <>
       <InSubBar>
       <div className="tabs-bar">
-        <FilterTabs
+        <SubTabs
+                section="settlements"
           label={t("money.tab_settlements")}
           items={subs.map((key) => [key, t(key === "opening" ? "settlements.opening_title" : `settlements.sub_${key}`)])}
           value={sub}

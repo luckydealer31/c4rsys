@@ -29,53 +29,13 @@ function watch(tell: () => void) {
   };
 }
 
-/** The tabs of a section, one look everywhere, in the order the user has put (customer's
- * decisions of 17.11.2026). The order is changed in its own mode, switched on by the button at
- * the right end of the tabs: the tabs sway, and a tab is dragged to its place — by the mouse or
- * by a finger; the others make room at once. In that mode a tab is not opened by a press.
- * `section` — the name the order is kept under. */
-export function SectionTabs<T extends string>({
-  section,
-  tabs,
-  current,
-  onSelect,
-  label,
-  centered = false,
-  style,
-  sub = false,
-  second = false,
-  after,
-  end,
-}: {
-  section: string;
-  tabs: { key: T; text: string }[];
-  current: T;
-  onSelect: (key: T) => void;
-  label?: string;
-  centered?: boolean;
-  style?: CSSProperties;
-  /** The tabs under other tabs: they are put in order by the button of those, and have none
-   * of their own. */
-  sub?: boolean;
-  /** The tabs stand in the line under the tabs of the section: that line has one height on
-   * every page (customer's decision of 23.12.2026). */
-  second?: boolean;
-  /** Stands in the line of the tabs, right after them. */
-  after?: ReactNode;
-  /** Stands at the right end of the tabs, before the button of their order. */
-  end?: ReactNode;
-}) {
-  const { t } = useTranslation();
-  const order = useTabOrder(
-    section,
-    tabs.map((tab) => tab.key),
-  );
+/** The order of one row of tabs: the row as the user has put it, and what moves a tab in the
+ * mode of the order — the pointer that drags it, or the arrows. One for the tabs of a section
+ * and for the tabs under them. */
+function useOrdering<T extends string>(section: string, keys: T[]) {
+  const order = useTabOrder(section, keys);
   const list = useRef<HTMLDivElement>(null);
   const ordering = useSyncExternalStore(watch, () => orderingNow);
-  // The mode does not outlive the page it was switched on at.
-  useEffect(() => (sub ? undefined : () => setOrderingNow(false)), [sub]);
-  // The button has been pressed here: from then on its drawing plays when it changes.
-  const [pressed, setPressed] = useState(false);
   // While a tab is dragged: the tab and the order as it is shown under the pointer.
   const [dragged, setDragged] = useState<T | null>(null);
   const [draft, setDraft] = useState<T[] | null>(null);
@@ -153,22 +113,73 @@ export function SectionTabs<T extends string>({
     order.save(next);
   }
 
+  return {
+    ordering,
+    shown,
+    dragged,
+    onKeyDown,
+    row: {
+      ref: list,
+      onPointerDown,
+      onPointerMove,
+      onPointerUp: drop,
+      onPointerCancel: drop,
+      onLostPointerCapture: drop,
+    },
+  };
+}
+
+/** The tabs of a section, one look everywhere, in the order the user has put (customer's
+ * decisions of 17.11.2026). The order is changed in its own mode, switched on by the button at
+ * the right end of the tabs: the tabs sway, and a tab is dragged to its place — by the mouse or
+ * by a finger; the others make room at once. In that mode a tab is not opened by a press.
+ * `section` — the name the order is kept under. */
+export function SectionTabs<T extends string>({
+  section,
+  tabs,
+  current,
+  onSelect,
+  label,
+  centered = false,
+  style,
+  sub = false,
+  second = false,
+  after,
+  end,
+}: {
+  section: string;
+  tabs: { key: T; text: string }[];
+  current: T;
+  onSelect: (key: T) => void;
+  label?: string;
+  centered?: boolean;
+  style?: CSSProperties;
+  /** The tabs under other tabs: they are put in order by the button of those, and have none
+   * of their own. */
+  sub?: boolean;
+  /** The tabs stand in the line under the tabs of the section: that line has one height on
+   * every page (customer's decision of 23.12.2026). */
+  second?: boolean;
+  /** Stands in the line of the tabs, right after them. */
+  after?: ReactNode;
+  /** Stands at the right end of the tabs, before the button of their order. */
+  end?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { ordering, shown, dragged, onKeyDown, row } = useOrdering(
+    section,
+    tabs.map((tab) => tab.key),
+  );
+  // The mode does not outlive the page it was switched on at.
+  useEffect(() => (sub ? undefined : () => setOrderingNow(false)), [sub]);
+  // The button has been pressed here: from then on its drawing plays when it changes.
+  const [pressed, setPressed] = useState(false);
   if (tabs.length < 2) return null;
   const text = new Map(tabs.map((tab) => [tab.key, tab.text]));
   const action = t(ordering ? "common.tabs_order_done" : "common.tabs_order");
   return (
     <div className={`tabs-bar${centered ? " centered" : ""}${second ? " second" : ""}`} style={style}>
-      <div
-        ref={list}
-        className={`tabs left${ordering ? " ordering" : ""}`}
-        role="tablist"
-        aria-label={label}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={drop}
-        onPointerCancel={drop}
-        onLostPointerCapture={drop}
-      >
+      <div {...row} className={`tabs left${ordering ? " ordering" : ""}`} role="tablist" aria-label={label}>
         {shown.map((key) => (
           <button
             key={key}
@@ -206,6 +217,47 @@ export function SectionTabs<T extends string>({
       )}
       {after ? <div className="tabs-after">{after}</div> : null}
       {end ? <div className="tabs-end">{end}</div> : null}
+    </div>
+  );
+}
+
+/** The tabs under the tabs of a section that choose what the page shows — «Clients» and
+ * «Suppliers» of the settlements, the dashboards. They are put in order as the tabs above them
+ * and by the same button (customer's remark of 28.12.2026): they have no button of their own.
+ * `section` — the name their order is kept under. */
+export function SubTabs<K extends string>({
+  section,
+  label,
+  items,
+  value,
+  onChange,
+}: {
+  section: string;
+  label?: string;
+  items: [K, string][];
+  value: K;
+  onChange: (key: K) => void;
+}) {
+  const { ordering, shown, dragged, onKeyDown, row } = useOrdering(
+    section,
+    items.map(([key]) => key),
+  );
+  const text = new Map(items);
+  return (
+    <div {...row} className={`tabs left${ordering ? " ordering" : ""}`} role="group" aria-label={label}>
+      {shown.map((key) => (
+        <button
+          key={key}
+          type="button"
+          data-tab={key}
+          aria-pressed={value === key}
+          className={[value === key ? "active" : "", dragged === key ? "dragging" : ""].filter(Boolean).join(" ") || undefined}
+          onClick={() => (ordering ? undefined : onChange(key))}
+          onKeyDown={(event) => onKeyDown(event, key)}
+        >
+          {text.get(key)}
+        </button>
+      ))}
     </div>
   );
 }

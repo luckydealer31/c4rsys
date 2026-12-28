@@ -5,9 +5,10 @@ import { useTranslation } from "react-i18next";
 import { useApi } from "../../api/queries";
 import type { FinanceArticle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal } from "../../components/ui";
+import { Card, ErrorMessage, Field, IconButton, Loading, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { InSubBar } from "../../layout/SubBar";
+import { SubTabs } from "../../layout/SectionTabs";
 
 export function useArticles() {
   const company = useCompany();
@@ -47,7 +48,8 @@ export function Articles({ adding = false, onAdded, q = "" }: { adding?: boolean
           20.12.2026). */}
       <InSubBar>
       <div className="tabs-bar">
-        <FilterTabs
+        <SubTabs
+                section="finance_articles"
           label={t("finance_articles.kind")}
           items={[
             ["income", t("finance_articles.tab_income")],

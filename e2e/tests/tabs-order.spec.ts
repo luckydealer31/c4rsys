@@ -106,3 +106,54 @@ test("the tabs of a section are put in the user's order in the mode of the order
   await page.getByRole("link", { name: "Тест Аренда", exact: true }).click();
   await expect(page).toHaveURL(/\/clients$/);
 });
+
+// Customer's remark of 28.12.2026: the button of the order is one — at the tabs of the section;
+// the tabs under them have none of their own and are put in order by it too.
+test("the tabs under the tabs are put in order by the one button of the section", async ({ page }) => {
+  await waitForServer(page);
+  await registerUser(page, uniqueEmail("subtabs"), "Анна", "Петрова");
+  const s = await createCompany(page);
+  const anyOrderButton = page.locator("button.tabs-order");
+
+  // The dashboards: their tabs stand in the line under the tabs of the section.
+  await page.goto(`${s.base}/dashboards`);
+  const row = page.getByTestId("sub-bar").locator(".tabs");
+  const names = () => row.locator("button").allTextContents();
+  await expect(row.locator("button").first()).toBeVisible();
+  const usual = await names();
+  expect(usual.length).toBeGreaterThan(1);
+  await expect(anyOrderButton).toHaveCount(1);
+  const shownFirst = row.locator("button").first();
+  await expect(shownFirst).toHaveAttribute("aria-pressed", "true");
+  await orderButton(page).click();
+  await expect(row).toHaveClass(/ordering/);
+  expect(await row.locator("button").nth(1).evaluate((e) => getComputedStyle(e).animationName)).toBe("tab-sway");
+  // In the mode a press does not open a tab; a tab is dragged to its place.
+  await row.locator("button").nth(1).click({ force: true });
+  await expect(row.getByRole("button", { name: usual[0], exact: true })).toHaveAttribute("aria-pressed", "true");
+  const a = (await row.locator("button").nth(1).boundingBox())!;
+  const b = (await row.locator("button").nth(0).boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 4, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const moved = [usual[1], usual[0], ...usual.slice(2)];
+  await expect.poll(names).toEqual(moved);
+  await doneButton(page).click();
+  await expect(row).not.toHaveClass(/ordering/);
+  // The order is remembered for the user.
+  await page.reload();
+  await expect.poll(names).toEqual(moved);
+
+  // The contacts: the tabs under the tabs of the company have no button of their own.
+  await page.goto(`${s.base}/clients`);
+  await expect(tabOf(page, t("clients.tab_clients"))).toBeVisible();
+  await expect(anyOrderButton).toHaveCount(1);
+  await orderButton(page).click();
+  const under = page.locator(".tabs-bar.second > .tabs");
+  await expect(under).toHaveClass(/ordering/);
+  await dragTab(page, t("clients.tab_counterparties"), t("clients.tab_clients"), "before");
+  await expect.poll(async () => (await under.getByRole("tab").allTextContents())[0]).toBe(t("clients.tab_counterparties"));
+  await page.keyboard.press("Escape");
+  await expect(under).not.toHaveClass(/ordering/);
+});
