@@ -107,6 +107,7 @@ type HeadForm = {
   supplier_id: string;
   purchase_id: string;
   document_id: string;
+  document_number: string;
   received_at: string;
   comment: string;
 };
@@ -145,6 +146,7 @@ function bodyOf(head: HeadForm, lines: LineForm[]): Record<string, unknown> {
     document_id: head.document_id || null,
     received_at: head.received_at ? new Date(head.received_at).toISOString() : null,
     comment: head.comment,
+    document_number: head.document_number.trim(),
     lines: lines.map((line) => {
       const batch = line.item.accounting === "batch";
       return {
@@ -219,6 +221,7 @@ function ReceiptEditor({ receipt }: { receipt?: Receipt }) {
     document_id: receipt?.document_id ?? "",
     received_at: localInput(receipt ? new Date(receipt.received_at) : new Date()),
     comment: receipt?.comment ?? "",
+    document_number: receipt?.document_number ?? "",
   });
   const [lines, setLines] = useState<LineForm[]>(() => (receipt?.lines ?? []).map(lineFromReceipt));
   const [newSupplier, setNewSupplier] = useState(false);
@@ -409,6 +412,13 @@ function ReceiptEditor({ receipt }: { receipt?: Receipt }) {
               </button>
             </p>
           ) : null}
+          <Field label={t("receipts.document_number")}>
+            <input
+              value={head.document_number}
+              maxLength={100}
+              onChange={(e) => setHead({ ...head, document_number: e.target.value })}
+            />
+          </Field>
           <Field label={t("warehouse.comment")}>
             <input value={head.comment} onChange={(e) => setHead({ ...head, comment: e.target.value })} />
           </Field>
@@ -418,6 +428,7 @@ function ReceiptEditor({ receipt }: { receipt?: Receipt }) {
       {options.data?.invoice_recognition && head.document_id && !byPurchase ? (
         <DocumentReading
           documentId={head.document_id}
+          receiptId={saved?.id}
           units={options.data.units}
           suppliers={suppliers.data?.counterparties ?? []}
           supplierId={head.supplier_id}
@@ -431,6 +442,7 @@ function ReceiptEditor({ receipt }: { receipt?: Receipt }) {
               : undefined
           }
           onDate={(date) => setHead((h) => ({ ...h, received_at: `${date}T${h.received_at.slice(11) || "12:00"}` }))}
+          onNumber={(number) => setHead((h) => ({ ...h, document_number: number }))}
           onAdd={(item, quantity, unitCost) =>
             setLines((was) => [...was, { ...newLine(item), quantity, unit_cost: unitCost }])
           }
@@ -737,6 +749,7 @@ function PostedReceipt({ receipt }: { receipt: Receipt }) {
         </p>
         <p>
           {t("receipts.received_at")}: {new Date(receipt.received_at).toLocaleString()}
+          {receipt.document_number ? ` · ${t("receipts.document_number")}: ${receipt.document_number}` : ""}
           {receipt.comment ? ` · ${receipt.comment}` : ""}
           {receipt.document_id ? (
             <>

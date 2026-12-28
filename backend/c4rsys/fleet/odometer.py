@@ -199,6 +199,16 @@ def check_new_reading(
         raise refuse(found)
 
 
+def conflict_with(card: VehicleCard, measured_at: datetime, value: Decimal) -> str:
+    """The reading a new one contradicts, to be told before it is written; empty — none."""
+    try:
+        check_new_reading(card, measured_at, value)
+    except errors.ApiError as exc:
+        found = exc.params.get("conflicts") or [{}]
+        return f"{Decimal(found[-1].get('value', '0')).normalize():f}"
+    return ""
+
+
 def current(card_id: UUID) -> OdometerReading | None:
     return (
         OdometerReading.objects.filter(vehicle_card_id=card_id, replaced_by__isnull=True)

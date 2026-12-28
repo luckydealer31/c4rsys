@@ -19,6 +19,7 @@ from c4rsys.companies import services as companies
 from c4rsys.companies.views import run_and_respond
 from c4rsys.finance import (
     articles,
+    bank_transfers,
     deposits,
     payments,
     rates,
@@ -339,6 +340,14 @@ def _transfer_side(movement: MoneyMovement) -> dict[str, Any] | None:
     }
 
 
+def _by_transfer(data: dict[str, Any]) -> bank_transfers.Confirmation | None:
+    """The slip of a bank transfer this money is recorded by, when it is (§ 25.9.4, stage 4)."""
+    transfer_id = _optional_uuid(data, "bank_transfer_id")
+    if transfer_id is None:
+        return None
+    return bank_transfers.Confirmation(transfer_id, data.get("not_a_repeat") is True)
+
+
 @require_POST
 def payment_cash(request: HttpRequest, cmp: str) -> JsonResponse:
     """Cash received to an account within the employee's finance.payment.receive scope."""
@@ -400,9 +409,12 @@ def payment_cash(request: HttpRequest, cmp: str) -> JsonResponse:
     )
 
     may_override = _can(actor, RATE)
+    by_transfer = _by_transfer(data)
 
     def handler(ctx: CommandContext) -> CommandResult:
-        movement = payments.receive(ctx, receipt, may_override_rate=may_override)
+        with bank_transfers.confirming(ctx, context.company.id, by_transfer) as confirmed:
+            movement = payments.receive(ctx, receipt, may_override_rate=may_override)
+            confirmed(movement)
         return CommandResult(201, {"payment": _movement_payload(movement)})
 
     payload = {
@@ -427,6 +439,7 @@ def payment_cash(request: HttpRequest, cmp: str) -> JsonResponse:
             for d in deposit_parts
         ],
         "note": receipt.note,
+        **(by_transfer.as_dict() if by_transfer else {}),
     }
     return run_and_respond(request, "payment.receive_cash", actor, payload, handler)
 
@@ -558,8 +571,12 @@ def money_record(request: HttpRequest, cmp: str) -> JsonResponse:
         note=get_str(data, "note", max_length=NOTE_MAX, required=False),
     )
 
+    by_transfer = _by_transfer(data)
+
     def handler(ctx: CommandContext) -> CommandResult:
-        movement = records.record_manual(ctx, context.company.id, record)
+        with bank_transfers.confirming(ctx, context.company.id, by_transfer) as confirmed:
+            movement = records.record_manual(ctx, context.company.id, record)
+            confirmed(movement)
         return CommandResult(201, {"record": _movement_payload(movement)})
 
     def optional(value: UUID | None) -> str | None:
@@ -577,6 +594,7 @@ def money_record(request: HttpRequest, cmp: str) -> JsonResponse:
         "context_id": optional(record.context_id),
         "vehicle_id": optional(record.vehicle_id),
         "note": record.note,
+        **(by_transfer.as_dict() if by_transfer else {}),
     }
     return run_and_respond(request, "money.record", actor, payload, handler)
 

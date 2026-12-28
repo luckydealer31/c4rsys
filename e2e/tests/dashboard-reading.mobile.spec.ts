@@ -34,6 +34,8 @@ test("the mileage is read from a photo of the dashboard", async ({ page }) => {
   await expect(page.getByTestId("reading-warnings")).toContainText(t("document_reading.warning_trip_only", { value: "120.5" }));
   await page.keyboard.press("Escape");
   await reader.getByRole("button", { name: `${t("document_reading.drop")}: dash-1.png` }).click();
+  // The button of the next photo moves up when the list is gone.
+  await expect(reader.getByRole("listitem")).toHaveCount(0);
 
   await take({ odometer: "10000", trip: "120.5", unit: "km" }, 2);
   await expect(page.getByTestId("reading-warnings")).toHaveCount(0);

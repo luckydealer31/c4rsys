@@ -70,7 +70,7 @@ def _bare(number: Any) -> str:
     return "".join(str(number or "").split()).casefold()
 
 
-def review(job: Job) -> Review:
+def review(job: Job, actor: Actor) -> Review:
     card = _card(job.company_id, job.target_type, job.target_id)
     result = job.result or {}
     read = result.get("card") or {}

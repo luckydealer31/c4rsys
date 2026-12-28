@@ -34,8 +34,8 @@ from c4rsys.recognition import services as reader
 from c4rsys.telegram import api, links
 from c4rsys.telegram.models import TelegramLink
 from c4rsys.telegram.texts import FIELDS, field, language, t
-from c4rsys.warehouse import catalog, stock
-from c4rsys.warehouse import recognition as invoices
+from c4rsys.warehouse import invoices, stock
+from c4rsys.warehouse import recognition as invoice_reading
 from c4rsys.warehouse.models import Item, Receipt
 
 logger = logging.getLogger(__name__)
@@ -502,19 +502,16 @@ class Talk:
             return None
         file_id, content, content_type = taken
         try:
-            document = reader.read(invoices.KIND, content, content_type, self._asker())
+            document = reader.read(invoice_reading.KIND, content, content_type, self._asker())
         except errors.ApiError as exc:
             return self.say(REFUSALS.get(exc.code, "read_failed"))
-        active = catalog.items_of(context.company.id).filter(state=Item.State.ACTIVE)
+        supplier_id = invoices.supplier_of(context.company.id, document)
+        # A price in another currency is not a cost in the currency of the receipt.
+        same_currency = document.currency in ("", context.company.main_currency_id)
         lines: list[stock.LineData] = []
         missed: list[str] = []
         for line in document.lines:
-            same = (
-                active.filter(article__iexact=line.article)
-                if line.article
-                else active.filter(name__iexact=line.name)
-            )
-            item = same.first()
+            item = invoices.match(context.company.id, line, supplier_id).item
             whole = line.quantity is not None and line.quantity == line.quantity.to_integral_value()
             # Not found in the catalog, without a quantity, or a part of a piece: left to the site.
             if (
@@ -525,30 +522,25 @@ class Talk:
                 missed.append(line.name)
                 continue
             lines.append(
-                stock.LineData(item_id=item.id, quantity=line.quantity, unit_cost=line.unit_cost)
+                stock.LineData(
+                    item_id=item.id,
+                    quantity=line.quantity,
+                    unit_cost=line.unit_cost if same_currency else None,
+                )
             )
         _save(self.link, {})
         if not lines:
             self.say("invoice_nothing", missed="\n".join(f"— {name}" for name in missed[:30]))
             return self.menu()
         named = document.supplier_name
-        suppliers = (
-            [
-                card
-                for card in counterparties.search(context.company.id, named)[:5]
-                if card.company_name.casefold() == named.casefold()
-            ]
-            if named
-            else []
-        )
-        supplier = suppliers[0] if len(suppliers) == 1 else None
+        supplier = counterparties.usable(context.company.id, supplier_id) if supplier_id else None
         about = " ".join(
             filter(
                 None,
                 [
-                    document.document_number,
                     document.document_date.isoformat() if document.document_date else "",
                     "" if supplier or not named else named,
+                    "" if same_currency else document.currency,
                 ],
             )
         )
@@ -558,6 +550,7 @@ class Talk:
             supplier_id=supplier.id if supplier else None,
             document_id=file_id,
             comment=about[:500],
+            document_number=document.document_number,
             lines=tuple(lines),
         )
 

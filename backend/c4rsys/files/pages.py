@@ -16,6 +16,8 @@ LIMITS: dict[str, int] = {
     "expense_receipt": 3,
     # A document of a person or of a company (28.11.2026); the number is the agent's choice.
     "party_paper": 4,
+    # The parts of a long slip on the screen of a phone (the agent's choice).
+    "bank_transfer": 3,
 }
 # The markers that open the frame of a JPEG: the size of the picture follows them.
 FRAMES = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}

@@ -940,6 +940,7 @@ button.multi-pick-button:hover { border-color: var(--accent); }
 /* A form in a window: the window has the frame and the name, its cards have none. */
 .plain-cards .card { border: 0; border-radius: 0; padding: 0; margin: 0; background: transparent; box-shadow: none; }
 .plain-cards .card + .card { margin-top: 12px; }
+.plain-cards .card.bank-transfer { border-top: 1px solid var(--border); padding-top: 12px; }
 /* The change of the link of a payment: the order, the reason and the buttons in one line. */
 .relink-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .relink-line > select { width: auto; flex: 0 1 auto; max-width: 260px; }
@@ -1169,6 +1170,7 @@ button.calendar-day:hover:not(.edge) { background: color-mix(in srgb, var(--acce
 .reading-review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .reading-review-file { position: sticky; top: 0; max-height: 78vh; overflow: auto; }
 .reading-group { border: 0; padding: 0; margin: 0; min-width: 0; }
+.reading-review .reading-group { margin-top: 12px; }
 .reading-group legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
 .reading-several label { display: block; padding: 4px 0; }
 .reading-field { padding: 8px 0; border-bottom: 1px solid var(--border); }

@@ -8,6 +8,7 @@ import type { DepositInfo, Order, Payment } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Info, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
+import { transferBody, type TransferToRecord } from "./BankTransfers";
 import { useCashAccounts } from "./FinancePage";
 import { RateAmount, effectiveRate, useRateSuggestion } from "./Rates";
 
@@ -30,6 +31,7 @@ export function CashReceipt({
   bare = false,
   prefer,
   lead,
+  transfer,
 }: {
   clientId: string;
   order: Order | null;
@@ -40,6 +42,9 @@ export function CashReceipt({
   prefer?: string;
   /** A field that stands first in the line of the account — the order in the list of payments. */
   lead?: ReactNode;
+  /** The slip of a bank transfer the money is recorded by: its currency, amount and note are
+   * offered. */
+  transfer?: TransferToRecord;
 }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -55,7 +60,10 @@ export function CashReceipt({
   )[0];
   const orderCurrency =
     target || (prefer && orderCurrencies.includes(prefer) ? prefer : mostOwed) || undefined;
-  const preferred = usable.find((a) => a.currency === orderCurrency) ?? usable[0];
+  const preferred =
+    usable.find((a) => transfer && a.currency === transfer.currency) ??
+    usable.find((a) => a.currency === orderCurrency) ??
+    usable[0];
   const [accountId, setAccountId] = useState("");
   const account = usable.find((a) => a.id === (accountId || preferred?.id));
   const exchange = Boolean(order && account && orderCurrency && orderCurrency !== account.currency);
@@ -69,14 +77,15 @@ export function CashReceipt({
   const remainder = order && account && !exchange && Number(owed) > 0 ? owed : "";
   const [amount, setAmount] = useState<string | null>(null);
   const [allocation, setAllocation] = useState<string | null>(null);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(transfer?.note ?? "");
   const [done, setDone] = useState<Payment | null>(null);
   const receive = useCommand<Record<string, unknown>, { payment: Payment }>(`/c/${company.public_id}/payments/cash`);
   // The deposit is not a part of a payment (decision of 15.11.2026): it is received by an
   // action of its own, «Receive the deposit», so a payment is never split by hand.
   const rentalId = order?.operations.find((o) => o.type === "rental")?.id;
   const due = Number(remainder) > 0 ? Number(remainder) : 0;
-  const amountValue = amount ?? (due > 0 ? due.toFixed(2) : "");
+  const slip = transfer && account?.currency === transfer.currency ? transfer.amount : "";
+  const amountValue = amount ?? (slip ? slip : due > 0 ? due.toFixed(2) : "");
   // In a window opened for this order the whole payment goes to it: no field of its own.
   const allocationValue = bare
     ? amountValue
@@ -103,6 +112,7 @@ export function CashReceipt({
           : [],
       deposits: [],
       note,
+      ...transferBody(transfer),
     });
     if (result) {
       setDone(result.payment);

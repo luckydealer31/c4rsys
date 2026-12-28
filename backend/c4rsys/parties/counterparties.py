@@ -303,6 +303,27 @@ def usable(company_id: UUID, counterparty_id: UUID, field: str = "supplier") -> 
     return card
 
 
+def of_document(company_id: UUID, tax_number: str, name: str) -> UUID | None:
+    """The one a document that was read is from: the only active counterparty with this tax number,
+    else with this name. Several alike — none: the employee chooses."""
+
+    def bare(value: str) -> str:
+        return "".join(c for c in value if c.isalnum()).casefold()
+
+    cards = of_company(company_id, COUNTERPARTY).filter(
+        state=Counterparty.State.ACTIVE, provisional=False
+    )
+    number = bare(tax_number)
+    if number:
+        same = [c.id for c in cards.exclude(tax_number="") if bare(c.tax_number) == number]
+        if same:
+            return same[0] if len(same) == 1 else None
+    if not name:
+        return None
+    named = list(cards.filter(company_name__iexact=name)[:2])
+    return named[0].id if len(named) == 1 else None
+
+
 def main_card_id(company_id: UUID, counterparty_id: UUID) -> UUID:
     current = counterparty_id
     for _ in range(100):

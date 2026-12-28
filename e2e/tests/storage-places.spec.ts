@@ -656,12 +656,21 @@ test("storage places are a list of the warehouse", async ({ page }) => {
     route.fulfill({
       json: {
         supplier_name: "Phuket Parts",
+        supplier_tax_number: "",
+        supplier_id: null,
+        buyer_name: "",
         document_date: "2026-11-12",
         document_number: "INV-77",
         currency: "THB",
+        discount: null,
+        delivery: null,
+        tax: "225.47",
+        total: "3446.47",
+        sums: { state: "agrees", goods: "3221", difference: "0" },
+        warnings: [],
         lines: [
-          { name: "Brake pads", article: "BP-1", quantity: "2", unit_cost: "1250.50", item: { id: item.id, name: "Колодки", unit: "piece", accounting: "individual", article: "" }, candidates: [] },
-          { name: "Oil filter W712", article: "W712", quantity: "4", unit_cost: "180", item: null, candidates: [] },
+          { name: "Brake pads", article: "BP-1", quantity: "2", unit_cost: "1250.50", costs: { document: "1250.50", with_tax: "1338.04" }, matched_by: "article", item: { id: item.id, name: "Колодки", unit: "piece", accounting: "individual", article: "" }, candidates: [], barcode: "", unit: "", discount: null, tax_rate: null, total: null, differs: false },
+          { name: "Oil filter W712", article: "W712", quantity: "4", unit_cost: "180", costs: { document: "180", with_tax: "192.60" }, matched_by: "", item: null, candidates: [], barcode: "", unit: "", discount: null, tax_rate: null, total: null, differs: false },
         ],
       },
     }),

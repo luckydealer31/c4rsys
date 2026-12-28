@@ -26,7 +26,7 @@ from c4rsys.platform.commands import Actor, CommandContext, CommandResult
 from c4rsys.platform.http import get_int, get_str, parse_json
 from c4rsys.recognition import services as reader
 from c4rsys.tags import services as tags
-from c4rsys.warehouse import catalog, operations, prices, recognition, reserves, stock
+from c4rsys.warehouse import catalog, invoices, operations, prices, recognition, reserves, stock
 from c4rsys.warehouse import places as storage
 from c4rsys.warehouse.models import Item, LotLayer, PurchaseOrder, Receipt, SalePrice
 
@@ -208,6 +208,7 @@ def _receipt_data(data: dict[str, Any], minor_units: int) -> stock.ReceiptData:
         document_id=_uuid(data.get("document_id"), "document_id"),
         received_at=_moment(data.get("received_at"), "received_at"),
         comment=get_str(data, "comment", max_length=COMMENT_MAX, required=False),
+        document_number=get_str(data, "document_number", max_length=100, required=False),
         lines=_lines(data, minor_units),
     )
 
@@ -332,6 +333,7 @@ def _receipt_payload(receipt: Receipt, suppliers: dict[UUID, str]) -> dict[str, 
         "document_id": str(receipt.document_id) if receipt.document_id else None,
         "currency": receipt.currency,
         "comment": receipt.comment,
+        "document_number": receipt.document_number,
         "received_at": receipt.received_at.isoformat(),
         "created_at": receipt.created_at.isoformat(),
         "posted_at": receipt.posted_at.isoformat() if receipt.posted_at else None,
@@ -625,12 +627,15 @@ def purchase_cancel_rest(request: HttpRequest, cmp: str, purchase_id: UUID) -> J
 @require_POST
 def receipt_recognize(request: HttpRequest, cmp: str) -> JsonResponse:
     """What an outer service has read from a document of a supplier, with every line compared
-    with the catalog (customer's decision of 20.11.2026): an item found by its article or, without
-    one, by its exact name is offered to be added; for the rest the likely items are named and a
-    new one may be made. Nothing is written: the employee accepts the offer in the receipt."""
+    with the catalog and the sums compared with each other (invoices.py). Nothing is written: the
+    employee accepts the offer in the receipt. Asked again with another supplier it is compared
+    anew by the articles of that supplier; the reading itself is kept and not repeated."""
     context, actor = _actor(request, cmp)
     _require(actor, "warehouse.receive")
-    file_id = _uuid(parse_json(request).get("document_id"), "document_id")
+    data = parse_json(request)
+    file_id = _uuid(data.get("document_id"), "document_id")
+    supplier_id = _uuid(data.get("supplier_id"), "supplier_id")
+    receipt_id = _uuid(data.get("receipt_id"), "receipt_id")
     item = files.readable(actor.user_id, file_id) if file_id else None
     if (
         item is None
@@ -641,35 +646,62 @@ def receipt_recognize(request: HttpRequest, cmp: str) -> JsonResponse:
     content, content_type = files.content(item), item.content_type
     asker = reader.Asker(company_id=context.company.id, user_id=actor.user_id)
     document = reader.read(recognition.KIND, content, content_type, asker)
-    active = catalog.items_of(context.company.id).filter(state=Item.State.ACTIVE)
+    company = context.company
+    # The one who does not see the counterparties is not told which of them it is.
+    found = invoices.supplier_of(company.id, document) if _sees_suppliers(actor) else None
+    supplier_id = supplier_id or found
+    currency = stock.company_currency(company)
+    costs = invoices.costs(document, currency.minor_units)
+    same_currency = document.currency in ("", currency.code)
+    warnings = invoices.warnings(company, document, currency.code)
+    warnings += invoices.repeated(
+        company.id, item, document, supplier_id, receipt_id, set(_visible(company.id, actor))
+    )
     lines = []
-    for line in document.lines:
-        same = (
-            active.filter(article__iexact=line.article)
-            if line.article
-            else active.filter(name__iexact=line.name)
-        )
-        found = same.first()
-        likely = [] if found else list(catalog.search(context.company.id, line.name)[:5])
+    for line, prices_of_line in zip(document.lines, costs, strict=True):
+        match = invoices.match(company.id, line, supplier_id)
         lines.append(
             {
                 "name": line.name,
                 "article": line.article,
+                "barcode": line.barcode,
+                "unit": line.unit,
                 "quantity": _decimal(line.quantity),
                 "unit_cost": _decimal(line.unit_cost),
-                "item": _item_brief(found) if found else None,
-                "candidates": [_item_brief(i) for i in likely],
+                "discount": _decimal(line.discount),
+                "tax_rate": _decimal(line.tax_rate),
+                "total": _decimal(line.total),
+                "differs": invoices.line_differs(line, document),
+                # A price in another currency is not a cost in the currency of the receipt.
+                "costs": {k: str(v) for k, v in prices_of_line.items()} if same_currency else {},
+                "matched_by": match.by,
+                "item": _item_brief(match.item) if match.item else None,
+                "candidates": [_item_brief(i) for i in match.candidates],
             }
         )
     return JsonResponse(
         {
             "supplier_name": document.supplier_name,
+            "supplier_tax_number": document.supplier_tax_number,
+            "supplier_id": str(found) if found else None,
+            "buyer_name": document.buyer_name,
             "document_date": document.document_date.isoformat() if document.document_date else None,
             "document_number": document.document_number,
             "currency": document.currency,
+            "discount": _decimal(document.discount),
+            "delivery": _decimal(document.delivery),
+            "tax": _decimal(document.tax),
+            "tax_included": document.tax_included,
+            "total": _decimal(document.total),
+            "sums": invoices.sums(document),
+            "warnings": [{"code": code, "value": value} for code, value in warnings],
             "lines": lines,
         }
     )
+
+
+def _sees_suppliers(actor: Actor) -> bool:
+    return access.RightsResolver().has_permission(actor, "counterparty.view")
 
 
 @require_GET

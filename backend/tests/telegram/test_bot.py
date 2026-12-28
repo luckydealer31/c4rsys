@@ -284,7 +284,7 @@ def test_a_document_of_a_supplier_becomes_a_draft_of_a_receipt(
     assert str(receipt.context_id) == warehouse
     assert str(receipt.supplier_id) == supplier.json()["counterparty"]["id"]
     assert receipt.document_id is not None
-    assert "INV-77" in receipt.comment
+    assert receipt.document_number == "INV-77"
     lines = [(str(line.item_id), line.quantity, line.unit_cost) for line in receipt.lines.all()]
     assert lines == [(pads.json()["item"]["id"], Decimal(2), Decimal("1250.50"))]
     assert owner.get(f"/api/c/{cmp}/warehouse/stock").json()["stock"] == []

@@ -12,6 +12,7 @@ import { DocumentReader } from "../../components/DocumentReader";
 import { FilePreview } from "../../components/FilePreview";
 import { Card, ErrorMessage, Field, IconButton, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
+import { useMaintenanceRefresh } from "../service/hooks";
 import { DateField } from "../../components/PeriodControl";
 
 export function useDay() {
@@ -248,6 +249,7 @@ export function VehicleDocumentsSettings({ vehicle }: { vehicle: Vehicle }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
+  const refreshMaintenance = useMaintenanceRefresh();
   const client = useQueryClient();
   const details = useDetails();
   const day = useDay();
@@ -309,10 +311,12 @@ export function VehicleDocumentsSettings({ vehicle }: { vehicle: Vehicle }) {
       {editable ? (
         <DocumentReader
           target={{ type: "vehicle_card", id: vehicle.id }}
-          tasks={["vehicle_paper", "insurance"]}
+          tasks={["vehicle_paper", "insurance", "service_order"]}
           onApplied={async () => {
             await client.invalidateQueries({ queryKey: ["vehicle", company.public_id, vehicle.id] });
             await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
+            // An order of a service moves the maintenance too.
+            await refreshMaintenance();
           }}
         />
       ) : null}

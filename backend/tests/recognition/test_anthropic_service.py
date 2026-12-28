@@ -89,7 +89,8 @@ def test_a_picture_is_sent_and_the_answer_is_priced(claude: dict[str, Any]) -> N
     # The answer is held to the schema, and the schema has no list of types left.
     schema = asked["output_config"]["format"]["schema"]
     assert asked["output_config"]["format"]["type"] == "json_schema"
-    assert schema["properties"]["supplier_name"] == {
+    assert schema["properties"]["supplier_name"] == {"type": "string"}
+    assert anthropic_service._schema({"type": ["string", "null"]}) == {
         "anyOf": [{"type": "string"}, {"type": "null"}]
     }
     assert '"type": [' not in json.dumps(schema)

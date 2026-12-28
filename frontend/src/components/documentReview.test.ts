@@ -14,6 +14,7 @@ const review: Review = {
   groups: [
     {
       name: "card",
+      title: "",
       whole: false,
       chosen: true,
       fields: [
@@ -24,12 +25,14 @@ const review: Review = {
         field("seats", "", "", "unread"),
       ],
     },
-    { name: "paper", whole: true, chosen: true, fields: [field("name", "Blue book"), field("number", "", "", "unread")] },
-    { name: "passport", whole: true, chosen: false, fields: [field("name", "")] },
+    { name: "paper", title: "", whole: true, chosen: true, fields: [field("name", "Blue book"), field("number", "", "", "unread")] },
+    { name: "passport", title: "", whole: true, chosen: false, fields: [field("name", "")] },
   ],
   warnings: [],
   version: 1,
   keepable: true,
+  options: {},
+  notes: [],
 };
 
 describe("what a document offers", () => {

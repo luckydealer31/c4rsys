@@ -39,6 +39,8 @@ class StoredFile(models.Model):
         # A photo of a receipt of an expense, kept with its draft (customer's decision of
         # 23.11.2026).
         EXPENSE_RECEIPT = "expense_receipt"
+        # A slip of a bank transfer that waits to be compared with the account.
+        BANK_TRANSFER = "bank_transfer"
         # A photo or a PDF of a document of a client, an investor or a counterparty, read to
         # fill a new card and kept with it (customer's decision of 28.11.2026).
         PARTY_PAPER = "party_paper"

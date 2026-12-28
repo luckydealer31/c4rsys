@@ -6,6 +6,7 @@ import { ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { Client, ServiceOperation } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
+import { DocumentReader } from "../../components/DocumentReader";
 import { MomentField } from "../../components/MomentField";
 import { Card, ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal } from "../../components/ui";
 import { BackTitle } from "../../layout/BackTitle";
@@ -29,6 +30,7 @@ import {
   FINAL_STATES,
   HOLDING_STATES,
   useContractors,
+  useMaintenanceRefresh,
   useOperationAnswer,
   useOperationRefresh,
   useServiceOperation,
@@ -118,6 +120,8 @@ export function ServiceOperationPage() {
             onOpen={(mode, job) => setShown({ mode, job: job.id })}
             onSetParts={() => setShown("set_parts")}
           />
+          {/* The order of an outer service: its works, parts and mileage (§ 25.9.4, stage 4). */}
+          {mayAdd ? <OrderReading op={op} /> : null}
           <OperationFindings op={op} />
           <FitCard op={op} />
           <Handovers op={op} zone={zone} />
@@ -147,6 +151,27 @@ export function ServiceOperationPage() {
       {shown === "end" ? <End op={op} onClose={close} /> : null}
       {shown === "reopen" ? <Reopen op={op} onClose={close} /> : null}
     </div>
+  );
+}
+
+function OrderReading({ op }: { op: ServiceOperation }) {
+  const { t } = useTranslation();
+  const refresh = useOperationRefresh();
+  const refreshMaintenance = useMaintenanceRefresh();
+  // Whose works they are must be known: the contractor is chosen by hand.
+  if (!op.counterparty_id && !op.handovers.length && !op.jobs.some((job) => job.contractor_id)) return null;
+  return (
+    <Card title={t("document_reading.service_order_title")}>
+      <p className="muted small">{t("document_reading.service_order_about")}</p>
+      <DocumentReader
+        target={{ type: "service_operation", id: op.id }}
+        tasks={["service_order"]}
+        onApplied={async () => {
+          await refresh();
+          await refreshMaintenance();
+        }}
+      />
+    </Card>
   );
 }
 

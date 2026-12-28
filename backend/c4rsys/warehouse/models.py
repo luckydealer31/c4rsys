@@ -451,6 +451,8 @@ class Receipt(models.Model):
         StoredFile, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
     currency = models.CharField(max_length=3)
+    # The number the supplier gave to its document: a repeated one is told by it.
+    document_number = models.CharField(max_length=100, blank=True, default="")
     comment = models.TextField(blank=True, default="")
     # The import of initial stock that posted this receipt (§ 22.4.2).
     import_operation = models.ForeignKey(

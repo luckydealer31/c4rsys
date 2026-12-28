@@ -80,6 +80,8 @@ class Group:
     whole: bool = False
     # Offered as chosen: for a whole group only.
     chosen: bool = True
+    # What of the document it is, when a document has several of the kind: «Oil change».
+    title: str = ""
 
 
 @dataclass(frozen=True)
@@ -91,6 +93,10 @@ class Review:
     version: int = 0
     # Whether the photo may be kept with the card.
     keepable: bool = False
+    # The values a field is chosen from, by the name of the field: (code, name).
+    options: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
+    # What the document says that is not written anywhere: codes with a value for the text.
+    notes: list[tuple[str, str]] = field(default_factory=list)
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -100,6 +106,11 @@ class Review:
             "warnings": [{"code": code, "value": value} for code, value in self.warnings],
             "version": self.version,
             "keepable": self.keepable,
+            "options": {
+                name: [{"code": code, "name": text} for code, text in values]
+                for name, values in self.options.items()
+            },
+            "notes": [{"code": code, "value": value} for code, value in self.notes],
         }
 
 
@@ -122,7 +133,8 @@ class Task:
     allow: Callable[[Actor, UUID, str, UUID], None]
     # The parsed reading as JSON to be kept in the job.
     dump: Callable[[Any], dict[str, Any]]
-    review: Callable[[Job], Review]
+    # For the employee who checks it: what they may not write is not offered.
+    review: Callable[[Job, Actor], Review]
     # Writes the checked values within the command.
     apply: Callable[[CommandContext, Company, Job, Checked], None]
 
@@ -233,7 +245,7 @@ def apply(ctx: CommandContext, company: Company, job: Job, checked: Checked) -> 
     )
 
 
-def payload(job: Job) -> dict[str, Any]:
+def payload(job: Job, actor: Actor) -> dict[str, Any]:
     data: dict[str, Any] = {
         "id": str(job.id),
         "task": job.task,
@@ -248,7 +260,7 @@ def payload(job: Job) -> dict[str, Any]:
     }
     if job.state == State.READY:
         # Compared with the card as it is now, not as it was when the document was read.
-        data["review"] = _tasks[job.task].review(job).payload()
+        data["review"] = _tasks[job.task].review(job, actor).payload()
     return data
 
 

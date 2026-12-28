@@ -80,6 +80,7 @@ test("documents are read in the queue and written after a check", async ({ page 
   await expect(page.locator("table").getByText("Полис ОСАГО")).toBeVisible();
 
   // The second is the same policy: it is told and not chosen; it is dropped.
+  await expect(reader.getByRole("listitem")).toHaveCount(1);
   await reader.getByRole("button", { name: t("document_reading.check") }).click();
   await expect(page.getByTestId("reading-warnings")).toContainText(t("document_reading.warning_document_known", { value: POLICY.number }));
   await expect(save).toBeDisabled();

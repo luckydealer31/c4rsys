@@ -2,7 +2,7 @@
  * several files are put into the queue, the page need not wait, and what was read is checked
  * beside the photo before it is written. */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, ApiError, uploadFile, uploadPages } from "../api/client";
@@ -14,9 +14,11 @@ import { countries } from "../pages/settings/CompanyProfilePage";
 import {
   chosenGroups,
   firstDraft,
+  kindOf,
   seemsForeign,
   toCheck,
   type DocumentReading,
+  type Review,
   type Draft,
   type FieldRead,
   type ReviewGroup,
@@ -25,7 +27,7 @@ import { FileContent } from "./FilePreview";
 import { DateField } from "./PeriodControl";
 import { ErrorMessage, Field, IconButton, Modal } from "./ui";
 
-type Task = "vehicle_paper" | "insurance" | "party_paper" | "dashboard";
+type Task = "vehicle_paper" | "insurance" | "party_paper" | "dashboard" | "service_order";
 export type Applied = { groups: Record<string, Record<string, string>>; keepFile: boolean; fileId: string };
 type Answer = { available: boolean; recognitions: DocumentReading[] };
 
@@ -34,13 +36,18 @@ const PURPOSE = {
   insurance: "vehicle_paper",
   party_paper: "party_paper",
   dashboard: "inspection_photo",
+  service_order: "vehicle_paper",
 } as const;
 /** The sides and pages of one document joined into one file (the limits of the server). */
-const PAGES: Record<Task, number> = { vehicle_paper: 5, insurance: 5, party_paper: 4, dashboard: 1 };
+const PAGES: Record<Task, number> = { vehicle_paper: 5, insurance: 5, party_paper: 4, dashboard: 1, service_order: 5 };
 /** Separate documents put at once (PROPOSAL, агент). */
 const FILES = 10;
 const POLL_MS = 2000;
 
+const ADD: Record<string, string> = {
+  dashboard: "document_reading.add_dashboard",
+  service_order: "document_reading.add_service_order",
+};
 const STATE_BADGE: Record<string, string> = { ready: "warn", failed: "danger" };
 const STATUS_BADGE: Record<string, string> = { proved: "ok", check: "warn", error: "danger", unread: "", edited: "" };
 
@@ -118,7 +125,7 @@ export function DocumentReader({
       <ErrorMessage error={act.error} />
       {query.data?.available ? (
         <button type="button" className="secondary" onClick={() => setAdding(true)}>
-          {t(tasks[0] === "dashboard" ? "document_reading.add_dashboard" : "document_reading.add")}
+          {t(ADD[tasks.length === 1 ? (tasks[0] ?? "") : ""] ?? "document_reading.add")}
         </button>
       ) : null}
       {adding ? (
@@ -145,8 +152,8 @@ export function DocumentReader({
             onRefused={refresh}
             onApplied={async (applied) => {
               setOpened(null);
-              await onApplied(applied);
-              await refresh();
+              // The list first: what is written already is not offered for a check once more.
+              await Promise.all([refresh(), onApplied(applied)]);
             }}
           />
         </Modal>
@@ -290,10 +297,11 @@ function labelKey(task: string, group: string, name: string): string {
     if (group !== "card") return PERSON_DOCUMENT_LABELS[name] ?? name;
     return name === "country" ? "document_reading.country" : `cards.field_${name}`;
   }
+  if (task === "service_order" && group !== "order") return `document_reading.field_${name}`;
   return group === "card" ? `vehicles.${name}` : (DOCUMENT_LABELS[name] ?? name);
 }
 
-const DATES = new Set(["birth_date", "issued_on", "expires_on", "valid_from", "valid_until"]);
+const DATES = new Set(["birth_date", "issued_on", "expires_on", "valid_from", "valid_until", "measured_on", "done_on", "next_due_on"]);
 const CHOICES: Record<string, [keyof VehicleOptions, string]> = {
   vehicle_type: ["vehicle_types", "vehicles.type_"],
   body_type: ["body_types", "vehicles.body."],
@@ -304,10 +312,12 @@ const CHOICES: Record<string, [keyof VehicleOptions, string]> = {
 const ID_TYPES = ["passport", "national_id", "other"];
 
 /** The lists of values with their names; null — a free text. */
-function useChoices(task: string) {
+function useChoices(task: string, given: Review["options"]) {
   const { t, i18n } = useTranslation();
   const options = useApi<VehicleOptions>(["vehicle-options"], "/catalog/vehicle-options", task === "vehicle_paper");
   return (name: string): { code: string; name: string }[] | null => {
+    const values = given[name];
+    if (values) return values.map((v) => ({ code: v.code, name: v.name || t(`document_reading.option_${v.code}`) }));
     if (name === "country" || name === "plate_country") return countries(i18n.language);
     if (name === "type") return ID_TYPES.map((code) => ({ code, name: t(`cards.document_${code}`) }));
     const choice = CHOICES[name];
@@ -315,6 +325,8 @@ function useChoices(task: string) {
     return ((options.data?.[choice[0]] as string[] | undefined) ?? []).map((code) => ({ code, name: t(`${choice[1]}${code}`) }));
   };
 }
+
+const NOTHING: Review = { groups: [], warnings: [], version: 0, keepable: false, options: {}, notes: [] };
 
 function ReviewForm({
   job,
@@ -327,21 +339,24 @@ function ReviewForm({
 }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
-  const choicesOf = useChoices(job.task);
-  const review = job.review ?? { groups: [], warnings: [], version: 0, keepable: false };
+  const review = job.review ?? NOTHING;
+  const choicesOf = useChoices(job.task, review.options);
   const [draft, setDraft] = useState<Draft>(() => firstDraft(review));
   const [keepFile, setKeepFile] = useState(review.keepable && !seemsForeign(review));
   const apply = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}/recognitions/${job.id}/apply`);
   const groups = chosenGroups(review, draft);
+  const firstPart = review.groups.find((g) => kindOf(g.name) === "part");
+  // The file is kept with the record of the document, when the document is recorded.
+  const mayKeep = review.keepable && (job.task !== "service_order" || (draft.taken["order"] ?? false));
   const nothing = Object.keys(groups).length === 0;
   // The photo alone may be kept only in the card of a person or a company.
   const photoOnly = job.task === "party_paper" && keepFile;
 
   async function submit() {
-    const done = await apply.run({ groups, keep_file: keepFile && review.keepable, expected_version: review.version });
+    const done = await apply.run({ groups, keep_file: keepFile && mayKeep, expected_version: review.version });
     // A card changed meanwhile: its new values stand beside the entered ones.
     if (done === null) return onRefused();
-    await onApplied({ groups, keepFile: keepFile && review.keepable, fileId: job.file_id });
+    await onApplied({ groups, keepFile: keepFile && mayKeep, fileId: job.file_id });
   }
 
   const shown = (name: string, value: string) => {
@@ -420,7 +435,7 @@ function ReviewForm({
         {review.warnings.length ? (
           <div className="alert warn small" data-testid="reading-warnings">
             {review.warnings.map((w) => (
-              <div key={w.code}>
+              <div key={`${w.code}:${w.value}`}>
                 {t(w.code.startsWith("mrz_") ? `read_doubts.${w.code}` : `document_reading.warning_${w.code}`, {
                   value: w.code === "document_expired" ? shown("valid_until", w.value) : w.value,
                 })}
@@ -428,8 +443,21 @@ function ReviewForm({
             ))}
           </div>
         ) : null}
+        {review.notes.length ? (
+          <dl className="facts small" data-testid="reading-notes">
+            {review.notes.map((n) => (
+              <Fragment key={n.code}>
+                <dt>{t(`document_reading.note_${n.code}`)}</dt>
+                <dd>{n.value}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        ) : null}
         {review.groups.map((group) => {
-          const fields = toCheck(group);
+          const title = `${t(`document_reading.group_${kindOf(group.name)}`)}${group.title ? `: ${group.title}` : ""}`;
+          // A work of the catalog keeps its own name: only a new one is named here.
+          const named = kindOf(group.name) !== "work" || draft.values[`${group.name}.work`] === "new";
+          const fields = toCheck(group).filter((f) => named || f.name !== "name");
           const agreed = group.whole ? [] : group.fields.filter((f) => f.value && !fields.includes(f));
           const unread = group.whole ? [] : group.fields.filter((f) => !f.value);
           const names = (list: FieldRead[]) => list.map((f) => t(labelKey(job.task, group.name, f.name))).join(", ");
@@ -443,12 +471,15 @@ function ReviewForm({
                       checked={draft.taken[group.name] ?? false}
                       onChange={(e) => setDraft((d) => ({ ...d, taken: { ...d.taken, [group.name]: e.target.checked } }))}
                     />{" "}
-                    {t(`document_reading.group_${group.name}`)}
+                    {title}
                   </label>
                 ) : (
-                  t(`document_reading.group_${group.name}`)
+                  title
                 )}
               </legend>
+              {kindOf(group.name) === "part" && draft.taken[group.name] && group === firstPart ? (
+                <p className="small muted">{t("document_reading.part_hint")}</p>
+              ) : null}
               {!group.whole && fields.length === 0 ? <p className="muted">{t("document_reading.nothing_new")}</p> : null}
               {!group.whole || job.task === "dashboard" || draft.taken[group.name] ? fields.map((f) => row(group, f)) : null}
               {agreed.length ? <p className="small muted">{t("document_reading.agreed", { fields: names(agreed) })}</p> : null}
@@ -456,7 +487,7 @@ function ReviewForm({
             </fieldset>
           );
         })}
-        {review.keepable ? (
+        {mayKeep ? (
           <label>
             <input type="checkbox" checked={keepFile} onChange={(e) => setKeepFile(e.target.checked)} />{" "}
             {t(job.task === "dashboard" ? "document_reading.keep_photo" : "document_reading.keep_file")}

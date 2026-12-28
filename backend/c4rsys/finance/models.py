@@ -861,3 +861,54 @@ class ExpenseDraft(models.Model):
 
     def __str__(self) -> str:
         return f"expense-draft:{self.id}"
+
+
+class BankTransfer(models.Model):
+    """A slip of a bank transfer that was read (ТЗ § 25.9.4, stage 4): what the picture says, and
+    the picture. It changes no money, whatever status it shows: the money is recorded by an
+    authorized employee, who has compared it with the account."""
+
+    class State(models.TextChoices):
+        WAITING = "waiting"
+        CONFIRMED = "confirmed"
+        REMOVED = "removed"
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    author_user_id = models.UUIDField()
+    file_id = models.UUIDField()
+    # The same picture sent again is found by it.
+    sha256 = models.CharField(max_length=64)
+    operation = models.CharField(max_length=100, blank=True, default="")
+    bank = models.CharField(max_length=200, blank=True, default="")
+    sender = models.CharField(max_length=200, blank=True, default="")
+    receiver = models.CharField(max_length=200, blank=True, default="")
+    amount = models.DecimalField(max_digits=20, decimal_places=4, null=True, blank=True)
+    currency = models.CharField(max_length=3, blank=True, default="")
+    fee = models.DecimalField(max_digits=20, decimal_places=4, null=True, blank=True)
+    paid_on = models.DateField(null=True, blank=True)
+    paid_at = models.CharField(max_length=5, blank=True, default="")  # «14:05», as shown
+    operation_id = models.CharField(max_length=100, blank=True, default="")
+    # Its letters and digits only: a repetition is found by them.
+    operation_key = models.CharField(max_length=100, blank=True, default="")
+    requisites = models.CharField(max_length=300, blank=True, default="")
+    purpose = models.CharField(max_length=500, blank=True, default="")
+    shown_status = models.CharField(max_length=100, blank=True, default="")
+    state = models.CharField(max_length=10, choices=State.choices, default=State.WAITING)
+    movement = models.ForeignKey(
+        "MoneyMovement", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    closed_by_user_id = models.UUIDField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=now)
+
+    class Meta:
+        db_table = "bank_transfer"
+        indexes = [
+            models.Index(fields=["company", "state", "created_at"]),
+            models.Index(fields=["company", "sha256"]),
+            models.Index(fields=["company", "operation_key"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"bank-transfer:{self.id}"

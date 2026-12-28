@@ -70,7 +70,7 @@ def allow(actor: Actor, company_id: UUID, target_type: str, target_id: UUID) -> 
 # --- The card ------------------------------------------------------------------------------------
 
 
-def _values(card: VehicleCard) -> dict[str, Any]:
+def values_of(card: VehicleCard) -> dict[str, Any]:
     """The data the card shows, as input of `characteristics.parse`: the values of the vehicle
     with those the card keeps for itself."""
     vehicle = card.vehicle
@@ -113,7 +113,7 @@ def _details(card: VehicleCard, given: dict[str, str]) -> characteristics.Charac
     unknown = set(given) - set(CARD_FIELDS)
     if unknown:
         raise errors.validation_error(f"card.{min(unknown)}", code="VALUE_UNKNOWN")
-    data = _values(card)
+    data = values_of(card)
     for name, value in given.items():
         if name in WHOLE_NUMBERS:
             if value and not (value.isascii() and value.isdigit() and len(value) < 10):
@@ -131,12 +131,12 @@ def _details(card: VehicleCard, given: dict[str, str]) -> characteristics.Charac
         data["vehicle_type"] = data["vehicle_type"] or found
     if "make" in given or "model" in given:
         # A model of the catalog belongs to its make.
-        named = given.get("model", _current(_values(card), "model"))
+        named = given.get("model", _current(values_of(card), "model"))
         data["model"], data["model_other"] = imports._model(named, data["make"])
     return characteristics.parse(data, timezone.localdate().year)
 
 
-def _other_vehicle(data: dict[str, Any], vin: str, plate: str) -> list[tuple[str, str]]:
+def other_vehicle(data: dict[str, Any], vin: str, plate: str) -> list[tuple[str, str]]:
     """The document names another VIN or plate than the card: it may be of another vehicle."""
     found = []
     if vin and data["vin"] and vin != data["vin"]:
@@ -148,7 +148,7 @@ def _other_vehicle(data: dict[str, Any], vin: str, plate: str) -> list[tuple[str
     return found
 
 
-def _document(
+def document_group(
     name: str, card: VehicleCard, values: dict[str, str], warnings: list[tuple[str, str]]
 ) -> Group:
     known = bool(values["number"]) and any(
@@ -173,13 +173,15 @@ def _period(values: dict[str, str]) -> str:
     return "period" if start and end and end < start else ""
 
 
-def _keepable(job: Job) -> bool:
+def keepable(job: Job) -> bool:
     return StoredFile.objects.filter(
         pk=job.file_id, content_type__in=card_documents.FILE_TYPES
     ).exists()
 
 
-def _add_document(ctx: CommandContext, job: Job, given: dict[str, str], *, with_file: bool) -> None:
+def add_document(
+    ctx: CommandContext, job: Job, card_id: UUID, given: dict[str, str], *, with_file: bool
+) -> None:
     unknown = set(given) - {*DOCUMENT_TEXTS, *DOCUMENT_DATES}
     if unknown:
         raise errors.validation_error(min(unknown), code="VALUE_UNKNOWN")
@@ -199,7 +201,7 @@ def _add_document(ctx: CommandContext, job: Job, given: dict[str, str], *, with_
     card_documents.add(
         ctx,
         job.company_id,
-        job.target_id,
+        card_id,
         card_documents.DocumentData(
             name=texts["name"],
             number=texts["number"],
@@ -215,9 +217,9 @@ def _add_document(ctx: CommandContext, job: Job, given: dict[str, str], *, with_
 # --- A paper of the vehicle ----------------------------------------------------------------------
 
 
-def _paper_review(job: Job) -> Review:
+def _paper_review(job: Job, actor: Actor) -> Review:
     card = services.get_card(job.company_id, job.target_id)
-    data = _values(card)
+    data = values_of(card)
     texts = job.result or {}
     read = {name: _text_of(name, texts.get(name)) for name in CARD_FIELDS}
     doubts = checks.vin(read["vin"])
@@ -231,7 +233,7 @@ def _paper_review(job: Job) -> Review:
         )
         for name in CARD_FIELDS
     ]
-    warnings = _other_vehicle(data, read["vin"], read["plate"])
+    warnings = other_vehicle(data, read["vin"], read["plate"])
     blank = dict.fromkeys((*DOCUMENT_TEXTS, *DOCUMENT_DATES), "")
     paper = {
         **blank,
@@ -240,21 +242,21 @@ def _paper_review(job: Job) -> Review:
         "issued_by": texts.get("paper_issued_by") or "",
         "valid_from": texts.get("paper_issued_on") or "",
     }
-    groups = [Group("card", fields), _document("paper", card, paper, warnings)]
+    groups = [Group("card", fields), document_group("paper", card, paper, warnings)]
     if texts.get("passport_number"):
         passport = {**blank, "number": texts["passport_number"]}
-        groups.append(_document("passport", card, passport, warnings))
-    return Review(groups, warnings, card.version, _keepable(job))
+        groups.append(document_group("passport", card, passport, warnings))
+    return Review(groups, warnings, card.version, keepable(job))
 
 
 def _paper_apply(ctx: CommandContext, company: Company, job: Job, checked: Checked) -> None:
-    _known_groups(checked, ("card", "paper", "passport"))
+    known_groups(checked, ("card", "paper", "passport"))
     # Before the documents: they do not change the version of the card.
     if "card" in checked.groups:
         card = services.get_card(company.id, job.target_id)
         details = _details(card, checked.groups["card"])
         # A name made of the data follows them; one given by hand stays.
-        before = characteristics.parse(_values(card), timezone.localdate().year)
+        before = characteristics.parse(values_of(card), timezone.localdate().year)
         name = "" if card.name == characteristics.make_name(before) else card.name
         services.update_details(
             ctx, company, card.id, details, None, name, checked.expected_version
@@ -262,10 +264,10 @@ def _paper_apply(ctx: CommandContext, company: Company, job: Job, checked: Check
     for group in ("paper", "passport"):
         if group in checked.groups:
             with_file = checked.keep_file and group == "paper"
-            _add_document(ctx, job, checked.groups[group], with_file=with_file)
+            add_document(ctx, job, job.target_id, checked.groups[group], with_file=with_file)
 
 
-def _known_groups(checked: Checked, allowed: tuple[str, ...]) -> None:
+def known_groups(checked: Checked, allowed: tuple[str, ...]) -> None:
     unknown = set(checked.groups) - set(allowed)
     if unknown or not checked.groups:
         raise errors.validation_error("groups", code="VALUE_UNKNOWN")
@@ -324,18 +326,18 @@ def parse_policy(answer: Any) -> dict[str, str]:
     return read
 
 
-def _policy_review(job: Job) -> Review:
+def _policy_review(job: Job, actor: Actor) -> Review:
     card = services.get_card(job.company_id, job.target_id)
     read = {**dict.fromkeys((*POLICY_TEXTS, *DOCUMENT_DATES), ""), **(job.result or {})}
-    warnings = _other_vehicle(_values(card), read["vin"], read["plate"])
+    warnings = other_vehicle(values_of(card), read["vin"], read["plate"])
     return Review(
-        [_document("policy", card, read, warnings)], warnings, card.version, _keepable(job)
+        [document_group("policy", card, read, warnings)], warnings, card.version, keepable(job)
     )
 
 
 def _policy_apply(ctx: CommandContext, company: Company, job: Job, checked: Checked) -> None:
-    _known_groups(checked, ("policy",))
-    _add_document(ctx, job, checked.groups["policy"], with_file=checked.keep_file)
+    known_groups(checked, ("policy",))
+    add_document(ctx, job, job.target_id, checked.groups["policy"], with_file=checked.keep_file)
 
 
 POLICY = Task(

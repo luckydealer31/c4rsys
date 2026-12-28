@@ -30,9 +30,10 @@ class FinanceConfig(AppConfig):
 
         platform_search.register("payment", finance_search.provider)
         from c4rsys.files import services as files
-        from c4rsys.finance import expense_drafts
+        from c4rsys.finance import bank_transfers, expense_drafts
 
         files.register_reader("expense_receipt", expense_drafts.file_reader)
+        files.register_reader("bank_transfer", bank_transfers.file_reader)
         from c4rsys.companies import services as companies
         from c4rsys.finance import articles, charges, deposits, offsets, payments
         from c4rsys.orders import services as orders

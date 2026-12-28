@@ -1792,6 +1792,7 @@ export type Receipt = {
   document_id: string | null;
   currency: string;
   comment: string;
+  document_number: string;
   received_at: string;
   created_at: string;
   posted_at: string | null;

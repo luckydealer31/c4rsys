@@ -17,6 +17,7 @@ import { currencies, formatMoment, toLocalInput } from "../../time";
 import { clientName } from "../clients/ClientsPage";
 import { useOrders } from "../orders/OrdersPage";
 import { ClientFinder } from "../rentals/IssuePage";
+import { BankTransfers, useBankTransfers, type TransferToRecord } from "./BankTransfers";
 import { Articles, useArticleName, useArticles } from "./Articles";
 import { RelinkAllocation } from "./Corrections";
 import { CashReceipt, usePayments } from "./CashReceipt";
@@ -46,6 +47,7 @@ export function FinancePage() {
   const company = useCompany();
   const can = useCan();
   const accounts = useCashAccounts();
+  const slips = useBankTransfers().data?.transfers.length ?? 0;
   const [params, setParams] = useSearchParams();
   const tab: Tab = TABS.find((key) => key === params.get("tab")) ?? "money";
   // What a button of the payments opens — a payment of a client, a receipt or a payout, a
@@ -63,6 +65,7 @@ export function FinancePage() {
           [can("finance.payment.receive"), "receive", t("payments.receive_title")],
           [can("finance.income.record") || can("finance.payout"), "record", t("money.record_title")],
           [can("finance.transfer") && active.length >= 2, "transfer", t("money.transfer_title")],
+          [true, "bank", slips ? t("bank_transfers.title_count", { n: slips }) : t("bank_transfers.title")],
         ]
       : tab === "accounts"
         ? [[can("finance.cash_account.manage"), "/finance/accounts/new", t("cash.create_button")]]
@@ -74,11 +77,13 @@ export function FinancePage() {
   // stands there; the buttons stand below (customer's decisions of 13.12.2026).
   const moneyForm =
     tab !== "money" ? null : doing === "receive" && can("finance.payment.receive") ? (
-      <Receipt bare={inWindow} onDone={() => open("")} />
+      <ClientReceipt bare={inWindow} onDone={() => open("")} />
     ) : doing === "record" ? (
       <MoneyRecordForm bare={inWindow} accounts={accounts.data?.cash_accounts ?? []} onDone={() => open("")} />
     ) : doing === "transfer" ? (
       <TransferForm bare={inWindow} accounts={accounts.data?.cash_accounts ?? []} onDone={() => open("")} />
+    ) : doing === "bank" ? (
+      <BankTransfers accounts={accounts.data?.cash_accounts ?? []} />
     ) : null;
   const q = params.get("q") ?? "";
   if (moneyForm && !inWindow) {
@@ -166,7 +171,16 @@ export function FinancePage() {
 }
 
 /** Receipt outside an order card: the client, then one of the client's open orders or none. */
-function Receipt({ bare, onDone }: { bare: boolean; onDone: () => void }) {
+export function ClientReceipt({
+  bare,
+  onDone,
+  transfer,
+}: {
+  bare: boolean;
+  onDone: () => void;
+  /** The slip of a bank transfer the money is recorded by. */
+  transfer?: TransferToRecord;
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const company = useCompany();
@@ -215,7 +229,7 @@ function Receipt({ bare, onDone }: { bare: boolean; onDone: () => void }) {
           <ClientFinder onPick={setClient} />
         )}
       </Card>
-      {client ? <CashReceipt bare={bare} key={`${client.id}-${orderId}`} clientId={client.id} order={order} onDone={refresh} lead={orderField} /> : null}
+      {client ? <CashReceipt bare={bare} key={`${client.id}-${orderId}`} clientId={client.id} order={order} onDone={refresh} lead={orderField} transfer={transfer} /> : null}
     </>
   );
 }

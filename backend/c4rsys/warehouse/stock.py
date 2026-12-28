@@ -178,6 +178,8 @@ class ReceiptData:
     document_id: UUID | None = None
     received_at: datetime | None = None
     comment: str = ""
+    # The number the supplier gave to its document (stage 4 of § 25.9.4).
+    document_number: str = ""
     lines: tuple[LineData, ...] = field(default_factory=tuple)
 
     def as_dict(self) -> dict[str, Any]:
@@ -189,6 +191,7 @@ class ReceiptData:
             "document_id": str(self.document_id) if self.document_id else None,
             "received_at": self.received_at.isoformat() if self.received_at else None,
             "comment": self.comment,
+            "document_number": self.document_number,
             "lines": [line.as_dict() for line in self.lines],
         }
 
@@ -361,6 +364,7 @@ def receipt_snapshot(receipt: Receipt) -> dict[str, Any]:
         "document": str(receipt.document_id) if receipt.document_id else None,
         "received_at": receipt.received_at.isoformat(),
         "comment": receipt.comment,
+        "document_number": receipt.document_number,
         "state": receipt.state,
         "lines": [
             {
@@ -397,6 +401,7 @@ def create_receipt(ctx: CommandContext, company: Company, data: ReceiptData) -> 
         document_id=data.document_id,
         currency=currency.code,
         comment=data.comment,
+        document_number=data.document_number,
         received_at=data.received_at or timezone.now(),
         created_by_user_id=ctx.actor.user_id,
     )
@@ -452,6 +457,7 @@ def update_receipt(
     receipt.purchase = purchase
     receipt.document_id = data.document_id
     receipt.comment = data.comment
+    receipt.document_number = data.document_number
     receipt.received_at = data.received_at or receipt.received_at
     receipt.version += 1
     receipt.save()

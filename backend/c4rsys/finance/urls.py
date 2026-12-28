@@ -1,8 +1,8 @@
 from django.urls import path
 
+from c4rsys.finance import bank_views, views
 from c4rsys.finance import deposit_views as dv
 from c4rsys.finance import settlement_views as sv
-from c4rsys.finance import views
 
 urlpatterns = [
     path("c/<str:cmp>/cash-accounts", views.account_list),
@@ -46,6 +46,8 @@ urlpatterns = [
     path("c/<str:cmp>/payments/cash", views.payment_cash),
     path("c/<str:cmp>/clients/<uuid:client_id>/balance", views.client_balance),
     path("c/<str:cmp>/expense-drafts", views.expense_drafts),
+    path("c/<str:cmp>/bank-transfers", bank_views.transfer_list),
+    path("c/<str:cmp>/bank-transfers/<uuid:transfer_id>", bank_views.transfer_detail),
     path("c/<str:cmp>/expense-drafts/<uuid:draft_id>", views.expense_draft),
     path("c/<str:cmp>/expense-drafts/<uuid:draft_id>/record", views.expense_draft_record),
 ]

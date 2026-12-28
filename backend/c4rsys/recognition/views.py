@@ -56,7 +56,7 @@ def job_list(request: HttpRequest, cmp: str) -> JsonResponse:
 
     def handler(ctx: CommandContext) -> CommandResult:
         job = queue.put(ctx, context.company.id, task, target_type, target_id, file_id, file_name)
-        return CommandResult(201, {"recognition": queue.payload(job)})
+        return CommandResult(201, {"recognition": queue.payload(job, actor)})
 
     payload = {
         "task": task.code,
@@ -77,7 +77,7 @@ def _allowed(actor: Actor, job: Job) -> queue.Task:
 
 def _shown(actor: Actor, job: Job) -> dict[str, Any]:
     _allowed(actor, job)
-    return queue.payload(job)
+    return queue.payload(job, actor)
 
 
 @require_GET
@@ -126,7 +126,7 @@ def job_action(request: HttpRequest, cmp: str, job_id: UUID, action: str) -> Jso
             queue.retry(ctx, locked)
         else:
             queue.cancel(ctx, locked)
-        return CommandResult(200, {"recognition": queue.payload(locked)})
+        return CommandResult(200, {"recognition": queue.payload(locked, actor)})
 
     payload: dict[str, Any] = {"job_id": str(job_id)}
     if checked is not None:

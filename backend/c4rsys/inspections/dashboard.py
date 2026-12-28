@@ -83,17 +83,7 @@ def allow(actor: Actor, company_id: UUID, target_type: str, target_id: UUID) -> 
         raise errors.permission_denied("inspection.create")
 
 
-def _conflict(inspection: Inspection, value: str) -> str:
-    """The reading of the vehicle this one contradicts, empty — none."""
-    try:
-        odometer.check_new_reading(inspection.vehicle_card, inspection.performed_at, Decimal(value))
-    except errors.ApiError as exc:
-        found = exc.params.get("conflicts") or [{}]
-        return f"{Decimal(found[-1].get('value', '0')).normalize():f}"
-    return ""
-
-
-def review(job: Job) -> Review:
+def review(job: Job, actor: Actor) -> Review:
     inspection = _inspection(job.company_id, job.target_id)
     read = job.result or {}
     value, trip, unit = read.get("odometer", ""), read.get("trip", ""), read.get("unit", "")
@@ -102,7 +92,11 @@ def review(job: Job) -> Review:
         warnings.append(("trip_only", trip))
     if unit and unit != inspection.odometer_unit:
         warnings.append(("unit_other", unit))
-    earlier = _conflict(inspection, value) if value else ""
+    earlier = (
+        odometer.conflict_with(inspection.vehicle_card, inspection.performed_at, Decimal(value))
+        if value
+        else ""
+    )
     if earlier:
         warnings.append(("odometer_conflict", earlier))
     held = inspection.odometer_value

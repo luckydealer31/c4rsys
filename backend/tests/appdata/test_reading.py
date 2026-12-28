@@ -209,7 +209,7 @@ def test_service_with_its_works_and_parts(
     assert part["quantity"] == "4" and part["amount"]["amount"] == "1000.00"
     assert record["service.total"] == {"amount": "1300.00", "currency": "THB"}
     # What the company itself paid for the part is not told.
-    assert "150" not in str(record)
+    assert "'150" not in str(record)
 
 
 def test_warehouse(owner: Client, s: Scenario, stock: dict[str, Any], shown: str) -> None:
@@ -219,7 +219,8 @@ def test_warehouse(owner: Client, s: Scenario, stock: dict[str, Any], shown: str
     assert oil["item.stock"] == [{"location": "Phuket", "quantity": "10"}]
     assert oil["item.price"] == {"amount": "250.00", "currency": "THB"}
     assert found["Oil filter"]["item.price"] is None
-    assert "150" not in str(oil)
+    # As the beginning of a value: the digits may stand in the microseconds of a moment too.
+    assert "'150" not in str(oil)
 
 
 def test_investors_are_not_among_the_counterparties(owner: Client, s: Scenario, shown: str) -> None:

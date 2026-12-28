@@ -13,6 +13,7 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { useArticleName, useArticles } from "./Articles";
+import { transferBody, type TransferToRecord } from "./BankTransfers";
 import { useRecordActions } from "./Corrections";
 import { MakeDocument } from "../documents/Templates";
 import { transferText, useCashAccounts } from "./FinancePage";
@@ -34,12 +35,15 @@ export function MoneyRecordForm({
   accounts,
   bare = false,
   onDone,
+  transfer,
 }: {
   accounts: CashAccount[];
   /** Inside a window that has the title: the form alone. */
   bare?: boolean;
   /** After the record is posted: the window or the page of the form is left. */
   onDone?: () => void;
+  /** The slip of a bank transfer the money is recorded by. */
+  transfer?: TransferToRecord;
 }) {
   const { t } = useTranslation();
   const can = useCan();
@@ -55,10 +59,10 @@ export function MoneyRecordForm({
   const empty = {
     direction: directions[0] ?? "out",
     cash_account_id: "",
-    amount: "",
+    amount: transfer?.amount ?? "",
     article_id: "",
     location_id: "",
-    note: "",
+    note: transfer?.note ?? "",
   };
   const [chosen, setForm] = useState(empty);
   const record = useCommand<Record<string, unknown>, unknown>(
@@ -67,7 +71,8 @@ export function MoneyRecordForm({
   if (!directions.length) return null;
 
   // The accounts may load after the form: until one is chosen, the first active one is shown.
-  const form = { ...chosen, cash_account_id: chosen.cash_account_id || (active[0]?.id ?? "") };
+  const first = (active.find((a) => transfer && a.currency === transfer.currency) ?? active[0])?.id ?? "";
+  const form = { ...chosen, cash_account_id: chosen.cash_account_id || first };
   const account = active.find((a) => a.id === form.cash_account_id);
   const kind = form.direction === "in" ? "income" : "expense";
   const offered = (articles.data?.articles ?? []).filter(
@@ -80,6 +85,7 @@ export function MoneyRecordForm({
       ...form,
       currency: account?.currency ?? "",
       location_id: form.location_id || null,
+      ...transferBody(transfer),
     };
     if ((await record.run(body)) !== null) {
       setForm({ ...empty, direction: form.direction, cash_account_id: form.cash_account_id });

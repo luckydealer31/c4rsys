@@ -3,12 +3,17 @@
 export type FieldStatus = "proved" | "check" | "error" | "unread";
 export type FieldRead = { name: string; value: string; current: string; status: FieldStatus; code: string };
 /** `whole` — the data of one document: all of them are written or none. */
-export type ReviewGroup = { name: string; fields: FieldRead[]; whole: boolean; chosen: boolean };
+/** `title` — which of several of the kind it is: «Oil change» of the group «work_1». */
+export type ReviewGroup = { name: string; fields: FieldRead[]; whole: boolean; chosen: boolean; title: string };
 export type Review = {
   groups: ReviewGroup[];
   warnings: { code: string; value: string }[];
   version: number;
   keepable: boolean;
+  /** The values a field is chosen from; an empty name — a value the interface names itself. */
+  options: Record<string, { code: string; name: string }[]>;
+  /** What the document says that is not written anywhere. */
+  notes: { code: string; value: string }[];
 };
 export type ReadingState = "queued" | "reading" | "ready" | "failed" | "applied" | "cancelled";
 export type DocumentReading = {
@@ -27,6 +32,9 @@ export type DocumentReading = {
 /** The value of a field and whether it is written, by «group.field»; of a whole group the mark
  * stands at the group. */
 export type Draft = { values: Record<string, string>; taken: Record<string, boolean> };
+
+/** The groups «work_1», «work_2» are of one kind. */
+export const kindOf = (group: string) => group.replace(/_\d+$/, "");
 
 export const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
