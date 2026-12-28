@@ -372,6 +372,8 @@ dl.facts dd { margin: 0; }
 .app-window p { margin: 0 0 6px; }
 .app-window ul { margin: 0; padding-left: 20px; }
 @media (max-width: 560px) {
+  .sub-bar > .app-picks { flex: 1 1 100%; flex-wrap: nowrap; }
+  .sub-bar > .app-picks > .bar-pick { flex: 1 1 0; min-width: 0; }
   .app-top { flex-wrap: wrap; }
   .app-top > button { width: 100%; }
 }

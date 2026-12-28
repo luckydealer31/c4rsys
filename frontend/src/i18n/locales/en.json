@@ -7339,7 +7339,15 @@
     "news_tyres_1_0": "The first version: posts, queue, appointments and prices\nThe board and the report of the tyre fitting in “Dashboards”",
     "details_warehouse": "Goods, parts and vehicles in the warehouses of the company: from the purchase and the receipt to the sale through an order and the use in the service.",
     "features_warehouse": "Stock by warehouses and storage places\nPurchases and receipts from suppliers\nReserves and inventories\nBarcodes and serial numbers\nSale of goods and vehicles through an order\nImport of items and stock from XLSX",
-    "news_warehouse_1_0": "Search right in the section “Warehouse”\nVehicles on a warehouse: prices, storage place, move and write-off\nVehicles stand in the common table of the stock"
+    "news_warehouse_1_0": "Search right in the section “Warehouse”\nVehicles on a warehouse: prices, storage place, move and write-off\nVehicles stand in the common table of the stock",
+    "show": "What to show",
+    "show_all": "All",
+    "show_on": "On",
+    "show_off": "Not on",
+    "order": "Order",
+    "order_name": "By name",
+    "order_on": "Switched on first",
+    "order_updated": "Recently updated first"
   },
   "tags": {
     "title": "Tags",

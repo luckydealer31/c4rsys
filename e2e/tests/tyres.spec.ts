@@ -307,6 +307,23 @@ test("the applications are switched on for the company, then marked in the locat
   expect(await violations(page)).toEqual([]);
   await expect(menu).toHaveCount(0);
 
+  // The choice of what is shown and the order (customer's decision of 28.12.2026).
+  const names = cards.locator("h3");
+  const words = (...types: string[]) => types.map((type) => t(`contexts.${type}`));
+  const byName = words("rental", "service", "tyres", "warehouse").sort((a, b) => a.localeCompare(b, "ru"));
+  await expect(names).toHaveText(byName);
+  const order = page.getByRole("combobox", { name: t("apps.order"), exact: true });
+  const show = page.getByRole("combobox", { name: t("apps.show"), exact: true });
+  await order.selectOption("updated");
+  await expect(names.last()).toHaveText(t("contexts.warehouse"));
+  await order.selectOption("on");
+  await expect(names.first()).toHaveText(words("tyres", "warehouse").sort((a, b) => a.localeCompare(b, "ru"))[0]);
+  await show.selectOption("off");
+  await expect(names).toHaveText(words("rental", "service"));
+  await show.selectOption("on");
+  await expect(cards).toHaveCount(2);
+  expect(await violations(page)).toEqual([]);
+
   // The cards of the locations offer those two only; on in one location, then in the other.
   await page.getByRole("button", { name: t("company.tab_locations"), exact: true }).click();
   for (const place of ["Патонг", "Чалонг"])

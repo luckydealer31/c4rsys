@@ -6,13 +6,13 @@ import { Link } from "react-router";
 import type { ApiError } from "../../api/client";
 import type { Company, ContextType } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { APPS, lines } from "../../apps";
+import { APPS, APP_ORDERS, APP_SHOWS, arranged, lines, type AppOrder, type AppShow } from "../../apps";
 import { Icon } from "../../components/icons";
 import { ErrorMessage, Loading, Modal } from "../../components/ui";
 import { AVAILABLE_CONTEXTS, CONTEXT_ICONS } from "../../contexts";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
-import { SubBar } from "../../layout/SubBar";
+import { BarPick, SubBar } from "../../layout/SubBar";
 import { SectionSearch } from "../search/SearchPage";
 import { LocationsViews, useLocations } from "../settings/LocationsPage";
 
@@ -21,6 +21,9 @@ import { LocationsViews, useLocations } from "../settings/LocationsPage";
 export function AppsPage() {
   const { t } = useTranslation();
   const [q, setQ] = useState("");
+  // What the catalog shows and in what order (customer's decision of 28.12.2026).
+  const [show, setShow] = useState<AppShow>("all");
+  const [order, setOrder] = useState<AppOrder>("name");
   return (
     <div className="page full">
       <CompanyTabs
@@ -31,9 +34,29 @@ export function AppsPage() {
           </div>
         }
       />
-      <SubBar main={<LocationsViews current="apps" />} />
+      <SubBar
+        main={<LocationsViews current="apps" />}
+        end={
+          <div className="section-actions app-picks">
+            <BarPick label={t("apps.show")} value={show} onChange={(value) => setShow(value as AppShow)}>
+              {APP_SHOWS.map((key) => (
+                <option key={key} value={key}>
+                  {t(`apps.show_${key}`)}
+                </option>
+              ))}
+            </BarPick>
+            <BarPick label={t("apps.order")} value={order} onChange={(value) => setOrder(value as AppOrder)}>
+              {APP_ORDERS.map((key) => (
+                <option key={key} value={key}>
+                  {t(`apps.order_${key}`)}
+                </option>
+              ))}
+            </BarPick>
+          </div>
+        }
+      />
       <p className="muted">{t("apps.intro")}</p>
-      <AppsEditor q={q} catalog />
+      <AppsEditor q={q} show={show} order={order} catalog />
     </div>
   );
 }
@@ -43,8 +66,18 @@ export function AppsPage() {
  * form and one size in a grid; a press opens the window with everything about the application;
  * what is not made yet is not shown (customer's decisions of 28.12.2026). `catalog`: with the
  * links to the locations — the wizard has a step for those. */
-export function AppsEditor({ q = "", catalog = false }: { q?: string; catalog?: boolean }) {
-  const { t } = useTranslation();
+export function AppsEditor({
+  q = "",
+  show = "all",
+  order = "name",
+  catalog = false,
+}: {
+  q?: string;
+  show?: AppShow;
+  order?: AppOrder;
+  catalog?: boolean;
+}) {
+  const { t, i18n } = useTranslation();
   const company = useCompany();
   const may = useCan()("company.settings");
   const client = useQueryClient();
@@ -61,8 +94,19 @@ export function AppsEditor({ q = "", catalog = false }: { q?: string; catalog?: 
   const all = locations.data.locations;
   const pending = connect.pending || disconnect.pending;
   const needle = q.trim().toLowerCase();
-  const found = AVAILABLE_CONTEXTS.filter((type) =>
-    [t(`contexts.${type}`), t(`apps.about_${type}`)].some((text) => text.toLowerCase().includes(needle)),
+  const isOn = (type: ContextType) => (company.modules ?? []).includes(type);
+  const found = arranged(
+    AVAILABLE_CONTEXTS.map((type) => ({
+      type,
+      on: isOn(type),
+      name: t(`contexts.${type}`),
+      updated: APPS[type].releases[0].date,
+    })).filter(({ type, name }) =>
+      [name, t(`apps.about_${type}`)].some((text) => text.toLowerCase().includes(needle)),
+    ),
+    show,
+    order,
+    i18n.language,
   );
 
   const clear = () => {
@@ -83,7 +127,7 @@ export function AppsEditor({ q = "", catalog = false }: { q?: string; catalog?: 
   }
 
   const parts = (type: ContextType) => {
-    const on = (company.modules ?? []).includes(type);
+    const on = isOn(type);
     const name = t(`contexts.${type}`);
     const working = all
       .filter((location) => location.contexts.some((c) => c.type === type && c.state === "enabled"))
@@ -112,7 +156,7 @@ export function AppsEditor({ q = "", catalog = false }: { q?: string; catalog?: 
   return (
     <>
       <div className="app-cards">
-        {found.map((type) => {
+        {found.map(({ type }) => {
           const { on, name, where, working, button } = parts(type);
           return (
             <section key={type} className={on ? "card app-card" : "card app-card off"} aria-label={name}>

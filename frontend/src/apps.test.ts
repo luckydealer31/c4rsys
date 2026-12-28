@@ -1,11 +1,37 @@
 import { describe, expect, it } from "vitest";
 
-import { APPS, lines } from "./apps";
+import { APPS, arranged, lines } from "./apps";
 import { AVAILABLE_CONTEXTS } from "./contexts";
 import ru from "./i18n/locales/ru.json";
 
 // The locales have equal keys (locales.test.ts): one language is enough here.
 const texts = ru.apps as Record<string, string>;
+
+describe("order of the catalog", () => {
+  const apps = [
+    { name: "Шиномонтаж", on: false, updated: "2026-12-26" },
+    { name: "Склад", on: true, updated: "2026-12-13" },
+    { name: "Аренда", on: true, updated: "2026-12-26" },
+  ];
+  const names = (...asked: [Parameters<typeof arranged>[1], Parameters<typeof arranged>[2]]) =>
+    arranged(apps, ...asked, "ru").map((app) => app.name);
+
+  it("goes by the name, by what is on and by the last update", () => {
+    expect(names("all", "name")).toEqual(["Аренда", "Склад", "Шиномонтаж"]);
+    expect(names("all", "on")).toEqual(["Аренда", "Склад", "Шиномонтаж"]);
+    expect(names("all", "updated")).toEqual(["Аренда", "Шиномонтаж", "Склад"]);
+  });
+
+  it("shows what is on or what is off", () => {
+    expect(names("on", "updated")).toEqual(["Аренда", "Склад"]);
+    expect(names("off", "name")).toEqual(["Шиномонтаж"]);
+  });
+
+  it("does not change what it was given", () => {
+    arranged(apps, "all", "name", "ru");
+    expect(apps[0]?.name).toBe("Шиномонтаж");
+  });
+});
 
 describe("catalog of applications", () => {
   it.each(AVAILABLE_CONTEXTS)("%s is described in full", (type) => {

@@ -18,6 +18,29 @@ export const APPS: Record<ContextType, AppInfo> = {
   warehouse: { developer: "c4rsys", releases: [{ version: "1.0", date: "2026-12-13", key: "1_0" }] },
 };
 
+export const APP_SHOWS = ["all", "on", "off"] as const;
+export const APP_ORDERS = ["name", "on", "updated"] as const;
+export type AppShow = (typeof APP_SHOWS)[number];
+export type AppOrder = (typeof APP_ORDERS)[number];
+
+/** The applications of the catalog as they are asked for (customer's decision of 28.12.2026: a
+ * filter and an order — by the alphabet and others). Equal ones follow by the name. */
+export function arranged<T extends { on: boolean; name: string; updated: string }>(
+  apps: readonly T[],
+  show: AppShow,
+  order: AppOrder,
+  locale: string,
+): T[] {
+  const byName = (a: T, b: T) => a.name.localeCompare(b.name, locale);
+  return apps
+    .filter((app) => show === "all" || app.on === (show === "on"))
+    .sort((a, b) => {
+      if (order === "on" && a.on !== b.on) return a.on ? -1 : 1;
+      if (order === "updated" && a.updated !== b.updated) return a.updated < b.updated ? 1 : -1;
+      return byName(a, b);
+    });
+}
+
 /** The items of a text written one on a line. */
 export function lines(text: string): string[] {
   return text.split("\n").filter(Boolean);
