@@ -63,6 +63,7 @@ a { color: var(--accent); }
 h1 { font-size: 1.5rem; margin: 0 0 var(--gap); }
 h2 { font-size: 1.2rem; margin: 0 0 12px; }
 h3 { font-size: 1rem; margin: 0 0 8px; }
+.import-part { margin-top: 24px; }
 
 /* Every page takes the same place (customer's remark of 24.11.2026): the whole width, the same
    edges — a list, a card and a form do not jump left and right or change their width. */

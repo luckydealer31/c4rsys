@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 NAME = "anthropic"
 IMAGES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
 PDF = "application/pdf"
+TEXT = "text/plain"
 # A request is answered within a web request of the employee, and gunicorn waits 120 s. The second
 # try is made only after a quick failure, and both together stay within this time.
 TIMEOUT_SECONDS = 90.0
@@ -65,6 +66,8 @@ def _schema(node: Any) -> Any:
 
 
 def _file(content: bytes, content_type: str) -> dict[str, Any]:
+    if content_type == TEXT:
+        return {"type": "text", "text": content.decode()}
     if content_type in IMAGES:
         kind = "image"
     elif content_type == PDF:

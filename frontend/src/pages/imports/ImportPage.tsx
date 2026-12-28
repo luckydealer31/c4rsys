@@ -5,11 +5,14 @@ import { Link, useSearchParams } from "react-router";
 
 import { ApiError, uploadImport } from "../../api/client";
 import { useApi } from "../../api/queries";
-import type { ImportKind, ImportOperation, ImportRow } from "../../api/types";
+import type { ImportKind, ImportMapping, ImportOperation, ImportRow, ImportTable } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
+import { ImportColumns } from "./ImportColumns";
+
+const ACCEPT = ".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 const KINDS: ImportKind[] = ["items", "vehicles", "clients", "counterparties", "stock"];
 /** The usual right to the section of the data, needed besides the right to import (§ 22.5.1). */
@@ -38,7 +41,7 @@ function rowName(kind: ImportKind, values: Record<string, string>, row?: ImportR
     const form = values.packs
       ? `${values.packs} × ${values.packaging_quantity}`
       : values.quantity || (values.lot_code || values.lot_id ? "" : "1");
-    return [row?.extra?.item_name, values.lot_code || values.lot_id, form].filter(Boolean).join(" · ");
+    return [row?.extra?.item_name ?? values.item_id, values.lot_code || values.lot_id, form].filter(Boolean).join(" · ");
   }
   if (kind === "vehicles") {
     return values.name || [values.make, values.model, values.plate, values.vin].filter(Boolean).join(" ");
@@ -49,7 +52,8 @@ function rowName(kind: ImportKind, values: Record<string, string>, row?: ImportR
   return values.name ?? "";
 }
 
-/** XLSX import (§ 22.2–22.5): templates of the catalog, vehicles, clients, counterparties and
+/** Import of tables (§ 22.2–22.5, § 25.9.4): a table of another system, whose columns are
+ * matched first, or the templates of the catalog, vehicles, clients, counterparties and
  * initial stock (§ 22.4.2);
  * check with errors and matches, the choice for each row, posting after confirmation, a file
  * for correction and its upload by row codes, history and cancel of the whole import. */
@@ -62,6 +66,8 @@ export function ImportPage({ defaultKind = "items" }: { defaultKind?: ImportKind
   const kind = (KINDS.find((k) => k === params.get("kind")) ?? defaultKind) as ImportKind;
   const input = useRef<HTMLInputElement>(null);
   const [current, setCurrent] = useState<ImportOperation | null>(null);
+  // A table of another system waits for the decision about its columns.
+  const [foreign, setForeign] = useState<{ file: File; table: ImportTable } | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [pending, setPending] = useState(false);
   const base = `/c/${company.public_id}/imports`;
@@ -72,14 +78,11 @@ export function ImportPage({ defaultKind = "items" }: { defaultKind?: ImportKind
     can("import.history.view"),
   );
 
-  async function choose(file: File | undefined) {
-    if (!file) return;
+  async function send(work: () => Promise<void>) {
     setPending(true);
     setError(null);
     try {
-      const result = await uploadImport<{ import: ImportOperation }>(base, file, { kind });
-      setCurrent(result.import);
-      await client.invalidateQueries({ queryKey: ["imports", company.public_id] });
+      await work();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught : new ApiError(0, null));
     } finally {
@@ -88,7 +91,38 @@ export function ImportPage({ defaultKind = "items" }: { defaultKind?: ImportKind
     }
   }
 
+  async function checked(path: string, file: File, fields: Record<string, string>) {
+    const result = await uploadImport<{ import: ImportOperation }>(path, file, fields);
+    setForeign(null);
+    setCurrent(result.import);
+    await client.invalidateQueries({ queryKey: ["imports", company.public_id] });
+  }
+
+  /** Our template goes to the check at once, any other table shows its columns first. */
+  const read = (file: File, sheet = "", headerRow = "") =>
+    send(async () => {
+      const table = await uploadImport<ImportTable | { template: true }>(`${base}/table`, file, {
+        kind,
+        sheet,
+        header_row: headerRow,
+      });
+      setCurrent(null);
+      if (table.template) await checked(base, file, { kind });
+      else setForeign({ file, table });
+    });
+
+  const check = (file: File, table: ImportTable, mapping: ImportMapping) =>
+    send(() =>
+      checked(`${base}/table/check`, file, {
+        kind,
+        sheet: table.sheet,
+        header_row: String(table.header_row),
+        mapping: JSON.stringify(mapping),
+      }),
+    );
+
   async function open(id: string) {
+    setForeign(null);
     const detail = await fetch(`/api${base}/${id}`, { credentials: "same-origin" });
     if (detail.ok) setCurrent(((await detail.json()) as { import: ImportOperation }).import);
   }
@@ -104,6 +138,8 @@ export function ImportPage({ defaultKind = "items" }: { defaultKind?: ImportKind
             className={k === kind ? "" : "secondary"}
             onClick={() => {
               setCurrent(null);
+              setForeign(null);
+              setError(null);
               setParams({ kind: k });
             }}
           >
@@ -112,7 +148,10 @@ export function ImportPage({ defaultKind = "items" }: { defaultKind?: ImportKind
         ))}
       </div>
       <Card>
-        <p>{t(`imports.hint_${kind}`)}</p>
+        <p>{t("imports.hint_any")}</p>
+        <p className="muted small">
+          {t("imports.hint_template")} {t(`imports.hint_${kind}`)}
+        </p>
         {allowed ? (
           <div className="actions">
             <a className="button secondary" href={`/api${base}/template/${kind}`}>
@@ -121,9 +160,13 @@ export function ImportPage({ defaultKind = "items" }: { defaultKind?: ImportKind
             <input
               ref={input}
               type="file"
-              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              accept={ACCEPT}
               hidden
-              onChange={(e) => void choose(e.target.files?.[0])}
+              aria-label={t("warehouse.import_choose")}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void read(file);
+              }}
             />
             <button type="button" disabled={pending} onClick={() => input.current?.click()}>
               {t("warehouse.import_choose")}
@@ -132,8 +175,23 @@ export function ImportPage({ defaultKind = "items" }: { defaultKind?: ImportKind
         ) : (
           <p className="muted">{t("imports.no_right")}</p>
         )}
-        <ErrorMessage error={error} />
+        <ErrorMessage error={foreign ? null : error} />
       </Card>
+      {foreign ? (
+        <ImportColumns
+          key={`${foreign.table.sheet}:${foreign.table.header_row}:${foreign.file.lastModified}`}
+          table={foreign.table}
+          fileName={foreign.file.name}
+          pending={pending}
+          error={error}
+          onRead={(sheet, headerRow) => void read(foreign.file, sheet, headerRow)}
+          onCheck={(mapping) => void check(foreign.file, foreign.table, mapping)}
+          onCancel={() => {
+            setForeign(null);
+            setError(null);
+          }}
+        />
+      ) : null}
       {current ? <ImportResult operation={current} onChange={setCurrent} /> : null}
       {can("import.history.view") ? (
         <Card title={t("warehouse.import_history")}>
@@ -193,6 +251,8 @@ function ImportResult({
   const [uploadError, setUploadError] = useState<ApiError | null>(null);
   const rows = operation.rows ?? [];
   const checked = operation.state === "checked";
+  // The codes are the titles of our template; whoever loaded another table knows only its own.
+  const fieldName = (code: string) => (operation.read_as && code ? t(`import_fields.${code}`) : code);
   const allowed = can("import.run") && can(SECTION[kind]);
 
   async function refresh(result: { import: ImportOperation } | null) {
@@ -275,7 +335,7 @@ function ImportResult({
                 <td>
                   {row.errors.length ? (
                     <span className="badge warn">
-                      {row.errors.map((e) => `${e.field}: ${t(`errors.${e.code.toLowerCase()}`)}`).join("; ")}
+                      {row.errors.map((e) => `${fieldName(e.field)}: ${t(`errors.${e.code.toLowerCase()}`)}`).join("; ")}
                     </span>
                   ) : null}
                   {row.conflict ? <div className="badge warn">{t("imports.id_conflict")}</div> : null}

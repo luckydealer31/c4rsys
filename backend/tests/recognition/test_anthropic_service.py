@@ -199,3 +199,8 @@ def test_without_the_key_the_service_is_not_registered(
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     anthropic_service.register()
     assert services.configured()
+
+
+def test_a_text_is_sent_as_text() -> None:
+    block = anthropic_service._file("Марка".encode(), "text/plain")
+    assert block == {"type": "text", "text": "Марка"}

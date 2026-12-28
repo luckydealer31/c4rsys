@@ -267,6 +267,31 @@ class Barcode(models.Model):
         return self.code
 
 
+class ImportMapping(models.Model):
+    """What the columns of a table of another system mean, as an employee of the company decided:
+    the next table with the same columns is read without asking (ТЗ § 25.9.4)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    kind = models.CharField(max_length=20)
+    # The hash of the titles, in any order.
+    signature = models.CharField(max_length=64)
+    mapping = models.JSONField()
+    updated_by_user_id = models.UUIDField()
+    updated_at = models.DateTimeField(default=now)
+
+    class Meta:
+        db_table = "warehouse_import_mapping"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "kind", "signature"], name="warehouse_import_mapping_once"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.signature[:8]}"
+
+
 class ImportOperation(models.Model):
     """An import of one kind of data from an XLSX file (§ 22.2.1–22.2.7): checked first, posted
     after the user's confirmation, cancelled only as a whole while its records are unused. The
@@ -294,6 +319,8 @@ class ImportOperation(models.Model):
     file_name = models.CharField(max_length=255, blank=True, default="")
     sha256 = models.CharField(max_length=64)
     state = models.CharField(max_length=20, choices=State.choices, default=State.CHECKED)
+    # A table of another system: its sheet, titles and what each column was taken for (§ 25.9.4).
+    read_as = models.JSONField(null=True, blank=True)
     # Rows with their codes, values, errors, matches and the chosen action.
     rows = models.JSONField(default=list)
     warnings = models.JSONField(default=list)

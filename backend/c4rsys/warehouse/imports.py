@@ -360,19 +360,21 @@ def _apply_check(row: dict[str, Any], checked: Checked) -> None:
 # --- Check, decisions, posting ------------------------------------------------------------------
 
 
-def _store(ctx: CommandContext, company: Company, content: bytes) -> StoredFile:
+def _store(
+    ctx: CommandContext, company: Company, content: bytes, content_type: str = XLSX
+) -> StoredFile:
     from c4rsys.files import checks
 
     # § 24.4.4: the import file is checked like any upload. Inside the command a refusal rolls
     # everything back, so the attempt is explained to the user but not kept (TODO(spec)).
-    reason = checks.inspect(XLSX, content)
+    reason = checks.inspect(content_type, content)
     if reason:
         raise errors.validation_error("file", code="FILE_BLOCKED", reason=reason)
     stored = files.store(
         purpose=StoredFile.Purpose.IMPORT_FILE,
         uploaded_by=ctx.actor.user_id,
         content=content,
-        content_type=XLSX,
+        content_type=content_type,
     )
     files.checked(stored)
     files.attach_to_company(stored.id, company.id)
@@ -383,14 +385,31 @@ def check(
     ctx: CommandContext, company: Company, content: bytes, file_name: str, kind: str = "items"
 ) -> ImportOperation:
     """Step one: the file is stored with the operation, rows are checked; nothing is created."""
+    parsed = parse(content, kind)
+    return open_operation(ctx, company, content, file_name, kind, parsed.rows, parsed.warnings)
+
+
+def open_operation(
+    ctx: CommandContext,
+    company: Company,
+    content: bytes,
+    file_name: str,
+    kind: str,
+    source: list[dict[str, Any]],
+    warnings: list[dict[str, Any]],
+    *,
+    content_type: str = XLSX,
+    read_as: dict[str, Any] | None = None,
+) -> ImportOperation:
+    """The rows — of a template, or of a table of another system brought to it — are checked and
+    kept with the file."""
     found = adapter(kind)
     if len(content) > MAX_FILE_BYTES:
         raise errors.validation_error(
             "file", code="FILE_TOO_LARGE", max_bytes=MAX_FILE_BYTES, max_mb=MAX_FILE_BYTES // 2**20
         )
-    parsed = parse(content, kind)
     digest = hashlib.sha256(content).hexdigest()
-    warnings = list(parsed.warnings)
+    warnings = list(warnings)
     previous = (
         ImportOperation.objects.filter(company=company, kind=kind, sha256=digest)
         .exclude(state=ImportOperation.State.CANCELLED)
@@ -407,10 +426,10 @@ def check(
                 "skipped": previous.skipped_count,
             }
         )
-    stored = _store(ctx, company, content)
+    stored = _store(ctx, company, content, content_type)
     scope = Scope(company.id, ctx.actor)
     rows = []
-    for index, row in enumerate(parsed.rows, start=1):
+    for index, row in enumerate(source, start=1):
         entry: dict[str, Any] = {
             "number": row["number"],
             "values": row["values"],
@@ -428,6 +447,7 @@ def check(
         sha256=digest,
         rows=rows,
         warnings=warnings,
+        read_as=read_as,
         created_by_user_id=ctx.actor.user_id,
     )
     ctx.audit(
@@ -437,6 +457,7 @@ def check(
         after={
             "kind": kind,
             "file": file_name[:255],
+            "columns": read_as["columns"] if read_as else None,
             "rows": len(rows),
             "errors": sum(1 for r in rows if r["errors"]),
             "matches": sum(1 for r in rows if r["matches"]),
@@ -944,6 +965,8 @@ def payload(operation: ImportOperation, with_rows: bool = True) -> dict[str, Any
         "kind": operation.kind,
         "state": operation.state,
         "file_name": operation.file_name,
+        # How a table of another system was read; `None` — the file is our template.
+        "read_as": operation.read_as,
         "created_at": operation.created_at.isoformat(),
         "posted_at": operation.posted_at.isoformat() if operation.posted_at else None,
         "cancelled_at": operation.cancelled_at.isoformat() if operation.cancelled_at else None,

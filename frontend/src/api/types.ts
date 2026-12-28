@@ -1664,12 +1664,52 @@ export type ImportRow = {
 
 export type ImportKind = "items" | "vehicles" | "clients" | "counterparties" | "stock";
 
+/** What the columns of a table of another system mean (§ 25.9.4). */
+export type ImportMapping = {
+  /** Column → field; an empty string — the column is not loaded. */
+  columns: Record<string, string>;
+  /** Field → its value where a row has none. */
+  defaults: Record<string, string>;
+  /** Field → a value of the table → the code; an empty string — left empty. */
+  values: Record<string, Record<string, string>>;
+  date_order: "dmy" | "mdy";
+  own_lots: boolean;
+};
+
+export type ImportTable = {
+  template: false;
+  kind: ImportKind;
+  sheets: string[];
+  sheet: string;
+  header_row: number;
+  rows_count: number;
+  columns: {
+    key: string;
+    title: string;
+    letter: string;
+    source: "" | "saved" | "words" | "model";
+    samples: string[];
+    values: string[];
+    more_values: number;
+    dates: "" | "dmy" | "mdy" | "unclear";
+  }[];
+  targets: string[];
+  required: string[];
+  defaults: string[];
+  choices: Record<string, { codes: string[]; known: Record<string, string>; names: Record<string, string> }>;
+  mapping: ImportMapping;
+  saved: boolean;
+  refusal: string;
+};
+
 export type ImportOperation = {
   id: string;
   version: number;
   kind: ImportKind;
   state: "checked" | "posted" | "cancelled";
   file_name: string;
+  /** How a table of another system was read; `null` — the file is our template. */
+  read_as: { sheet: string; titles: Record<string, string>; columns: Record<string, string> } | null;
   created_at: string;
   posted_at: string | null;
   cancelled_at: string | null;

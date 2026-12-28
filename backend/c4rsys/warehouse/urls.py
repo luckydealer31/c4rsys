@@ -141,6 +141,8 @@ urlpatterns = [
     path("c/<str:cmp>/warehouse/imports", imv.import_list, {"default_kind": "items"}),
     path("c/<str:cmp>/imports/template/<str:kind>", imv.import_template),
     path("c/<str:cmp>/imports", imv.import_list),
+    path("c/<str:cmp>/imports/table", imv.import_table),
+    path("c/<str:cmp>/imports/table/check", imv.import_table_check),
     *[
         route
         for prefix in ("warehouse/imports", "imports")

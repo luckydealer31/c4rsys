@@ -7,9 +7,11 @@ stay; the other kinds use `/imports` with `kind`.
 """
 
 import hashlib
+import json
 from uuid import UUID
 
 from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_http_methods, require_POST
 
 from c4rsys.accounts.middleware import require_user
@@ -20,7 +22,8 @@ from c4rsys.files import services as files
 from c4rsys.platform import errors
 from c4rsys.platform.commands import Actor, CommandContext, CommandResult
 from c4rsys.platform.http import get_int, get_str, parse_json
-from c4rsys.warehouse import imports
+from c4rsys.recognition import services as reader
+from c4rsys.warehouse import import_tables, imports
 from c4rsys.warehouse.models import ImportOperation
 
 
@@ -117,6 +120,56 @@ def import_list(request: HttpRequest, cmp: str, default_kind: str | None = None)
     return run_and_respond(request, "warehouse.import_check", actor, payload, handler)
 
 
+def _table(request: HttpRequest, content: bytes, kind: str) -> import_tables.Table:
+    row = request.POST.get("header_row") or "0"
+    if not (row.isascii() and row.isdigit() and len(row) < 8):
+        raise errors.validation_error("header_row")
+    return import_tables.read(content, kind, request.POST.get("sheet", ""), int(row))
+
+
+@require_POST
+def import_table(request: HttpRequest, cmp: str) -> JsonResponse:
+    """A table of another system (§ 25.9.4): its columns and what they seem to mean. Nothing is
+    kept yet; a file of our template is only told to be one."""
+    kind = _kind(request.POST.get("kind"))
+    context, actor = _for_kind(request, cmp, kind, "import.run")
+    content, _ = _uploaded(request)
+    if import_tables.is_template(content):
+        return JsonResponse({"template": True})
+    table = _table(request, content, kind)
+    asker = reader.Asker(company_id=context.company.id, user_id=actor.user_id)
+    suggestion = import_tables.suggest(table, kind, asker)
+    return JsonResponse(import_tables.preview(table, kind, context.company.id, suggestion))
+
+
+@require_POST
+def import_table_check(request: HttpRequest, cmp: str) -> JsonResponse:
+    """The same file with the decision of the employee about its columns: the usual check."""
+    kind = _kind(request.POST.get("kind"))
+    context, actor = _for_kind(request, cmp, kind, "import.run")
+    content, name = _uploaded(request)
+    table = _table(request, content, kind)
+    try:
+        raw = json.loads(request.POST.get("mapping", ""))
+    except ValueError as exc:
+        raise errors.validation_error("mapping") from exc
+    mapping = import_tables.parse_mapping(raw, table, kind, context.company.id)
+
+    def handler(ctx: CommandContext) -> CommandResult:
+        operation = import_tables.check(ctx, context.company, content, name, kind, table, mapping)
+        return CommandResult(201, {"import": imports.payload(operation)})
+
+    payload = {
+        "kind": kind,
+        "sha256": hashlib.sha256(content).hexdigest(),
+        "file_name": name,
+        "sheet": table.sheet,
+        "header_row": table.header_row,
+        "mapping": mapping.payload(),
+    }
+    return run_and_respond(request, "warehouse.import_check", actor, payload, handler)
+
+
 @require_http_methods(["GET"])
 def import_detail(request: HttpRequest, cmp: str, operation_id: UUID) -> JsonResponse:
     context, actor = _actor(request, cmp)
@@ -135,7 +188,11 @@ def import_file(request: HttpRequest, cmp: str, operation_id: UUID) -> HttpRespo
     _require(actor, "import.history.view", imports.adapter(operation.kind).permission)
     if operation.file is None:
         raise errors.not_found()
-    return _xlsx(files.content(operation.file), operation.file_name or "import.xlsx")
+    response = HttpResponse(files.content(operation.file), content_type=operation.file.content_type)
+    name = operation.file_name or "import.xlsx"
+    response["Content-Disposition"] = content_disposition_header(True, name) or "attachment"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @require_http_methods(["GET"])
