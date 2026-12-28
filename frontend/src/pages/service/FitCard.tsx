@@ -8,7 +8,7 @@ import { ErrorMessage, IconButton, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { fitName, fitTerms, isAbout, lineName, notWritten, rowsToTake, waitingJobs, withUsed } from "./fit";
 import { FitWindow, useItemText } from "./FitCatalog";
-import { useHeld, useOperationFit, useOperationRefresh } from "./hooks";
+import { useOperationFit, useOperationRefresh } from "./hooks";
 import { PartRow, PartsWarehouse, usePartsChoice } from "./WorkSets";
 
 /** What suits the vehicle of an operation and how much of it there is (customer's decision of
@@ -178,7 +178,6 @@ function TakeFit({ op, hint, onClose }: { op: ServiceOperation; hint: OperationF
   const { t } = useTranslation();
   const company = useCompany();
   const refresh = useOperationRefresh();
-  const [held, hold] = useHeld();
   const jobs = waitingJobs(op.jobs);
   // The list as it was when the window was opened.
   const [first] = useState(() => rowsToTake(hint.fits, op.jobs, hint.used, hint.kinds));
@@ -195,7 +194,7 @@ function TakeFit({ op, hint, onClose }: { op: ServiceOperation; hint: OperationF
     const result = await take.run({ expected_version: op.version, ...choice.body("job_id") });
     if (!result) return;
     // What is taken already is known from the hint: it is read before the window is closed.
-    await hold(refresh(result));
+    await refresh(result);
     onClose();
   }
   const lines = [...new Set(rows.map((row) => row.line))];
@@ -235,7 +234,7 @@ function TakeFit({ op, hint, onClose }: { op: ServiceOperation; hint: OperationF
         </fieldset>
         <ErrorMessage error={take.error} />
         <div className="actions">
-          <button type="submit" disabled={take.pending || held || !choice.context || choice.loading || !choice.some || !choice.ready}>
+          <button type="submit" disabled={take.pending || !choice.context || choice.loading || !choice.some || !choice.ready}>
             {t("service.set_parts_take")}
           </button>
         </div>

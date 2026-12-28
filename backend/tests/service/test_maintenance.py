@@ -135,6 +135,16 @@ def test_copy_keeps_or_replaces_only_by_choice(owner: Client, s: Scenario) -> No
     assert _code(replaced) == "MAINTENANCE_COPY_CONFLICTS"  # the brake fluid matches now
 
 
+def test_a_copy_that_keeps_everything_says_so(owner: Client, s: Scenario) -> None:
+    other = add_vehicle(owner, s, s.location, name="Honda Click")
+    _add_rule(owner, s, interval_days=180)
+    _add_rule(owner, s, vehicle=other, interval_days=90)
+    url = f"/api/c/{s.cmp}/service/vehicles/{other}/maintenance/copy"
+    rule = _rules(owner, s)["rules"][0]["id"]
+    kept = post(owner, url, {"from_vehicle_id": s.vehicle, "choices": {rule: "keep"}}, key())
+    assert _code(kept) == "NOTHING_CHANGED"
+
+
 def test_rules_need_rights(owner: Client, s: Scenario) -> None:
     viewer, _ = hire(
         owner, s.cmp, "viewer@example.com", [{"type": "grant", "permission": "vehicle.view"}]

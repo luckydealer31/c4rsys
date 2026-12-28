@@ -21,7 +21,6 @@ import {
   HOLDING_STATES,
   price,
   useExecutors,
-  useHeld,
   useOperationRefresh,
   type OperationAnswer as Result,
 } from "./hooks";
@@ -446,7 +445,6 @@ export function JobForm({
   const { t } = useTranslation();
   const company = useCompany();
   const refresh = useOperationRefresh();
-  const [held, hold] = useHeld();
   const executors = useExecutors(mode === "assign");
   // The values shown at the opening of the form: a correction sends only what was changed, so
   // that the seconds the form does not show and the odometer reading stay (§ 16.8.2).
@@ -507,7 +505,7 @@ export function JobForm({
     }
     const result = await command.run(body);
     if (!result) return;
-    if (whenRead) await hold(refresh(result));
+    if (whenRead) await refresh(result);
     onDone();
     if (!whenRead) await refresh(result);
   }
@@ -655,7 +653,7 @@ export function JobForm({
     <form className="row" onSubmit={submit}>
       {fields}
       <div className="actions">
-        <button type="submit" className={mode === "terminate" || mode === "cancel" ? "danger" : ""} disabled={command.pending || held || blocked}>
+        <button type="submit" className={mode === "terminate" || mode === "cancel" ? "danger" : ""} disabled={command.pending || blocked}>
           {t(said)}
         </button>
       </div>

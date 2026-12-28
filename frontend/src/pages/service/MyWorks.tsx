@@ -10,7 +10,7 @@ import { isMini } from "../../mini";
 import { formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
 import { FindingWindow } from "./Findings";
-import { serviceLocations, useHeld, useMyWorks, useOperationRefresh, zoneOf, type OperationAnswer } from "./hooks";
+import { serviceLocations, useMyWorks, useOperationRefresh, zoneOf, type OperationAnswer } from "./hooks";
 import { foundVehicles, isLate, knownReading, waitsFor } from "./mechanic";
 import { JobForm, type FormJob } from "./OperationJobs";
 import { WaitLines } from "./Waits";
@@ -179,18 +179,17 @@ function Work({
   const company = useCompany();
   const refresh = useOperationRefresh();
   const jobs = `/c/${company.public_id}/service/jobs/${work.id}`;
-  const [held, hold] = useHeld();
   const start = useCommand<Record<string, unknown>, OperationAnswer>(`${jobs}/start`);
   const take = useCommand<Record<string, unknown>, OperationAnswer>(`${jobs}/take`);
   const waits = waitsFor(vehicle, work);
   const now = (command: typeof start) => () =>
-    void command.run({ expected_version: work.version }).then((done) => (done ? hold(refresh(done)) : undefined));
+    void command.run({ expected_version: work.version }).then((done) => (done ? refresh(done) : undefined));
   const parts = work.parts.filter((p) => p.state !== "removed");
 
   let actions: ReactNode = null;
   if (kind === "free") {
     actions = (
-      <button type="button" className="secondary" disabled={take.pending || held} onClick={now(take)}>
+      <button type="button" className="secondary" disabled={take.pending} onClick={now(take)}>
         {t("service.take")}
       </button>
     );
@@ -208,7 +207,7 @@ function Work({
   } else if (kind === "mine" && vehicle.may_work && !waits) {
     // One tap: the time is that of the server.
     actions = (
-      <button type="button" disabled={start.pending || held} onClick={now(start)}>
+      <button type="button" disabled={start.pending} onClick={now(start)}>
         {t("service.start")}
       </button>
     );

@@ -25,7 +25,6 @@ import { PostSchedule } from "./PostSchedule";
 import { ServiceSettings } from "./ServiceSettings";
 import {
   serviceLocations,
-  useHeld,
   useOperationRefresh,
   useServiceOperations,
   useServiceQueue,
@@ -203,7 +202,6 @@ function QueueRow({ job, path }: { job: QueueJob; path: string }) {
   const { t } = useTranslation();
   const company = useCompany();
   const refresh = useOperationRefresh();
-  const [held, hold] = useHeld();
   const take = useCommand<Record<string, unknown>, OperationAnswer>(`/c/${company.public_id}/service/jobs/${job.id}/take`);
   return (
     <tr>
@@ -216,8 +214,8 @@ function QueueRow({ job, path }: { job: QueueJob; path: string }) {
         <button
           type="button"
           className="secondary small"
-          disabled={take.pending || held}
-          onClick={() => void take.run({ expected_version: job.version }).then((r) => (r ? hold(refresh(r)) : undefined))}
+          disabled={take.pending}
+          onClick={() => void take.run({ expected_version: job.version }).then((r) => (r ? refresh(r) : undefined))}
         >
           {t("service.take")}
         </button>

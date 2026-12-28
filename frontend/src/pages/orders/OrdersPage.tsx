@@ -122,9 +122,9 @@ function CancelEmpty({ orders }: { orders: Order[] }) {
     }
     setFailed(refused);
     setReason("");
-    setPending(false);
     await queryClient.invalidateQueries({ queryKey: ["orders", company.public_id] });
     await queryClient.invalidateQueries({ queryKey: ["order", company.public_id] });
+    setPending(false);
   }
 
   return (

@@ -180,6 +180,7 @@ test("a maintenance group keeps the schedule of its vehicles", async ({ page, br
   }
   await take.click();
   await expect(ready.getByRole("group")).toHaveCount(0);
+  await expect(ready).toContainText(t("errors.nothing_changed"));
 
   // Who only sees the vehicles reads the group and changes nothing; the phone shows it whole.
   const context = await browser.newContext({ baseURL, locale: "ru-RU", timezoneId: "Asia/Bangkok", ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 } });

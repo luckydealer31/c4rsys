@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, ApiError } from "../../api/client";
-import { useApi } from "../../api/queries";
+import { reread, useApi } from "../../api/queries";
 import type { Order } from "../../api/types";
 import { ErrorMessage, Info, Switch } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
@@ -52,12 +52,13 @@ export function useOrderOffer(orderId: string | null | undefined, own: string[])
       });
       await queryClient.invalidateQueries({ queryKey: ["order", company.public_id] });
       await queryClient.invalidateQueries({ queryKey: ["orders", company.public_id] });
+      // The caller reads the position again after this: its button waits for that too.
+      void reread(queryClient).then(() => setPending(false));
       return true;
     } catch (caught) {
       setError(caught instanceof ApiError ? caught : new ApiError(0, null));
-      return false;
-    } finally {
       setPending(false);
+      return false;
     }
   }
 

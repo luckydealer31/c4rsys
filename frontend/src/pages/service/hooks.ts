@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { useState } from "react";
 
 import { api, type ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
@@ -226,19 +225,4 @@ export function useOperationRefresh(more: readonly string[] = []) {
     }
     await Promise.all([...OPERATION_KEYS, ...more].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
   };
-}
-
-/** For what does not take the answer of a command: its button is held until the change is read, or
- * a second press would do the same once more. */
-export function useHeld(): [boolean, (reading: Promise<unknown>) => Promise<void>] {
-  const [held, setHeld] = useState(false);
-  async function hold(reading: Promise<unknown>) {
-    setHeld(true);
-    try {
-      await reading;
-    } finally {
-      setHeld(false);
-    }
-  }
-  return [held, hold];
 }

@@ -261,6 +261,7 @@ function FillForm({ inspection, vehicle, zone }: { inspection: Inspection; vehic
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [saving, setSaving] = useState(false);
+  const [acting, setActing] = useState(false);
   const [conducted, setConducted] = useState<"" | "yes" | "no">("");
   const version = useRef(inspection.version);
   const chain = useRef<Promise<unknown>>(Promise.resolve());
@@ -489,10 +490,11 @@ function FillForm({ inspection, vehicle, zone }: { inspection: Inspection; vehic
   }
 
   async function act(action: string, body: Record<string, unknown> = {}) {
-    if ((dirty || draftIdRef.current) && !(await save())) return;
-    await chain.current;
-    setError(null);
+    setActing(true);
     try {
+      if ((dirty || draftIdRef.current) && !(await save())) return;
+      await chain.current;
+      setError(null);
       const result = await api<{ inspection: Inspection }>(`${path}/${action}`, {
         method: "POST",
         body: { ...body, expected_version: version.current },
@@ -502,6 +504,8 @@ function FillForm({ inspection, vehicle, zone }: { inspection: Inspection; vehic
       await refresh();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught : new ApiError(0, null));
+    } finally {
+      setActing(false);
     }
   }
 
@@ -530,7 +534,7 @@ function FillForm({ inspection, vehicle, zone }: { inspection: Inspection; vehic
           <p className="muted">{t("inspections.planned_hint")}</p>
           {can("inspection.conduct") ? (
             <div className="actions">
-              <button type="button" onClick={() => void act("start")}>
+              <button type="button" disabled={acting} onClick={() => void act("start")}>
                 {t("inspections.start")}
               </button>
             </div>
@@ -732,7 +736,7 @@ function FillForm({ inspection, vehicle, zone }: { inspection: Inspection; vehic
           <div className="actions">
             <button
               type="button"
-              disabled={!conducted || saving}
+              disabled={!conducted || saving || acting}
               onClick={() => void act("complete", { conducted: conducted === "yes" })}
             >
               {t("inspections.complete")}

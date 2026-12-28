@@ -1125,6 +1125,7 @@ export function NewServiceOrderPage() {
   const [params] = useSearchParams();
   const now = params.get("mode") === "now";
   const [startError, setStartError] = useState<ApiError | null>(null);
+  const [starting, setStarting] = useState(false);
   return (
     <div className="page">
       <p>
@@ -1160,7 +1161,7 @@ export function NewServiceOrderPage() {
       </Card>
       <Card title={t("services.service")}>
         <StandaloneFields
-          pending={add.pending}
+          pending={add.pending || starting}
           error={add.error}
           disabled={now && !client}
           onSubmit={async (body) => {
@@ -1169,6 +1170,7 @@ export function NewServiceOrderPage() {
             if (!result) return;
             if (now) {
               // The service is made; if its start is refused it stays booked in the order.
+              setStarting(true);
               try {
                 await api(`/c/${company.public_id}/service-lines/${result.line.id}/start`, {
                   method: "POST",
@@ -1178,6 +1180,8 @@ export function NewServiceOrderPage() {
               } catch (caught) {
                 setStartError(caught as ApiError);
                 return;
+              } finally {
+                setStarting(false);
               }
             }
             navigate(companyPath(company, `/orders/${result.line.order_id}`));

@@ -72,11 +72,12 @@ def test_booking_is_estimated_without_client_and_charged_with_one(
 ) -> None:
     # Р25: without a client the order shows the estimated cost; with the client it is charged.
     # Р16: the booking's planned period is charged at once and follows its changes.
+    start = _at(1)  # taken once: a minute may pass between two looks at the clock
     body = {
         "vehicle_card_id": s.vehicle,
         "tariff_id": s.tariff,
-        "planned_start": _at(1).isoformat(),
-        "planned_end": _at(3).isoformat(),
+        "planned_start": start.isoformat(),
+        "planned_end": (start + timedelta(days=2)).isoformat(),
     }
     rental = post(owner, f"/api/c/{s.cmp}/bookings", body, key()).json()["rental"]
 
@@ -90,7 +91,8 @@ def test_booking_is_estimated_without_client_and_charged_with_one(
     assert order["estimated"] == {}
     assert _charged(owner, s, rental["order_id"]) == "2000.00"
 
-    rental = _patch(owner, s, rental, planned_end=_at(4).isoformat()).json()["rental"]
+    later = (start + timedelta(days=3)).isoformat()
+    rental = _patch(owner, s, rental, planned_end=later).json()["rental"]
     assert _charged(owner, s, rental["order_id"]) == "3000.00"
 
     cancelled = post(

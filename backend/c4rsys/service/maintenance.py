@@ -645,4 +645,7 @@ def copy_rules(
                 save_state(ctx, locked, MaintenanceRule.State.ARCHIVED)
         created.append(create_rule(ctx, company_id, target_id, data))
     maintenance_groups.fill(ctx, card)
+    # Every rule of the source is there already and is kept: said, not left as a failure.
+    if not ctx.audit_entries:
+        raise errors.business_rule("NOTHING_CHANGED")
     return created
