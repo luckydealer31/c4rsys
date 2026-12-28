@@ -7,7 +7,7 @@ import type { ServiceOperation, ServiceSetPart, ServiceWork, ServiceWorkSet } fr
 import { useCommand } from "../../api/useCommand";
 import { ErrorMessage, Field, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
-import { useCatalogPrices, useContractors, useOperationRefresh, useServiceWorks, useWorkGroups, useWorkSets, workTerms } from "./hooks";
+import { useCatalogPrices, useContractors, useOperationAnswer, useOperationRefresh, useServiceWorks, useWorkGroups, useWorkSets, workTerms } from "./hooks";
 import { useWarehouseChoices } from "./Parts";
 import { groupWorks, offered, toggleSet, toggleWork, worksOfSet, type Choice } from "./sets";
 
@@ -226,6 +226,7 @@ export function AddSet({ op, set, onAdded }: { op: ServiceOperation; set: Servic
   const company = useCompany();
   const can = useCan();
   const refresh = useOperationRefresh();
+  const answer = useOperationAnswer();
   const works = useServiceWorks();
   const contractors = useContractors(can("service.external"));
   const lines = set.lines.filter((line) => line.work_state === "active");
@@ -248,8 +249,10 @@ export function AddSet({ op, set, onAdded }: { op: ServiceOperation; set: Servic
       ...choice.body("work_id"),
     });
     if (!result) return;
-    await refresh();
+    // Told first: it takes the set out of the window, so it cannot be added a second time.
     onAdded(lines.filter((line) => chosen.includes(line.work_id)).map((line) => line.name));
+    await answer(result.operation);
+    await refresh();
   }
   return (
     <form className="stack" onSubmit={submit}>

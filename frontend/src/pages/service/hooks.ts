@@ -207,6 +207,19 @@ export const OPERATION_KEYS = [
 /** What a decision on a finding changes: also the restriction and the warning at the issue. */
 export const FINDING_KEYS = [...OPERATION_KEYS, "vehicle", "vehicle-warnings"] as const;
 
+/** The operation as the answer to a command brings it, in place of the card on the screen: the next
+ * command goes with its version at once, however long the card is being read again. */
+export function useOperationAnswer() {
+  const queryClient = useQueryClient();
+  const company = useCompany();
+  return async (operation: ServiceOperation) => {
+    const queryKey = ["service-operation", company.public_id, operation.id];
+    // A reading begun before the command would bring the operation as it was.
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData(queryKey, { operation });
+  };
+}
+
 /** Everything a command on an operation changes is read again. */
 export function useOperationRefresh() {
   const queryClient = useQueryClient();

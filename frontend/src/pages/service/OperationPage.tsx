@@ -29,6 +29,7 @@ import {
   FINAL_STATES,
   HOLDING_STATES,
   useContractors,
+  useOperationAnswer,
   useOperationRefresh,
   useServiceOperation,
   useServicePosts,
@@ -646,6 +647,7 @@ function AddJob({ op, onClose }: { op: ServiceOperation; onClose: () => void }) 
   const { t } = useTranslation();
   const company = useCompany();
   const refresh = useOperationRefresh();
+  const answer = useOperationAnswer();
   const can = useCan();
   const works = useServiceWorks();
   const query = useWorkSets();
@@ -659,7 +661,7 @@ function AddJob({ op, onClose }: { op: ServiceOperation; onClose: () => void }) 
   const sets = (query.data?.sets ?? []).filter((s) => s.state === "active" && worksOfSet(s).length > 0);
   const set = sets.find((s) => `set:${s.id}` === picked);
   function told(names: string[]) {
-    setAdded([...added, ...names]);
+    setAdded((before) => [...before, ...names]);
     setPicked("");
   }
   async function submit(event: FormEvent) {
@@ -667,6 +669,7 @@ function AddJob({ op, onClose }: { op: ServiceOperation; onClose: () => void }) 
     const result = await add.run({ work_id: picked, contractor_id: contractorId || null, expected_version: op.version });
     if (result) {
       told([active.find((w) => w.id === picked)?.name ?? ""]);
+      await answer(result.operation);
       await refresh();
     }
   }

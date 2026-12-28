@@ -65,15 +65,22 @@ test("the card of a service operation leads through its steps", async ({ page, b
   // On the post of the changed plan, not on the one the card was opened with.
   await expect(page.getByTestId("service-facts")).toContainText("Подъёмник 1");
 
-  // The works are added one after another in one window.
+  // The works are added one after another in one window, faster than the card is read again.
   await says("add_job");
   await next("service.add_job");
+  let slow = true;
+  await page.route(`**/service/operations/${planned.id}`, async (route) => {
+    if (slow) await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.continue();
+  });
   const work = window.getByRole("combobox", { name: t("service.work"), exact: true });
   for (const name of ["Замена масла", "Диагностика ходовой"]) {
     await work.selectOption({ label: `${name} · ${name === "Замена масла" ? 500 : 800} THB` });
     await press("service.add");
     await expect(window.getByRole("status")).toContainText(name);
   }
+  await expect(window.getByRole("alert")).toHaveCount(0);
+  slow = false;
   await page.keyboard.press("Escape");
   await expect(window).toHaveCount(0);
   await expect(works).toHaveCount(2);
