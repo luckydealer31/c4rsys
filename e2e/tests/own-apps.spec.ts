@@ -138,3 +138,104 @@ test("a company adds an application of its own and opens its page from the menu"
   await expect(about).toHaveCount(0);
   await expect(page.locator(".app-card")).toHaveCount(4);
 });
+
+// Customer's decisions of 28.12.2026 (ТЗ § 25.7.5): what the application may read is chosen when it
+// is made, nothing by itself; the documents of clients go by a mark of their own; the codes of the
+// data are open to every developer by a link, without an account.
+test("the program of a company reads by a key only what was marked for it", async ({ page, request, browser, baseURL }) => {
+  await waitForServer(page);
+  await registerUser(page, uniqueEmail("own-key"), "Анна", "Петрова");
+  const made = await ok(page, "POST", "/companies", { display_name: "Прокат", timezone: "Asia/Bangkok", main_currency: "THB" });
+  const c = `/c/${(made.company as { public_id: string }).public_id}`;
+  await ok(page, "POST", `${c}/clients`, {
+    kind: "person",
+    first_name: "Иван",
+    last_name: "Смирнов",
+    birth_date: "1990-05-17",
+    contacts: [{ kind: "phone", value: "+66812345678" }],
+  });
+  const read = async (key: string, path: string) => {
+    const answer = await request.get(`/api/v1${path}`, { headers: { Authorization: `Bearer ${key}` } });
+    return [answer.status(), await answer.json()] as const;
+  };
+
+  await page.goto(`${c}/company/apps`);
+  await page.getByRole("button", { name: t("own_apps.add"), exact: true }).click();
+  const form = page.getByRole("dialog", { name: t("own_apps.add"), exact: true });
+  await form.getByRole("textbox").nth(0).fill("Обзвон");
+  await form.getByRole("textbox").nth(2).fill("https://calls.example.com/list");
+  const mark = (data: string) => form.getByRole("checkbox", { name: t(`app_data.${data}`), exact: true });
+  await expect(form.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await expect(mark("client_documents")).toBeDisabled();
+  await mark("clients").check();
+  await expect(mark("client_documents")).not.toBeChecked();
+  await mark("client_documents").check();
+  // Without the clients there are no documents of theirs.
+  await mark("clients").uncheck();
+  await expect(mark("client_documents")).not.toBeChecked();
+  await mark("clients").check();
+  expect(await violations(page)).toEqual([]);
+  await form.getByRole("button", { name: t("own_apps.add_button"), exact: true }).click();
+
+  // The key is offered at once and shown once.
+  const window = page.getByRole("dialog", { name: "Обзвон", exact: true });
+  await window.getByRole("button", { name: t("own_apps.key_make"), exact: true }).click();
+  const shown = window.getByTestId("own-app-key");
+  await expect(shown).toHaveText(/^c4r_[\w-]{40,}$/);
+  const first = await shown.innerText();
+  expect(await violations(page)).toEqual([]);
+  await window.getByRole("button", { name: t("own_apps.done"), exact: true }).click();
+  await expect(window).toHaveCount(0);
+
+  const [status, body] = await read(first, "/clients?fields=client.full_name,client.phone");
+  expect(status).toBe(200);
+  expect(body.items).toEqual([
+    { "client.id": expect.any(String), "client.full_name": "Смирнов Иван", "client.phone": "+66812345678" },
+  ]);
+  expect((await read(first, "/client-documents"))[0]).toBe(403);
+  expect((await read(first, "/rentals"))[0]).toBe(403);
+
+  // The documents are opened afterwards; the reading of them is in the history of the application.
+  await page.getByRole("button", { name: `${t("apps.more")}: Обзвон`, exact: true }).click();
+  await expect(window.getByTestId("own-app-key")).toHaveCount(0);
+  await expect(window).toContainText(first.slice(-4));
+  await window.getByRole("button", { name: t("own_apps.change"), exact: true }).click();
+  const change = page.getByRole("dialog", { name: t("own_apps.change_title"), exact: true });
+  await change.getByRole("checkbox", { name: t("app_data.client_documents"), exact: true }).check();
+  await change.getByRole("button", { name: t("common.save"), exact: true }).click();
+  await expect(window).toContainText(t("app_data.client_documents"));
+  const [, papers] = await read(first, "/client-documents");
+  expect(papers.items[0]["client.birth_date"]).toBe("1990-05-17");
+  await window.getByRole("button", { name: t("own_apps.history"), exact: true }).click();
+  await expect(window.getByText(t("actions.company_app_read_documents"))).toBeVisible();
+  await expect(window.getByText(t("actions.company_app_key_issued"))).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  await window.getByRole("button", { name: t("rentals.back_to_card"), exact: true }).click();
+
+  // A new key takes the place of the old one; a revoked key opens nothing.
+  await window.getByRole("button", { name: t("own_apps.key_new"), exact: true }).click();
+  await expect(window).toContainText(t("own_apps.key_new_ask"));
+  await window.getByRole("button", { name: t("own_apps.key_make"), exact: true }).click();
+  await expect(shown).toBeVisible();
+  const second = await shown.innerText();
+  expect(second).not.toBe(first);
+  expect((await read(first, "/clients"))[0]).toBe(401);
+  expect((await read(second, "/clients"))[0]).toBe(200);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: `${t("apps.more")}: Обзвон`, exact: true }).click();
+  await window.getByRole("button", { name: t("own_apps.key_revoke"), exact: true }).click();
+  await window.getByRole("button", { name: t("own_apps.key_revoke"), exact: true }).click();
+  await expect(window.getByRole("button", { name: t("own_apps.key_make"), exact: true })).toBeVisible();
+  expect((await read(second, "/clients"))[0]).toBe(401);
+
+  // The reference opens without an account, and every code of it has a name.
+  const outside = await browser.newContext({ baseURL, locale: "ru-RU" });
+  const developer = await outside.newPage();
+  await developer.goto("/developers");
+  await expect(developer.getByRole("heading", { name: t("developers.title"), level: 1 })).toBeVisible();
+  const row = developer.getByRole("row").filter({ has: developer.getByText("client.full_name", { exact: true }) });
+  await expect(row).toContainText(t("api_codes.client__full_name"));
+  expect(await developer.locator("main").innerText()).not.toMatch(/api_codes|app_data|developers\./);
+  expect(await violations(developer)).toEqual([]);
+  await outside.close();
+});

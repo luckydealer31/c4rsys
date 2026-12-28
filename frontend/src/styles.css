@@ -391,6 +391,39 @@ dl.facts dd { margin: 0; }
 .own-app > iframe { flex: 1 1 0; width: 100%; min-height: 320px; border: 0; background: #fff; }
 .own-app-url { overflow-wrap: anywhere; }
 .app-window > .own-app-open { margin: 16px 0 0; }
+.app-data { border: 0; margin: 14px 0 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.app-data > legend { padding: 0; margin-bottom: 8px; font-size: 14px; color: var(--muted); }
+.app-data > label.check { margin-right: 0; min-height: 28px; justify-self: start; }
+.app-data > label.check.under { margin-left: 24px; }
+.app-key { margin: 16px 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; display: grid; gap: 10px; }
+.app-key > h3, .app-key > p, .app-key > .actions { margin: 0; }
+.app-key .key-text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; overflow-wrap: anywhere;
+  padding: 10px 12px; border-radius: 6px; background: var(--bg); user-select: all; }
+/* The reference for developers: a page to read, open without an account. */
+.developers { max-width: 1040px; margin: 0 auto; padding: 32px 24px 64px; }
+.developers h2 { margin: 36px 0 10px; font-size: 1.25rem; }
+.developers h3 { margin: 32px 0 4px; font-weight: 600; }
+.developers dl { margin: 0; }
+.developers dl > div { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 4px 20px; padding: 10px 0;
+  border-bottom: 1px solid var(--border); }
+.developers dd { margin: 0; }
+.developers ol { padding-left: 22px; }
+.developers ol li { margin: 6px 0; }
+.developers pre { margin: 0 0 12px; padding: 14px 16px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border);
+  overflow-x: auto; font-size: 13px; line-height: 1.5; }
+.developers code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+.developers td:last-child code { overflow-wrap: anywhere; }
+.developers table { width: 100%; }
+.developers td { vertical-align: top; }
+.developers .code-table td:first-child { width: 30%; }
+.developers .code-table td:nth-child(3) { width: 16%; }
+.developers .code-table td:nth-child(4) { width: 28%; }
+.developers-sections { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; }
+@media (max-width: 760px) {
+  .developers { padding: 20px 12px 48px; }
+  .developers dl > div { grid-template-columns: minmax(0, 1fr); }
+  .developers .code-table { min-width: 720px; }
+}
 .rail-own.active .avatar { border-color: var(--accent); color: var(--accent); }
 @media (max-width: 760px) { .own-app-bar { padding: 10px 12px; } }
 .choice-row { display: flex; flex-wrap: wrap; gap: 8px 20px; }

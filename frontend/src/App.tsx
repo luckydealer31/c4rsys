@@ -19,6 +19,7 @@ import { LoginPage } from "./pages/auth/LoginPage";
 import { RecoveryPasswordPage, RecoveryRequestPage } from "./pages/auth/RecoveryPage";
 import { CompanyNotificationsPage } from "./pages/notifications/CompanyNotifications";
 import { NotificationsPage } from "./pages/notifications/NotificationsPage";
+import { DevelopersPage } from "./pages/developers/DevelopersPage";
 import { CheckPage } from "./pages/documents/CheckPage";
 import { SignByLinkPage } from "./pages/documents/Signing";
 import { SignedByLinkPage } from "./pages/documents/SignedPdf";
@@ -130,6 +131,10 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
 
   // The public check of a signed file is one for everybody, signed in or not (decision П-9).
   if (pathname === "/check") return <CheckPage />;
+
+  // The codes of the data for the developers of companies' applications: open to everybody by a
+  // link, no account is needed (customer's decision of 28.12.2026, § 25.7.5).
+  if (pathname === "/developers") return <DevelopersPage />;
 
   if (me.isLoading) {
     return (

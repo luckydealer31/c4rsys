@@ -51,6 +51,32 @@ export type OwnApp = {
   created_at: string;
   updated_at: string;
   version: number;
+  /** What its program may read, and its key: told only to those who manage the applications. */
+  data_access: AppData[] | null;
+  key: { hint: string; created_at: string; last_used_at: string | null } | null;
+};
+
+/** § 25.7.5: the kinds of data an application may be let to read. */
+export type AppData =
+  | "clients"
+  | "client_documents"
+  | "counterparties"
+  | "vehicles"
+  | "rentals"
+  | "orders"
+  | "service"
+  | "warehouse";
+
+/** The reference of the codes for developers, open to everybody. */
+export type DataReference = {
+  sections: {
+    name: string;
+    data: AppData;
+    states: string[];
+    codes: { code: string; type: string; example: unknown; values: string[] }[];
+  }[];
+  page: { default: number; max: number };
+  requests_an_hour: number;
 };
 
 export type Company = CompanySummary & {

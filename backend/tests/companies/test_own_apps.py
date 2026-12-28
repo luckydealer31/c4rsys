@@ -49,6 +49,11 @@ def _apps(client: Client, cmp: str) -> list[dict[str, Any]]:
     return apps
 
 
+def _told(app: dict[str, Any]) -> dict[str, Any]:
+    """What an employee who does not manage the applications is told of it."""
+    return {**app, "data_access": None, "key": None}
+
+
 def _code(response: Any) -> str:
     code: str = response.json()["error"]["code"]
     return code
@@ -64,12 +69,15 @@ def test_added_application_is_seen_by_every_employee_of_this_company_only(
     assert {k: app[k] for k in CALLS} == CALLS and app["enabled"] is True
 
     plain, _ = hire(owner, cmp, "plain@example.com", [])
-    assert _apps(plain, cmp) == [app] == _apps(owner, cmp)
+    assert _apps(owner, cmp) == [app] and _apps(plain, cmp) == [_told(app)]
     other = create_company(owner, key="c-2", display_name="Other").json()["company"]
     assert _apps(owner, other["public_id"]) == []
 
     entry = AuditEvent.objects.get(action="company.app_added")
-    assert entry.after == {**CALLS, "enabled": True} and str(entry.object_id) == app["id"]
+    assert (
+        entry.after == {**CALLS, "enabled": True, "data_access": []}
+        and str(entry.object_id) == app["id"]
+    )
 
 
 def test_same_request_twice_adds_one(owner: Client, cmp: str) -> None:
@@ -179,7 +187,7 @@ def test_only_an_owner_or_a_full_administrator_manages(owner: Client, cmp: str) 
         _delete(setter, cmp, app),
     ):
         assert refused.status_code == 403, refused.content
-    assert _apps(setter, cmp) == [app] == _apps(owner, cmp)
+    assert _apps(owner, cmp) == [app] and _apps(setter, cmp) == [_told(app)]
     off = _change(owner, cmp, app, enabled=False)
     assert off.status_code == 200, off.content
     assert _delete(admin, cmp, app).status_code == 200

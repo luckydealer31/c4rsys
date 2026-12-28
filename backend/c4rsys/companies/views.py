@@ -11,7 +11,16 @@ from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from c4rsys.accounts.middleware import require_user
-from c4rsys.companies import access, history, locations, own_apps, ownership, schedules, services
+from c4rsys.companies import (
+    access,
+    app_keys,
+    history,
+    locations,
+    own_apps,
+    ownership,
+    schedules,
+    services,
+)
 from c4rsys.companies.models import MVP_MODULES, ActivityContext, Company, Location
 from c4rsys.companies.permissions import PERMISSIONS
 from c4rsys.platform import errors
@@ -116,7 +125,10 @@ def _company_payload(company: Company, context: services.CompanyContext | None) 
         # § 4.1.9: the connected modules; the interface offers only their context types.
         "modules": list(company.modules),
         # § 25.7.4: the company's own applications — items of the menu of every employee.
-        "own_apps": [own_apps.payload(app) for app in own_apps.apps_of(company.id)],
+        "own_apps": [
+            own_apps.payload(app, manages=context is not None and _makes_apps(context))
+            for app in own_apps.apps_of(company.id)
+        ],
         "main_currency": company.main_currency_id,
         "created_at": company.created_at.isoformat(),
         "version": company.version,
@@ -578,7 +590,16 @@ def _own_app_texts(request: HttpRequest, data: dict[str, Any], *, new: bool) -> 
         host = urlsplit(f"//{request.get_host()}").hostname or ""
         url = get_str(data, "url", max_length=own_apps.URL_MAX)
         texts["url"] = own_apps.check_url(url, host)
+    if new or "data_access" in data:
+        texts["data_access"] = own_apps.check_data(data.get("data_access", []))
     return texts
+
+
+def _makes_apps(context: services.CompanyContext) -> bool:
+    user_id = context.employment.user_id
+    return access.has_full_rights(context.employment) or (
+        user_id is not None and ownership.is_owner(context.company.id, user_id)
+    )
 
 
 def _own_apps_actor(request: HttpRequest, cmp: str) -> tuple[services.CompanyContext, Actor]:
@@ -587,10 +608,7 @@ def _own_apps_actor(request: HttpRequest, cmp: str) -> tuple[services.CompanyCon
     delete them (PROPOSAL)."""
     user, session = require_user(request)
     context = services.resolve_company(user, cmp, session.id)
-    if not (
-        access.has_full_rights(context.employment)
-        or ownership.is_owner(context.company.id, user.id)
-    ):
+    if not _makes_apps(context):
         raise errors.permission_denied("company.full_access")
     return context, services.company_actor(user, context, session.id)
 
@@ -639,6 +657,52 @@ def own_app_detail(request: HttpRequest, cmp: str, app_id: UUID) -> JsonResponse
 
     payload |= {**changes, "expected_version": expected_version}
     return run_and_respond(request, "company.change_app", actor, payload, handler)
+
+
+@require_http_methods(["POST", "DELETE"])
+def own_app_key(request: HttpRequest, cmp: str, app_id: UUID) -> JsonResponse:
+    """§ 25.7.5: a new key of the application in place of the old one, or none any more."""
+    context, actor = _own_apps_actor(request, cmp)
+    # The key is shown once and is not stored: the answer kept for a repeat of the command goes
+    # without it, and a repeat gets no key — a new one is made instead.
+    shown: list[str] = []
+
+    def issue(ctx: CommandContext) -> CommandResult:
+        _own_apps_actor(request, cmp)
+        app, key = app_keys.issue(ctx, context.company.id, app_id)
+        shown.append(key)
+        return CommandResult(201, {"app": own_apps.payload(app)})
+
+    def revoke(ctx: CommandContext) -> CommandResult:
+        _own_apps_actor(request, cmp)
+        app = app_keys.revoke(ctx, context.company.id, app_id)
+        return CommandResult(200, {"app": own_apps.payload(app)})
+
+    payload = {"app_id": str(app_id)}
+    if request.method == "DELETE":
+        return run_and_respond(request, "company.revoke_app_key", actor, payload, revoke)
+    result = run_command(
+        command="company.issue_app_key",
+        actor=actor,
+        idempotency_key=idempotency_key(request),
+        payload=payload,
+        handler=issue,
+        request_id=get_request_id(request),
+    )
+    body = {**result.body, "key": shown[0] if shown else None}
+    response = JsonResponse(body, status=result.status)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@require_GET
+def own_app_history(request: HttpRequest, cmp: str, app_id: UUID) -> JsonResponse:
+    """What was done with the application and when it read the documents of clients."""
+    context, _ = _own_apps_actor(request, cmp)
+    if not own_apps.apps_of(context.company.id).filter(pk=app_id).exists():
+        raise errors.not_found()
+    events = history.object_history(context.company.id, [("company_app", str(app_id))])
+    return JsonResponse({"history": history.payload(events)})
 
 
 # --- Schedules (§ 4.2.3, § 4.2.4, § 22.1.6; block 16 B) -----------------------------------------

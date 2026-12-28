@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     "c4rsys.tags",
     "c4rsys.backoffice",
     "c4rsys.telegram",
+    "c4rsys.appdata",
 ]
 
 MIDDLEWARE = [

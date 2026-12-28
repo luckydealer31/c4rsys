@@ -20,13 +20,16 @@
 """
 
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from c4rsys.fleet import characteristics, identity
 from c4rsys.fleet.models import Vehicle, VehicleCard, VehicleCardWorkingValue, VehicleOwnership
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
+
+if TYPE_CHECKING:
+    from c4rsys.fleet.listing import Batch
 
 Origin = VehicleCardWorkingValue.Origin
 APPLIED = "applied"
@@ -174,14 +177,28 @@ def apply_owner_data(
     return card
 
 
+def _over(described: dict[str, Any], row: VehicleCardWorkingValue) -> None:
+    if row.field in ("make", "model"):
+        described[row.field] = (row.value or {}).get("code") or None
+        described[f"{row.field}_name"] = characteristics.display(row.field, row.value)
+    else:
+        described[row.field] = row.value
+
+
 def card_values(card: VehicleCard) -> dict[str, Any]:
     """The characteristics as the card shows them: its working values over the global ones; for
     the records a company makes from its card (documents)."""
     described = characteristics.describe(card.vehicle)
     for row in VehicleCardWorkingValue.objects.filter(vehicle_card=card, ended_at__isnull=True):
-        if row.field in ("make", "model"):
-            described[row.field] = (row.value or {}).get("code") or None
-            described[f"{row.field}_name"] = characteristics.display(row.field, row.value)
-        else:
-            described[row.field] = row.value
+        _over(described, row)
     return described
+
+
+def cards_values(cards: list[VehicleCard], batch: "Batch") -> dict[UUID, dict[str, Any]]:
+    """`card_values` of a list of cards, the working values read once for the list."""
+    found = {card.id: characteristics.describe(card.vehicle, batch) for card in cards}
+    for row in VehicleCardWorkingValue.objects.filter(
+        vehicle_card_id__in=list(found), ended_at__isnull=True
+    ):
+        _over(found[row.vehicle_card_id], row)
+    return found

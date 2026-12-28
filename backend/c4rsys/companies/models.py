@@ -94,7 +94,21 @@ class Company(models.Model):
 class CompanyApp(models.Model):
     """An application of the company's own (§ 25.7.4, customer's decisions of 28.12.2026): only
     this company sees it. c4rsys keeps its card and the address of its page; the program works on
-    the side of the company and has no access to the data of c4rsys (companies.own_apps)."""
+    the side of the company and reads by a key only what `data_access` names
+    (companies.own_apps, companies.app_keys, c4rsys.appdata)."""
+
+    class Data(models.TextChoices):
+        """§ 25.7.5: the kinds of data an application may be let to read; none is obligatory."""
+
+        CLIENTS = "clients"
+        # The passport, the driving licence, the date of birth: by a mark of their own.
+        CLIENT_DOCUMENTS = "client_documents"
+        COUNTERPARTIES = "counterparties"
+        VEHICLES = "vehicles"
+        RENTALS = "rentals"
+        ORDERS = "orders"
+        SERVICE = "service"
+        WAREHOUSE = "warehouse"
 
     id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
     company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
@@ -102,6 +116,8 @@ class CompanyApp(models.Model):
     description = models.CharField(max_length=200, blank=True, default="")
     url = models.CharField(max_length=500)
     enabled = models.BooleanField(default=True)
+    # Values of `Data` in its order; empty — the application reads nothing.
+    data_access = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(default=now)
     # When the name, the description or the address was last changed; not the switching.
     updated_at = models.DateTimeField(default=now)
@@ -119,6 +135,47 @@ class CompanyApp(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class CompanyAppKey(models.Model):
+    """The key by which the program of an application reads the data of the company (§ 25.7.5).
+    One application has one key: a new one takes the place of the old. The key itself is shown
+    once and never stored (§ 24.4.3)."""
+
+    app = models.OneToOneField(
+        CompanyApp, on_delete=models.CASCADE, primary_key=True, related_name="key"
+    )
+    key_hash = models.CharField(max_length=64, unique=True)
+    # The last characters, to tell which key the program has.
+    hint = models.CharField(max_length=4)
+    created_at = models.DateTimeField(default=now)
+    created_by_user_id = models.UUIDField()
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "company_app_key"
+
+    def __str__(self) -> str:
+        return f"…{self.hint}"
+
+
+class CompanyAppUsage(models.Model):
+    """How many requests an application made in an hour, for the limit of them."""
+
+    app = models.ForeignKey(CompanyApp, on_delete=models.CASCADE, related_name="+")
+    window_start = models.DateTimeField()
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "company_app_usage"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["app", "window_start"], name="company_app_usage_window_uniq"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.app_id} {self.window_start:%Y-%m-%d %H}: {self.count}"
 
 
 class OwnershipShare(models.Model):
