@@ -74,3 +74,56 @@ class KeptAnswer(models.Model):
 
     def __str__(self) -> str:
         return f"{self.kind}:{self.sha256[:8]}"
+
+
+class Job(models.Model):
+    """A document put into the queue to be read for a card or an inspection that exists already
+    (ТЗ § 25.9.4, stage 3). What was read waits here until the employee who asked checks it, and is
+    cleared once it is applied or given up.
+
+    TODO(spec): how long an unchecked reading waits is OPEN (§ 25.9.5)."""
+
+    class State(models.TextChoices):
+        QUEUED = "queued"
+        READING = "reading"
+        # Read, waits for the employee.
+        READY = "ready"
+        FAILED = "failed"
+        APPLIED = "applied"
+        CANCELLED = "cancelled"
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company_id = models.UUIDField()
+    user_id = models.UUIDField()
+    # The task registered by a module (recognition/queue.py) and what the reading is for.
+    task = models.CharField(max_length=30)
+    target_type = models.CharField(max_length=20)
+    target_id = models.UUIDField()
+    file_id = models.UUIDField()
+    file_name = models.CharField(max_length=255, blank=True, default="")
+    state = models.CharField(max_length=10, choices=State.choices, default=State.QUEUED)
+    result = models.JSONField(null=True, blank=True, encoder=DjangoJSONEncoder)
+    # Why it failed: a code of an error for the employee.
+    error = models.CharField(max_length=60, blank=True, default="")
+    attempts = models.PositiveSmallIntegerField(default=0)
+    # A later try after an overload of the service is not made before this moment.
+    not_before = models.DateTimeField(default=timezone.now)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "recognition_job"
+        indexes = [
+            models.Index(
+                fields=["not_before"],
+                name="recognition_job_queue_idx",
+                condition=models.Q(state__in=["queued", "reading"]),
+            ),
+            models.Index(
+                fields=["company_id", "target_type", "target_id"], name="recognition_job_target_idx"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.task}:{self.state}"

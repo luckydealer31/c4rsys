@@ -38,6 +38,22 @@ services:
       db:
         condition: service_healthy
 
+  # Reads the queued documents (ТЗ § 25.9.4), as the service of the same name on the server.
+  recognition:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-c4rsys}:${POSTGRES_PASSWORD:-c4rsys_dev_only}@db:5432/${POSTGRES_DB:-c4rsys}
+      DJANGO_DEBUG: "1"
+    command: python manage.py read_documents
+    init: true
+    volumes:
+      - ./backend:/app
+    depends_on:
+      - backend
+
   frontend:
     build: ./frontend
     environment:

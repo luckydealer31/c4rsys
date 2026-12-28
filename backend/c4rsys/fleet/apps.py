@@ -107,6 +107,10 @@ class FleetConfig(AppConfig):
         from c4rsys.platform import userlinks
 
         userlinks.register(VehicleLinks())
+        # § 25.9.4: documents read into the card of a vehicle.
+        from c4rsys.fleet import paper_jobs
+
+        paper_jobs.register()
         # § 8.1.2: the client vehicles in the client card.
         from c4rsys.fleet import owners
         from c4rsys.parties import history as client_history

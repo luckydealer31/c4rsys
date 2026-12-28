@@ -10,7 +10,7 @@ const PdfPages = lazy(() => import("./PdfPages"));
 
 type Loaded = { kind: "image"; url: string } | { kind: "pdf"; data: ArrayBuffer } | { kind: "other" } | { kind: "failed" };
 
-function Content({ path, name }: { path: string; name: string }) {
+export function FileContent({ path, name }: { path: string; name: string }) {
   const { t } = useTranslation();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
@@ -66,7 +66,7 @@ export function FilePreview({ path, name, label }: { path: string; name: string;
       </button>
       {open ? (
         <Modal wide title={name} onClose={() => setOpen(false)}>
-          <Content path={path} name={name} />
+          <FileContent path={path} name={name} />
         </Modal>
       ) : null}
     </>

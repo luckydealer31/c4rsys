@@ -51,6 +51,11 @@ def vin(value: str) -> list[Check]:
     return []
 
 
+def vin_proved(value: str) -> bool:
+    """The check digit means something in this VIN and agrees."""
+    return bool(value) and value[0] in "12345L" and not vin(value)
+
+
 # --- The plate of a vehicle -----------------------------------------------------------------------
 
 _RU_PLATE = re.compile(r"[ABEKMHOPCTYX]\d{3}[ABEKMHOPCTYX]{2}\d{2,3}")
@@ -138,3 +143,12 @@ def mrz(zone: str, number: str, birth_date: str, expires_on: str) -> list[Check]
                 shown = f"{value[4:6]}.{value[2:4]}.{value[:2]}"
             found.append(Check(field, "mrz_differs", shown))
     return found
+
+
+def mrz_proved(zone: str, number: str, birth_date: str, expires_on: str) -> list[str]:
+    """The printed values the zone confirms by a check digit that agrees."""
+    if _zone(zone) is None:
+        return []
+    printed = {"number": number, "birth_date": birth_date, "expires_on": expires_on}
+    doubted = {check.field for check in mrz(zone, number, birth_date, expires_on)}
+    return [field for field, value in printed.items() if value and field not in doubted]

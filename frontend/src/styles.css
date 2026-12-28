@@ -1131,6 +1131,23 @@ button.calendar-day:hover:not(.edge) { background: color-mix(in srgb, var(--acce
 @media (min-width: 900px) { .facts-columns { grid-template-columns: 1fr 1fr; align-items: start; } }
 /* A file of a document shown in a window (decision of 13.11.2026). */
 .modal-wide { width: min(960px, calc(100vw - 24px)); }
+/* A document that was read: the photo beside the fields, on a phone above them. */
+.document-reader { margin: 12px 0; display: grid; gap: 8px; justify-items: start; }
+.document-reader > ul { width: 100%; }
+.document-reader-job { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
+.document-reader-reason { flex-basis: 100%; }
+.reading-review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.reading-review-file { position: sticky; top: 0; max-height: 78vh; overflow: auto; }
+.reading-group { border: 0; padding: 0; margin: 0; min-width: 0; }
+.reading-group legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+.reading-several label { display: block; padding: 4px 0; }
+.reading-field { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.reading-field-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.reading-field p { margin: 4px 0 0; }
+@media (max-width: 760px) {
+  .reading-review { grid-template-columns: minmax(0, 1fr); }
+  .reading-review-file { position: static; max-height: 40vh; }
+}
 .modal-roomy { width: min(720px, calc(100vw - 24px)); }
 .file-preview-image, .file-preview-pages canvas { display: block; max-width: 100%; height: auto; margin: 0 auto 8px;
   border: 1px solid var(--border); }

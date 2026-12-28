@@ -42,6 +42,10 @@ class InspectionsConfig(AppConfig):
         disclosure.register_provider("inspections", vehicle_links.inspections_for_owner)
         disclosure.register_provider("damages", vehicle_links.damages_for_owner)
         disclosure.register_provider("mileage_fuel", vehicle_links.fuel_for_owner)
+        # § 25.9.4: the mileage from a photo of the dashboard.
+        from c4rsys.inspections import dashboard
+
+        dashboard.register()
 
 
 def file_reader(user_id: UUID, item: Any) -> bool:

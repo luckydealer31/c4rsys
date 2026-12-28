@@ -68,10 +68,11 @@ if [ -n "$running" ] && [ "$running" != "$version" ] \
   && ! $compose run --rm --no-deps -T backend python manage.py migrate --check --noinput \
     > /dev/null 2>&1 < /dev/null; then
   echo "$C4R_RELEASE brings migrations: copying the database first"
-  $compose stop rates deposits schedule
+  $compose stop rates deposits schedule recognition
   label="before-$C4R_RELEASE"
   C4R_BACKUP_LABEL="$label" ./scripts/backup.sh || {
     $compose start rates deposits schedule
+    $compose start recognition || true
     echo "No copy, so $C4R_RELEASE is not deployed; the current version keeps running"
     exit 1
   }
@@ -80,6 +81,7 @@ if [ -n "$running" ] && [ "$running" != "$version" ] \
   # database is never touched and the current version keeps running.
   ./scripts/migration-rehearsal.sh "$copy" || {
     $compose start rates deposits schedule
+    $compose start recognition || true
     echo "The migrations of $C4R_RELEASE failed on a copy of the data, so it is not deployed;"
     echo "the current version keeps running and the database is unchanged"
     exit 1
@@ -99,6 +101,9 @@ trap way_back EXIT
 # Two steps: compose recreates the services that depend on a recreated one, so in one step a new
 # backend would restart Caddy too. Caddy is recreated only when its own image changed (item 47).
 $compose up -d --no-build --wait --no-deps db-role backend rates deposits schedule
+# Apart: a version older than the queue of documents has no such worker (ТЗ § 25.9.4).
+$compose up -d --no-build --wait --no-deps recognition \
+  || echo "The worker of documents did not start: see docker compose logs recognition"
 $compose up -d --no-build --wait --no-deps web
 $compose ps
 echo "$version" >> .deploy-history

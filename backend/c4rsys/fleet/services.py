@@ -294,15 +294,15 @@ def update_details(
     company: Company,
     card_id: UUID,
     details: Characteristics,
-    owner: owners.Owner,
+    owner: owners.Owner | None,
     name: str,
     expected_version: int,
 ) -> VehicleCard:
     """Corrects the identification data, characteristics, name and declared owner (decision of
-    24.10.2026). They are unconfirmed declarations of the company, so they are changed directly
-    (§ 8.2.1 restricts confirmed factory data). A new plate closes the period of the current one
-    (§ 8.2.11); a new owner is a new declaration (§ 8.3.13). Relation and location are not
-    changed here: location by a move (§ 8.5.2)."""
+    24.10.2026); `owner` None — the declared owner stays. They are unconfirmed declarations of
+    the company, so they are changed directly (§ 8.2.1 restricts confirmed factory data). A new
+    plate closes the period of the current one (§ 8.2.11); a new owner is a new declaration
+    (§ 8.3.13). Relation and location are not changed here: location by a move (§ 8.5.2)."""
     card = (
         VehicleCard.objects.select_for_update()
         .select_related("vehicle")
@@ -375,7 +375,7 @@ def update_details(
         },
     )
     identity.refresh(vehicle, now, details.originals)
-    if not owners.is_current(card, owner):
+    if owner is not None and not owners.is_current(card, owner):
         owners.declare(ctx, company, card, owner)
     return card
 

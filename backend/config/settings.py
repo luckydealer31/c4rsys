@@ -209,6 +209,8 @@ C4R_ANTHROPIC_MODEL = os.environ.get("C4R_ANTHROPIC_MODEL", "") or "claude-sonne
 # it in a month for all of them; empty — no limit. TODO(spec): the numbers are OPEN (§ 25.9.5).
 C4R_RECOGNITION_COMPANY_LIMIT = int(os.environ.get("C4R_RECOGNITION_COMPANY_LIMIT") or 0)
 C4R_RECOGNITION_BUDGET_USD = Decimal(os.environ.get("C4R_RECOGNITION_BUDGET_USD") or 0)
+# How many queued documents the worker reads at once (manage.py read_documents).
+C4R_RECOGNITION_WORKERS = int(os.environ.get("C4R_RECOGNITION_WORKERS") or 4)
 C4R_PUBLIC_URL = os.environ.get("C4R_PUBLIC_URL", "http://localhost:5173")
 # The Telegram bot of the system (c4rsys.telegram; customer's decision of 22.11.2026): the token
 # BotFather gave. Empty — the bot is off.

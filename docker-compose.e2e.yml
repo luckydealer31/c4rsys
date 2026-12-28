@@ -10,6 +10,12 @@ services:
   backend:
     image: c4rsys-backend
     ports: !reset []
+    environment:
+      # The reading of documents is offered as on the server, but there is no worker and no address:
+      # nothing is sent anywhere, the scenario answers for the service (e2e/lib/docker.ts).
+      C4R_INVOICE_RECOGNITION: anthropic
+      ANTHROPIC_API_KEY: not-a-key
+      ANTHROPIC_BASE_URL: http://127.0.0.1:9
   frontend:
     image: c4rsys-frontend
     ports: !reset []

@@ -10,6 +10,10 @@ services:
       C4R_CABINET_HOSTS: cabinet.localhost
       C4R_MAIL_MODE: console
       C4R_ALLOW_CONSOLE_MAIL: "1"
+      # Offered without a worker and an address of the service: the scenario answers for the service.
+      C4R_INVOICE_RECOGNITION: anthropic
+      ANTHROPIC_API_KEY: not-a-key
+      ANTHROPIC_BASE_URL: http://127.0.0.1:9
       # Made by scripts/e2e.sh for the run.
       C4R_SEAL_KEY: ${C4R_SEAL_KEY:-}
       C4R_SEAL_PASSWORD: ${C4R_SEAL_PASSWORD:-}

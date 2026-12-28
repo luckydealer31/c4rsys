@@ -32,6 +32,7 @@ def test_full_health_is_ok_while_every_loop_beats(client: Client) -> None:
             "rates": "ok",
             "deposits": "ok",
             "schedule": "ok",
+            "recognition": "ok",
             "backup": "ok",
             "restore_check": "ok",
         },

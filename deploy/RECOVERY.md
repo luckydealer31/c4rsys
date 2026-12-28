@@ -15,7 +15,7 @@ OPEN (O13): кто дежурит, кто принимает решение о �
 
 - **Сайт или фоновая задача.** Письмо от Sentry Uptime: монитор раз в минуту открывает
   `https://test.c4rsys.com/api/health/full`. Ответ 503 показывает, что сломалось: `database`, `rates`,
-  `deposits`, `schedule`, `backup` или `restore_check`.
+  `deposits`, `schedule`, `recognition`, `backup` или `restore_check`.
 - **Ошибка в коде.** Письмо Sentry о новой ошибке.
 - **Пользователи пишут, что сайт не работает.**
 
@@ -58,7 +58,7 @@ C4R_RESTORE_VERSION=<прежняя версия> ./scripts/restore.sh /var/back
 Признак: `ps` показывает `exited` или `unhealthy`, либо `/api/health/full` называет молчащую фоновую задачу.
 
 ```bash
-docker compose -f docker-compose.prod.yml --env-file .env.prod restart backend   # или rates, deposits, schedule
+docker compose -f docker-compose.prod.yml --env-file .env.prod restart backend   # или rates, deposits, schedule, recognition
 ```
 
 Если сервис падает снова, смотрите журнал (`logs --since 15m <сервис>`) и ошибку в Sentry.

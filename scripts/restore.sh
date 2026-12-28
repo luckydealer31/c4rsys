@@ -33,7 +33,7 @@ echo "== a copy of the current state first"
 ./scripts/backup.sh || echo "The current state could not be copied; going on with the restore"
 
 echo "== stopping the application"
-$compose stop backend rates deposits schedule
+$compose stop backend rates deposits schedule recognition
 
 echo "== database"
 $compose exec -T db dropdb -U c4rsys --force --if-exists c4rsys < /dev/null
@@ -47,5 +47,8 @@ $compose run --rm --no-deps -T --entrypoint sh backend \
 echo "== starting the application"
 # db-role gives the restored tables back to the application role (audit item 38).
 $compose up -d --no-build --wait --no-deps db-role backend rates deposits schedule
+# Apart: a version older than the queue of documents has no such worker (ТЗ § 25.9.4).
+$compose up -d --no-build --wait --no-deps recognition \
+  || echo "The worker of documents did not start: see docker compose logs recognition"
 [ "$version" = "$deployed" ] || echo "$version" >> .deploy-history
 echo "Restored from $copy"

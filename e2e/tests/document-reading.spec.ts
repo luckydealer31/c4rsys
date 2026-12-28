@@ -1,0 +1,110 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { violations } from "../lib/a11y";
+import { createCompany, ok, registerUser, uniqueEmail, waitForServer } from "../lib/api";
+import { readDocuments } from "../lib/docker";
+import { t } from "../lib/i18n";
+
+// ТЗ § 25.9.4, stage 3: documents are put into the queue from a card that exists already, and
+// what was read is written only after the employee has checked it.
+
+const POLICY = {
+  name: "ОСАГО",
+  number: "ХХХ 0123456789",
+  issued_by: "Страховщик",
+  valid_from: "2026-05-01",
+  valid_until: "2099-04-30",
+  vin: "",
+  plate: "",
+};
+const LICENCE = {
+  party_kind: "person",
+  document_kind: "driver_license",
+  last_name: "Петров",
+  first_name: "Иван",
+  middle_name: "Сергеевич",
+  birth_date: "1990-02-03",
+  number: "99 11 223344",
+  country: "RU",
+  issued_on: "2020-05-06",
+  expires_on: "2099-05-06",
+  issued_by: "ГИБДД 7701",
+  categories: "B, C",
+  address: "",
+  company_name: "",
+  legal_form: "",
+  registration_number: "",
+  tax_number: "",
+  director_name: "",
+};
+
+/** A real JPEG: the pages of one document are drawn again before they are joined. */
+async function photo(page: Page, name: string) {
+  return { name, mimeType: "image/jpeg", buffer: await page.screenshot({ type: "jpeg", quality: 60 }) };
+}
+
+test("documents are read in the queue and written after a check", async ({ page }) => {
+  await waitForServer(page);
+  await registerUser(page, uniqueEmail("reader"), "Анна", "Петрова");
+  const s = await createCompany(page);
+  const reader = page.getByTestId("document-reader");
+  const add = page.getByRole("button", { name: t("document_reading.add"), exact: true });
+  const files = page.getByLabel(t("document_reading.files"));
+  const read = page.getByRole("button", { name: t("document_reading.read"), exact: true });
+  const save = page.getByRole("button", { name: t("document_reading.apply"), exact: true });
+
+  // Two policies at once, each a document of its own.
+  await page.goto(`${s.base}/vehicles/${s.vehicle}?tab=settings&part=documents`);
+  await add.click();
+  await page.getByRole("combobox", { name: t("document_reading.task") }).selectOption("insurance");
+  const first = await photo(page, "policy-1.jpg");
+  await files.setInputFiles([first, { ...first, name: "policy-2.jpg", buffer: Buffer.concat([first.buffer, Buffer.from("2")]) }]);
+  await page.getByLabel(t("document_reading.separate")).check();
+  expect(await violations(page)).toEqual([]);
+  await read.click();
+  await expect(reader.getByText(t("document_reading.state_queued"))).toHaveCount(2);
+
+  // The page need not wait: the documents are there after it is opened again.
+  await page.goto(`${s.base}/vehicles`);
+  await readDocuments({ insurance: POLICY });
+  await page.goto(`${s.base}/vehicles/${s.vehicle}?tab=settings&part=documents`);
+  await expect(reader.getByText(t("document_reading.state_ready"))).toHaveCount(2);
+  await reader.getByRole("button", { name: t("document_reading.check") }).first().click();
+  const name = page.getByRole("textbox", { name: t("vehicles.document_name"), exact: true });
+  await expect(name).toHaveValue("ОСАГО");
+  await expect(page.locator(".file-preview-image")).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  await name.fill("Полис ОСАГО");
+  await expect(page.getByTestId("read-policy.name").locator(".badge")).toHaveText(t("document_reading.status_edited"));
+  await save.click();
+  await expect(page.locator("table").getByText("Полис ОСАГО")).toBeVisible();
+
+  // The second is the same policy: it is told and not chosen; it is dropped.
+  await reader.getByRole("button", { name: t("document_reading.check") }).click();
+  await expect(page.getByTestId("reading-warnings")).toContainText(t("document_reading.warning_document_known", { value: POLICY.number }));
+  await expect(save).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await reader.getByRole("button", { name: `${t("document_reading.drop")}: policy-2.jpg` }).click();
+  await expect(reader.getByRole("listitem")).toHaveCount(0);
+
+  // Both sides of a licence as one document of a client.
+  await page.goto(`${s.base}/clients/${s.client}`);
+  await add.click();
+  await files.setInputFiles([await photo(page, "front.jpg"), await photo(page, "back.jpg")]);
+  await expect(page.getByLabel(t("document_reading.one_document"))).toBeChecked();
+  await read.click();
+  await expect(reader.getByRole("listitem")).toHaveCount(1);
+  await readDocuments({ party: LICENCE });
+  await reader.getByRole("button", { name: t("document_reading.check") }).click();
+  // What the card says already is only named; what it lacks is chosen.
+  await expect(page.getByTestId("read-card.middle_name").getByRole("checkbox")).toBeChecked();
+  await expect(page.getByTestId("read-card.last_name")).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: t("document_reading.group_driver_license") })).toBeChecked();
+  await expect(page.locator(".file-preview-pages canvas")).toHaveCount(2);
+  expect(await violations(page)).toEqual([]);
+  await save.click();
+  await expect(page.getByText(/99 11 223344/)).toBeVisible();
+  const card = (await ok(page, "GET", `${s.base}/clients/${s.client}`)).client as Record<string, unknown>;
+  expect(card).toMatchObject({ middle_name: "Сергеевич", birth_date: "1990-02-03" });
+  expect(card.papers).toHaveLength(1);
+});

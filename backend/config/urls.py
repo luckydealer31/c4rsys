@@ -27,6 +27,7 @@ urlpatterns = [
     path("api/", include("c4rsys.exports.urls")),
     path("api/", include("c4rsys.backoffice.urls")),
     path("api/", include("c4rsys.telegram.urls")),
+    path("api/", include("c4rsys.recognition.urls")),
     # For the programs of the companies' own applications, by a key (§ 25.7.5).
     path("api/v1/", include("c4rsys.appdata.urls")),
 ]

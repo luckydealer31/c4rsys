@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, uploadFile } from "../../api/client";
 import type { CardDocument, Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
+import { DocumentReader } from "../../components/DocumentReader";
 import { FilePreview } from "../../components/FilePreview";
 import { Card, ErrorMessage, Field, IconButton, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
@@ -305,6 +306,16 @@ export function VehicleDocumentsSettings({ vehicle }: { vehicle: Vehicle }) {
         </table>
       ) : null}
       <ErrorMessage error={archive.error} />
+      {editable ? (
+        <DocumentReader
+          target={{ type: "vehicle_card", id: vehicle.id }}
+          tasks={["vehicle_paper", "insurance"]}
+          onApplied={async () => {
+            await client.invalidateQueries({ queryKey: ["vehicle", company.public_id, vehicle.id] });
+            await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
+          }}
+        />
+      ) : null}
       <div className="actions">
         {editable ? (
           <button type="button" className="secondary" onClick={() => setEditing("new")}>

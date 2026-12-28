@@ -25,6 +25,7 @@ import type {
 } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Card, CopyId, ErrorMessage, FloatField, IconButton, Loading, Modal } from "../../components/ui";
+import { DocumentReader } from "../../components/DocumentReader";
 import { FilePreview } from "../../components/FilePreview";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { deviceTimeZone, formatMoment } from "../../time";
@@ -457,6 +458,9 @@ export function DocumentsCard({ cardType, card, onSaved }: { cardType: CardType;
               </span>
             ))}
           </p>
+        ) : null}
+        {editable ? (
+          <DocumentReader target={{ type: cardType, id: card.id }} tasks={["party_paper"]} onApplied={() => onSaved()} />
         ) : null}
       </Card>
       {editing ? (

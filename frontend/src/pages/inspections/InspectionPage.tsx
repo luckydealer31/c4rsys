@@ -9,6 +9,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { api, ApiError, type UploadedFile } from "../../api/client";
 import type { DamageDraftEntry, Inspection, InspectionFileItem, Vehicle } from "../../api/types";
+import { DocumentReader } from "../../components/DocumentReader";
 import { Card, ErrorMessage, Field, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
@@ -558,6 +559,17 @@ function FillForm({ inspection, vehicle, zone }: { inspection: Inspection; vehic
             <input inputMode="decimal" value={form.fuel} onChange={(e) => change({ fuel: e.target.value })} />
           </Field>
         </div>
+        {planned ? null : (
+          <DocumentReader
+            target={{ type: "inspection", id: inspection.id }}
+            tasks={["dashboard"]}
+            onApplied={({ groups, keepFile, fileId }) => {
+              const value = groups.dashboard?.odometer;
+              const files = keepFile ? [...formRef.current.files, { file_id: fileId, kind: "photo" as const, position: null }] : formRef.current.files;
+              change({ odometer: value || formRef.current.odometer, files }, true);
+            }}
+          />
+        )}
         <Field label={t("inspections.cleanliness")} hint={t("inspections.cleanliness_hint")}>
           <input value={form.cleanliness} maxLength={200} onChange={(e) => change({ cleanliness: e.target.value })} />
         </Field>

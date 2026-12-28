@@ -81,17 +81,37 @@ export async function forgetSignedPdf(documentId: string): Promise<void> {
 
 /** In the database of the e2e stand only. */
 async function runSql(query: string): Promise<void> {
-  const id = await containerId("db");
-  const sql = `psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "${query}"`;
-  const exec = JSON.parse((await call("POST", `/containers/${id}/exec`, { Cmd: ["sh", "-c", sql] })).toString()) as { Id: string };
+  await run("db", ["sh", "-c", `psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "${query}"`]);
+}
+
+/** Reads the queued documents in place of the worker, which the stand does not run: the outer
+ * service is replaced by these answers, one for each kind of a document. */
+export async function readDocuments(answers: Record<string, unknown>): Promise<void> {
+  const data = Buffer.from(JSON.stringify(answers)).toString("base64");
+  const code = [
+    "import base64, json",
+    "from decimal import Decimal",
+    "from django.conf import settings",
+    "from c4rsys.recognition import queue, services",
+    `answers = json.loads(base64.b64decode('${data}'))`,
+    "services.register('e2e', lambda kind, content, content_type: services.Reply(answers[kind.code], services.Spent('e2e', 0, 0, Decimal(0))))",
+    "settings.C4R_INVOICE_RECOGNITION = 'e2e'",
+    "while queue.run_one(): pass",
+  ].join("\n");
+  await run("backend", ["python", "manage.py", "shell", "-c", code], 300);
+}
+
+async function run(service: string, command: string[], attempts = 50): Promise<void> {
+  const id = await containerId(service);
+  const exec = JSON.parse((await call("POST", `/containers/${id}/exec`, { Cmd: command })).toString()) as { Id: string };
   await call("POST", `/exec/${exec.Id}/start`, { Detach: true });
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     const state = JSON.parse((await call("GET", `/exec/${exec.Id}/json`)).toString()) as { Running: boolean; ExitCode: number | null };
     if (!state.Running) {
-      if (state.ExitCode) throw new Error(`The database command failed: exit code ${state.ExitCode}`);
+      if (state.ExitCode) throw new Error(`The command in «${service}» failed: exit code ${state.ExitCode}`);
       return;
     }
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error("The database command did not finish in time");
+  throw new Error(`The command in «${service}» did not finish in time`);
 }

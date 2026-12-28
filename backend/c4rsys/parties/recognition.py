@@ -43,7 +43,8 @@ INSTRUCTION = (
     "driving licence, or a paper of the registration of a company (a certificate of "
     "registration, an extract of a register, a tax registration). It may be in Russian, Thai, "
     "English or another language, printed or handwritten. Say whether it is of a person or of a "
-    "company and which document it is. "
+    "company and which document it is. Several pages are the sides or the pages of one document: "
+    "read them together. "
     "Of a person read the last name, the first name and the middle name (a patronymic) apart; "
     "where the document gives the name both in a local script and in Latin letters, take the "
     "Latin one; the date of birth; the number of the document with its series, as written; the "
@@ -96,7 +97,7 @@ def parse(answer: Any) -> dict[str, Any]:
     """The answer of a service, checked, as the fields of a new card: a wrong value is dropped.
     `kind` is the kind of the card, `document_kind` — which document was read, `card` — the
     fields the creation of a card takes, `checks` — what does not agree with the
-    machine-readable zone."""
+    machine-readable zone, `proved` — what it confirms."""
     if not isinstance(answer, dict):
         raise errors.business_rule("RECOGNITION_FAILED")
     texts = {key: _text(answer.get(key), limit) for key, limit in TEXTS.items()}
@@ -116,6 +117,7 @@ def parse(answer: Any) -> dict[str, Any]:
         expires = None
     card: dict[str, Any] = {}
     found: list[checks.Check] = []
+    proved: list[str] = []
     if kind == "company":
         for key in ("company_name", "legal_form", "registration_number", "tax_number"):
             card[key] = texts[key]
@@ -150,12 +152,14 @@ def parse(answer: Any) -> dict[str, Any]:
                     del card[name]
         zone = answer.get("mrz")
         if isinstance(zone, str) and document != "driver_license":
-            found = checks.mrz(zone[:200], texts["number"], card["birth_date"] or "", expires or "")
+            printed = (zone[:200], texts["number"], card["birth_date"] or "", expires or "")
+            found, proved = checks.mrz(*printed), checks.mrz_proved(*printed)
     return {
         "kind": kind,
         "document_kind": document,
         "card": card,
         "checks": [check.payload() for check in found],
+        "proved": proved,
     }
 
 

@@ -36,3 +36,7 @@ class PartiesConfig(AppConfig):
         from c4rsys.platform import userlinks
 
         userlinks.register(PartyLinks())
+        # § 25.9.4: documents read into a card.
+        from c4rsys.parties import paper_jobs
+
+        paper_jobs.register()

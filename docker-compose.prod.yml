@@ -195,6 +195,45 @@ services:
       backend:
         condition: service_healthy
 
+  # ТЗ § 25.9.4: reads the queued documents of cards and inspections through the outer service, so
+  # the site does not wait for it.
+  recognition:
+    # Audit item 25: the image built by CI for the commit (scripts/deploy.sh); `build` stays for
+    # the local check of this build (scripts/e2e.sh prod).
+    image: ${C4R_IMAGES:-ghcr.io/luckydealer31}/c4rsys-backend:${C4R_VERSION:-latest}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+    restart: unless-stopped
+    logging: *logging
+    env_file:
+      - path: .env.prod
+        required: false
+    environment:
+      DATABASE_URL: postgres://c4rsys_app:${C4R_DB_APP_PASSWORD}@db:5432/c4rsys
+      # The superuser password stays with the database (audit item 38).
+      POSTGRES_PASSWORD: ""
+      DJANGO_DEBUG: "0"
+      C4R_RELEASE: ${C4R_RELEASE:-}
+      # Audit item 22: logs as JSON lines (c4rsys.platform.logs).
+      C4R_LOG_JSON: "1"
+      # Audit item 20 (PROPOSAL): queries and idle transactions are stopped after 60 s.
+      C4R_DB_STATEMENT_TIMEOUT_MS: ${C4R_DB_STATEMENT_TIMEOUT_MS:-60000}
+      C4R_DB_IDLE_TRANSACTION_TIMEOUT_MS: ${C4R_DB_IDLE_TRANSACTION_TIMEOUT_MS:-60000}
+      C4R_FILES_ROOT: /data/files
+    volumes:
+      - files_data:/data/files
+    init: true
+    command: python manage.py read_documents
+    # A document being read is finished before the stop: one reading takes up to 90 s. One that was
+    # cut all the same is read again (recognition/queue.py).
+    stop_grace_period: 100s
+    healthcheck:
+      disable: true
+    depends_on:
+      backend:
+        condition: service_healthy
+
   web:
     # Tagged by the content of frontend/: the same interface keeps the same container (item 47).
     image: ${C4R_IMAGES:-ghcr.io/luckydealer31}/c4rsys-web:${C4R_WEB_VERSION:-latest}
