@@ -63,7 +63,7 @@ import { RentalsPage } from "./pages/rentals/RentalsPage";
 import { ExtraServicePage, ExtraServicesPage, NewServiceOrderPage, ServiceLinePage } from "./pages/rentals/Services";
 import { RentalPolicyPage } from "./pages/settings/RentalPolicyPage";
 import { NotificationRulesPage } from "./pages/notifications/RulesPage";
-import { LocationPage } from "./pages/settings/LocationsPage";
+import { LocationPage, LocationsPage } from "./pages/settings/LocationsPage";
 import { EmployeePage } from "./pages/settings/EmployeesPage";
 import { OrgPage, PositionsPage } from "./pages/settings/OrgPage";
 import { ExportPage } from "./pages/settings/ExportPage";
@@ -208,6 +208,7 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
         <Route path="link-requests" element={<LinkRequestsPage />} />
         <Route path="link-requests/:id" element={<LinkRequestsPage />} />
         <Route path="dashboards" element={<DashboardsPage />} />
+        <Route path="company/locations" element={<LocationsPage />} />
         <Route path="company/locations/:id" element={<LocationPage />} />
         <Route path="setup" element={<SetupPage />} />
         <Route path="rentals" element={<RentalsPage />} />
@@ -278,6 +279,7 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
         <Route path="finance/accounts/new" element={<NewAccountPage />} />
         <Route path="finance/accounts/:id" element={<AccountRecordsPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        {/* The second page of the tab «Locations» (customer's decision of 28.12.2026). */}
         <Route path="company/apps" element={<AppsPage />} />
         <Route path="company/tags" element={<TagsPage />} />
         <Route path="company/tags/:id" element={<TagPage />} />
@@ -297,7 +299,7 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
         <Route path="settings/export" element={<ExportPage />} />
         <Route path="settings/staff-access" element={<StaffAccessPage />} />
         <Route path="settings/discounts" element={<DiscountCatalogPage />} />
-        <Route path="settings/locations" element={<Navigate to="../company" replace />} />
+        <Route path="settings/locations" element={<Navigate to="../company/locations" replace />} />
         <Route path="rentals/tariffs" element={<TariffsPage />} />
         <Route path="rentals/tariffs/new" element={<NewTariffPage />} />
         <Route path="rentals/services/new" element={<NewExtraServicePage />} />

@@ -33,6 +33,14 @@ export function scheduleSummary(schedule: Schedule): "24_7" | "custom" {
   return all && schedule.exceptions.length === 0 ? "24_7" : "custom";
 }
 
+/** The hours in a few signs: «24_7», «09:00–20:00» when every day of the week is alike, `null`
+ * when the days differ or have exceptions. */
+export function hoursOf(schedule: Schedule): string | null {
+  if (scheduleSummary(schedule) === "24_7") return "24_7";
+  const [first, ...others] = DAYS.map((d) => (schedule.weekly[d] ?? []).map((x) => `${x.from}–${x.to}`).join(", "));
+  return first && !schedule.exceptions.length && others.every((day) => day === first) ? first : null;
+}
+
 /** Intervals of one day; empty — closed. */
 function Intervals({
   value,

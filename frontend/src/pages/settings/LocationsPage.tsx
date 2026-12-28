@@ -8,22 +8,24 @@ import { useApi } from "../../api/queries";
 import type { ContextType, Location } from "../../api/types";
 import { MotionIcon } from "../../components/motion/MotionIcon";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components/ui";
+import { Card, ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
-import { Icon, type IconName } from "../../components/icons";
+import { CompanyTabs } from "../../layout/CompanyTabs";
+import { SubBar } from "../../layout/SubBar";
+import { Icon } from "../../components/icons";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect";
-import { AVAILABLE_CONTEXTS, contextAvailable, inOrder, moduleWorks } from "../../contexts";
-import { ScheduleEditor } from "./ScheduleEditor";
+import { AVAILABLE_CONTEXTS, CONTEXT_ICONS } from "../../contexts";
+import { SectionSearch } from "../search/SearchPage";
+import { ScheduleEditor, hoursOf } from "./ScheduleEditor";
 
 // Only types whose modules work are offered (§ 4.1.9).
 const CONTEXT_TYPES = AVAILABLE_CONTEXTS;
 
-/** § 4.1.9: only the applications connected to the company — by the company itself in
- * «Applications» (decision of 16.11.2026) or by the platform administrator. */
+/** § 4.1.9: only the applications connected to the company — by the company itself in the catalog
+ * of applications (decision of 16.11.2026) or by the platform administrator. */
 function connected(company: { modules?: string[] }, type: string): boolean {
   return !company.modules || company.modules.includes(type);
 }
-const shown = (contexts: Location["contexts"]) => inOrder(contexts.filter((c) => contextAvailable(c.type)));
 
 export function useLocations() {
   const company = useCompany();
@@ -33,23 +35,106 @@ export function useLocations() {
   );
 }
 
-/** Locations with their contexts, state and schedule (§ 4.1–4.4, § 22.1.5–22.1.6). */
-/** `creation={false}`: the list only — the button «New location» stands elsewhere on the page. */
-export function LocationsEditor({ createOpen = false, creation = true }: { createOpen?: boolean; creation?: boolean }) {
+/** The two pages of the tab «Locations» (customer's decision of 28.12.2026): the locations and,
+ * apart from them, the applications to choose from. The second one is for whoever may change the
+ * settings of the company (PROPOSAL): only they switch the applications on. */
+export function LocationsViews({ current }: { current: "locations" | "apps" }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const navigate = useNavigate();
+  if (!useCan()("company.settings")) return null;
+  return (
+    <div className="tabs-bar">
+      <FilterTabs
+        label={t("company.tab_locations")}
+        items={[
+          ["locations", t("company.tab_locations")],
+          ["apps", t("company.tab_apps")],
+        ]}
+        value={current}
+        onChange={(key) => navigate(companyPath(company, `/company/${key}`))}
+      />
+    </div>
+  );
+}
+
+/** Tab «Locations» of the company (customer's decisions of 28.12.2026): in the card of a location
+ * its applications are marked — among the ones the company has switched on in the catalog, the
+ * second page of the same tab. */
+export function LocationsPage() {
+  const { t } = useTranslation();
+  const can = useCan();
+  // The search of the section (customer's decision of 13.12.2026).
+  const [q, setQ] = useState("");
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className="page full">
+      <CompanyTabs
+        current="locations"
+        end={
+          <div className="section-end">
+            <SectionSearch compact value={q} onSearch={setQ} />
+          </div>
+        }
+      />
+      <SubBar
+        main={<LocationsViews current="locations" />}
+        end={
+          can("location.create") ? (
+            <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+              <button type="button" className="secondary" onClick={() => setAdding(true)}>
+                {t("locations.create_title")}
+              </button>
+            </div>
+          ) : null
+        }
+      />
+      <LocationsEditor creation={false} q={q} />
+      {adding ? (
+        <Modal wide title={t("locations.create_title")} onClose={() => setAdding(false)}>
+          <CreateLocationForm bare onDone={() => setAdding(false)} />
+        </Modal>
+      ) : null}
+    </div>
+  );
+}
+
+/** The cards of the locations with their applications (§ 4.1–4.4, § 22.1.5–22.1.6): the tab and
+ * the step of the setup wizard. `creation={false}`: the list only — the button «New location»
+ * stands elsewhere on the page. */
+export function LocationsEditor({
+  createOpen = false,
+  creation = true,
+  q = "",
+}: {
+  createOpen?: boolean;
+  creation?: boolean;
+  q?: string;
+}) {
   const { t } = useTranslation();
   const can = useCan();
   const locations = useLocations();
+  const all = locations.data?.locations ?? [];
+  const needle = q.trim().toLowerCase();
+  // By the name, the address and the applications that work there.
+  const found = all.filter((location) =>
+    [
+      location.name,
+      location.address,
+      ...location.contexts.filter((c) => c.state === "enabled").map((c) => t(`contexts.${c.type}`)),
+    ].some((text) => text.toLowerCase().includes(needle)),
+  );
   return (
     <>
       {locations.isLoading ? <Loading /> : null}
-      <div className="tiles">
-        {(locations.data?.locations ?? []).map((location) => (
-          <LocationTile key={location.id} location={location} />
+      <ErrorMessage error={locations.error as ApiError | null} />
+      <div className="location-cards">
+        {found.map((location) => (
+          <LocationCard key={location.id} location={location} />
         ))}
       </div>
-      {locations.data?.locations.length === 0 ? (
-        <p className="muted">{t("locations.none")}</p>
-      ) : null}
+      {locations.data && all.length === 0 ? <p className="muted">{t("locations.none")}</p> : null}
+      {all.length && found.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
       {creation && can("location.create") ? <CreateLocation initiallyOpen={createOpen} /> : null}
     </>
   );
@@ -93,9 +178,7 @@ export function CreateLocationForm({ onDone, bare = false }: { onDone: () => voi
   const [address, setAddress] = useState("");
   // Nothing is chosen in advance (decision 23.10.2026); any combination or none (§ 4.1.1, § 4.1.3).
   const [contexts, setContexts] = useState<ContextType[]>([]);
-  // The applications the company has not connected are named, with the way to switch them on.
-  const may = useCan()("company.settings");
-  const others = CONTEXT_TYPES.filter((type) => !connected(company, type));
+  const offered = CONTEXT_TYPES.filter((type) => connected(company, type));
   const create = useCommand<Record<string, unknown>, { location: Location }>(
     `/c/${company.public_id}/locations`,
   );
@@ -128,8 +211,8 @@ export function CreateLocationForm({ onDone, bare = false }: { onDone: () => voi
           </Field>
         </div>
         <div className="field">
-          <span>{t("locations.contexts")}</span>
-          {CONTEXT_TYPES.filter((type) => connected(company, type)).map((type) => (
+          <span>{t("locations.apps")}</span>
+          {offered.map((type) => (
             <label key={type} style={{ marginRight: 16 }}>
               <input
                 type="checkbox"
@@ -141,20 +224,8 @@ export function CreateLocationForm({ onDone, bare = false }: { onDone: () => voi
               {t(`contexts.${type}`)}
             </label>
           ))}
-          {CONTEXT_TYPES.some((type) => connected(company, type)) ? null : (
-            // A new company has no application yet (decision of 16.11.2026).
-            <p className="muted small">
-              {t("locations.no_apps")}{" "}
-              <Link to={companyPath(company, "/company/apps")}>{t("company.tab_apps")}</Link>
-            </p>
-          )}
-          {may && others.length && others.length < CONTEXT_TYPES.length ? (
-            <p className="muted small">
-              {t("locations.other_apps", { apps: others.map((type) => t(`contexts.${type}`)).join(", ") })}{" "}
-              <Link to={companyPath(company, "/company/apps")}>{t("company.tab_apps")}</Link>
-            </p>
-          ) : null}
-          <p className="muted small">{t("locations.contexts_hint")}</p>
+          {offered.length ? null : <NoApps />}
+          <p className="muted small">{t("locations.apps_hint")}</p>
         </div>
         <ErrorMessage error={create.error} />
         <div className="actions">
@@ -170,22 +241,64 @@ export function CreateLocationForm({ onDone, bare = false }: { onDone: () => voi
   return bare ? form : <Card title={t("locations.create_title")}>{form}</Card>;
 }
 
-const CONTEXT_ICONS: Record<ContextType, IconName> = {
-  rental: "rentals",
-  service: "service",
-  tyres: "tyres",
-  warehouse: "warehouse",
+/** The company has no application yet: nothing to mark in a location. */
+function NoApps() {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const may = useCan()("company.settings");
+  return (
+    <p className="muted small">
+      {t("locations.company_no_apps")}{" "}
+      {may ? <Link to={companyPath(company, "/company/apps")}>{t("locations.choose_apps")}</Link> : null}
+    </p>
+  );
+}
+
+/** What an application still needs to be ready (§ 4.3.1), and where it is set up. A warehouse
+ * needs nothing. */
+const SETUP: Partial<Record<ContextType, { text: string; path: string }>> = {
+  rental: { text: "locations.app_needs_rental", path: "/rentals/tariffs" },
+  service: { text: "locations.app_needs_work", path: "/service?tab=catalog" },
+  tyres: { text: "locations.app_needs_work", path: "/tyres?tab=prices" },
 };
 
-/** A small card of a location (decision of 24.10.2026): name, address, its contexts as icons
- * and «Edit», which opens the location's own page. The pencil stands in the right upper corner,
- * as in the other blocks (customer's decision of 04.12.2026). */
-function LocationTile({ location }: { location: Location }) {
+/** The card of a location (customer's decisions of 28.12.2026): its name, address and hours, and
+ * the applications of the company — a mark switches one on in this location. What the company has
+ * not switched on is not here. The pencil in the right upper corner opens the page of the
+ * location (customer's decision of 04.12.2026). Whoever may not switch them sees only what works
+ * here. */
+function LocationCard({ location }: { location: Location }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const company = useCompany();
+  const can = useCan();
+  const refresh = useRefresh();
+  const base = `/c/${company.public_id}/locations/${location.id}`;
+  const add = useCommand<{ type: string }, unknown>(`${base}/contexts`);
+  const state = useCommand<{ id: string; action: string }, unknown>(
+    (body) => `${base}/contexts/${body.id}/${body.action}`,
+  );
+  // § 23.5.3 (block 14): the applications of a location have a right of their own.
+  const manages = can("location.contexts.manage");
+  const deactivated = location.state === "deactivated";
+  const rows = CONTEXT_TYPES.map((type) => {
+    const context = location.contexts.find((c) => c.type === type);
+    return { type, context, on: context?.state === "enabled" };
+  }).filter((row) => row.on || (!deactivated && manages && connected(company, row.type)));
+  const pending = add.pending || state.pending;
+  const hours = hoursOf(location.schedule);
+
+  async function toggle({ type, context, on }: (typeof rows)[number]) {
+    for (const command of [add, state]) command.clearError();
+    // The former context is switched on again with its history (§ 4.1.7).
+    const done = context
+      ? await state.run({ id: context.id, action: on ? "disable" : "enable" })
+      : await add.run({ type });
+    if (done !== null) await refresh();
+  }
+
   return (
-    <section className="card tile">
+    <section className="card location-card" aria-label={location.name}>
       <div className="tile-head">
         <h3>{location.name}</h3>
         {location.state !== "active" ? (
@@ -199,29 +312,67 @@ function LocationTile({ location }: { location: Location }) {
           />
         </span>
       </div>
-      {location.address ? <p className="muted small">{location.address}</p> : null}
-      <div className="context-icons">
-        {shown(location.contexts).length === 0 ? (
-          <span className="muted small">{t("locations.no_contexts")}</span>
-        ) : null}
-        {shown(location.contexts).map((c) => (
-          <span
-            key={c.id}
-            className={`context-icon${c.state === "enabled" ? "" : " off"}`}
-            role="img"
-            title={`${t(`contexts.${c.type}`)}: ${t(`locations.context_${c.state}`)}`}
-            aria-label={`${t(`contexts.${c.type}`)}: ${t(`locations.context_${c.state}`)}`}
-          >
-            <Icon name={CONTEXT_ICONS[c.type]} size={22} />
-          </span>
-        ))}
-      </div>
+      <p className="muted small">
+        {[
+          location.address,
+          hours === "24_7" ? t("locations.schedule_24_7") : (hours ?? t("locations.hours_own")),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      <Refusal error={add.error ?? state.error} />
+      {rows.length ? null : manages && !deactivated ? (
+        <NoApps />
+      ) : (
+        <p className="muted small">{t("locations.no_apps")}</p>
+      )}
+      {rows.map((row) => {
+        const { type, context, on } = row;
+        const id = `app-${location.id}-${type}`;
+        const setup = SETUP[type];
+        return (
+          <div key={type} className={on ? "app-row" : "app-row off"}>
+            <Icon name={CONTEXT_ICONS[type]} size={22} />
+            <div>
+              <label htmlFor={manages ? id : undefined}>{t(`contexts.${type}`)}</label>
+              <div className="muted small">
+                {!on ? (
+                  t(`apps.about_${type}`)
+                ) : context?.ready ? (
+                  t("locations.app_ready")
+                ) : setup ? (
+                  <>
+                    {t(setup.text)}{" "}
+                    {manages ? (
+                      <Link to={companyPath(company, setup.path)}>{t("locations.app_set_up")}</Link>
+                    ) : null}
+                  </>
+                ) : (
+                  t("locations.not_ready")
+                )}
+              </div>
+            </div>
+            {manages ? (
+              <input
+                id={id}
+                type="checkbox"
+                // The marks of every card have the same captions: each is named with its location.
+                aria-label={`${t(`contexts.${type}`)} — ${location.name}`}
+                checked={on}
+                disabled={pending}
+                onChange={() => void toggle(row)}
+              />
+            ) : null}
+          </div>
+        );
+      })}
     </section>
   );
 }
 
-/** The location's own page: everything about it — name, time zone, address, contexts,
- * deactivation and deletion (§ 4.1–4.4). */
+/** The location's own page: name, time zone, address, schedule, deactivation and deletion
+ * (§ 4.1–4.4). Its applications are marked in its card on the tab «Locations» (customer's
+ * decision of 28.12.2026). */
 export function LocationPage() {
   const { t } = useTranslation();
   const company = useCompany();
@@ -232,27 +383,16 @@ export function LocationPage() {
   return (
     <div className="page">
       <p>
-        <Link to={companyPath(company, "/company")}>← {company.display_name}</Link>
+        <Link to={companyPath(company, "/company/locations")}>← {t("company.tab_locations")}</Link>
       </p>
       {locations.isLoading ? <Loading /> : null}
       {locations.data && !location ? <p className="muted">{t("locations.not_found")}</p> : null}
-      {location ? (
-        // § 23.5.3 (block 14): changing the location and managing its contexts are separate rights.
-        <LocationCard location={location} editable={can("location.edit")} contexts={can("location.contexts.manage")} />
-      ) : null}
+      {location ? <LocationForm location={location} editable={can("location.edit")} /> : null}
     </div>
   );
 }
 
-function LocationCard({
-  location,
-  editable,
-  contexts,
-}: {
-  location: Location;
-  editable: boolean;
-  contexts: boolean;
-}) {
+function LocationForm({ location, editable }: { location: Location; editable: boolean }) {
   const { t } = useTranslation();
   const company = useCompany();
   const navigate = useNavigate();
@@ -265,25 +405,11 @@ function LocationCard({
   });
   const [asking, setAsking] = useState(false);
   const update = useCommand<Record<string, unknown>, unknown>(base, "PATCH");
-  const addContext = useCommand<{ type: string }, unknown>(`${base}/contexts`);
   const state = useCommand<{ action: string; expected_version: number }, unknown>(
     (body) => `${base}/${body.action}`,
   );
-  const contextState = useCommand<{ id: string; action: string }, unknown>(
-    (body) => `${base}/contexts/${body.id}/${body.action}`,
-  );
-  const connect = useCommand<{ module: ContextType; locations: string[] }, unknown>(
-    (body) => `/c/${company.public_id}/modules/${body.module}/connect`,
-  );
-  const maySettings = useCan()("company.settings");
   const remove = useCommand<Record<string, never>, unknown>(base, "DELETE");
   const deactivated = location.state === "deactivated";
-  // Whoever manages the contexts sees every application, also one the company has not connected
-  // yet: it is switched on right here (customer's remark of 27.12.2026).
-  const rows = CONTEXT_TYPES.map((type) => ({
-    type,
-    context: location.contexts.find((c) => c.type === type),
-  })).filter((row) => row.context || (contexts && !deactivated));
   // Whether the location has history is asked when «Delete» is pressed: with history it is
   // only deactivated (§ 4.4.1).
   const check = useApi<{ location: Location; has_history: boolean }>(
@@ -293,7 +419,7 @@ function LocationCard({
   );
   const withHistory = Boolean(check.data?.has_history) || remove.error?.code === "LOCATION_HAS_HISTORY";
   const error =
-    update.error ?? addContext.error ?? connect.error ?? state.error ?? contextState.error ?? (remove.error?.code === "LOCATION_HAS_HISTORY" ? null : remove.error);
+    update.error ?? state.error ?? (remove.error?.code === "LOCATION_HAS_HISTORY" ? null : remove.error);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -308,15 +434,6 @@ function LocationCard({
     if ((await command.run(body)) !== null) await refresh();
   }
 
-  /** An application the company has not connected yet is connected together with this location;
-   * the server creates the context or switches the former one on again (§ 4.1.7). */
-  async function switchOn(type: ContextType, context?: { id: string }) {
-    if (!connected(company, type)) await run(connect, { module: type, locations: [location.id] });
-    else if (context) await run(contextState, { id: context.id, action: "enable" });
-    else await run(addContext, { type });
-  }
-  const switching = connect.pending || addContext.pending || contextState.pending;
-
   return (
     <Card>
       <h2>
@@ -325,60 +442,10 @@ function LocationCard({
           {t(`locations.state_${location.state}`)}
         </span>
       </h2>
-      <table>
-        <tbody>
-          {rows.length === 0 ? (
-            <tr>
-              <td className="muted">
-                {t("locations.contexts")}: {t("locations.no_contexts")}
-              </td>
-            </tr>
-          ) : null}
-          {rows.map(({ type, context: c }) => (
-            <tr key={type}>
-              <td>{t(`contexts.${type}`)}</td>
-              <td>{t(`locations.context_${c?.state ?? "absent"}`)}</td>
-              <td>
-                {!moduleWorks(type)
-                  ? t("contexts.state_module_later")
-                  : c?.state === "enabled"
-                    ? c.ready
-                      ? t("locations.ready")
-                      : t("locations.not_ready")
-                    : "—"}
-              </td>
-              <td>
-                {!contexts ? null : c?.state === "enabled" ? (
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={switching}
-                    onClick={() => void run(contextState, { id: c.id, action: "disable" })}
-                  >
-                    {t("locations.disable_context")}
-                  </button>
-                ) : deactivated ? null : connected(company, type) || maySettings ? (
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={switching}
-                    onClick={() => void switchOn(type, c)}
-                  >
-                    {t("locations.enable_context")}
-                  </button>
-                ) : (
-                  <span className="muted small">{t("locations.app_by_settings")}</span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
       {/* § 4.2.3, § 22.1.6 (block 16 B): weekly schedule, date exceptions, contexts' own ones. */}
       <ScheduleEditor location={location} editable={editable && !deactivated} />
-      {!editable && (contexts || error) ? <Refusal error={error} /> : null}
       {editable ? (
-        <form className="stack" onSubmit={save}>
+        <form className="stack" style={{ marginTop: "var(--gap)" }} onSubmit={save}>
           <div className="row">
             <Field label={t("locations.name")}>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -429,7 +496,7 @@ function LocationCard({
                         onClick={async () => {
                           if ((await remove.run({})) !== null) {
                             await refresh();
-                            navigate(companyPath(company, "/company"));
+                            navigate(companyPath(company, "/company/locations"));
                           }
                         }}
                       >

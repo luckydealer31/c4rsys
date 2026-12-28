@@ -270,6 +270,9 @@ def set_context_enabled(
         raise errors.business_rule("CONTEXT_ALREADY_IN_STATE", state=target)
     if enabled and location.deactivated_at is not None:
         raise errors.business_rule("LOCATION_DEACTIVATED")
+    # § 4.1.9: a context of an application the company has disconnected comes back only with it.
+    if enabled and context.type not in Company.objects.get(pk=company_id).modules:
+        raise errors.business_rule("MODULE_NOT_CONNECTED", field="type")
     if not enabled:
         found = blockers(company_id, location_id, context.type)
         if found:

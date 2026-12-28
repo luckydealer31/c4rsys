@@ -10,9 +10,19 @@ import { ME_KEY, useMe } from "../auth";
  * 17.11.2026). It is remembered for the user, not for the device: saved in the profile. A tab
  * the saved order does not know — a new one — stands after the known ones, in its usual place
  * among such. */
-function inOrder<T extends string>(saved: string[], tabs: readonly T[]): T[] {
+export function inOrder<T extends string>(saved: string[], tabs: readonly T[]): T[] {
   const place = (key: T) => (saved.includes(key) ? saved.indexOf(key) : saved.length + tabs.indexOf(key));
   return [...tabs].sort((a, b) => place(a) - place(b));
+}
+
+/** A tab that took the place of others stands where the customer put it, also in an order saved
+ * before it appeared: «Locations» — right after «About» (decision of 28.12.2026). */
+const STANDS_AFTER: Record<string, [tab: string, after: string]> = { company: ["locations", "about"] };
+
+export function savedOrder(section: string, saved: string[] = []): string[] {
+  const [tab, after] = STANDS_AFTER[section] ?? [];
+  if (!tab || !after || saved.includes(tab) || !saved.includes(after)) return saved;
+  return saved.flatMap((key) => (key === after ? [key, tab] : [key]));
 }
 
 /** The tab a section or a card opens on when its address names none: the first one in the
@@ -20,7 +30,7 @@ function inOrder<T extends string>(saved: string[], tabs: readonly T[]): T[] {
  * section still opened on the usual tab. Returns a function, so that it may be called before
  * the tabs are known. */
 export function useFirstTab(section: string) {
-  const saved = useMe().data?.tab_orders?.[section] ?? [];
+  const saved = savedOrder(section, useMe().data?.tab_orders?.[section]);
   // The order as it was when this address was opened: while the user changes the order, the tab
   // they are on stays; the new first tab is opened the next time the section is.
   const { key } = useLocation();
@@ -34,7 +44,7 @@ export function useTabOrder<T extends string>(section: string, tabs: T[]) {
   const me = useMe();
   const client = useQueryClient();
   const update = useCommand<{ tab_orders: Record<string, string[]> }, { user: User }>("/me", "PATCH");
-  const saved = me.data?.tab_orders?.[section] ?? [];
+  const saved = savedOrder(section, me.data?.tab_orders?.[section]);
   const ordered = inOrder(saved, tabs);
 
   // The orders are sent one after another: the last one put waits for the answer to the one

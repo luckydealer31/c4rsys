@@ -330,10 +330,51 @@ dl.facts dd { margin: 0; }
 .tile-head { display: flex; gap: 8px; align-items: center; }
 .tile-head .block-edit { margin: -6px -8px -6px auto; }
 .tile-head h3 { margin: 0; }
-.context-icons { display: flex; gap: 8px; margin-top: 10px; }
-.context-icon { display: inline-flex; padding: 6px; border-radius: 8px; background: var(--bg);
-  color: var(--accent); }
-.context-icon.off { color: var(--muted); opacity: 0.6; }
+/* The locations with their applications (customer's decision of 28.12.2026). */
+.location-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: var(--gap); align-items: start; margin-bottom: var(--gap); }
+.location-card { margin-bottom: 0; }
+.location-card > p { margin: 2px 0 10px; }
+.app-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  padding: 10px 0; border-top: 1px solid var(--border); }
+.app-row:last-child { padding-bottom: 0; }
+.app-row > :first-child { color: var(--accent); }
+.app-row.off > :first-child { color: var(--muted); }
+.app-row input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
+/* The catalog of applications (customer's decision of 28.12.2026): cards of one form and one size
+   in a grid, whatever is written in them; the whole card opens the window of the application. */
+.app-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  grid-auto-rows: 1fr; gap: var(--gap); margin-bottom: var(--gap); }
+.app-card { position: relative; display: flex; flex-direction: column; gap: 10px; margin-bottom: 0; }
+.app-card:hover { border-color: var(--accent); }
+.app-card > * { margin: 0; }
+.app-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.app-head > div { flex: 1 1 0; min-width: 0; }
+.app-head h3 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-switch { display: inline-grid; place-items: center; }
+.app-switch > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; }
+.app-switch > span[aria-hidden="true"] { visibility: hidden; }
+.app-switch.enabled { background: var(--ok-bg); border-color: transparent; color: var(--ok); }
+.app-switch.disconnect { background: transparent; border-color: var(--danger); color: var(--danger); }
+.app-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  border-radius: 10px; background: var(--bg); color: var(--accent); }
+.app-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  height: calc(3 * 1.45em); }
+.app-where { height: 1.45em; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-card > .actions { margin-top: auto; align-items: center; justify-content: space-between; }
+.app-more::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); cursor: pointer; }
+.app-card .actions > :not(.app-more), .app-where a { position: relative; z-index: 1; }
+.app-card .actions > .app-more:only-child { margin-left: auto; }
+.app-top { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.app-top > .app-icon { width: 60px; height: 60px; border-radius: 14px; }
+.app-top > p { flex: 1 1 0; margin: 0; }
+.app-window h3 { margin: 20px 0 6px; }
+.app-window p { margin: 0 0 6px; }
+.app-window ul { margin: 0; padding-left: 20px; }
+@media (max-width: 560px) {
+  .app-top { flex-wrap: wrap; }
+  .app-top > button { width: 100%; }
+}
 .choice-row { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 
 /* Toggle buttons of item attributes (decision of 25.10.2026). */

@@ -11,7 +11,6 @@ import { useDismiss } from "../../components/useDismiss";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
 import { CompanyProfileForm } from "../settings/CompanyProfilePage";
-import { CreateLocationForm, LocationsEditor } from "../settings/LocationsPage";
 import { zoneShort } from "../../time";
 import { SectionSearch } from "../search/SearchPage";
 import { RowSearch } from "../../components/RowSearch";
@@ -25,7 +24,6 @@ export function CompanyPage() {
   const company = useCompany();
   const can = useCan();
   const navigate = useNavigate();
-  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState(false);
   const menuRoot = useRef<HTMLDivElement>(null);
@@ -54,7 +52,6 @@ export function CompanyPage() {
   const filled = facts.filter(([, value]) => value);
   // The search of the section (customer's decision of 13.12.2026): by what a row shows.
   const [q, setQ] = useState("");
-  const mayAdd = can("location.create");
   const mayLinks = can("company.link.answer");
   return (
     <div className="page full">
@@ -76,18 +73,11 @@ export function CompanyPage() {
             <span className="muted">{company.public_id}</span>
           </div>
         }
-        end={mayAdd || mayLinks ? (
+        end={mayLinks ? (
           <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
-            {mayAdd ? (
-              <button type="button" className="secondary" onClick={() => setAdding(true)}>
-                {t("locations.create_title")}
-              </button>
-            ) : null}
-            {mayLinks ? (
-              <Link className="button secondary" to={companyPath(company, "/link-requests")}>
-                {t("links.incoming_title")}
-              </Link>
-            ) : null}
+            <Link className="button secondary" to={companyPath(company, "/link-requests")}>
+              {t("links.incoming_title")}
+            </Link>
           </div>
         ) : null}
       />
@@ -161,19 +151,11 @@ export function CompanyPage() {
               </div>
             </Card>
           </div>
-          {/* The locations go below the card, one after another. */}
-          <h2>{t("settings.locations")}</h2>
-          <LocationsEditor creation={false} />
         </div>
       </div>
       {editing ? (
         <Modal wide title={t("company.edit_title")} onClose={() => setEditing(false)}>
           <CompanyProfileForm withRequisites onClose={() => setEditing(false)} />
-        </Modal>
-      ) : null}
-      {adding ? (
-        <Modal wide title={t("locations.create_title")} onClose={() => setAdding(false)}>
-          <CreateLocationForm bare onDone={() => setAdding(false)} />
         </Modal>
       ) : null}
       </RowSearch>

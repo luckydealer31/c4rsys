@@ -127,6 +127,7 @@ def test_disconnection_waits_for_the_contexts_and_reconnection_restores_them(
     assert _code(_disconnect(owner, cmp, "warehouse")) == "MODULE_NOT_CONNECTED"
     # The switched-off context cannot be switched on while the application is not connected…
     # (it keeps its history and its ID, § 4.1.7–4.1.8)
+    assert _code(post(owner, f"{path}/enable", {}, headers=key())) == "MODULE_NOT_CONNECTED"
     assert ActivityContext.objects.get(pk=context.id).state == "disabled"
 
     # …and the same context comes back with the connection.

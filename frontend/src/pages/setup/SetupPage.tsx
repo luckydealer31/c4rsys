@@ -15,8 +15,8 @@ import { CashAccountsEditor } from "../finance/FinancePage";
 import { CompanyProfileForm } from "../settings/CompanyProfilePage";
 import { LocationsEditor } from "../settings/LocationsPage";
 
-// «Applications» (decision of 16.11.2026) stand before the locations (PROPOSAL): a location
-// offers the contexts of the connected applications only (§ 4.1.9).
+// The applications (decision of 16.11.2026) stand before the locations: a location offers only the
+// ones the company has switched on (§ 4.1.9, customer's decision of 28.12.2026).
 const STEPS = ["profile", "apps", "location", "finance", "catalog", "vehicles", "employees", "documents", "check"] as const;
 type Step = (typeof STEPS)[number];
 
@@ -237,8 +237,8 @@ function ReadinessCheck({ readiness }: { readiness: Readiness }) {
     timezone: "/company",
     main_currency: "/company",
     display_name: "/company",
-    no_timezone: "/company",
-    no_context: "/company",
+    no_timezone: "/company/locations",
+    no_context: "/company/locations",
     no_tariff: "/rentals/tariffs",
     no_vehicle: "/vehicles",
     no_vehicle_with_tariff: "/rentals/tariffs",
@@ -260,7 +260,7 @@ function ReadinessCheck({ readiness }: { readiness: Readiness }) {
       </Card>
       {readiness.locations.length === 0 ? (
         <Card>
-          <Link to={companyPath(company, "/company")}>{t("setup.missing_location")}</Link>
+          <Link to={companyPath(company, "/company/locations")}>{t("setup.missing_location")}</Link>
         </Card>
       ) : null}
       {readiness.locations.map((location) => (

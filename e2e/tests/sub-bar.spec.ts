@@ -79,7 +79,7 @@ test("one line of one height stands under the tabs of a section on every tab", a
   // «Productivity», the company and the settings have the same line (customer's decision of
   // 23.12.2026): one look in every section, even where the line is empty for now.
   const productivity = ["/dashboards", "/tasks"];
-  const own = ["/company", "/company/tags", "/company/apps"];
+  const own = ["/company", "/company/locations", "/company/apps", "/company/tags"];
   const settings = ["/settings"];
   for (const section of [finance, rentals, service, tyres, productivity, own, settings]) {
     const lines = [];
@@ -127,8 +127,9 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await page.goto(`${s.base}/tasks`);
   await expect(bar.locator(".tabs").getByRole("button", { name: t("tasks.tab_mine"), exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: t("nav.tasks"), exact: true })).toHaveCount(0);
-  await page.goto(`${s.base}/company`);
+  await page.goto(`${s.base}/company/locations`);
   await expect(bar.locator(".section-actions").getByRole("button", { name: t("locations.create_title"), exact: true })).toBeVisible();
+  await page.goto(`${s.base}/company`);
   // The name and the id of the company stand in the line; its card is three quarters of the
   // page wide and does not repeat them (customer's remark of 23.12.2026).
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Тест Аренда");
@@ -209,8 +210,6 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(bar.locator(".section-actions").getByRole("button", { name: t("tags.new"), exact: true })).toBeVisible();
   await expect(bar.locator(".section-actions").getByRole("button", { name: t("tags.group_new"), exact: true })).toBeVisible();
   await expect(page.locator(".side-actions")).toHaveCount(0);
-  await page.goto(`${s.base}/company/apps`);
-  await expect(bar).toBeVisible();
   await page.goto(`${s.base}/settings`);
   await expect(bar).toBeVisible();
 

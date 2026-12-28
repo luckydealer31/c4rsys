@@ -151,28 +151,32 @@ test("base example from registration to closing survives a restart", async ({ pa
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("+66 80 000 0002")).toBeVisible();
 
-  // A new company has no application: «Rental» is switched on in the tab «Applications» of the
-  // company (decision of 16.11.2026); without locations it is only connected.
-  await page.goto(`${base}/company/apps`);
-  await expect(page.getByRole("tab", { name: t("company.tab_apps") })).toHaveAttribute("aria-selected", "true");
-  const rentalApp = page.getByRole("checkbox", { name: `${t("contexts.rental")} — ${t("apps.enabled")}` });
-  await expect(rentalApp).not.toBeChecked();
-  await rentalApp.click();
-  await expect(rentalApp).toBeChecked();
-
   await page.goto(`${base}/company`);
   await expect(page.locator("dl.facts")).toContainText("Директор");
   await expect(page.locator("dl.facts")).toContainText("+66 80 000 0002");
-  // The card of the company shows the filled fields only; a new location is added in a window.
+  // The card of the company shows the filled fields only; the locations have a tab of their own,
+  // and the applications are its second page (customer's decision of 28.12.2026).
   await expect(page.locator("dl.facts dd", { hasText: /^—$/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: t("locations.create_title") })).toHaveCount(0);
+  await page.getByRole("tab", { name: t("company.tab_locations") }).click();
+  await page.getByRole("button", { name: t("company.tab_apps"), exact: true }).click();
+  await expect(page).toHaveURL(/\/company\/apps$/);
+  await expect(page.getByRole("tab", { name: t("company.tab_locations") })).toHaveAttribute("aria-selected", "true");
+  // A new company has no application: it switches on the ones it needs.
+  await page.getByRole("button", { name: `${t("apps.connect")}: ${t("contexts.rental")}`, exact: true }).click();
+  await expect(page.getByRole("region", { name: t("contexts.rental"), exact: true })).toContainText(t("apps.mark"));
+  await page.getByRole("button", { name: t("company.tab_locations"), exact: true }).click();
   await page.getByRole("button", { name: t("locations.create_title") }).click();
   const location = page.getByRole("dialog");
   await location.getByLabel(t("locations.name")).fill("Пхукет");
   await location.getByLabel(t("companies.timezone")).selectOption("Asia/Bangkok");
+  // Only what the company has is offered.
+  await expect(location.getByRole("checkbox")).toHaveCount(1);
   await location.getByRole("checkbox", { name: t("contexts.rental") }).check();
   await location.getByRole("button", { name: t("locations.create") }).click();
   await expect(page.getByRole("heading", { name: "Пхукет" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: `${t("contexts.rental")} — Пхукет`, exact: true })).toBeChecked();
 
   // Cash desks are on the «Cash desks and accounts» tab of the finance section.
   await page.goto(`${base}/finance?tab=accounts`);

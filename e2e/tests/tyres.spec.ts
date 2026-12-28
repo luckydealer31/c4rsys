@@ -19,12 +19,14 @@ test("the tyre fitting from the application to the payment", async ({ page }) =>
   const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
   const clean = async () => expect(await violations(page)).toEqual([]);
 
-  // Switched on among the applications; with one location — there at once.
+  // Switched on for the company, then marked in the location; the card says what is to be set up.
   await page.goto(`${c}/company/apps`);
-  const application = page.getByRole("checkbox", { name: new RegExp(`^${t("contexts.tyres")} — `) });
+  await button(`${t("apps.connect")}: ${t("contexts.tyres")}`).click();
+  await page.getByRole("link", { name: t("apps.mark"), exact: true }).click();
+  const application = page.getByRole("checkbox", { name: `${t("contexts.tyres")} — Пхукет`, exact: true });
   await application.click();
   await expect(application).toBeChecked();
-  await expect(page.getByText(t("apps.works_in", { locations: "Пхукет" }))).toBeVisible();
+  await expect(page.getByRole("region", { name: "Пхукет", exact: true })).toContainText(t("locations.app_needs_work"));
   await clean();
   await page.getByRole("link", { name: t("nav.tyres"), exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${c}/tyres$`));
@@ -224,59 +226,193 @@ test("the tyre fitter sees neither the prices nor the orders", async ({ page, br
   await own.close();
 });
 
-// Customer's remark of 27.12.2026: an application the company has not connected was not to be
-// seen in the location at all. Its page lists every application and switches it on right there.
-test("an application is switched on from the page of the location", async ({ page }) => {
+// Customer's decisions of 28.12.2026: the locations and the applications are one tab of two pages.
+// The company switches on the applications it needs in the catalog; the cards of the locations
+// offer only those.
+test("the applications are switched on for the company, then marked in the locations", async ({ page, browser, baseURL }) => {
   await waitForServer(page);
   await registerUser(page, uniqueEmail("tyre-place"), "Анна", "Петрова");
   const company = (
     await ok(page, "POST", "/companies", { display_name: "Шина", timezone: "Asia/Bangkok", main_currency: "THB" })
   ).company as { public_id: string };
   const c = `/c/${company.public_id}`;
-  const place = async (name: string) =>
-    ((await ok(page, "POST", `${c}/locations`, { name })).location as { id: string }).id;
-  const [first, second] = [await place("Чалонг"), await place("Патонг")];
-  for (const module of ["warehouse", "rental"]) {
-    await ok(page, "POST", `${c}/modules/${module}/connect`, { locations: [first] });
-  }
-
-  // The rows of the applications stand above the schedule, which names the contexts too.
-  const row = (type: string) =>
-    page.getByRole("table").first().getByRole("row").filter({ has: page.getByText(t(`contexts.${type}`), { exact: true }) });
-  const on = (type: string) => row(type).getByRole("button", { name: t("locations.enable_context"), exact: true });
-  const off = (type: string) => row(type).getByRole("button", { name: t("locations.disable_context"), exact: true });
+  for (const name of ["Патонг", "Чалонг"]) await ok(page, "POST", `${c}/locations`, { name });
+  const mark = (type: string, place: string) =>
+    page.getByRole("checkbox", { name: `${t(`contexts.${type}`)} — ${place}`, exact: true });
+  const card = (place: string) => page.getByRole("region", { name: place, exact: true });
   const menu = page.getByRole("link", { name: t("nav.tyres"), exact: true });
 
-  // The company has not connected it: connected together with this location only.
-  await page.goto(`${c}/company/locations/${first}`);
-  await expect(off("rental")).toBeVisible();
-  for (const type of ["service", "tyres"]) {
-    await expect(row(type)).toContainText(t("locations.context_absent"));
-  }
-  await expect(menu).toHaveCount(0);
-  await on("tyres").click();
-  await expect(row("tyres")).toContainText(t("locations.context_enabled"));
-  await expect(menu).toBeVisible();
-  // The schedule lists them in the same order, not in the order they were added.
-  await expect(page.getByRole("table").nth(1).getByRole("cell", { name: /./ }).filter({
-    hasText: new RegExp(`^(${["rental", "tyres", "warehouse"].map((type) => t(`contexts.${type}`)).join("|")})$`),
-  })).toHaveText(["rental", "tyres", "warehouse"].map((type) => t(`contexts.${type}`)));
+  const search = page.getByRole("searchbox", { name: t("search.section_placeholder") }).first();
+  // One button of an application: «Switch on», «On», and «Switch off» under the pointer.
+  const press = (words: "connect" | "enabled" | "disconnect", type: string) =>
+    page.getByRole("button", { name: `${t(`apps.${words}`)}: ${t(`contexts.${type}`)}`, exact: true });
+  const switchOff = async (type: string) => {
+    await press("enabled", type).hover();
+    await press("disconnect", type).click();
+  };
+
+  // A new company has no application: the cards offer nothing and lead to the catalog.
+  await page.goto(`${c}/company/locations`);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(card("Чалонг")).toContainText(t("locations.company_no_apps"));
+  await card("Чалонг").getByRole("link", { name: t("locations.choose_apps"), exact: true }).click();
+  await expect(page).toHaveURL(/\/company\/apps$/);
+  // Only the applications that work, in cards of one size (customer's decision of 28.12.2026).
+  const cards = page.locator(".app-card");
+  await expect(cards).toHaveCount(4);
+  const size = async () => {
+    const boxes = await cards.evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map((r) => [r.width, r.height]));
+    for (const [width, height] of boxes) {
+      expect(Math.abs(width - boxes[0][0])).toBeLessThan(1);
+      expect(Math.abs(height - boxes[0][1])).toBeLessThan(1);
+    }
+    // The names are written in full.
+    for (const name of await cards.locator("h3").all())
+      expect(await name.evaluate((one) => one.scrollWidth <= one.clientWidth)).toBe(true);
+    return boxes[0];
+  };
+  const [cardWidth, cardHeight] = await size();
   expect(await violations(page)).toEqual([]);
 
-  // In the second location the application is only added.
-  await page.goto(`${c}/company/locations/${second}`);
-  await expect(row("tyres")).toContainText(t("locations.context_absent"));
-  await on("tyres").click();
-  await expect(off("tyres")).toBeVisible();
+  // A press on the card, not only on its button, opens the window with everything about it.
+  const about = page.getByRole("dialog", { name: t("contexts.tyres"), exact: true });
+  await card(t("contexts.tyres")).click({ position: { x: 40, y: 100 } });
+  for (const text of ["developer", "version", "updated", "description", "features", "news", "details_tyres"])
+    await expect(about).toContainText(t(`apps.${text}`));
+  await expect(about).toContainText("c4rsys");
+  expect(await violations(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(about).toHaveCount(0);
 
-  // Switched off everywhere and disconnected — the same button brings the context back.
-  await off("tyres").click();
-  await expect(row("tyres")).toContainText(t("locations.context_disabled"));
-  await page.goto(`${c}/company/locations/${first}`);
-  await off("tyres").click();
-  await expect(on("tyres")).toBeVisible();
-  await ok(page, "POST", `${c}/modules/tyres/disconnect`, {});
-  await page.reload();
-  await on("tyres").click();
-  await expect(off("tyres")).toBeVisible();
+  // The search of the catalog; what is found is switched on for the company.
+  await search.fill(t("contexts.tyres"));
+  await search.press("Enter");
+  await expect(page.locator(".app-card")).toHaveCount(1);
+  await press("connect", "tyres").click();
+  await expect(card(t("contexts.tyres")).getByRole("link", { name: t("apps.mark"), exact: true })).toBeVisible();
+  await expect(about).toHaveCount(0);
+  await search.fill("");
+  await expect(cards).toHaveCount(4);
+  const [widthOn, heightOn] = await size();
+  expect(Math.abs(widthOn - cardWidth) + Math.abs(heightOn - cardHeight)).toBeLessThan(1);
+  await press("connect", "warehouse").click();
+  // Just switched on, it says so though the pointer is still there; then the pointer comes again.
+  await expect(press("enabled", "warehouse")).toBeVisible();
+  await page.mouse.move(0, 0);
+  await press("enabled", "warehouse").hover();
+  await expect(press("disconnect", "warehouse")).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  await page.mouse.move(0, 0);
+  await expect(press("enabled", "warehouse")).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  await expect(menu).toHaveCount(0);
+
+  // The cards of the locations offer those two only; on in one location, then in the other.
+  await page.getByRole("button", { name: t("company.tab_locations"), exact: true }).click();
+  for (const place of ["Патонг", "Чалонг"])
+    await expect(card(place).locator("label")).toHaveText([t("contexts.tyres"), t("contexts.warehouse")]);
+  await mark("tyres", "Чалонг").click();
+  await expect(mark("tyres", "Чалонг")).toBeChecked();
+  await expect(mark("tyres", "Патонг")).not.toBeChecked();
+  await expect(menu).toBeVisible();
+  await mark("tyres", "Патонг").click();
+  await expect(mark("tyres", "Патонг")).toBeChecked();
+  await mark("warehouse", "Чалонг").click();
+  await expect(card("Чалонг")).toContainText(t("locations.app_ready"));
+  expect(await violations(page)).toEqual([]);
+
+  // Working in a location, it is not switched off for the company.
+  await page.getByRole("button", { name: t("company.tab_apps"), exact: true }).click();
+  await expect(card(t("contexts.tyres"))).toContainText(`${t("apps.works_in")}: Патонг, Чалонг`);
+  await switchOff("tyres");
+  await expect(about.getByRole("alert")).toContainText(t("errors.module_has_contexts"));
+  await expect(about).toContainText("Патонг, Чалонг");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: t("company.tab_locations"), exact: true }).click();
+
+  // Off everywhere; the section stays in the menu for its history (decision of 24.10.2026).
+  for (const place of ["Патонг", "Чалонг"]) {
+    await mark("tyres", place).click();
+    await expect(mark("tyres", place)).not.toBeChecked();
+  }
+  await expect(menu).toBeVisible();
+
+  // Now it may leave the company: it disappears from the cards and comes back with the catalog.
+  await page.getByRole("button", { name: t("company.tab_apps"), exact: true }).click();
+  await switchOff("tyres");
+  await expect(press("connect", "tyres")).toBeVisible();
+  await page.getByRole("button", { name: t("company.tab_locations"), exact: true }).click();
+  await expect(card("Чалонг").locator("label")).toHaveText([t("contexts.warehouse")]);
+  await page.getByRole("button", { name: t("company.tab_apps"), exact: true }).click();
+  await press("connect", "tyres").click();
+  await expect(press("enabled", "tyres")).toBeVisible();
+  await page.getByRole("button", { name: t("company.tab_locations"), exact: true }).click();
+  await mark("tyres", "Чалонг").click();
+  await expect(mark("tyres", "Чалонг")).toBeChecked();
+
+  // The search of the section looks at the names and at what works there.
+  await search.fill(t("contexts.tyres"));
+  await search.press("Enter");
+  await expect(card("Чалонг")).toBeVisible();
+  await expect(card("Патонг")).toHaveCount(0);
+  await search.fill("");
+  await expect(card("Патонг")).toBeVisible();
+
+  // The pencil opens the page of the location: its data and hours, without the applications.
+  await card("Чалонг").getByRole("button", { name: t("common.edit"), exact: true }).click();
+  await expect(page).toHaveURL(/\/company\/locations\/[0-9a-f-]+$/);
+  await expect(page.getByLabel(t("locations.name"))).toHaveValue("Чалонг");
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await page.getByRole("link", { name: `← ${t("company.tab_locations")}` }).click();
+  await expect(card("Чалонг")).toBeVisible();
+
+  // An employee without the rights sees what works in the locations and no marks.
+  const visitor = await browser.newContext({ baseURL });
+  const plain = await visitor.newPage();
+  await plain.goto("/");
+  await registerUser(plain, uniqueEmail("tyre-plain"), "Пётр", "Иванов");
+  const me = (await ok(plain, "GET", "/me")).user as { public_id: string };
+  const invitation = (
+    await ok(page, "POST", `${c}/employees/invitations`, {
+      target: me.public_id,
+      position_name: "Мастер",
+      rights: [{ type: "grant", permission: "tyres.view" }],
+    })
+  ).invitation as { id: string };
+  await ok(plain, "POST", `/invitations/${invitation.id}/accept`, {});
+  await plain.goto(`${c}/company/locations`);
+  await expect(plain.getByRole("region", { name: "Чалонг", exact: true })).toContainText(t("contexts.tyres"));
+  await expect(plain.getByRole("region", { name: "Патонг", exact: true })).toContainText(t("locations.no_apps"));
+  await expect(plain.getByRole("checkbox")).toHaveCount(0);
+  await expect(plain.getByRole("button", { name: t("locations.create_title") })).toHaveCount(0);
+  await expect(plain.getByRole("button", { name: t("company.tab_apps"), exact: true })).toHaveCount(0);
+  await visitor.close();
+
+  // On a phone the marks stay on the screen.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const box = (await mark("tyres", "Чалонг").boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+
+  // A finger does not hover: the first press shows «Switch off», one elsewhere takes it back, the
+  // second one on the button does it.
+  const phone = await browser.newContext({
+    baseURL,
+    storageState: await page.context().storageState(),
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const touch = await phone.newPage();
+  const tap = (words: "connect" | "enabled" | "disconnect") =>
+    touch.getByRole("button", { name: `${t(`apps.${words}`)}: ${t("contexts.rental")}`, exact: true });
+  await touch.goto(`${c}/company/apps`);
+  await tap("connect").tap();
+  await tap("enabled").tap();
+  await expect(tap("disconnect")).toBeVisible();
+  await touch.getByText(t("apps.intro")).tap();
+  await expect(tap("enabled")).toBeVisible();
+  await tap("enabled").tap();
+  await tap("disconnect").tap();
+  await expect(tap("connect")).toBeVisible();
+  await phone.close();
 });

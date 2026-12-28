@@ -1,5 +1,5 @@
 /** The directories of the company stand inside «Company» (customer's decision of 14.11.2026):
- * its card with the locations, the garage and the contacts are tabs of one section, not items
+ * its card, the locations, the garage and the contacts are tabs of one section, not items
  * of the side menu. The addresses of the garage and of the contacts stay as they were. */
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,7 +46,7 @@ function Strip({
   );
 }
 
-export type CompanyTab = "about" | "garage" | "contacts" | "documents" | "tags" | "apps";
+export type CompanyTab = "about" | "locations" | "garage" | "contacts" | "documents" | "tags";
 
 export function useCompanyTabs(): StripTab[] {
   const { t } = useTranslation();
@@ -63,17 +63,17 @@ export function useCompanyTabs(): StripTab[] {
   const documentsHome = useSectionHome("documents", [["documents", "", "/documents"], ["templates", "", "/documents/templates"]], "/documents");
   const tabs: [string, string, string][] = [
     ["about", t("company.tab_about"), "/company"],
+    // The locations and, on a page of their own, the applications (customer's decision of
+    // 28.12.2026), instead of the list under the card of the company and of the tab
+    // «Applications». Every employee sees the locations (decision of 22.10.2026).
+    ["locations", t("company.tab_locations"), "/company/locations"],
     ...(garage ? [["garage", t("company.tab_garage"), "/vehicles"] as [string, string, string]] : []),
     ["contacts", t("company.tab_contacts"), "/clients"],
     ...(documents ? [["documents", t("nav.documents"), documentsHome] as [string, string, string]] : []),
     // The tags of the company and the user's own (decision of 17.11.2026): seen by everybody.
     ["tags", t("company.tab_tags"), "/company/tags"],
-    // The applications of the company (decision of 16.11.2026) are switched on by whoever may
-    // change its settings; the tab is shown to them (PROPOSAL). The settings of the company are
-    // not a tab here: they are in the menu on the left (customer's decision of 04.12.2026).
-    ...(can("company.settings")
-      ? [["apps", t("company.tab_apps"), "/company/apps"] as [string, string, string]]
-      : []),
+    // The settings of the company are not a tab here: they are in the menu on the left
+    // (customer's decision of 04.12.2026).
   ];
   return tabs;
 }
