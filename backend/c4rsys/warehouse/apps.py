@@ -39,10 +39,6 @@ class WarehouseConfig(AppConfig):
         from c4rsys.warehouse import search as warehouse_search
 
         platform_search.register("item", warehouse_search.provider)
-        from c4rsys.warehouse import recognition_anthropic
-
-        # Reading the documents of suppliers (customer's decision of 21.11.2026).
-        recognition_anthropic.register()
         from c4rsys.warehouse import prices
 
         # The selling price of a vehicle is of the warehouse: it goes when the vehicle leaves

@@ -2,28 +2,25 @@
 with its data — to fill the card of a new vehicle (customer's decision of 22.11.2026), as the
 documents of suppliers are read into a receipt (warehouse/recognition.py).
 
-The reading is done by an outer service: this module is the socket for it. A service is a
-function registered under a name with `register`; the one named by `C4R_INVOICE_RECOGNITION` is
-used — the same outer service reads both kinds of documents — and without it the feature is off.
-The service is given `INSTRUCTION` and must answer with the JSON described by `SCHEMA`; `parse`
-checks that answer, so no service can put an unchecked value into the system.
+The reading is done by an outer service through `c4rsys.recognition`: it is given `INSTRUCTION`
+and answers with the JSON of `SCHEMA`, and `parse` checks the answer.
 
 Nothing is written here: the result fills the form of a new vehicle, and the employee checks it
 before the vehicle is made."""
 
 import re
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
 from uuid import UUID
 
-from django.conf import settings
 from django.utils import timezone
 
 from c4rsys.fleet import characteristics
 from c4rsys.fleet.models import PaperReading, Vehicle
 from c4rsys.platform import errors
+from c4rsys.recognition import checks, services
+from c4rsys.recognition.services import Asker, Kind
 
 TYPES = characteristics.VEHICLE_TYPES[Vehicle.TransportClass.GROUND]
 # The fields with a list of values, and the lists.
@@ -142,19 +139,10 @@ class Paper:
     texts: dict[str, str]
     numbers: dict[str, int | None]
 
-
-Recognizer = Callable[[bytes, str], dict[str, Any]]
-_recognizers: dict[str, Recognizer] = {}
-
-
-def register(name: str, recognizer: Recognizer) -> None:
-    _recognizers[name] = recognizer
-
-
-def configured() -> bool:
-    return (
-        bool(settings.C4R_INVOICE_RECOGNITION) and settings.C4R_INVOICE_RECOGNITION in _recognizers
-    )
+    @property
+    def doubts(self) -> list[checks.Check]:
+        """What the employee is asked to compare with the paper."""
+        return checks.vin(self.texts["vin"])
 
 
 def _text(value: Any, limit: int) -> str:
@@ -183,6 +171,7 @@ def parse(answer: Any) -> Paper:
         texts[key] = value if value in allowed else ""
     country = _text(answer.get("plate_country"), 2).upper()
     texts["plate_country"] = country if len(country) == 2 and country.isalpha() else ""
+    texts["plate"] = checks.russian_plate(texts["plate"], texts["plate_country"])
     numbers = {key: _whole(answer.get(key), 1, high) for key, high in NUMBERS.items()}
     # The power in kilowatts is a number with one digit after the point at most.
     kw = _text(answer.get("power_kw"), 12).replace(",", ".")
@@ -208,27 +197,14 @@ def _fitted(texts: dict[str, str]) -> dict[str, str]:
     return texts
 
 
-def read(content: bytes, content_type: str) -> Paper:
-    if not configured():
-        raise errors.business_rule("RECOGNITION_NOT_CONFIGURED")
-    try:
-        answer = _recognizers[settings.C4R_INVOICE_RECOGNITION](content, content_type)
-    except errors.ApiError:
-        raise
-    except Exception as exc:  # noqa: BLE001 -- whatever the outer service fails with
-        raise errors.business_rule("RECOGNITION_FAILED") from exc
-    return parse(answer)
+KIND = Kind("vehicle", INSTRUCTION, SCHEMA, parse)
 
 
-def read_kept(file_id: UUID, content: bytes, content_type: str) -> Paper:
-    """A paper is read by the outer service once (customer's remark of 22.11.2026): the reading
-    is kept with the file, and whoever asks for the same file again — the site after the bot —
-    gets it without another request to the service."""
+def read_kept(file_id: UUID, content: bytes, content_type: str, asker: Asker) -> Paper:
+    """A paper is read by the outer service once (customer's remark of 22.11.2026): whoever asks
+    for the same file again — the site after the bot — gets the kept reading. Since 28.12.2026
+    `c4rsys.recognition` keeps the answers for every kind; the papers read before are here."""
     kept = PaperReading.objects.filter(pk=file_id).first()
     if kept is not None:
         return Paper(texts=_fitted(dict(kept.texts)), numbers=dict(kept.numbers))
-    paper = read(content, content_type)
-    PaperReading.objects.update_or_create(
-        pk=file_id, defaults={"texts": paper.texts, "numbers": paper.numbers}
-    )
-    return paper
+    return services.read(KIND, content, content_type, asker)

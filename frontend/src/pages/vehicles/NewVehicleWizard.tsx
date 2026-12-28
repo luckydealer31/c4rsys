@@ -9,6 +9,7 @@ import type { CatalogMake, CatalogModel, Vehicle, VehicleOptions } from "../../a
 import { useCommand } from "../../api/useCommand";
 import { MotionIcon } from "../../components/motion/MotionIcon";
 import { Card, ErrorMessage, Field, Info, Loading } from "../../components/ui";
+import { ReadDoubts, type ReadDoubt } from "../../components/ReadDoubts";
 import { NO_OWNER, OwnerCardPicker, ownerBody, type OwnerValue } from "./OwnerCardPicker";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { isMini } from "../../mini";
@@ -46,7 +47,7 @@ type Form = {
 };
 
 /** What is read from a paper of a vehicle: an empty text or null — not read. */
-type Paper = Record<string, string | number | boolean | null>;
+type Paper = Record<string, string | number | boolean | null> & { checks: ReadDoubt[] };
 /** A document of the card offered after a paper is read. */
 type ReadDocument = {
   on: boolean;
@@ -141,6 +142,7 @@ export function NewVehiclePage() {
   const [uploading, setUploading] = useState(false);
   const [more, setMore] = useState<Record<string, string> | null>(null);
   const [nothing, setNothing] = useState(false);
+  const [doubts, setDoubts] = useState<ReadDoubt[]>([]);
   const [ownerRead, setOwnerRead] = useState("");
   const [documents, setDocuments] = useState<ReadDocument[]>([]);
   const [refused, setRefused] = useState<ApiError | null>(null);
@@ -165,6 +167,7 @@ export function NewVehiclePage() {
   async function fill(id: string) {
     const paper = await reading.run({ document_id: id });
     if (!paper) return;
+    setDoubts(paper.checks);
     const text = (key: string) => (paper[key] === null || paper[key] === undefined ? "" : String(paper[key]));
     const type = text("catalog_type") || text("vehicle_type") || form.vehicle_type;
     const inCatalog = text("make_code") !== "" && (options.data?.catalog_types ?? []).includes(type);
@@ -651,6 +654,7 @@ export function NewVehiclePage() {
             <p className="small" role="status">
               {t("vehicles.paper_done")}
             </p>
+            <ReadDoubts doubts={doubts} />
             <div className="paper-part">
               <p className="small muted">{titles.owner}</p>
               {ownerRead && form.relation === "own" ? (

@@ -25,6 +25,9 @@ type Draft = {
   author: string;
 };
 
+/** Why the receipt was not read: its draft is kept with the photo all the same. */
+type Refusal = { code: string; params: Record<string, unknown> };
+
 /** Drafts of expenses (customer's decisions of 23.11.2026): a receipt sent to the Telegram bot is
  * read and kept here with its photo. Its author checks it, chooses the cash
  * desk or account and the article, and records the expense by the date of the receipt. An
@@ -40,11 +43,13 @@ export function ExpenseDrafts({ accounts, q = "" }: { accounts: CashAccount[]; q
   // A receipt is added here too (customer's decision of 23.11.2026): from the window of the bot
   // or from the site, the photo is read into a draft the same way.
   const client = useQueryClient();
-  const add = useCommand<{ file_id: string }, unknown>(`/c/${company.public_id}/expense-drafts`);
+  const add = useCommand<{ file_id: string }, { id: string; refusal: Refusal | null }>(`/c/${company.public_id}/expense-drafts`);
   const [uploading, setUploading] = useState(false);
   const [refused, setRefused] = useState<ApiError | null>(null);
+  const [unread, setUnread] = useState<Refusal | null>(null);
   async function receipt(files: File[]) {
     setRefused(null);
+    setUnread(null);
     setUploading(true);
     let id = "";
     try {
@@ -55,7 +60,9 @@ export function ExpenseDrafts({ accounts, q = "" }: { accounts: CashAccount[]; q
     } finally {
       setUploading(false);
     }
-    if ((await add.run({ file_id: id })) !== null) {
+    const made = await add.run({ file_id: id });
+    if (made !== null) {
+      setUnread(made.refusal);
       await client.invalidateQueries({ queryKey: ["expense-drafts", company.public_id] });
     }
   }
@@ -86,6 +93,11 @@ export function ExpenseDrafts({ accounts, q = "" }: { accounts: CashAccount[]; q
       </div>
       </InSubBar>
       <ErrorMessage error={refused ?? add.error} />
+      {unread ? (
+        <div className="alert warn" role="status">
+          {t("drafts.unread")} {t(`errors.${unread.code.toLowerCase()}`, unread.params)}
+        </div>
+      ) : null}
       <p className="small muted">
         {drafts.data.drafts.length ? t("drafts.own") : t("drafts.empty")} <Info text={t("drafts.hint")} />
       </p>

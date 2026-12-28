@@ -4,6 +4,7 @@ Values come from the environment; secrets never live in the repository (A11, DEV
 """
 
 import os
+from decimal import Decimal
 from pathlib import Path
 
 import dj_database_url
@@ -45,6 +46,7 @@ INSTALLED_APPS = [
     "c4rsys.platform",
     "c4rsys.accounts",
     "c4rsys.files",
+    "c4rsys.recognition",
     "c4rsys.cabinet",
     "c4rsys.exports",
     "c4rsys.companies",
@@ -196,12 +198,16 @@ ANYMAIL = {
     "AMAZON_SES_CLIENT_PARAMS": {"region_name": os.environ.get("AWS_SES_REGION", "ap-southeast-2")},
 }
 # Address of the interface in invitation messages.
-# The outer service that reads the documents of suppliers (warehouse/recognition.py); empty —
-# the feature is off. The first service is «anthropic» (customer's decision of 21.11.2026): it
-# needs ANTHROPIC_API_KEY, which the SDK reads from the environment itself; the model is the
-# agent's choice (PROPOSAL).
+# The outer service that reads documents (c4rsys.recognition); empty — the feature is off. The
+# first service is «anthropic» (customer's decision of 21.11.2026): it needs ANTHROPIC_API_KEY,
+# which the SDK reads from the environment itself; the model is the customer's decision of
+# 28.12.2026.
 C4R_INVOICE_RECOGNITION = os.environ.get("C4R_INVOICE_RECOGNITION", "")
-C4R_ANTHROPIC_MODEL = os.environ.get("C4R_ANTHROPIC_MODEL", "") or "claude-opus-5-5"
+C4R_ANTHROPIC_MODEL = os.environ.get("C4R_ANTHROPIC_MODEL", "") or "claude-sonnet-5-6"
+# How many documents a company may read in a calendar month, and how many USD the platform spends on
+# it in a month for all of them; empty — no limit. TODO(spec): the numbers are OPEN (§ 25.9.5).
+C4R_RECOGNITION_COMPANY_LIMIT = int(os.environ.get("C4R_RECOGNITION_COMPANY_LIMIT") or 0)
+C4R_RECOGNITION_BUDGET_USD = Decimal(os.environ.get("C4R_RECOGNITION_BUDGET_USD") or 0)
 C4R_PUBLIC_URL = os.environ.get("C4R_PUBLIC_URL", "http://localhost:5173")
 # The Telegram bot of the system (c4rsys.telegram; customer's decision of 22.11.2026): the token
 # BotFather gave. Empty — the bot is off.

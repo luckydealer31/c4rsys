@@ -326,6 +326,7 @@ test("base example from registration to closing survives a restart", async ({ pa
         power_kw: "63.0", vehicle_category: "B", eco_class: "Euro 5", type_approval: "", special_marks: "",
         owner_address: "Phuket, 1 Beach Rd", paper_name: "Registration book", paper_number: "RB-778",
         paper_issued_on: "2022-05-01", paper_issued_by: "DLT", passport_number: "PS-42", paper_keepable: true, plate_region: "Phuket",
+        checks: [{ field: "vin", code: "vin_check_digit", value: "" }],
       },
     }),
   );
@@ -333,6 +334,8 @@ test("base example from registration to closing survives a restart", async ({ pa
   // bot has kept: the steps are filled without an upload.
   await page.goto(`${base}/vehicles/new?paper=0190a000-0000-7000-8000-000000000000`);
   await expect(page.locator(".paper-read").getByLabel(t("vehicles.engine_number"))).toHaveValue("3NR-1234567");
+  // What does not add up is named above the steps.
+  await expect(page.getByTestId("read-doubts")).toHaveText(t("read_doubts.vin_check_digit"));
   await page.goto(`${base}/vehicles`);
   await page.getByRole("link", { name: t("vehicles.create_button") }).click();
   // Without a paper the creation goes step by step: type, then make, model, year, VIN and plate
@@ -517,12 +520,16 @@ test("base example from registration to closing survives a restart", async ({ pa
                   issued_by: "MFA",
                 },
               },
+              checks: [{ field: "number", code: "mrz_differs", value: "AB1234568" }],
             },
     }),
   );
   await page.getByRole("link", { name: t("clients.new_button") }).click();
   await page.locator(".paper-reading input[type=file]").setInputFiles(side("passport.png"));
   await expect(page.getByTestId("card-read")).toContainText("AB1234567");
+  await expect(page.getByTestId("read-doubts")).toHaveText(
+    t("read_doubts.mrz_differs_number", { value: "AB1234568" }),
+  );
   await expect(page.getByLabel(t("profile.last_name"), { exact: true })).toHaveValue("SOMCHAI");
   await further.click();
   await expect(page.getByLabel(t("clients.birth_date"), { exact: true })).toHaveValue("03.02.1990");

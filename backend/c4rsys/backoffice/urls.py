@@ -3,6 +3,7 @@ from django.urls import path
 from c4rsys.backoffice import (
     account_views,
     company_views,
+    recognition_views,
     recovery_views,
     vehicle_views,
     views,
@@ -100,6 +101,8 @@ urlpatterns = [
     path(f"{S}warehouse/attributes", warehouse_views.attributes),
     path(f"{S}warehouse/attributes/<uuid:attribute_id>", warehouse_views.attribute_detail),
     # Recovery through the support (§ 2.3.1; decision В-11.2).
+    # What the reading of documents costs by companies (ТЗ § 25.9).
+    path(f"{S}recognition", recognition_views.usage_report),
     path(f"{S}recovery", account_views.recovery_list),
     path(f"{S}recovery/<uuid:case_id>", account_views.recovery_detail),
     path(f"{S}recovery/<uuid:case_id>/account", account_views.recovery_account),

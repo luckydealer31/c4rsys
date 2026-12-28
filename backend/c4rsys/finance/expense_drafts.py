@@ -6,18 +6,16 @@ account and the article, and records the expense. A draft is seen by its author 
 may pay out of an account of the company — an authorized employee (customer's decision of
 23.11.2026); nobody else sees it.
 
-The reading is done by the outer service that reads the other documents (the socket is the same as
-in warehouse/recognition.py): it is given `INSTRUCTION` and answers by `SCHEMA`; `parse` checks the
+The reading is done by the outer service that reads the other documents, through
+`c4rsys.recognition`: it is given `INSTRUCTION` and answers by `SCHEMA`; `parse` checks the
 answer."""
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
 
-from django.conf import settings
 from django.db.models import QuerySet
 
 from c4rsys.companies import access
@@ -26,6 +24,7 @@ from c4rsys.finance import records
 from c4rsys.finance.models import CashAccount, ExpenseDraft, MoneyMovement
 from c4rsys.platform import errors
 from c4rsys.platform.commands import Actor, CommandContext
+from c4rsys.recognition.services import Kind
 
 INSTRUCTION = (
     "The document is a receipt, a bill or another proof of a payment made by a company: fuel, a "
@@ -56,20 +55,6 @@ class Read:
     currency: str = ""
     seller: str = ""
     purpose: str = ""
-
-
-Recognizer = Callable[[bytes, str], dict[str, Any]]
-_recognizers: dict[str, Recognizer] = {}
-
-
-def register(name: str, recognizer: Recognizer) -> None:
-    _recognizers[name] = recognizer
-
-
-def configured() -> bool:
-    return (
-        bool(settings.C4R_INVOICE_RECOGNITION) and settings.C4R_INVOICE_RECOGNITION in _recognizers
-    )
 
 
 def _text(value: Any, limit: int) -> str:
@@ -103,16 +88,7 @@ def parse(answer: Any) -> Read:
     )
 
 
-def read(content: bytes, content_type: str) -> Read:
-    if not configured():
-        raise errors.business_rule("RECOGNITION_NOT_CONFIGURED")
-    try:
-        answer = _recognizers[settings.C4R_INVOICE_RECOGNITION](content, content_type)
-    except errors.ApiError:
-        raise
-    except Exception as exc:  # noqa: BLE001 -- whatever the outer service fails with
-        raise errors.business_rule("RECOGNITION_FAILED") from exc
-    return parse(answer)
+KIND = Kind("receipt", INSTRUCTION, SCHEMA, parse)
 
 
 # --- Drafts -------------------------------------------------------------------------------------

@@ -6,10 +6,10 @@ from typing import Any
 import pytest
 from django.test import Client
 
-from c4rsys.warehouse import recognition
 from tests.accounts.helpers import post
 from tests.companies.helpers import key
 from tests.files.helpers import PNG, upload
+from tests.recognition.helpers import service as reading_service
 from tests.warehouse.test_receipts import cmp, warehouse  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -51,10 +51,8 @@ def service(settings: Any) -> Any:
             raise box["answer"]
         return box["answer"]
 
-    recognition.register("test", fake)
-    settings.C4R_INVOICE_RECOGNITION = "test"
-    yield box
-    recognition._recognizers.pop("test", None)
+    with reading_service(settings, fake):
+        yield box
 
 
 def test_without_a_service_the_feature_is_off(owner: Client, cmp: str) -> None:  # noqa: F811

@@ -147,6 +147,41 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "The document could not be read. Try another photo or add the vehicle on the site.",
         "th": "ไม่สามารถอ่านเอกสารได้ ลองรูปอื่นหรือเพิ่มรถบนเว็บไซต์",
     },
+    "read_busy": {
+        "ru": "Служба чтения документов сейчас перегружена. Попробуйте через минуту или внесите данные вручную.",
+        "en": "The service that reads documents is overloaded now. Try again in a minute or enter the data by hand.",
+        "th": "ขณะนี้บริการอ่านเอกสารมีผู้ใช้มาก ลองอีกครั้งในอีกสักครู่หรือกรอกข้อมูลเอง",
+    },
+    "read_unavailable": {
+        "ru": "Чтение документов временно не работает, наша команда уже получила сообщение. Внесите данные вручную.",
+        "en": "Reading of documents is temporarily out of order; our team has been told. Enter the data by hand.",
+        "th": "การอ่านเอกสารใช้งานไม่ได้ชั่วคราว ทีมงานได้รับแจ้งแล้ว โปรดกรอกข้อมูลเอง",
+    },
+    "read_limit": {
+        "ru": "Компания исчерпала лимит чтения документов на этот месяц. Внесите данные вручную.",
+        "en": "The company has used up its document readings for this month. Enter the data by hand.",
+        "th": "บริษัทใช้สิทธิ์อ่านเอกสารของเดือนนี้ครบแล้ว โปรดกรอกข้อมูลเอง",
+    },
+    "read_file": {
+        "ru": "Этот файл не удалось открыть для чтения. Пришлите обычное фото или PDF без пароля.",
+        "en": "This file could not be opened for reading. Use an ordinary photo or a PDF without a password.",
+        "th": "เปิดไฟล์นี้เพื่ออ่านไม่ได้ โปรดใช้รูปถ่ายปกติหรือ PDF ที่ไม่มีรหัสผ่าน",
+    },
+    "vin_characters": {
+        "ru": "Сверьте VIN с документом: букв I, O и Q в нём не бывает.",
+        "en": "Compare the VIN with the document: it never has the letters I, O and Q.",
+        "th": "ตรวจสอบเลข VIN กับเอกสาร: VIN ไม่มีตัวอักษร I, O และ Q",
+    },
+    "vin_length": {
+        "ru": "Сверьте VIN с документом: обычно в нём 17 знаков, прочитано другое число.",
+        "en": "Compare the VIN with the document: it usually has 17 signs, and another number was read.",
+        "th": "ตรวจสอบเลข VIN กับเอกสาร: ปกติมี 17 ตัว แต่อ่านได้จำนวนอื่น",
+    },
+    "vin_check_digit": {
+        "ru": "Сверьте VIN с документом: контрольная цифра не сходится.",
+        "en": "Compare the VIN with the document: its check digit does not add up.",
+        "th": "ตรวจสอบเลข VIN กับเอกสาร: ตัวเลขตรวจสอบไม่ถูกต้อง",
+    },
     "file_wrong": {
         "ru": "Этот файл не подходит: нужны фото (JPEG, PNG, WebP) или PDF до 10 МБ.",
         "en": "This file will not do: a photo (JPEG, PNG, WebP) or a PDF up to 10 MB is needed.",

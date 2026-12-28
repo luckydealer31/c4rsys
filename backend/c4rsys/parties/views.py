@@ -18,6 +18,7 @@ from c4rsys.parties.models import ClientCard, ClientRestriction, Counterparty
 from c4rsys.platform import errors
 from c4rsys.platform.commands import Actor, CommandContext, CommandResult
 from c4rsys.platform.http import get_int, get_str, parse_json
+from c4rsys.recognition import services as reader
 from c4rsys.tags import services as tags
 
 NAME_MAX = 150
@@ -638,7 +639,7 @@ def card_recognize(request: HttpRequest, cmp: str) -> JsonResponse:
     the employee checks it before making the card. GET — whether the reading is on."""
     context, actor = _actor(request, cmp)
     if request.method == "GET":
-        return JsonResponse({"available": recognition.configured()})
+        return JsonResponse({"available": reader.configured()})
     data = parse_json(request)
     card_type = data.get("card_type")
     if card_type not in CARD_LISTS:
@@ -656,7 +657,10 @@ def card_recognize(request: HttpRequest, cmp: str) -> JsonResponse:
         or item.company_id not in (None, context.company.id)
     ):
         raise errors.validation_error("document_id", code="FILE_NOT_USABLE")
-    return JsonResponse(recognition.read(files.content(item), item.content_type))
+    asker = reader.Asker(company_id=context.company.id, user_id=actor.user_id)
+    return JsonResponse(
+        reader.read(recognition.KIND, files.content(item), item.content_type, asker)
+    )
 
 
 @require_GET

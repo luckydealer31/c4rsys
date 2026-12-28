@@ -6,11 +6,11 @@ from typing import Any
 import pytest
 from django.test import Client
 
-from c4rsys.parties import recognition
 from c4rsys.parties.models import ClientCard, Counterparty
 from tests.accounts.helpers import post
 from tests.companies.helpers import create_company, hire, key
-from tests.files.helpers import upload
+from tests.files.helpers import PNG, upload
+from tests.recognition.helpers import service as reading_service
 
 pytestmark = pytest.mark.django_db
 
@@ -46,10 +46,8 @@ def cmp(owner: Client) -> str:
 @pytest.fixture
 def reader(settings: Any) -> Iterator[dict[str, Any]]:
     box: dict[str, Any] = {"answer": PASSPORT}
-    recognition.register("test", lambda content, kind: box["answer"])
-    settings.C4R_INVOICE_RECOGNITION = "test"
-    yield box
-    recognition._recognizers.pop("test", None)
+    with reading_service(settings, lambda content, kind: box["answer"]):
+        yield box
 
 
 def test_a_passport_fills_a_new_client_and_its_photo_is_kept(
@@ -126,6 +124,7 @@ def test_a_licence_and_a_company_paper(owner: Client, cmp: str, reader: dict[str
         "categories": ["A", "B"],
     }
     # A company, for an investor: the paper is kept with the card of the list.
+    paper = upload(owner, "party_paper", content=PNG + b"2", key="f-2").json()["file"]["id"]
     reader["answer"] = {
         **{k: "" for k in PASSPORT},
         "party_kind": "company",

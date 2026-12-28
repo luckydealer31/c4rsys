@@ -10,6 +10,7 @@ import type { Client, Counterparty } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { MotionIcon } from "../../components/motion/MotionIcon";
 import { Card, ErrorMessage, Field, Info } from "../../components/ui";
+import { ReadDoubts, type ReadDoubt } from "../../components/ReadDoubts";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { isMini } from "../../mini";
 import { clientName, useMatches } from "./ClientsPage";
@@ -31,7 +32,7 @@ type Form = {
 
 /** What was read from a photo of a document: the kind of the card, which document it is and the
  * fields of the card the creation takes (customer's decision of 28.11.2026). */
-type Reading = { kind: "person" | "company"; document_kind: string; card: Record<string, unknown> };
+type Reading = { kind: "person" | "company"; document_kind: string; card: Record<string, unknown>; checks: ReadDoubt[] };
 const NAMES = ["last_name", "first_name", "middle_name", "birth_date", "company_name"];
 
 const ROLES: CardType[] = ["client", "investor", "counterparty"];
@@ -165,6 +166,7 @@ function NewCardWizard({
   const [paper, setPaper] = useState<{ file_id: string; kind: string } | null>(null);
   const [more, setMore] = useState<Record<string, unknown>>({});
   const [nothing, setNothing] = useState(false);
+  const [doubts, setDoubts] = useState<ReadDoubt[]>([]);
   async function readPaper(files: File[]) {
     setNothing(false);
     setRefused(null);
@@ -180,6 +182,7 @@ function NewCardWizard({
     }
     const read = await reading.run({ document_id: id, card_type: cardType });
     if (read === null) return;
+    setDoubts(read.checks);
     const text = (key: string) => (typeof read.card[key] === "string" ? (read.card[key] as string) : "");
     const rest = Object.fromEntries(
       Object.entries(read.card).filter(([key, value]) => !NAMES.includes(key) && value !== "" && value !== null),
@@ -440,6 +443,7 @@ function NewCardWizard({
           <div>{t("cards.paper_read_check")}</div>
         </div>
       ) : null}
+      {paper ? <ReadDoubts doubts={doubts} /> : null}
       <form onSubmit={next} key={step}>
         <Card title={titles[step]}>
           {content}

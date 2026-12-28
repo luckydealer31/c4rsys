@@ -24,6 +24,7 @@ from c4rsys.parties import counterparties
 from c4rsys.platform import errors
 from c4rsys.platform.commands import Actor, CommandContext, CommandResult
 from c4rsys.platform.http import get_int, get_str, parse_json
+from c4rsys.recognition import services as reader
 from c4rsys.tags import services as tags
 from c4rsys.warehouse import catalog, operations, prices, recognition, reserves, stock
 from c4rsys.warehouse import places as storage
@@ -638,7 +639,8 @@ def receipt_recognize(request: HttpRequest, cmp: str) -> JsonResponse:
     ):
         raise errors.validation_error("document_id", code="FILE_NOT_USABLE")
     content, content_type = files.content(item), item.content_type
-    document = recognition.read(content, content_type)
+    asker = reader.Asker(company_id=context.company.id, user_id=actor.user_id)
+    document = reader.read(recognition.KIND, content, content_type, asker)
     active = catalog.items_of(context.company.id).filter(state=Item.State.ACTIVE)
     lines = []
     for line in document.lines:

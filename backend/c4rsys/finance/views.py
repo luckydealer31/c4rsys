@@ -34,6 +34,7 @@ from c4rsys.platform.commands import Actor, CommandContext, CommandResult
 from c4rsys.platform.http import get_int, get_str, parse_json
 from c4rsys.platform.models import Currency
 from c4rsys.platform.money import round_money
+from c4rsys.recognition import services as reader
 
 MANAGE = "finance.cash_account.manage"
 RECEIVE = "finance.payment.receive"
@@ -791,15 +792,17 @@ def expense_drafts(request: HttpRequest, cmp: str) -> JsonResponse:
             or item.uploaded_by != actor.user_id
         ):
             raise errors.validation_error("file_id", code="FILE_NOT_USABLE")
+        asker = reader.Asker(company_id=context.company.id, user_id=actor.user_id)
+        refusal = None
         try:
-            read = drafts.read(files.content(item), item.content_type)
-        except errors.ApiError:
-            # The photo is kept all the same: the draft is filled in by hand.
-            read = drafts.Read()
+            read = reader.read(drafts.KIND, files.content(item), item.content_type, asker)
+        except errors.ApiError as exc:
+            # The photo is kept all the same: the draft is filled in by hand, and why is told.
+            read, refusal = drafts.Read(), {"code": exc.code, "params": exc.params}
 
         def create(ctx: CommandContext) -> CommandResult:
             draft = drafts.create(ctx, context.company, item.id, read, "site")
-            return CommandResult(201, {"id": str(draft.id)})
+            return CommandResult(201, {"id": str(draft.id), "refusal": refusal})
 
         return run_and_respond(
             request, "expense_draft.create", actor, {"file_id": str(file_id)}, create

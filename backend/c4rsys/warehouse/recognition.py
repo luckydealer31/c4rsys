@@ -2,24 +2,18 @@
 20.11.2026): the supplier, the date, the number and the lines with their articles, quantities
 and prices, for a warehouse receipt to be filled from them.
 
-The reading itself is done by an outer service: this module is the socket for it, and the first
-service is in recognition_anthropic.py (customer's decision of 21.11.2026). A service is a
-function registered under a name with `register`;
-`C4R_INVOICE_RECOGNITION` names the one in use, empty — the feature is off. Whatever the service
-is, it is given `INSTRUCTION` and must answer with the JSON described by `SCHEMA`; `parse` checks
-that answer, so no service can put an unchecked value into the system.
+The reading itself is done by an outer service through `c4rsys.recognition`: it is given
+`INSTRUCTION` and answers with the JSON of `SCHEMA`, and `parse` checks the answer.
 
 Nothing is written here: the result is an offer the employee accepts line by line."""
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from django.conf import settings
-
 from c4rsys.platform import errors
+from c4rsys.recognition.services import Kind
 
 # What a service is asked for. The languages and the handwriting are the customer's decision.
 INSTRUCTION = (
@@ -77,20 +71,6 @@ class Document:
 
 
 # A service: the content of the file and its type in, the answer by `SCHEMA` out.
-Recognizer = Callable[[bytes, str], dict[str, Any]]
-_recognizers: dict[str, Recognizer] = {}
-
-
-def register(name: str, recognizer: Recognizer) -> None:
-    _recognizers[name] = recognizer
-
-
-def configured() -> bool:
-    return (
-        bool(settings.C4R_INVOICE_RECOGNITION) and settings.C4R_INVOICE_RECOGNITION in _recognizers
-    )
-
-
 def _text(value: Any, limit: int) -> str:
     return " ".join(value.split())[:limit] if isinstance(value, str) else ""
 
@@ -141,13 +121,4 @@ def parse(answer: Any) -> Document:
     )
 
 
-def read(content: bytes, content_type: str) -> Document:
-    if not configured():
-        raise errors.business_rule("RECOGNITION_NOT_CONFIGURED")
-    try:
-        answer = _recognizers[settings.C4R_INVOICE_RECOGNITION](content, content_type)
-    except errors.ApiError:
-        raise
-    except Exception as exc:  # noqa: BLE001 -- whatever the outer service fails with
-        raise errors.business_rule("RECOGNITION_FAILED") from exc
-    return parse(answer)
+KIND = Kind("invoice", INSTRUCTION, SCHEMA, parse)

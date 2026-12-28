@@ -30,6 +30,7 @@ from c4rsys.fleet.models import VehicleCard
 from c4rsys.parties import counterparties
 from c4rsys.platform import errors
 from c4rsys.platform.commands import Actor, CommandContext, CommandResult, run_command
+from c4rsys.recognition import services as reader
 from c4rsys.telegram import api, links
 from c4rsys.telegram.models import TelegramLink
 from c4rsys.telegram.texts import FIELDS, field, language, t
@@ -77,6 +78,16 @@ def _buttons(*rows: list[tuple[str, str]]) -> dict[str, Any]:
 def _save(link: TelegramLink, state: dict[str, Any]) -> None:
     link.state = state
     link.save(update_fields=["state"])
+
+
+# Why a document was not read, for the employee; anything else — it could not be read.
+REFUSALS = {
+    "RECOGNITION_NOT_CONFIGURED": "off",
+    "RECOGNITION_BUSY": "read_busy",
+    "RECOGNITION_UNAVAILABLE": "read_unavailable",
+    "RECOGNITION_LIMIT_REACHED": "read_limit",
+    "RECOGNITION_FILE_UNSUITABLE": "read_file",
+}
 
 
 def _contexts(user: UserAccount) -> list[companies.CompanyContext]:
@@ -221,7 +232,7 @@ class Talk:
         if acting is None:
             return
         context, actor = acting
-        if not recognition.configured():
+        if not reader.configured():
             return self.say("off")
         if not _may_create(actor, None) and not _places(context, actor):
             return self.say("no_right")
@@ -236,6 +247,13 @@ class Talk:
             return self.say("start_over")
         _save(self.link, {"step": "photo", "relation": relation})
         self.say("send_photo")
+
+    def _asker(self) -> reader.Asker:
+        """The reading is counted for the company the employee has chosen."""
+        context = _context(self.link)
+        if context is None:
+            raise errors.not_found()
+        return reader.Asker(company_id=context.company.id, user_id=self.link.user_id)
 
     def _file(self, message: dict[str, Any], purpose: str) -> tuple[UUID, bytes, str] | None:
         """The photo or the file of the message, checked and kept: its id, content and type."""
@@ -303,9 +321,9 @@ class Talk:
             return None
         file_id, content, content_type = taken
         try:
-            paper = recognition.read_kept(file_id, content, content_type)
+            paper = recognition.read_kept(file_id, content, content_type, self._asker())
         except errors.ApiError as exc:
-            return self.say("off" if exc.code == "RECOGNITION_NOT_CONFIGURED" else "read_failed")
+            return self.say(REFUSALS.get(exc.code, "read_failed"))
         read: dict[str, Any] = {**paper.texts, **paper.numbers}
         make, model = read["make"], read["model"]
         name = " ".join(filter(None, [make, model, read["plate"]])) or read["vin"]
@@ -335,7 +353,10 @@ class Talk:
             for key in FIELDS
             if read.get(key) not in ("", None)
         ]
-        text = "\n".join([t(self.lang, "read_title"), *lines, "", t(self.lang, "read_ask")])
+        doubts = [f"⚠️ {t(self.lang, check.code)}" for check in paper.doubts]
+        text = "\n".join(
+            [t(self.lang, "read_title"), *lines, *doubts, "", t(self.lang, "read_ask")]
+        )
         # Two ways (customer's decision of 22.11.2026): the vehicle is made here at once, or the
         # form of a new vehicle is opened on the site, filled from the same paper, to be checked.
         acting = self._acting()
@@ -446,7 +467,7 @@ class Talk:
         if acting is None:
             return
         context, actor = acting
-        if not invoices.configured():
+        if not reader.configured():
             return self.say("off")
         places = _warehouses(context, actor)
         if not places:
@@ -481,9 +502,9 @@ class Talk:
             return None
         file_id, content, content_type = taken
         try:
-            document = invoices.read(content, content_type)
+            document = reader.read(invoices.KIND, content, content_type, self._asker())
         except errors.ApiError as exc:
-            return self.say("off" if exc.code == "RECOGNITION_NOT_CONFIGURED" else "read_failed")
+            return self.say(REFUSALS.get(exc.code, "read_failed"))
         active = catalog.items_of(context.company.id).filter(state=Item.State.ACTIVE)
         lines: list[stock.LineData] = []
         missed: list[str] = []
@@ -576,7 +597,7 @@ class Talk:
     def expense(self) -> None:
         if self._acting() is None:
             return
-        if not expense_drafts.configured():
+        if not reader.configured():
             return self.say("off")
         _save(self.link, {"step": "expense"})
         self.say("send_receipt")
@@ -594,11 +615,13 @@ class Talk:
             return None
         file_id, content, content_type = taken
         try:
-            read = expense_drafts.read(content, content_type)
+            read = reader.read(expense_drafts.KIND, content, content_type, self._asker())
         except errors.ApiError as exc:
             if exc.code == "RECOGNITION_NOT_CONFIGURED":
                 return self.say("off")
             # The photo is kept all the same: the draft is filled in by hand on the site.
+            if exc.code in REFUSALS:
+                self.say(REFUSALS[exc.code])
             read = expense_drafts.Read()
 
         def handler(ctx: CommandContext) -> CommandResult:

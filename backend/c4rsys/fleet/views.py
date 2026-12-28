@@ -41,6 +41,7 @@ from c4rsys.fleet.models import (
 from c4rsys.platform import errors
 from c4rsys.platform.commands import Actor, CommandContext, CommandResult
 from c4rsys.platform.http import get_int, get_str, parse_json
+from c4rsys.recognition import services as reader
 from c4rsys.tags import services as tags
 
 NAME_MAX = 200
@@ -446,7 +447,7 @@ def catalog_options(request: HttpRequest) -> JsonResponse:
             "transmissions": characteristics.TRANSMISSIONS,
             "drives": characteristics.DRIVES,
             # Whether a paper of a vehicle can be read into the card of a new one.
-            "paper_recognition": recognition.configured(),
+            "paper_recognition": reader.configured(),
         }
     )
 
@@ -471,13 +472,16 @@ def vehicle_recognize(request: HttpRequest, cmp: str) -> JsonResponse:
         or item.company_id not in (None, context.company.id)
     ):
         raise errors.validation_error("document_id", code="FILE_NOT_USABLE")
-    paper = recognition.read_kept(item.id, files.content(item), item.content_type)
+    asker = reader.Asker(company_id=context.company.id, user_id=actor.user_id)
+    paper = recognition.read_kept(item.id, files.content(item), item.content_type, asker)
     named = " ".join(filter(None, [paper.texts["make"], paper.texts["model"]]))
     match = next(iter(catalog_match_in_text(named)), None)
     return JsonResponse(
         {
             **paper.texts,
             **paper.numbers,
+            # What does not add up and is to be compared with the paper.
+            "checks": [check.payload() for check in paper.doubts],
             # The make and the model of the catalog, when they are found there.
             "make_code": match.make if match else None,
             "model_code": match.model if match else None,

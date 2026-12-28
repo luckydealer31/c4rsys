@@ -11,6 +11,7 @@ from c4rsys.fleet.models import VehicleMake, VehicleModel
 from tests.accounts.helpers import post
 from tests.companies.helpers import create_company, key
 from tests.files.helpers import upload
+from tests.recognition.helpers import service as reading_service
 
 pytestmark = pytest.mark.django_db
 
@@ -68,10 +69,8 @@ def service(settings: Any) -> Any:
             raise box["answer"]
         return box["answer"]
 
-    recognition.register("test", fake)
-    settings.C4R_INVOICE_RECOGNITION = "test"
-    yield box
-    recognition._recognizers.pop("test", None)
+    with reading_service(settings, fake):
+        yield box
 
 
 def test_without_a_service_the_feature_is_off(owner: Client, cmp: str) -> None:
@@ -137,8 +136,9 @@ def test_schemas_stay_within_the_limit_of_the_outer_service() -> None:
     """The service refuses a schema with more than 16 fields of two types (it did so with the
     paper of a vehicle on 23.11.2026), so every schema sent to it is counted."""
     from c4rsys.finance import expense_drafts
+    from c4rsys.parties import recognition as parties
+    from c4rsys.recognition.anthropic_service import _schema
     from c4rsys.warehouse import recognition as invoices
-    from c4rsys.warehouse.recognition_anthropic import _schema
 
     def unions(node: object) -> int:
         if isinstance(node, list):
@@ -147,7 +147,12 @@ def test_schemas_stay_within_the_limit_of_the_outer_service() -> None:
             return 0
         return ("anyOf" in node) + sum(unions(v) for v in node.values())
 
-    for schema in (recognition.SCHEMA, invoices.SCHEMA, expense_drafts.SCHEMA):
+    for schema in (
+        recognition.SCHEMA,
+        parties.SCHEMA,
+        invoices.SCHEMA,
+        expense_drafts.SCHEMA,
+    ):
         assert unions(_schema(schema)) <= 16
 
 

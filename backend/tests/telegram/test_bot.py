@@ -10,17 +10,16 @@ from typing import Any
 import pytest
 from django.test import Client
 
-from c4rsys.finance import expense_drafts
 from c4rsys.finance.models import ExpenseDraft
-from c4rsys.fleet import recognition
 from c4rsys.platform.models import AuditEvent
+from c4rsys.recognition.services import Outcome, ServiceError
 from c4rsys.telegram import api, webapp
 from c4rsys.telegram.models import TelegramLink
-from c4rsys.warehouse import recognition as invoices
 from c4rsys.warehouse.models import Receipt
 from tests.accounts.helpers import post
 from tests.companies.helpers import create_company, hire, key, named_user
 from tests.files.helpers import PNG, upload
+from tests.recognition.helpers import service as reading_service
 
 pytestmark = pytest.mark.django_db
 
@@ -43,7 +42,8 @@ PAPER: dict[str, Any] = {
 
 @pytest.fixture
 def telegram(settings: Any, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
-    """Telegram in the tests: what the bot sent is kept."""
+    """Telegram in the tests: what the bot sent is kept. Every photo is another file: the same one
+    is not read twice (c4rsys.recognition)."""
     settings.C4R_TELEGRAM_BOT_TOKEN = "1:test"  # noqa: S105 -- not a real token
     sent: list[tuple[str, dict[str, Any]]] = []
 
@@ -56,7 +56,8 @@ def telegram(settings: Any, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, 
         return True
 
     monkeypatch.setattr(api, "transport", transport)
-    monkeypatch.setattr(api, "fetch", lambda path: PNG)
+    photos = iter(range(1, 1000))
+    monkeypatch.setattr(api, "fetch", lambda path: PNG + str(next(photos)).encode())
     api._name.clear()
     return sent
 
@@ -69,10 +70,8 @@ def reader(settings: Any) -> Any:
         box["asked"] += 1
         return box["answer"]
 
-    recognition.register("test", fake)
-    settings.C4R_INVOICE_RECOGNITION = "test"
-    yield box
-    recognition._recognizers.pop("test", None)
+    with reading_service(settings, fake):
+        yield box
 
 
 @pytest.fixture
@@ -95,10 +94,8 @@ def invoice_reader(settings: Any) -> Any:
             ],
         }
     }
-    invoices.register("test", lambda content, kind: box["answer"])
-    settings.C4R_INVOICE_RECOGNITION = "test"
-    yield box
-    invoices._recognizers.pop("test", None)
+    with reading_service(settings, lambda content, kind: box["answer"]):
+        yield box
 
 
 _next = iter(range(1, 10_000))
@@ -317,9 +314,7 @@ def test_a_receipt_becomes_a_draft_of_an_expense_seen_by_its_author(
         "seller": "PTT Station",
         "purpose": "Fuel",
     }
-    expense_drafts.register("test", lambda content, kind: answer)
-    settings.C4R_INVOICE_RECOGNITION = "test"
-    try:
+    with reading_service(settings, lambda content, kind: answer):
         cmp = create_company(owner, timezone="Asia/Bangkok", main_currency="THB").json()["company"][
             "public_id"
         ]
@@ -327,8 +322,6 @@ def test_a_receipt_becomes_a_draft_of_an_expense_seen_by_its_author(
         _press("exp")
         assert "фото чека" in _texts(telegram)[-1]
         _message(photo=[{"file_id": "big", "file_size": 72}])
-    finally:
-        expense_drafts._recognizers.pop("test", None)
     said = "\n".join(_texts(telegram))
     assert "Сумма: 1250.5 THB" in said and f"/c/{cmp}/finance?tab=drafts" in said
     drafts = owner.get(f"/api/c/{cmp}/expense-drafts").json()["drafts"]
@@ -377,6 +370,8 @@ def test_a_receipt_becomes_a_draft_of_an_expense_seen_by_its_author(
     uploaded = upload(owner, "expense_receipt", key=next(iter(key().values()))).json()["file"]
     made = post(owner, f"/api/c/{cmp}/expense-drafts", {"file_id": uploaded["id"]}, key())
     assert made.status_code == 201, made.content
+    # The service is off by now: the draft is kept empty with its photo, and why is told.
+    assert made.json()["refusal"] == {"code": "RECOGNITION_NOT_CONFIGURED", "params": {}}
     assert len(owner.get(f"/api/c/{cmp}/expense-drafts").json()["drafts"]) == 2
     removed = owner.delete(f"/api/c/{cmp}/expense-drafts/{made.json()['id']}", headers=key())
     assert removed.status_code == 200, removed.content
@@ -432,3 +427,44 @@ def test_the_window_of_the_bot_signs_in_by_the_bound_account(
     assert len(rows) == 1
     opened = rows[0][0]["web_app"]["url"]
     assert opened.startswith("https://test.example/tg?to=/c/CMP-") and opened.endswith("/app")
+
+
+@pytest.mark.parametrize(
+    ("outcome", "said"),
+    [
+        (Outcome.BUSY, "перегружена"),
+        (Outcome.UNAVAILABLE, "временно не работает"),
+        (Outcome.FILE, "без пароля"),
+        (Outcome.UNREADABLE, "Попробуйте другое фото"),
+    ],
+)
+def test_the_bot_tells_why_a_document_was_not_read(
+    owner: Client,
+    telegram: list[tuple[str, dict[str, Any]]],
+    settings: Any,
+    outcome: Outcome,
+    said: str,
+) -> None:
+    create_company(owner)
+    _bind(owner)
+
+    def broken(content: bytes, kind: str) -> Any:
+        raise ServiceError(outcome, "test")
+
+    with reading_service(settings, broken):
+        _press("veh")
+        _press("rel:own")
+        _message(photo=[{"file_id": "big", "file_size": 72}])
+    assert said in _texts(telegram)[-1]
+
+
+def test_the_bot_names_a_vin_that_does_not_add_up(
+    owner: Client, telegram: list[tuple[str, dict[str, Any]]], reader: Any
+) -> None:
+    create_company(owner)
+    _bind(owner)
+    reader["answer"] = {**PAPER, "vin": "1M8GDM9A1KP042788"}
+    _press("veh")
+    _press("rel:own")
+    _message(photo=[{"file_id": "big", "file_size": 72}])
+    assert "контрольная цифра не сходится" in _texts(telegram)[-1]

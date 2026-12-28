@@ -13,6 +13,7 @@ import { DictionariesPage } from "./Dictionaries";
 import { CompanyCard, DirectoryPage, UserCard } from "./Directory";
 import { MergePage, MergesPage } from "./Merges";
 import { SessionPage, SessionsPage } from "./Privileged";
+import { RecognitionPage } from "./Recognition";
 import { RecoveryCasePage, RecoveryCasesPage } from "./Recovery";
 import { TicketPage, TicketsPage } from "./Tickets";
 import { VerificationPage } from "./Verification";
@@ -97,6 +98,7 @@ export function StaffApp() {
           <Route path="/dictionaries" element={<DictionariesPage />} />
           <Route path="/recovery" element={<RecoveryCasesPage />} />
           <Route path="/recovery/:id" element={<RecoveryCasePage />} />
+          <Route path="/recognition" element={<RecognitionPage />} />
           <Route path="/members" element={<MembersPage />} />
           <Route path="/journal" element={<JournalPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
@@ -143,6 +145,7 @@ function StaffShell({ children }: { children: ReactNode }) {
     ["/dictionaries", "staff.nav_dictionaries", can("warehouse.dictionaries")],
     ["/merges", "staff.nav_merges", can("accounts.merge")],
     ["/recovery", "staff.nav_recovery", can("recovery.manage")],
+    ["/recognition", "staff.nav_recognition", can("staff.manage")],
     ["/members", "staff.nav_members", can("staff.manage")],
     ["/journal", "staff.nav_journal", can("journal.view")],
   ];

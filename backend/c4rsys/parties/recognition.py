@@ -3,22 +3,21 @@ licence, a paper of the registration of a company — to fill a new card (custom
 28.11.2026), as a paper of a vehicle is read into the card of a new vehicle
 (fleet/recognition.py).
 
-The reading is done by an outer service: this module is the socket for it, with the same rules —
-the service registered under the name of `C4R_INVOICE_RECOGNITION` is used, it is given
-`INSTRUCTION` and answers with the JSON of `SCHEMA`, and `parse` checks the answer.
+The reading is done by an outer service through `c4rsys.recognition`: it is given `INSTRUCTION`
+and answers with the JSON of `SCHEMA`, and `parse` checks the answer.
 
 Nothing is written here: the result fills the form of a new card, and the employee checks it
 before the card is made."""
 
-from collections.abc import Callable
 from datetime import date
 from typing import Any
 
-from django.conf import settings
 from django.utils import timezone
 
 from c4rsys.parties import extended
 from c4rsys.platform import errors
+from c4rsys.recognition import checks
+from c4rsys.recognition.services import Kind
 
 PARTY_KINDS = ["person", "company"]
 DOCUMENT_KINDS = ["passport", "national_id", "driver_license", "company_registration", "other"]
@@ -54,6 +53,9 @@ INSTRUCTION = (
     "Of a company read its name as written, without the legal form where it stands apart; the "
     "legal form; the registration number; the tax number; the country of the registration; the "
     "legal address in one line; the name of the head. "
+    "If a passport or an ID card has a machine-readable zone (two or three lines of capital "
+    "letters, digits and the signs «<»), copy its lines sign by sign as printed, one under "
+    "another; do not bring them in line with the rest of the document. "
     "Dates are given in the Gregorian calendar: a year of the Buddhist era is turned into it. "
     "Leave out whatever cannot be read with confidence: do not guess, and do not work out a "
     "value from another one: give an empty text instead."
@@ -67,28 +69,16 @@ def _field(description: str) -> dict[str, Any]:
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["party_kind", "document_kind", "country", *DATES, *TEXTS],
+    "required": ["party_kind", "document_kind", "country", "mrz", *DATES, *TEXTS],
     "properties": {
         "party_kind": _field("one of: " + ", ".join(PARTY_KINDS)),
         "document_kind": _field("one of: " + ", ".join(DOCUMENT_KINDS)),
         "country": _field("ISO 3166-1 alpha-2"),
+        "mrz": _field("the lines of the machine-readable zone, each from a new line"),
         **{k: _field("YYYY-MM-DD") for k in DATES},
         **{k: _field(f"up to {v} characters") for k, v in TEXTS.items()},
     },
 }
-
-Recognizer = Callable[[bytes, str], dict[str, Any]]
-_recognizers: dict[str, Recognizer] = {}
-
-
-def register(name: str, recognizer: Recognizer) -> None:
-    _recognizers[name] = recognizer
-
-
-def configured() -> bool:
-    return (
-        bool(settings.C4R_INVOICE_RECOGNITION) and settings.C4R_INVOICE_RECOGNITION in _recognizers
-    )
 
 
 def _text(value: Any, limit: int) -> str:
@@ -105,7 +95,8 @@ def _date(value: Any) -> str | None:
 def parse(answer: Any) -> dict[str, Any]:
     """The answer of a service, checked, as the fields of a new card: a wrong value is dropped.
     `kind` is the kind of the card, `document_kind` — which document was read, `card` — the
-    fields the creation of a card takes."""
+    fields the creation of a card takes, `checks` — what does not agree with the
+    machine-readable zone."""
     if not isinstance(answer, dict):
         raise errors.business_rule("RECOGNITION_FAILED")
     texts = {key: _text(answer.get(key), limit) for key, limit in TEXTS.items()}
@@ -124,6 +115,7 @@ def parse(answer: Any) -> dict[str, Any]:
     if issued and expires and expires < issued:
         expires = None
     card: dict[str, Any] = {}
+    found: list[checks.Check] = []
     if kind == "company":
         for key in ("company_name", "legal_form", "registration_number", "tax_number"):
             card[key] = texts[key]
@@ -156,16 +148,15 @@ def parse(answer: Any) -> dict[str, Any]:
                     card[name] = extended.parse_value(name, card[name])
                 except errors.ApiError:
                     del card[name]
-    return {"kind": kind, "document_kind": document, "card": card}
+        zone = answer.get("mrz")
+        if isinstance(zone, str) and document != "driver_license":
+            found = checks.mrz(zone[:200], texts["number"], card["birth_date"] or "", expires or "")
+    return {
+        "kind": kind,
+        "document_kind": document,
+        "card": card,
+        "checks": [check.payload() for check in found],
+    }
 
 
-def read(content: bytes, content_type: str) -> dict[str, Any]:
-    if not configured():
-        raise errors.business_rule("RECOGNITION_NOT_CONFIGURED")
-    try:
-        answer = _recognizers[settings.C4R_INVOICE_RECOGNITION](content, content_type)
-    except errors.ApiError:
-        raise
-    except Exception as exc:  # noqa: BLE001 -- whatever the outer service fails with
-        raise errors.business_rule("RECOGNITION_FAILED") from exc
-    return parse(answer)
+KIND = Kind("party", INSTRUCTION, SCHEMA, parse)
