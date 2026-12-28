@@ -42,11 +42,14 @@ export function AppShell({
   user,
   sidebar,
   search,
+  tools,
   children,
 }: {
   user: User;
   sidebar?: ReactNode;
   search?: ReactNode;
+  /** Buttons of the company beside the bell. */
+  tools?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -69,6 +72,7 @@ export function AppShell({
         </Link>
         {search}
         <span className="spacer" />
+        {tools}
         <NotificationBell />
         <UserMenu user={user} />
       </header>

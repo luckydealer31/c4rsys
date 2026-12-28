@@ -104,3 +104,7 @@ class WarehouseConfig(AppConfig):
         odometer.register_unit_participant("warehouse", parts.unit_values)
         # § 11.6.2: a write-off of a removed part is not corrected as a stock movement.
         corrections.register_line_guard(parts.guarded_lines)
+        # § 25.9.4, stage 5: a document uploaded without saying what it is.
+        from c4rsys.warehouse import inbox
+
+        inbox.register()

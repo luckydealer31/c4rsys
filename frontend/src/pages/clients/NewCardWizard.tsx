@@ -1,8 +1,8 @@
 import { apiList, cardPath as pathOfCard, listPath, type CardType } from "./cardLists";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { api, ApiError, uploadPages } from "../../api/client";
 import { useApi } from "../../api/queries";
@@ -180,6 +180,12 @@ function NewCardWizard({
     } finally {
       setUploading(false);
     }
+    await fill(id);
+  }
+
+  /** The card is filled from a file already kept: one uploaded here, or one put without a place
+   * and brought by `?paper=` (§ 25.9.4, stage 5). */
+  async function fill(id: string) {
     const read = await reading.run({ document_id: id, card_type: cardType });
     if (read === null) return;
     setDoubts(read.checks);
@@ -203,6 +209,17 @@ function NewCardWizard({
     // To the names, to be checked.
     setIndex(1);
   }
+
+  const [params] = useSearchParams();
+  const brought = params.get("paper") ?? "";
+  const filled = useRef(false);
+  useEffect(() => {
+    if (!brought || filled.current || !able.data?.available) return;
+    filled.current = true;
+    void fill(brought);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the reading is known to work
+  }, [brought, able.data]);
+
   // Possible existing clients for the entered data (§ 6.1.11); the manager compares and decides.
   const matches = useMatches({ ...form, ...phoneAndEmail(form.contacts) }, cardType === "client");
   // The same one in the other lists: he gets the role instead of a second card.

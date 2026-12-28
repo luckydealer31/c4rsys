@@ -156,7 +156,7 @@ def task_of(code: Any, target_type: Any) -> Task:
 # --- Commands of the employee --------------------------------------------------------------------
 
 
-def _audit(ctx: CommandContext, job: Job, action: str, **after: Any) -> None:
+def audit(ctx: CommandContext, job: Job, action: str, **after: Any) -> None:
     ctx.audit(
         action,
         # As the other commands of the card name it in the journal.
@@ -187,7 +187,7 @@ def put(
         file_id=file_id,
         file_name=file_name,
     )
-    _audit(ctx, job, "recognition.queued")
+    audit(ctx, job, "recognition.queued")
     return job
 
 
@@ -221,7 +221,7 @@ def retry(ctx: CommandContext, job: Job) -> None:
     job.state, job.error, job.attempts = State.QUEUED, "", 0
     job.not_before = timezone.now()
     job.save()
-    _audit(ctx, job, "recognition.retried")
+    audit(ctx, job, "recognition.retried")
 
 
 def cancel(ctx: CommandContext, job: Job) -> None:
@@ -229,7 +229,7 @@ def cancel(ctx: CommandContext, job: Job) -> None:
     job.state, job.result = State.CANCELLED, None
     job.finished_at = timezone.now()
     job.save()
-    _audit(ctx, job, "recognition.cancelled")
+    audit(ctx, job, "recognition.cancelled")
 
 
 def apply(ctx: CommandContext, company: Company, job: Job, checked: Checked) -> None:
@@ -240,9 +240,7 @@ def apply(ctx: CommandContext, company: Company, job: Job, checked: Checked) -> 
     job.state, job.result = State.APPLIED, None
     job.finished_at = timezone.now()
     job.save()
-    _audit(
-        ctx, job, "recognition.applied", fields={k: sorted(v) for k, v in checked.groups.items()}
-    )
+    audit(ctx, job, "recognition.applied", fields={k: sorted(v) for k, v in checked.groups.items()})
 
 
 def payload(job: Job, actor: Actor) -> dict[str, Any]:

@@ -88,6 +88,7 @@ DOCUMENT_PURPOSES = {
     "expense_receipt",
     "party_paper",
     "bank_transfer",
+    "inbox",
 }
 # PROPOSAL: a scanned document may be larger than a photo.
 MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
@@ -265,6 +266,21 @@ def record_blocked(
             after={"purpose": purpose, "reason": reason, "size": item.size, "sha256": item.sha256},
         )
     return item
+
+
+def copy(item: StoredFile, purpose: str) -> StoredFile:
+    """The same checked file for another purpose, by the same uploader: a record of a module keeps
+    a file of its own, read by the rules of that module."""
+    if item.state != StoredFile.State.READY or item.removed_at is not None:
+        raise errors.validation_error("file", code="FILE_NOT_USABLE")
+    return checked(
+        store(
+            purpose=purpose,
+            uploaded_by=item.uploaded_by,
+            content=content(item),
+            content_type=item.content_type,
+        )
+    )
 
 
 # States in which other users may read a file; the uploader also reads it while it is checked.

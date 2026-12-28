@@ -27,11 +27,12 @@ import { FileContent } from "./FilePreview";
 import { DateField } from "./PeriodControl";
 import { ErrorMessage, Field, IconButton, Modal } from "./ui";
 
-type Task = "vehicle_paper" | "insurance" | "party_paper" | "dashboard" | "service_order";
+type Task = "any" | "vehicle_paper" | "insurance" | "party_paper" | "dashboard" | "service_order";
 export type Applied = { groups: Record<string, Record<string, string>>; keepFile: boolean; fileId: string };
 type Answer = { available: boolean; recognitions: DocumentReading[] };
 
 const PURPOSE = {
+  any: "inbox",
   vehicle_paper: "vehicle_paper",
   insurance: "vehicle_paper",
   party_paper: "party_paper",
@@ -39,7 +40,7 @@ const PURPOSE = {
   service_order: "vehicle_paper",
 } as const;
 /** The sides and pages of one document joined into one file (the limits of the server). */
-const PAGES: Record<Task, number> = { vehicle_paper: 5, insurance: 5, party_paper: 4, dashboard: 1, service_order: 5 };
+const PAGES: Record<Task, number> = { any: 10, vehicle_paper: 5, insurance: 5, party_paper: 4, dashboard: 1, service_order: 5 };
 /** Separate documents put at once (PROPOSAL, агент). */
 const FILES = 10;
 const POLL_MS = 2000;
@@ -162,7 +163,8 @@ export function DocumentReader({
   );
 }
 
-function AddDocuments({
+/** The files chosen, the question whether they are one document, and the sending. */
+export function AddDocuments({
   tasks,
   put,
   onDone,
@@ -328,7 +330,7 @@ function useChoices(task: string, given: Review["options"]) {
 
 const NOTHING: Review = { groups: [], warnings: [], version: 0, keepable: false, options: {}, notes: [] };
 
-function ReviewForm({
+export function ReviewForm({
   job,
   onRefused,
   onApplied,

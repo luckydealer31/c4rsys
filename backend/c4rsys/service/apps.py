@@ -128,6 +128,7 @@ class ServiceConfig(AppConfig):
 
         corrections.register_line_guard(materials.line_guard)
         # § 25.9.4, stage 4: the order of an outer service is read into its record.
-        from c4rsys.service import order_jobs
+        from c4rsys.service import inbox, order_jobs
 
         order_jobs.register()
+        inbox.register()

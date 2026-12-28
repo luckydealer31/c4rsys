@@ -18,6 +18,8 @@ LIMITS: dict[str, int] = {
     "party_paper": 4,
     # The parts of a long slip on the screen of a phone (the agent's choice).
     "bank_transfer": 3,
+    # A document of any kind: as many as the largest of them may have.
+    "inbox": 10,
 }
 # The markers that open the frame of a JPEG: the size of the picture follows them.
 FRAMES = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}

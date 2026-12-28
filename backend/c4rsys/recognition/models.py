@@ -127,3 +127,34 @@ class Job(models.Model):
 
     def __str__(self) -> str:
         return f"{self.task}:{self.state}"
+
+
+class Step(models.Model):
+    """What was begun with a document uploaded without a place (recognition/inbox.py): one action
+    for one record. Whether it is done is told by the reading or by the record made of the file."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    document = models.ForeignKey(Job, on_delete=models.PROTECT, related_name="steps")
+    action = models.CharField(max_length=30)
+    target_type = models.CharField(max_length=20, blank=True, default="")
+    target_id = models.UUIDField(null=True, blank=True)
+    # The copy of the file given to the module.
+    file_id = models.UUIDField()
+    # The reading into the record, for an action that reads.
+    reading = models.ForeignKey(
+        Job, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "recognition_step"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["document", "action", "target_type", "target_id"],
+                name="recognition_step_once",
+                nulls_distinct=False,
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.action}:{self.document_id}"

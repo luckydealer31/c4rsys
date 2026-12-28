@@ -91,6 +91,7 @@ import { InspectionsPage } from "./pages/inspections/InspectionsPage";
 import { NewInspectionPage } from "./pages/inspections/NewInspection";
 import { InspectionPolicyPage, InspectionTemplatesPage } from "./pages/inspections/Settings";
 import { SearchPage } from "./pages/search/SearchPage";
+import { UploadPage } from "./pages/upload/UploadPage";
 
 export function App() {
   const site = useSite();
@@ -211,6 +212,7 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
         <Route index element={<Navigate to="company" replace />} />
         <Route path="company" element={<CompanyPage />} />
         <Route path="search" element={<SearchPage />} />
+        <Route path="upload" element={<UploadPage />} />
         <Route path="link-requests" element={<LinkRequestsPage />} />
         <Route path="link-requests/:id" element={<LinkRequestsPage />} />
         <Route path="dashboards" element={<DashboardsPage />} />

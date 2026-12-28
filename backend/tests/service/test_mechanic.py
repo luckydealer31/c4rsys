@@ -2,6 +2,7 @@
 in one tap, the photos of the result, and no prices without the right to see them."""
 
 import importlib
+import re
 from datetime import timedelta
 from typing import Any
 
@@ -22,6 +23,7 @@ from tests.service.test_materials import stock as stock  # the fixture
 from tests.service.test_service import _at, _code, _do, _job, _ok, _op, _order, _work
 
 pytestmark = pytest.mark.django_db
+UUIDS = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 SET = [{"type": "set", "set": "mechanic"}]
 
@@ -203,7 +205,8 @@ def test_prices_are_seen_with_the_right(owner: Client, s: Scenario, stock: dict[
         ]
         found = {url: client.get(url) for url in urls}
         assert {r.status_code for r in found.values()} == {200}
-        return {url: r.content.decode() for url, r in found.items()}
+        # The ids are cut out: their random digits may be those of a price.
+        return {url: UUIDS.sub("", r.content.decode()) for url, r in found.items()}
 
     for url, text in pages(mechanic).items():
         assert "4321" not in text and "777" not in text and '"250"' not in text, url

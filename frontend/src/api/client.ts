@@ -104,7 +104,8 @@ export async function uploadFile(
     | "vehicle_paper"
     | "expense_receipt"
     | "party_paper"
-    | "bank_transfer",
+    | "bank_transfer"
+    | "inbox",
   file: File | Blob[],
   idempotencyKey: string = crypto.randomUUID(),
 ): Promise<{ id: string }> {
@@ -173,7 +174,7 @@ async function page(file: File): Promise<Blob> {
 /** A document of one file or of several photos (customer's decision of 23.11.2026): several
  * photos are sent together and kept by the server as the pages of one document. */
 export async function uploadPages(
-  purpose: "warehouse_document" | "vehicle_paper" | "expense_receipt" | "party_paper" | "bank_transfer",
+  purpose: "warehouse_document" | "vehicle_paper" | "expense_receipt" | "party_paper" | "bank_transfer" | "inbox",
   files: File[],
 ): Promise<{ id: string }> {
   const [only] = files;

@@ -24,7 +24,7 @@ from c4rsys.companies.models import Company
 from c4rsys.files.models import StoredFile
 from c4rsys.fleet import odometer, paper_jobs
 from c4rsys.fleet import services as fleet
-from c4rsys.fleet.models import VehicleCard
+from c4rsys.fleet.models import OdometerReading, VehicleCard
 from c4rsys.parties import counterparties
 from c4rsys.platform import errors
 from c4rsys.platform.commands import Actor, CommandContext
@@ -237,7 +237,18 @@ def _mileage(
         field_read("odometer", value, _shown(now.value) if now else "", error=wrong),
         field_read("measured_on", day),
     ]
-    return Group("mileage", fields, True, bool(value and at and not wrong))
+    # The same document may be read into the record and into the card: the mileage is taken once.
+    known = (
+        bool(value)
+        and at is not None
+        and OdometerReading.objects.filter(
+            vehicle_card=card,
+            value=Decimal(value),
+            measured_at__range=(at - timedelta(days=1), at + timedelta(days=1)),
+            replaced_by__isnull=True,
+        ).exists()
+    )
+    return Group("mileage", fields, True, bool(value and at and not wrong and not known))
 
 
 def _done_groups(

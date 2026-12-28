@@ -17,6 +17,7 @@ import { rememberCompany } from "../offline/profile";
 import { AppShell, RailLink } from "./AppShell";
 import { useCompanyTabs, useFinanceTabs, useProductivityTabs, useSectionHome } from "./CompanyTabs";
 import { SearchBox } from "../pages/search/SearchPage";
+import { UploadButton } from "../pages/upload/UploadButton";
 import { OrderWindows } from "../pages/orders/OrdersPage";
 import { RentalWindows } from "../pages/rentals/RentalPage";
 import { ServiceLineWindows } from "../pages/rentals/Services";
@@ -209,7 +210,7 @@ export function CompanyShell({ user }: { user: User }) {
   );
 
   return (
-    <AppShell user={user} sidebar={sidebar} search={data && !ownSearch ? <SearchBox /> : null}>
+    <AppShell user={user} sidebar={sidebar} search={data && !ownSearch ? <SearchBox /> : null} tools={data && !data.deactivated_at ? <UploadButton cmp={cmp} /> : null}>
       {company.isLoading ? (
         <div className="page">
           <Loading />
