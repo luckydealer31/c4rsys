@@ -2,18 +2,22 @@
 28.12.2026): what may be read is chosen by the owner or a full administrator, the key is shown
 once, belongs to one company and is taken back at any moment."""
 
+import importlib
 import json
+from typing import Any
 from unittest import mock
 
 import pytest
+from django.apps import apps
 from django.test import Client
 from django.utils import timezone
 
+from c4rsys.appdata.catalog import BY_DATA
 from c4rsys.companies import app_keys
 from c4rsys.companies.models import Company, CompanyApp, CompanyAppKey
 from c4rsys.platform.models import AuditEvent, IdempotencyRecord
 from tests.accounts.helpers import post
-from tests.appdata.helpers import add_app, change_app, code, items, make_key, read
+from tests.appdata.helpers import add_app, change_app, code, every, items, make_key, read
 from tests.companies.helpers import create_company, hire, key
 from tests.rentals.scenario import Scenario
 
@@ -25,23 +29,71 @@ def test_nothing_is_read_unless_chosen(owner: Client, s: Scenario) -> None:
         owner, f"/api/c/{s.cmp}/own-apps", {"name": "Site", "url": "https://a.example.com"}, key()
     )
     app = made.json()["app"]
-    assert app["data_access"] == [] and app["key"] is None
+    assert app["data_access"] == {} and app["key"] is None
     refused = post(owner, f"/api/c/{s.cmp}/own-apps/{app['id']}/key", {}, key())
     assert refused.status_code == 422 and code(refused) == "APP_KEY_NO_DATA"
 
 
 def test_choice_of_data(owner: Client, s: Scenario) -> None:
     app = add_app(owner, s.cmp, ["orders", "clients"])
-    assert app["data_access"] == ["clients", "orders"]
-    changed = change_app(owner, s.cmp, app, data_access=["clients", "client_documents"])
-    assert changed.json()["app"]["data_access"] == ["clients", "client_documents"]
+    assert app["data_access"] == every("clients", "orders")
+    assert list(app["data_access"]) == ["clients", "orders"]
+    changed = change_app(owner, s.cmp, app, data_access=every("clients", "client_documents"))
+    assert changed.json()["app"]["data_access"] == every("clients", "client_documents")
     event = AuditEvent.objects.get(action="company.app_changed")
-    assert event.before == {"data_access": ["clients", "orders"]}
+    assert event.before == {"data_access": every("clients", "orders")}
 
-    alone = change_app(owner, s.cmp, app, data_access=["client_documents"])
+    alone = change_app(owner, s.cmp, app, data_access=every("client_documents"))
     assert alone.status_code == 400 and code(alone) == "APP_DATA_NEEDS_CLIENTS"
-    for wrong in (["money"], "clients", None, [["clients"]]):
+    wrong_ones: list[Any] = [
+        ["clients"],
+        "clients",
+        None,
+        {"money": []},
+        {"clients": "client.phone"},
+        {"clients": ["client.birth_date"]},
+        {"clients": [["client.phone"]]},
+        {"clients": None},
+    ]
+    for wrong in wrong_ones:
         assert change_app(owner, s.cmp, app, data_access=wrong).status_code == 400, wrong
+
+
+def test_choice_of_fields(owner: Client, s: Scenario) -> None:
+    app = add_app(
+        owner,
+        s.cmp,
+        {
+            "orders": [],
+            "service": ["service.works.price"],
+            "clients": ["client.phone", "client.id", "client.full_name", "client.phone"],
+        },
+    )
+    # In the order of the reference, once each; what always comes is not kept; the price of a work
+    # brings the works; a kind without a field is not chosen.
+    assert app["data_access"] == {
+        "clients": ["client.full_name", "client.phone"],
+        "service": ["service.works", "service.works.price"],
+    }
+
+
+def test_choice_made_by_kinds_is_carried_over_to_fields(owner: Client, s: Scenario) -> None:
+    app = CompanyApp.objects.get(pk=add_app(owner, s.cmp, ["orders"])["id"])
+    app.data_access = ["clients", "client_documents", "service"]
+    app.save()
+    migration = importlib.import_module("c4rsys.companies.migrations.0050_company_app_fields")
+    migration.to_fields(apps, None)
+    app.refresh_from_db()
+    # Exactly what was open before: the debts of clients came later and stay closed.
+    before = every("clients", "client_documents", "service")
+    for code_ in ("client.debt", "client.balance"):
+        before["clients"].remove(code_)
+    assert app.data_access == before
+    for section in migration.OPENED:
+        assert set(migration.OPENED[section]) <= set(BY_DATA[section].names), section
+    migration.to_kinds(apps, None)
+    app.refresh_from_db()
+    assert app.data_access == ["clients", "client_documents", "service"]
 
 
 def test_key_is_shown_once_and_never_stored(owner: Client, s: Scenario) -> None:

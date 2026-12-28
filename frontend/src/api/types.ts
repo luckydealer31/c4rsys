@@ -52,7 +52,7 @@ export type OwnApp = {
   updated_at: string;
   version: number;
   /** What its program may read, and its key: told only to those who manage the applications. */
-  data_access: AppData[] | null;
+  data_access: AppDataChoice | null;
   key: { hint: string; created_at: string; last_used_at: string | null } | null;
 };
 
@@ -65,15 +65,29 @@ export type AppData =
   | "rentals"
   | "orders"
   | "service"
+  | "tyres"
   | "warehouse";
+
+/** A kind of data → the codes of its fields; a kind that is not here is closed. */
+export type AppDataChoice = Partial<Record<AppData, string[]>>;
 
 /** The reference of the codes for developers, open to everybody. */
 export type DataReference = {
   sections: {
     name: string;
     data: AppData;
+    /** The application of c4rsys the data belong to. */
+    module: ContextType | null;
     states: string[];
-    codes: { code: string; type: string; example: unknown; values: string[] }[];
+    codes: {
+      code: string;
+      type: string;
+      example: unknown;
+      values: string[];
+      group: "always" | "main" | "contacts" | "documents" | "money";
+      /** The list whose lines have this value. */
+      within: string | null;
+    }[];
   }[];
   page: { default: number; max: number };
   requests_an_hour: number;

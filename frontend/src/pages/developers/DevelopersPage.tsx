@@ -2,9 +2,8 @@ import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ApiError } from "../../api/client";
-import { useApi } from "../../api/queries";
-import type { DataReference } from "../../api/types";
 import { ErrorMessage, Loading } from "../../components/ui";
+import { useDataReference } from "../company/appData";
 
 const PARAMS = ["fields", "limit", "after", "updated_since", "state"] as const;
 
@@ -16,7 +15,7 @@ const written = (value: unknown) =>
  * its answers are made of — so the page cannot tell of a code that is not there. */
 export function DevelopersPage() {
   const { t } = useTranslation();
-  const reference = useApi<DataReference>(["data-reference"], "/v1/reference");
+  const reference = useDataReference();
   const base = `${window.location.origin}/api/v1`;
   const data = reference.data;
   const clients = data?.sections.find((section) => section.name === "clients");
@@ -134,6 +133,12 @@ export function DevelopersPage() {
                         </td>
                         <td>
                           {t(`api_codes.${one.code.replaceAll(".", "__")}`)}
+                          {one.within ? (
+                            <div className="muted small">{t("developers.within", { code: one.within })}</div>
+                          ) : null}
+                          {one.group === "documents" || one.group === "money" ? (
+                            <div className="muted small">{t("developers.apart")}</div>
+                          ) : null}
                           {one.values.length ? (
                             <div className="muted small">
                               {t("developers.values", { values: one.values.join(", ") })}

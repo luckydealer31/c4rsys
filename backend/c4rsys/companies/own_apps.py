@@ -48,17 +48,6 @@ def check_url(url: str, own_host: str) -> str:
     return url
 
 
-def check_data(value: Any) -> list[str]:
-    """Which data the application may read, as chosen by the company; nothing is obligatory. The
-    documents belong to the clients: without the clients they would be of nobody."""
-    known = CompanyApp.Data.values
-    if not isinstance(value, list) or any(x not in known for x in value):
-        raise errors.validation_error("data_access")
-    if CompanyApp.Data.CLIENT_DOCUMENTS in value and CompanyApp.Data.CLIENTS not in value:
-        raise errors.validation_error("data_access", code="APP_DATA_NEEDS_CLIENTS")
-    return [x for x in known if x in value]
-
-
 def apps_of(company_id: UUID) -> QuerySet[CompanyApp]:
     return (
         CompanyApp.objects.select_related("key")
@@ -83,7 +72,7 @@ def payload(app: CompanyApp, *, manages: bool = True) -> dict[str, Any]:
         "created_at": app.created_at.isoformat(),
         "updated_at": app.updated_at.isoformat(),
         "version": app.version,
-        "data_access": list(app.data_access) if manages else None,
+        "data_access": dict(app.data_access) if manages else None,
         "key": {
             "hint": key.hint,
             "created_at": key.created_at.isoformat(),
@@ -100,7 +89,7 @@ def snapshot(app: CompanyApp) -> dict[str, Any]:
         "description": app.description,
         "url": app.url,
         "enabled": app.enabled,
-        "data_access": list(app.data_access),
+        "data_access": dict(app.data_access),
     }
 
 
@@ -117,7 +106,7 @@ def add(
     name: str,
     description: str,
     url: str,
-    data_access: list[str],
+    data_access: dict[str, list[str]],
 ) -> CompanyApp:
     """A new application works at once (PROPOSAL): it was added to be used."""
     # The company is locked: two additions at the same moment see one another.

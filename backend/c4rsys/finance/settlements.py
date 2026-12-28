@@ -240,8 +240,7 @@ def client_figures(company_id: UUID, client_id: UUID) -> ClientFigures:
     return ClientFigures(balance=balance, available=available, unpaid=unpaid)
 
 
-def clients_with_balance(company_id: UUID) -> list[tuple[UUID, ClientFigures]]:
-    """Clients that owe the company or have money with it (§ 17.2.3)."""
+def _clients_with_entries(company_id: UUID) -> set[UUID]:
     ids: set[UUID] = set()
     ids |= set(
         MoneyMovement.objects.filter(company_id=company_id, client__isnull=False).values_list(
@@ -261,8 +260,19 @@ def clients_with_balance(company_id: UUID) -> list[tuple[UUID, ClientFigures]]:
             "client_id", flat=True
         )
     )
+    return ids
+
+
+def figures_of_clients(company_id: UUID, client_ids: list[UUID]) -> dict[UUID, ClientFigures]:
+    """Of the clients there is anything to count for; the others owe nothing and have nothing."""
+    ids = _clients_with_entries(company_id)
+    return {x: client_figures(company_id, x) for x in client_ids if x in ids}
+
+
+def clients_with_balance(company_id: UUID) -> list[tuple[UUID, ClientFigures]]:
+    """Clients that owe the company or have money with it (§ 17.2.3)."""
     result = []
-    for client_id in ids:
+    for client_id in _clients_with_entries(company_id):
         figures = client_figures(company_id, client_id)
         if any(v != 0 for v in (*figures.balance.values(), *figures.unpaid.values())):
             result.append((client_id, figures))
@@ -357,7 +367,7 @@ def payable(company_id: UUID, counterparty_id: UUID) -> Payable:
     return result
 
 
-def counterparties_with_balance(company_id: UUID) -> list[tuple[UUID, Payable]]:
+def _counterparties_with_entries(company_id: UUID) -> set[UUID]:
     ids: set[UUID] = {v.supplier_id for v in warehouse.receipts(company_id) if v.supplier_id}
     ids |= {o.counterparty_id for o in _module_obligations(company_id, None)}
     ids |= set(_supplier_money(company_id).values_list("counterparty_id", flat=True))
@@ -366,8 +376,17 @@ def counterparties_with_balance(company_id: UUID) -> list[tuple[UUID, Payable]]:
             company_id=company_id, counterparty__isnull=False
         ).values_list("counterparty_id", flat=True)
     )
+    return ids
+
+
+def payables_of(company_id: UUID, counterparty_ids: list[UUID]) -> dict[UUID, Payable]:
+    ids = _counterparties_with_entries(company_id)
+    return {x: payable(company_id, x) for x in counterparty_ids if x in ids}
+
+
+def counterparties_with_balance(company_id: UUID) -> list[tuple[UUID, Payable]]:
     result = []
-    for counterparty_id in ids:
+    for counterparty_id in _counterparties_with_entries(company_id):
         owed = payable(company_id, counterparty_id)
         if any(v != 0 for v in owed.amounts.values()) or owed.incomplete:
             result.append((counterparty_id, owed))

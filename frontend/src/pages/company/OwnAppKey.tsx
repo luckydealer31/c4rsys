@@ -8,6 +8,7 @@ import type { JournalEntry, OwnApp } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { ErrorMessage, Loading } from "../../components/ui";
 import { useCompany } from "../../layout/CompanyShell";
+import { fieldsOf, useDataReference } from "./appData";
 import { deviceTimeZone, formatMoment } from "../../time";
 
 /** The key by which the program of an application reads the data marked for it (§ 25.7.5,
@@ -39,7 +40,7 @@ export function OwnAppKey({ app }: { app: OwnApp }) {
     await client.invalidateQueries({ queryKey: ["own-app-history", company.public_id, app.id] });
   }
 
-  const readable = Boolean(app.data_access?.length);
+  const readable = Object.keys(app.data_access ?? {}).length > 0;
   return (
     <section className="app-key" aria-label={t("own_apps.key")}>
       <h3>{t("own_apps.key")}</h3>
@@ -125,21 +126,55 @@ export function OwnAppKey({ app }: { app: OwnApp }) {
   );
 }
 
+type Choice = Record<string, string[] | undefined>;
+
+/** The entries made before the choice of fields name the kinds alone. */
+const asChoice = (value: unknown): Record<string, string[]> =>
+  Array.isArray(value)
+    ? Object.fromEntries(value.map((data) => [String(data), []]))
+    : ((value ?? {}) as Record<string, string[]>);
+
 /** What an action was about, in words: the journal keeps the fields of the application. */
 function useDetails() {
   const { t } = useTranslation();
+  const sections = useDataReference().data?.sections ?? [];
+  const name = (code: string) => t(`api_codes.${code.replaceAll(".", "__")}`);
+  // The database does not keep the order of the kinds.
+  const place = (data: string) => sections.findIndex((one) => one.data === data);
+  /** What `one` opens and `other` does not: a kind that is not there at all — whole, by the number
+   * of its fields; of the others — every field by its name. */
+  const difference = (one: Record<string, string[]>, other: Choice): string[] =>
+    Object.entries(one)
+      .sort(([a], [b]) => place(a) - place(b))
+      .flatMap(([data, codes]) => {
+        const kind = t(`app_data.${data}`);
+        const had = other[data];
+        if (had) return codes.filter((code) => !had.includes(code)).map((code) => `${kind} — ${name(code)}`);
+        return [codes.length ? `${kind} (${t("own_apps.fields_number", { count: codes.length })})` : kind];
+      });
   return ({ after, before }: JournalEntry): string[] => {
     const kept = after ?? before ?? {};
     if ("hint" in kept) return [t("own_apps.key_ends", { hint: String(kept.hint) })];
-    if (Array.isArray(kept.clients)) return [t("own_apps.clients_read", { count: kept.clients.length })];
+    if (Array.isArray(kept.clients)) {
+      const read = [t("own_apps.clients_read", { count: kept.clients.length })];
+      const papers = sections.find((one) => one.data === "client_documents");
+      const codes = Array.isArray(kept.codes) ? kept.codes.map(String) : [];
+      // All of them — nothing to tell apart.
+      if (papers && codes.length < fieldsOf(papers).length) read.push(...codes.map(name));
+      return read;
+    }
     const parts: string[] = [];
     if ("name" in kept) parts.push(`${t("own_apps.name")}: ${String(kept.name)}`);
     if ("description" in kept) parts.push(`${t("own_apps.about")}: ${String(kept.description) || "—"}`);
     if ("url" in kept) parts.push(`${t("own_apps.url")}: ${String(kept.url)}`);
-    if (Array.isArray(kept.data_access))
-      parts.push(
-        `${t("own_apps.gets")}: ${kept.data_access.map((data) => t(`app_data.${String(data)}`)).join("; ") || t("own_apps.data_none")}`,
-      );
+    if ("data_access" in kept) {
+      const now = asChoice(kept.data_access);
+      const was = after && before && "data_access" in before ? asChoice(before.data_access) : null;
+      if (was) {
+        parts.push(...difference(now, was).map((one) => `${t("own_apps.opened")}: ${one}`));
+        parts.push(...difference(was, now).map((one) => `${t("own_apps.closed")}: ${one}`));
+      } else parts.push(`${t("own_apps.gets")}: ${difference(now, {}).join("; ") || t("own_apps.data_none")}`);
+    }
     if ("enabled" in kept) parts.push(t(kept.enabled ? "own_apps.on" : "own_apps.off"));
     return parts;
   };

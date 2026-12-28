@@ -11,6 +11,7 @@ from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from c4rsys.accounts.middleware import require_user
+from c4rsys.appdata import access as access_to_data
 from c4rsys.companies import (
     access,
     app_keys,
@@ -591,7 +592,7 @@ def _own_app_texts(request: HttpRequest, data: dict[str, Any], *, new: bool) -> 
         url = get_str(data, "url", max_length=own_apps.URL_MAX)
         texts["url"] = own_apps.check_url(url, host)
     if new or "data_access" in data:
-        texts["data_access"] = own_apps.check_data(data.get("data_access", []))
+        texts["data_access"] = access_to_data.check(data.get("data_access", {}))
     return texts
 
 

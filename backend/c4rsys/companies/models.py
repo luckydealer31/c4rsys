@@ -108,6 +108,7 @@ class CompanyApp(models.Model):
         RENTALS = "rentals"
         ORDERS = "orders"
         SERVICE = "service"
+        TYRES = "tyres"
         WAREHOUSE = "warehouse"
 
     id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
@@ -116,8 +117,8 @@ class CompanyApp(models.Model):
     description = models.CharField(max_length=200, blank=True, default="")
     url = models.CharField(max_length=500)
     enabled = models.BooleanField(default=True)
-    # Values of `Data` in its order; empty — the application reads nothing.
-    data_access = models.JSONField(default=list, blank=True)
+    # `{a value of Data: [codes of its fields]}` (c4rsys.appdata.access); empty — nothing is read.
+    data_access = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(default=now)
     # When the name, the description or the address was last changed; not the switching.
     updated_at = models.DateTimeField(default=now)

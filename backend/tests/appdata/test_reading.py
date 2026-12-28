@@ -1,7 +1,9 @@
 """Reading the data of a company by the codes of the reference (ТЗ § 25.7.5)."""
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
+from unittest import mock
 
 import pytest
 from django.db import connection
@@ -9,14 +11,34 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from c4rsys.appdata.catalog import BY_NAME, CHOICE, LIST, SECTIONS, TYPES
+from c4rsys.appdata.catalog import (
+    BY_NAME,
+    CHOICE,
+    GROUPS,
+    LIST,
+    MONEY,
+    MONEY_OF,
+    SECTIONS,
+    TYPES,
+)
 from c4rsys.appdata.readers import READERS
-from c4rsys.companies.models import CompanyApp
+from c4rsys.companies.models import MVP_MODULES, ActivityContext, CompanyApp
 from c4rsys.documents.fields import FIELDS, TABLES
+from c4rsys.finance import settlements
 from c4rsys.parties.models import ClientCard, Counterparty
 from c4rsys.platform.models import AuditEvent
 from tests.accounts.helpers import post
-from tests.appdata.helpers import ALL, add_app, change_app, code, items, make_key, read
+from tests.appdata.helpers import (
+    ALL,
+    add_app,
+    change_app,
+    check_codes,
+    code,
+    every,
+    items,
+    make_key,
+    read,
+)
 from tests.companies.helpers import key
 from tests.rentals.scenario import ISSUE_AT, Scenario, add_client, add_vehicle, issue
 from tests.service.test_materials import _add, _lot
@@ -49,11 +71,23 @@ def test_reference_is_whole() -> None:
             assert item.type in TYPES
             assert bool(item.values) == (item.type == CHOICE), item.code
             assert item.type != LIST or isinstance(item.example, list), item.code
+            assert item.group in GROUPS, item.code
+            # Money waits for a mark of its own, wherever it stands.
+            assert item.type != MONEY or item.group == MONEY_OF, item.code
+            if item.within:
+                assert item.code.startswith(f"{item.within}.") and item.within in section.names
             # One code means one thing wherever it stands.
             assert kinds.setdefault(item.code, item.type) == item.type
     # A value the templates of documents have too is called there by the same code.
     same = {"client.full_name", "vehicle.plate", "rental.start", "order.balance", "service.total"}
     assert same <= set(kinds) and same <= {*FIELDS, *TABLES}
+
+
+def test_every_module_brings_its_data() -> None:
+    """A module of c4rsys cannot be made without the data its companies may open to their
+    applications (customer's remark of 28.12.2026: the tyre fitting was missing)."""
+    modules = {x.module for x in SECTIONS if x.module}
+    assert modules == set(ActivityContext.Type.values) == set(MVP_MODULES)
 
 
 def _counterparty(owner: Client, s: Scenario, name: str) -> None:
@@ -87,18 +121,9 @@ def test_answers_have_exactly_the_codes_of_the_reference(
 ) -> None:
     _filled(owner, s, stock)
     for section in SECTIONS:
-        found = items(shown, section.name)
-        assert found, section.name
-        for record in found:
-            assert tuple(record) == section.names, section.name
-            for item in section.codes:
-                value = record[item.code]
-                if item.type == CHOICE and value is not None:
-                    assert value in item.values, item.code
-                if item.type == LIST and value is not None:
-                    assert isinstance(value, list), item.code
-        one = read(shown, f"{section.name}/{found[0][section.id_code]}")
-        assert one.status_code == 200 and one.json()["item"] == found[0]
+        # The tyre fitting is looked at in a company that has it (test_tyres).
+        if section.name != "tyres":
+            check_codes(shown, section)
 
 
 def test_client_and_the_documents(owner: Client, s: Scenario, shown: str) -> None:
@@ -121,7 +146,11 @@ def test_client_and_the_documents(owner: Client, s: Scenario, shown: str) -> Non
     assert papers["client.driver_license.categories"] == ["A", "B"]
     event = AuditEvent.objects.get(action="company.app_read_documents")
     assert event.actor_user_id is None and event.system_process == "own_app"
-    assert event.after == {"name": "Calls", "clients": [s.client]}
+    assert event.after == {
+        "name": "Calls",
+        "clients": [s.client],
+        "codes": every("client_documents")["client_documents"],
+    }
     # The numbers themselves are not copied into the journal.
     assert "AB 1" not in str(event.after)
 
@@ -149,7 +178,7 @@ def test_each_kind_of_data_opens_its_own_section_only(owner: Client, s: Scenario
     assert record["client.id"] == s.client and record["vehicle.id"] == s.vehicle
     assert "Petrov" not in str(record) and "Yaris" not in str(record)
     # A choice taken back works at once, with the same key.
-    assert change_app(owner, s.cmp, app, data_access=["orders"]).status_code == 200
+    assert change_app(owner, s.cmp, app, data_access=every("orders")).status_code == 200
     assert code(read(shown, "rentals")) == "API_DATA_CLOSED"
     assert read(shown, "orders").status_code == 200
 
@@ -206,6 +235,87 @@ def test_chosen_codes(owner: Client, s: Scenario, shown: str) -> None:
     ]
     one = read(shown, f"clients/{s.client}", fields="client.phone").json()["item"]
     assert list(one) == ["client.id", "client.phone"]
+
+
+def test_only_the_marked_fields_are_read(owner: Client, s: Scenario) -> None:
+    app = add_app(owner, s.cmp, {"clients": ["client.full_name", "client.phone"]})
+    shown = make_key(owner, s.cmp, app)
+    # Without a parameter — what is opened, not everything there is.
+    assert items(shown, "clients") == [
+        {"client.id": s.client, "client.full_name": "Petrov Ivan", "client.phone": "+66812345678"}
+    ]
+    assert read(shown, "me").json()["sections"] == {
+        "clients": ["client.id", "client.full_name", "client.phone"]
+    }
+    refused = read(shown, "clients", fields="client.phone,client.email")
+    assert refused.status_code == 403 and code(refused) == "API_DATA_CLOSED"
+    assert refused.json()["error"]["params"] == {"data": "clients", "code": "client.email"}
+    # A closed field does not tell of itself through a filter either.
+    for params in ({"state": "active"}, {"updated_since": "2026-01-01T00:00:00Z"}):
+        assert code(read(shown, "clients", **params)) == "API_DATA_CLOSED", params
+    one = read(shown, f"clients/{s.client}", fields="client.debt")
+    assert one.status_code == 403
+
+
+def test_part_of_the_documents(owner: Client, s: Scenario) -> None:
+    ClientCard.objects.filter(pk=s.client).update(
+        birth_date="1990-05-17", id_document={"type": "passport", "number": "AB 1"}
+    )
+    chosen = {"clients": ["client.full_name"], "client_documents": ["client.birth_date"]}
+    shown = make_key(owner, s.cmp, add_app(owner, s.cmp, chosen))
+    [papers] = items(shown, "client-documents")
+    assert list(papers) == ["client.id", "client.birth_date", "client.updated_at"]
+    assert code(read(shown, "client-documents", fields="client.id_document.number")) == (
+        "API_DATA_CLOSED"
+    )
+    event = AuditEvent.objects.get(action="company.app_read_documents")
+    assert event.after is not None and event.after["codes"] == ["client.birth_date"]
+
+
+def test_prices_in_the_lines_are_opened_apart(
+    owner: Client, s: Scenario, stock: dict[str, Any]
+) -> None:
+    _filled(owner, s, stock)
+    works = {"service": ["service.works", "service.materials"]}
+    app = add_app(owner, s.cmp, works)
+    shown = make_key(owner, s.cmp, app)
+    [record] = items(shown, "service")
+    assert record["service.works"] == [{"name": "Oil change", "state": "done"}]
+    assert record["service.materials"] == [{"name": "Oil 10W-40", "quantity": "4"}]
+    assert "THB" not in str(record)
+    works["service"].append("service.works.price")
+    assert change_app(owner, s.cmp, app, data_access=works).status_code == 200
+    [record] = items(shown, "service")
+    assert record["service.works"][0]["price"] == {"amount": "300.00", "currency": "THB"}
+    assert "amount" not in record["service.materials"][0]
+    # Asked for by itself, the price comes with its line.
+    [asked] = items(shown, "service", fields="service.works.price")
+    assert list(asked) == ["service.id", "service.works"] and "price" in asked["service.works"][0]
+
+
+def test_debts(owner: Client, s: Scenario, stock: dict[str, Any], shown: str) -> None:
+    [record] = items(shown, "clients")
+    assert record["client.debt"] == [] and record["client.balance"] == []
+    issue(owner, s, planned_end="2026-11-04T10:00:00+07:00")
+    [record] = items(shown, "clients")
+    assert record["client.debt"] == [{"amount": "3000.00", "currency": "THB"}]
+    assert record["client.balance"] == [{"amount": "-3000.00", "currency": "THB"}]
+    # As the company itself sees it.
+    seen = owner.get(f"/api/c/{s.cmp}/clients/{s.client}/balance").json()
+    assert "-3000" in str(seen)
+
+    _counterparty(owner, s, "Andaman Parts")
+    card = Counterparty.objects.get(company_name="Andaman Parts")
+    [record] = items(shown, "counterparties")
+    assert record["counterparty.debt"] == [] and record["counterparty.debt_incomplete"] is False
+    owed = settlements.Payable(amounts={"THB": Decimal("9800")}, incomplete=True)
+    with mock.patch.object(settlements, "payables_of", return_value={card.id: owed}) as counted:
+        [record] = items(shown, "counterparties")
+        assert record["counterparty.debt"] == [{"amount": "9800.00", "currency": "THB"}]
+        assert record["counterparty.debt_incomplete"] is True
+        # Not counted when nobody asks.
+        items(shown, "counterparties", fields="counterparty.phone")
+        assert counted.call_count == 1
 
 
 def test_pages(owner: Client, s: Scenario, shown: str) -> None:
@@ -265,12 +375,15 @@ def test_a_page_does_not_ask_the_database_for_every_record(
         vehicle = add_vehicle(owner, s, s.location, name=f"Honda {i}")
         client = add_client(owner, s.cmp, f"Client {i}", f"+6681234567{i}")
         assert issue(owner, s, vehicle_card_id=vehicle, client_id=client).status_code == 201
-    # A rental counts its own cost, as its card does; the rest is read once for the page.
+    # A rental counts its own cost and a client the debt, as their cards do; the rest is read once
+    # for the page.
+    counted = ("rental.cost", "client.debt", "client.balance")
     for section in SECTIONS:
-        if section.name in ("counterparties", "service", "warehouse", "rentals"):
+        if section.name in ("counterparties", "service", "tyres", "warehouse"):
             continue
-        items(shown, section.name)  # what is remembered between requests is read here
+        fields = ",".join(x for x in section.names if x not in counted)
+        items(shown, section.name, fields=fields)  # what is remembered is read here
         with CaptureQueriesContext(connection) as one:
-            assert len(items(shown, section.name, limit="1")) == 1
+            assert len(items(shown, section.name, limit="1", fields=fields)) == 1
         with django_assert_max_num_queries(len(one) + 2):
-            assert len(items(shown, section.name)) >= 6
+            assert len(items(shown, section.name, fields=fields)) >= 6

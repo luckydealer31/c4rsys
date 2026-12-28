@@ -140,13 +140,15 @@ test("a company adds an application of its own and opens its page from the menu"
 });
 
 // Customer's decisions of 28.12.2026 (ТЗ § 25.7.5): what the application may read is chosen when it
-// is made, nothing by itself; the documents of clients go by a mark of their own; the codes of the
-// data are open to every developer by a link, without an account.
+// is made, nothing by itself: first the kinds of data, then every field under «More»; the documents
+// of clients go by a mark of their own; the codes of the data are open to every developer by a
+// link, without an account.
 test("the program of a company reads by a key only what was marked for it", async ({ page, request, browser, baseURL }) => {
   await waitForServer(page);
   await registerUser(page, uniqueEmail("own-key"), "Анна", "Петрова");
   const made = await ok(page, "POST", "/companies", { display_name: "Прокат", timezone: "Asia/Bangkok", main_currency: "THB" });
   const c = `/c/${(made.company as { public_id: string }).public_id}`;
+  await ok(page, "POST", `${c}/modules/rental/connect`);
   await ok(page, "POST", `${c}/clients`, {
     kind: "person",
     first_name: "Иван",
@@ -174,7 +176,31 @@ test("the program of a company reads by a key only what was marked for it", asyn
   await mark("clients").uncheck();
   await expect(mark("client_documents")).not.toBeChecked();
   await mark("clients").check();
+  // Of the modules — only those the company has.
+  await expect(mark("rentals")).toBeVisible();
+  await expect(mark("tyres")).toHaveCount(0);
   expect(await violations(page)).toEqual([]);
+
+  // «More» — a page of its own in the same window: money waits for a mark of its own.
+  await form.getByRole("button", { name: `${t("apps.more")}: ${t("own_apps.data")}`, exact: true }).click();
+  const fields = page.getByRole("dialog", { name: t("own_apps.data"), exact: true });
+  const field = (code: string) => fields.locator("label", { has: page.getByText(code, { exact: true }) }).getByRole("checkbox");
+  await expect(field("client.phone")).toBeChecked();
+  await expect(field("client.debt")).not.toBeChecked();
+  await expect(field("client.birth_date")).not.toBeChecked();
+  await field("client.debt").check();
+  await field("client.email").uncheck();
+  expect(await fields.innerText()).not.toMatch(/api_codes|app_data|own_apps\./);
+  expect(await violations(page)).toEqual([]);
+  // Every kind has its names; a price brings the list it stands in.
+  for (const kind of ["counterparties", "vehicles", "rentals", "orders"]) {
+    await fields.getByRole("button", { name: new RegExp(`^${t(`app_data.${kind}`)}`) }).click();
+    expect(await fields.innerText()).not.toMatch(/api_codes|app_data|own_apps\./);
+  }
+  // Escape goes back to the form with the marks kept.
+  await page.keyboard.press("Escape");
+  await expect(form.getByRole("textbox").nth(0)).toHaveValue("Обзвон");
+  await expect(form).toContainText(t("own_apps.fields_chosen", { chosen: 12, total: 14 }));
   await form.getByRole("button", { name: t("own_apps.add_button"), exact: true }).click();
 
   // The key is offered at once and shown once.
@@ -187,11 +213,18 @@ test("the program of a company reads by a key only what was marked for it", asyn
   await window.getByRole("button", { name: t("own_apps.done"), exact: true }).click();
   await expect(window).toHaveCount(0);
 
-  const [status, body] = await read(first, "/clients?fields=client.full_name,client.phone");
+  const [status, body] = await read(first, "/clients?fields=client.full_name,client.phone,client.debt");
   expect(status).toBe(200);
   expect(body.items).toEqual([
-    { "client.id": expect.any(String), "client.full_name": "Смирнов Иван", "client.phone": "+66812345678" },
+    {
+      "client.id": expect.any(String),
+      "client.full_name": "Смирнов Иван",
+      "client.phone": "+66812345678",
+      "client.debt": [],
+    },
   ]);
+  const [closed, why] = await read(first, "/clients?fields=client.email");
+  expect([closed, why.error.params]).toEqual([403, { data: "clients", code: "client.email" }]);
   expect((await read(first, "/client-documents"))[0]).toBe(403);
   expect((await read(first, "/rentals"))[0]).toBe(403);
 
@@ -208,6 +241,8 @@ test("the program of a company reads by a key only what was marked for it", asyn
   expect(papers.items[0]["client.birth_date"]).toBe("1990-05-17");
   await window.getByRole("button", { name: t("own_apps.history"), exact: true }).click();
   await expect(window.getByText(t("actions.company_app_read_documents"))).toBeVisible();
+  // What was opened is told by its name.
+  await expect(window.getByText(`${t("own_apps.opened")}: ${t("app_data.client_documents")}`, { exact: false })).toBeVisible();
   await expect(window.getByText(t("actions.company_app_key_issued"))).toBeVisible();
   expect(await violations(page)).toEqual([]);
   await window.getByRole("button", { name: t("rentals.back_to_card"), exact: true }).click();
@@ -238,4 +273,32 @@ test("the program of a company reads by a key only what was marked for it", asyn
   expect(await developer.locator("main").innerText()).not.toMatch(/api_codes|app_data|developers\./);
   expect(await violations(developer)).toEqual([]);
   await outside.close();
+});
+
+// Customer's remark of 28.12.2026: a module the company has must be among the data, a module it
+// switches on later comes there by itself — and no application gets its data without a mark.
+test("a module switched on brings its data to the choice, and opens nothing by itself", async ({ page }) => {
+  await waitForServer(page);
+  await registerUser(page, uniqueEmail("own-module"), "Анна", "Петрова");
+  const made = await ok(page, "POST", "/companies", { display_name: "Прокат", timezone: "Asia/Bangkok", main_currency: "THB" });
+  const c = `/c/${(made.company as { public_id: string }).public_id}`;
+  const app = (await ok(page, "POST", `${c}/own-apps`, {
+    name: "Обзвон",
+    url: "https://calls.example.com/list",
+    data_access: { orders: ["order.number"] },
+  })).app as { data_access: Record<string, string[]> };
+  expect(app.data_access).toEqual({ orders: ["order.number"] });
+  const change = async () => {
+    await page.goto(`${c}/company/apps`);
+    await page.getByRole("button", { name: `${t("apps.more")}: Обзвон`, exact: true }).click();
+    await page.getByRole("button", { name: t("own_apps.change"), exact: true }).click();
+    const form = page.getByRole("dialog", { name: t("own_apps.change_title"), exact: true });
+    await expect(form.getByRole("checkbox", { name: t("app_data.orders"), exact: true })).toBeChecked();
+    return form.getByRole("checkbox", { name: t("app_data.tyres"), exact: true });
+  };
+  await expect(await change()).toHaveCount(0);
+  await ok(page, "POST", `${c}/modules/tyres/connect`);
+  const tyres = await change();
+  await expect(tyres).toBeVisible();
+  await expect(tyres).not.toBeChecked();
 });

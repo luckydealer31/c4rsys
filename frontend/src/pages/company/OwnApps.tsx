@@ -3,28 +3,17 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ApiError } from "../../api/client";
-import type { AppData, OwnApp } from "../../api/types";
+import type { AppDataChoice, OwnApp } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Icon } from "../../components/icons";
 import { Avatar } from "../../components/images";
-import { ErrorMessage, Field, Info, Modal } from "../../components/ui";
+import { ErrorMessage, Field, Modal } from "../../components/ui";
 import { useCompany } from "../../layout/CompanyShell";
+import { AppDataFields, AppDataPicker } from "./AppDataPicker";
+import { chosenKinds, fieldsOf, isBasic, useDataReference } from "./appData";
 import { OwnAppHistory, OwnAppKey } from "./OwnAppKey";
 
-type Written = { name: string; description: string; url: string; data_access: AppData[] };
-
-/** In the order of the server. The documents of clients stand under the clients: without them they
- * would be of nobody. */
-const DATA: AppData[] = [
-  "clients",
-  "client_documents",
-  "counterparties",
-  "vehicles",
-  "rentals",
-  "orders",
-  "service",
-  "warehouse",
-];
+type Written = { name: string; description: string; url: string; data_access: AppDataChoice };
 
 /** Who makes the applications of the company's own: an owner or an employee with the full rights
  * of an administrator (customer's decision of 28.12.2026). The server checks it. */
@@ -50,8 +39,10 @@ export function OwnAppForm({ app, onClose }: { app?: OwnApp; onClose: () => void
     name: app?.name ?? "",
     description: app?.description ?? "",
     url: app?.url ?? "",
-    data_access: app?.data_access ?? [],
+    data_access: app?.data_access ?? {},
   });
+  // «More»: every field of the data, as a page of its own in the same window.
+  const [fields, setFields] = useState(false);
   // A new application that reads something needs a key: it is offered at once.
   const [added, setAdded] = useState<string | null>(null);
   const fresh = company.own_apps?.find((one) => one.id === added);
@@ -66,17 +57,11 @@ export function OwnAppForm({ app, onClose }: { app?: OwnApp; onClose: () => void
     const saved = app ? await change.run({ ...value, expected_version: app.version }) : await add.run(value);
     if (!saved) return;
     await refresh();
-    if (!app && saved.app.data_access?.length) setAdded(saved.app.id);
+    if (!app && Object.keys(saved.app.data_access ?? {}).length) setAdded(saved.app.id);
     else onClose();
   }
 
-  const mark = (data: AppData, on: boolean) => {
-    const marked = new Set(value.data_access);
-    if (on) marked.add(data);
-    else marked.delete(data);
-    if (!marked.has("clients")) marked.delete("client_documents");
-    setValue({ ...value, data_access: DATA.filter((one) => marked.has(one)) });
-  };
+  const choose = (data_access: AppDataChoice) => setValue({ ...value, data_access });
 
   if (fresh)
     return (
@@ -90,61 +75,82 @@ export function OwnAppForm({ app, onClose }: { app?: OwnApp; onClose: () => void
       </Modal>
     );
   return (
-    <Modal title={t(app ? "own_apps.change_title" : "own_apps.add")} onClose={onClose}>
-      <form className="stack" onSubmit={(event) => void submit(event)}>
-        <Field label={t("own_apps.name")}>
-          <input
-            required
-            autoFocus
-            maxLength={40}
-            value={value.name}
-            onChange={(event) => setValue({ ...value, name: event.target.value })}
-          />
-        </Field>
-        <Field label={t("own_apps.about")}>
-          <textarea
-            rows={3}
-            maxLength={200}
-            value={value.description}
-            onChange={(event) => setValue({ ...value, description: event.target.value })}
-          />
-        </Field>
-        <Field label={t("own_apps.url")} info={t("own_apps.url_info")}>
-          <input
-            required
-            inputMode="url"
-            autoComplete="off"
-            maxLength={500}
-            placeholder="https://"
-            value={value.url}
-            onChange={(event) => setValue({ ...value, url: event.target.value })}
-          />
-        </Field>
-        <fieldset className="app-data">
-          <legend>
-            {t("own_apps.data")}
-            <Info text={t("own_apps.data_info")} />
-          </legend>
-          {DATA.map((data) => (
-            <label key={data} className={data === "client_documents" ? "check under" : "check"}>
-              <input
-                type="checkbox"
-                checked={value.data_access.includes(data)}
-                disabled={data === "client_documents" && !value.data_access.includes("clients")}
-                onChange={(event) => mark(data, event.target.checked)}
-              />
-              {t(`app_data.${data}`)}
-            </label>
-          ))}
-        </fieldset>
-        <ErrorMessage error={add.error ?? change.error} />
-        <div className="actions">
-          <button type="submit" disabled={add.pending || change.pending}>
-            {t(app ? "common.save" : "own_apps.add_button")}
-          </button>
-        </div>
-      </form>
+    <Modal
+      wide={fields}
+      title={t(fields ? "own_apps.data" : app ? "own_apps.change_title" : "own_apps.add")}
+      onClose={fields ? () => setFields(false) : onClose}
+    >
+      {fields ? (
+        <AppDataFields value={value.data_access} onChange={choose} onDone={() => setFields(false)} />
+      ) : (
+        <form className="stack" onSubmit={(event) => void submit(event)}>
+          <Field label={t("own_apps.name")}>
+            <input
+              required
+              autoFocus
+              maxLength={40}
+              value={value.name}
+              onChange={(event) => setValue({ ...value, name: event.target.value })}
+            />
+          </Field>
+          <Field label={t("own_apps.about")}>
+            <textarea
+              rows={3}
+              maxLength={200}
+              value={value.description}
+              onChange={(event) => setValue({ ...value, description: event.target.value })}
+            />
+          </Field>
+          <Field label={t("own_apps.url")} info={t("own_apps.url_info")}>
+            <input
+              required
+              inputMode="url"
+              autoComplete="off"
+              maxLength={500}
+              placeholder="https://"
+              value={value.url}
+              onChange={(event) => setValue({ ...value, url: event.target.value })}
+            />
+          </Field>
+          <AppDataPicker value={value.data_access} onChange={choose} onMore={() => setFields(true)} />
+          <ErrorMessage error={add.error ?? change.error} />
+          <div className="actions">
+            <button type="submit" disabled={add.pending || change.pending}>
+              {t(app ? "common.save" : "own_apps.add_button")}
+            </button>
+          </div>
+        </form>
+      )}
     </Modal>
+  );
+}
+
+/** What the application reads: the kinds, and of a kind that is not opened as it comes — how many
+ * of its fields. */
+function AppDataNames({ value }: { value: AppDataChoice }) {
+  const { t } = useTranslation();
+  const sections = useDataReference().data?.sections ?? [];
+  const kinds = chosenKinds(sections, value);
+  if (!Object.keys(value).length) return <>{t("own_apps.data_none")}</>;
+  return (
+    <>
+      {sections
+        .filter((one) => kinds.includes(one.data))
+        .map((one) => {
+          const codes = value[one.data] ?? [];
+          return (
+            <div key={one.data}>
+              {t(`app_data.${one.data}`)}
+              {isBasic(one, codes) ? null : (
+                <span className="muted small">
+                  {" "}
+                  {t("own_apps.fields_chosen", { chosen: codes.length, total: fieldsOf(one).length })}
+                </span>
+              )}
+            </div>
+          );
+        })}
+    </>
   );
 }
 
@@ -218,11 +224,13 @@ export function OwnAppWindow({
           {app.data_access ? (
             <>
               <dt>{t("own_apps.gets")}</dt>
-              <dd>{app.data_access.map((data) => t(`app_data.${data}`)).join("; ") || t("own_apps.data_none")}</dd>
+              <dd>
+                <AppDataNames value={app.data_access} />
+              </dd>
             </>
           ) : null}
         </dl>
-        {may && (app.data_access?.length || app.key) ? <OwnAppKey app={app} /> : null}
+        {may && (Object.keys(app.data_access ?? {}).length || app.key) ? <OwnAppKey app={app} /> : null}
         {open ? <p className="own-app-open">{open}</p> : null}
         {may ? (
           asking ? (

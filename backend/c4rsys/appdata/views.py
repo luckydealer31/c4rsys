@@ -9,6 +9,7 @@ from django.http import HttpRequest, JsonResponse
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET
 
+from c4rsys.appdata import access
 from c4rsys.appdata.catalog import BY_NAME, Section
 from c4rsys.appdata.catalog import reference as sections
 from c4rsys.appdata.readers import READERS
@@ -49,7 +50,8 @@ def me(request: HttpRequest) -> JsonResponse:
         {
             "app": {"id": str(app.id), "name": app.name},
             "company": {"id": app.company.public_id, "name": app.company.display_name},
-            "data": list(app.data_access),
+            # The address of a section → the codes the company has opened.
+            "sections": access.opened_all(app),
         }
     )
 
@@ -59,7 +61,7 @@ def _open(request: HttpRequest, name: str) -> tuple[CompanyApp, Section]:
     section = BY_NAME.get(name)
     if section is None:
         raise errors.not_found()
-    app_keys.require(app, section.data)
+    access.opened(app, section)
     return app, section
 
 
@@ -70,14 +72,33 @@ def _known(request: HttpRequest, *names: str) -> None:
         raise errors.validation_error(unknown[0], code="VALUE_UNKNOWN")
 
 
-def _codes(request: HttpRequest, section: Section) -> tuple[str, ...]:
-    """`?fields=client.full_name,client.phone` — only these codes; the id is always there."""
+def _need(app: CompanyApp, section: Section, code: str) -> None:
+    if code not in access.opened(app, section):
+        raise access.closed(section, code)
+
+
+def _codes(request: HttpRequest, app: CompanyApp, section: Section) -> tuple[str, ...]:
+    """`?fields=client.full_name,client.phone` — only these codes; the id is always there. Without
+    the parameter — everything the company has opened; a code it has not opened is refused."""
     asked = [x.strip() for x in request.GET.get("fields", "").split(",") if x.strip()]
     if not asked:
-        return section.names
-    if any(x not in section.names for x in asked):
-        raise errors.validation_error("fields", code="VALUE_UNKNOWN")
-    return tuple(x for x in section.names if x in asked or x == section.id_code)
+        return access.opened(app, section)
+    for code in asked:
+        if code not in section.names:
+            raise errors.validation_error("fields", code="VALUE_UNKNOWN")
+        _need(app, section, code)
+    wanted = {*asked, *section.always, *(section.nested[x] for x in asked if x in section.nested)}
+    return tuple(x for x in section.names if x in wanted)
+
+
+def _shaped(record: dict[str, Any], section: Section, codes: tuple[str, ...]) -> dict[str, Any]:
+    """Only the codes of the answer. A value of the lines of a list is not a field of its own: it
+    leaves the lines when it is not among the codes."""
+    for code, within in section.nested.items():
+        if code not in codes:
+            for line in record[within]:
+                line.pop(code.removeprefix(f"{within}."), None)
+    return {code: record[code] for code in codes if code not in section.nested}
 
 
 def _records(
@@ -97,10 +118,14 @@ def _records(
             company_id=app.company_id,
             system_process=PROCESS,
             request_id=get_request_id(request),
-            after={"name": app.name, "clients": [str(x.id) for x in found]},
+            after={
+                "name": app.name,
+                "clients": [str(x.id) for x in found],
+                "codes": [x for x in codes if x not in section.always],
+            },
         )
-    records = READERS[section.name][1](app.company_id, found)
-    return [{code: record[code] for code in codes} for record in records]
+    records = READERS[section.name][1](app.company_id, found, codes)
+    return [_shaped(record, section, codes) for record in records]
 
 
 @require_GET
@@ -109,7 +134,7 @@ def record_list(request: HttpRequest, name: str) -> JsonResponse:
     `updated_since` — only the cards changed since that moment; `state` — of this state."""
     app, section = _open(request, name)
     _known(request, "fields", "limit", "after", "state", "updated_since")
-    codes = _codes(request, section)
+    codes = _codes(request, app, section)
     query = READERS[name][0](app.company_id).order_by("id")
     if after := request.GET.get("after"):
         try:
@@ -119,6 +144,8 @@ def record_list(request: HttpRequest, name: str) -> JsonResponse:
     if state := request.GET.get("state"):
         if state not in section.states:
             raise errors.validation_error("state", code="VALUE_UNKNOWN")
+        # Asked by a closed field, the records would tell what it holds.
+        _need(app, section, section.state_code)
         query = query.filter(state=state)
     if since := request.GET.get("updated_since"):
         try:
@@ -128,6 +155,7 @@ def record_list(request: HttpRequest, name: str) -> JsonResponse:
         # A moment without its zone would be another moment for every reader.
         if moment is None or moment.tzinfo is None:
             raise errors.validation_error("updated_since")
+        _need(app, section, section.changed_code)
         query = query.filter(updated_at__gte=moment)
     try:
         limit = int(request.GET.get("limit") or PAGE_DEFAULT)
@@ -150,7 +178,7 @@ def record_list(request: HttpRequest, name: str) -> JsonResponse:
 def record_detail(request: HttpRequest, name: str, record_id: UUID) -> JsonResponse:
     app, section = _open(request, name)
     _known(request, "fields")
-    codes = _codes(request, section)
+    codes = _codes(request, app, section)
     found = READERS[name][0](app.company_id).filter(pk=record_id).first()
     if found is None:
         raise errors.not_found()

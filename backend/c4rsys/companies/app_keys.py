@@ -112,8 +112,3 @@ def app_of(request: HttpRequest) -> CompanyApp:
     if found.last_used_at is None or now - found.last_used_at >= USED_STEP:
         CompanyAppKey.objects.filter(pk=found.pk).update(last_used_at=now)
     return app
-
-
-def require(app: CompanyApp, data: str) -> None:
-    if data not in app.data_access:
-        raise ApiError("API_DATA_CLOSED", status=403, params={"data": data})

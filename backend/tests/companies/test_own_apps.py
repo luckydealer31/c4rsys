@@ -75,7 +75,7 @@ def test_added_application_is_seen_by_every_employee_of_this_company_only(
 
     entry = AuditEvent.objects.get(action="company.app_added")
     assert (
-        entry.after == {**CALLS, "enabled": True, "data_access": []}
+        entry.after == {**CALLS, "enabled": True, "data_access": {}}
         and str(entry.object_id) == app["id"]
     )
 

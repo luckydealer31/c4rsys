@@ -392,10 +392,40 @@ dl.facts dd { margin: 0; }
 .own-app > iframe { flex: 1 1 0; width: 100%; min-height: 320px; border: 0; background: #fff; }
 .own-app-url { overflow-wrap: anywhere; }
 .app-window > .own-app-open { margin: 16px 0 0; }
-.app-data { border: 0; margin: 14px 0 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
-.app-data > legend { padding: 0; margin-bottom: 8px; font-size: 14px; color: var(--muted); }
-.app-data > label.check { margin-right: 0; min-height: 28px; justify-self: start; }
-.app-data > label.check.under { margin-left: 24px; }
+.app-data { margin: 14px 0 0; min-width: 0; display: grid; gap: 8px; }
+.app-data-head { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.app-data-head > button.link { margin-left: auto; min-height: 0; }
+.app-data-line { display: flex; align-items: center; gap: 0 4px; min-height: 28px; }
+.app-data-line > .small { white-space: nowrap; }
+.app-data-line.under { margin-left: 24px; }
+/* «More»: the kinds at the left, the fields of the chosen one at the right. */
+.app-fields { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 0 28px; align-items: start; }
+.app-fields-kinds { display: grid; gap: 2px; position: sticky; top: 0; }
+.app-fields-kinds > button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%;
+  padding: 8px 12px; min-height: 40px; border: 0; border-radius: 8px; background: none; color: var(--text);
+  text-align: left; font-weight: 400; }
+.app-fields-kinds > button:hover { background: var(--bg); }
+.app-fields-kinds > button[aria-current] { background: var(--bg); font-weight: 600; }
+.app-fields-kinds .small { white-space: nowrap; font-weight: 400; }
+.app-fields-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.app-fields-head h3 { margin: 0; }
+.app-fields-group { border: 0; margin: 0 0 20px; padding: 0; min-width: 0; }
+.app-fields-group > legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.app-fields-group > p { margin: 0 0 8px 24px; }
+.app-fields-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px 20px; margin-left: 24px; }
+.app-fields-list > label.check { align-items: flex-start; margin-right: 0; }
+.app-fields-list input { margin-top: 4px; flex: none; }
+.app-fields-list code { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+  color: var(--muted); overflow-wrap: anywhere; }
+.app-fields > .actions { grid-column: 1 / -1; margin: 0 -20px -20px; padding: 12px 20px 20px; position: sticky; bottom: -20px;
+  background: var(--surface); border-radius: 0 0 var(--radius) var(--radius); }
+@media (max-width: 760px) {
+  .app-fields { grid-template-columns: minmax(0, 1fr); gap: 18px 0; }
+  .app-fields-kinds { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; position: static; }
+  .app-fields-kinds > button { min-height: 44px; border: 1px solid var(--border); flex-direction: column; align-items: flex-start;
+    justify-content: center; gap: 0; }
+  .app-fields-kinds > button[aria-current] { border-color: var(--accent); }
+}
 .app-key { margin: 16px 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; display: grid; gap: 10px; }
 .app-key > h3, .app-key > p, .app-key > .actions { margin: 0; }
 .app-key .key-text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; overflow-wrap: anywhere;
