@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { APPS, arranged, lines } from "./apps";
+import { APPS, arranged, framed, lines } from "./apps";
 import { AVAILABLE_CONTEXTS } from "./contexts";
 import ru from "./i18n/locales/ru.json";
 
@@ -30,6 +30,29 @@ describe("order of the catalog", () => {
   it("does not change what it was given", () => {
     arranged(apps, "all", "name", "ru");
     expect(apps[0]?.name).toBe("Шиномонтаж");
+  });
+});
+
+describe("page of a company's own application", () => {
+  const here = "https://test.c4rsys.com";
+
+  it("is shown from another site over https", () => {
+    expect(framed("https://calls.example.com/list?view=today", here)).toBe("https://calls.example.com/list?view=today");
+    expect(framed("HTTPS://calls.example.com", here)).toBe("https://calls.example.com/");
+  });
+
+  it("is not shown from this very site, without https or when it is not an address", () => {
+    for (const url of [
+      "https://test.c4rsys.com/c/CMP-1",
+      "https://TEST.c4rsys.com",
+      "https://ｔest.c4rsys.com/",
+      "http://calls.example.com",
+      "javascript:alert(1)",
+      "data:text/html,x",
+      "calls",
+      "",
+    ])
+      expect(framed(url, here)).toBeNull();
   });
 });
 

@@ -4,10 +4,11 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { ApiError } from "../../api/client";
-import type { Company, ContextType } from "../../api/types";
+import type { Company, ContextType, OwnApp } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { APPS, APP_ORDERS, APP_SHOWS, arranged, lines, type AppOrder, type AppShow } from "../../apps";
 import { Icon } from "../../components/icons";
+import { Avatar } from "../../components/images";
 import { ErrorMessage, Loading, Modal } from "../../components/ui";
 import { AVAILABLE_CONTEXTS, CONTEXT_ICONS } from "../../contexts";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -15,6 +16,7 @@ import { CompanyTabs } from "../../layout/CompanyTabs";
 import { BarPick, SubBar } from "../../layout/SubBar";
 import { SectionSearch } from "../search/SearchPage";
 import { LocationsViews, useLocations } from "../settings/LocationsPage";
+import { OwnAppForm, OwnAppWindow, useMayOwnApps } from "./OwnApps";
 
 /** The catalog of applications (§ 4.1.9): the company switches on the ones it needs, and only
  * those are offered in the cards of its locations. */
@@ -24,6 +26,8 @@ export function AppsPage() {
   // What the catalog shows and in what order (customer's decision of 28.12.2026).
   const [show, setShow] = useState<AppShow>("all");
   const [order, setOrder] = useState<AppOrder>("name");
+  const mayAdd = useMayOwnApps();
+  const [adding, setAdding] = useState(false);
   return (
     <div className="page full">
       <CompanyTabs
@@ -52,9 +56,15 @@ export function AppsPage() {
                 </option>
               ))}
             </BarPick>
+            {mayAdd ? (
+              <button type="button" className="secondary" onClick={() => setAdding(true)}>
+                {t("own_apps.add")}
+              </button>
+            ) : null}
           </div>
         }
       />
+      {adding ? <OwnAppForm onClose={() => setAdding(false)} /> : null}
       <p className="muted">{t("apps.intro")}</p>
       <AppsEditor q={q} show={show} order={order} catalog />
     </div>
@@ -65,7 +75,8 @@ export function AppsPage() {
  * wizard (§ 22.1.3). Where one works is marked afterwards, in the location. The cards are of one
  * form and one size in a grid; a press opens the window with everything about the application;
  * what is not made yet is not shown (customer's decisions of 28.12.2026). `catalog`: with the
- * links to the locations — the wizard has a step for those. */
+ * links to the locations — the wizard has a step for those — and with the company's own
+ * applications among the others (§ 25.7.4). */
 export function AppsEditor({
   q = "",
   show = "all",
@@ -80,6 +91,7 @@ export function AppsEditor({
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const may = useCan()("company.settings");
+  const mayOwn = useMayOwnApps();
   const client = useQueryClient();
   const locations = useLocations();
   const connect = useCommand<{ module: ContextType; locations: string[] }, { company: Company }>(
@@ -88,22 +100,38 @@ export function AppsEditor({
   const disconnect = useCommand<{ module: ContextType }, { company: Company }>(
     (body) => `/c/${company.public_id}/modules/${body.module}/disconnect`,
   );
-  const [opened, setOpened] = useState<ContextType | null>(null);
+  const own = useCommand<{ app: string; enabled: boolean; expected_version: number }, { app: OwnApp }>(
+    (body) => `/c/${company.public_id}/own-apps/${body.app}`,
+    "PATCH",
+  );
+  // An application of c4rsys by its type, one of the company's own by its ID.
+  const [opened, setOpened] = useState<string | null>(null);
 
   if (!locations.data) return <Loading />;
   const all = locations.data.locations;
-  const pending = connect.pending || disconnect.pending;
+  const pending = connect.pending || disconnect.pending || own.pending;
+  const ownApps = catalog ? (company.own_apps ?? []) : [];
   const needle = q.trim().toLowerCase();
   const isOn = (type: ContextType) => (company.modules ?? []).includes(type);
   const found = arranged(
-    AVAILABLE_CONTEXTS.map((type) => ({
-      type,
-      on: isOn(type),
-      name: t(`contexts.${type}`),
-      updated: APPS[type].releases[0].date,
-    })).filter(({ type, name }) =>
-      [name, t(`apps.about_${type}`)].some((text) => text.toLowerCase().includes(needle)),
-    ),
+    [
+      ...AVAILABLE_CONTEXTS.map((type) => ({
+        type,
+        app: null,
+        on: isOn(type),
+        name: t(`contexts.${type}`),
+        about: t(`apps.about_${type}`),
+        updated: APPS[type].releases[0].date,
+      })),
+      ...ownApps.map((app) => ({
+        type: null,
+        app,
+        on: app.enabled,
+        name: app.name,
+        about: app.description,
+        updated: app.updated_at.slice(0, 10),
+      })),
+    ].filter(({ name, about }) => [name, about].some((text) => text.toLowerCase().includes(needle))),
     show,
     order,
     i18n.language,
@@ -112,6 +140,7 @@ export function AppsEditor({
   const clear = () => {
     connect.clearError();
     disconnect.clearError();
+    own.clearError();
   };
 
   async function toggle(module: ContextType, on: boolean) {
@@ -125,6 +154,26 @@ export function AppsEditor({
     for (const key of ["company", "locations", "readiness"])
       await client.invalidateQueries({ queryKey: [key, company.public_id] });
   }
+
+  async function toggleOwn(app: OwnApp) {
+    clear();
+    const done = await own.run({ app: app.id, enabled: !app.enabled, expected_version: app.version });
+    if (!done) setOpened(app.id);
+    await client.invalidateQueries({ queryKey: ["company", company.public_id] });
+  }
+
+  const switchOf = (allowed: boolean, name: string, on: boolean, onToggle: () => void) =>
+    allowed ? (
+      <AppSwitch on={on} name={name} disabled={pending} onToggle={onToggle} />
+    ) : on ? (
+      <span className="badge ok">{t("apps.enabled")}</span>
+    ) : null;
+
+  /** What the card and the window of an own application share. */
+  const ownParts = (app: OwnApp) => ({
+    open: app.enabled ? <Link to={companyPath(company, `/apps/${app.id}`)}>{t("own_apps.open")}</Link> : null,
+    button: switchOf(mayOwn, app.name, app.enabled, () => void toggleOwn(app)),
+  });
 
   const parts = (type: ContextType) => {
     const on = isOn(type);
@@ -145,31 +194,39 @@ export function AppsEditor({
         t("apps.no_locations")
       ),
       working: Boolean(working),
-      button: may ? (
-        <AppSwitch on={on} name={name} disabled={pending} onToggle={() => void toggle(type, on)} />
-      ) : on ? (
-        <span className="badge ok">{t("apps.enabled")}</span>
-      ) : null,
+      button: switchOf(may, name, on, () => void toggle(type, on)),
     };
+  };
+  const openedApp = ownApps.find((app) => app.id === opened);
+  const openedType = AVAILABLE_CONTEXTS.find((type) => type === opened);
+  const close = () => {
+    clear();
+    setOpened(null);
   };
 
   return (
     <>
       <div className="app-cards">
-        {found.map(({ type }) => {
-          const { on, name, where, working, button } = parts(type);
+        {found.map(({ type, app, on, name, about }) => {
+          const { where, working, button } = app
+            ? { ...ownParts(app), where: ownParts(app).open, working: false }
+            : parts(type);
           return (
-            <section key={type} className={on ? "card app-card" : "card app-card off"} aria-label={name}>
+            <section key={type ?? app.id} className={on ? "card app-card" : "card app-card off"} aria-label={name}>
               <div className="app-head">
-                <span className="app-icon">
-                  <Icon name={CONTEXT_ICONS[type]} size={26} />
-                </span>
+                {app ? (
+                  <Avatar file={null} name={name} size={44} square />
+                ) : (
+                  <span className="app-icon">
+                    <Icon name={CONTEXT_ICONS[type]} size={26} />
+                  </span>
+                )}
                 <div>
-                  <h3>{name}</h3>
-                  <span className="muted small">{APPS[type].developer}</span>
+                  <h3 title={name}>{name}</h3>
+                  <span className="muted small">{app ? t("own_apps.only_yours") : APPS[type].developer}</span>
                 </div>
               </div>
-              <p className="app-about">{t(`apps.about_${type}`)}</p>
+              <p className="app-about">{about}</p>
               <p className="muted small app-where">
                 {working ? `${t("apps.works_in")}: ` : null}
                 {where}
@@ -182,7 +239,7 @@ export function AppsEditor({
                   aria-label={`${t("apps.more")}: ${name}`}
                   onClick={() => {
                     clear();
-                    setOpened(type);
+                    setOpened(type ?? app.id);
                   }}
                 >
                   {t("apps.more")}
@@ -193,15 +250,11 @@ export function AppsEditor({
         })}
       </div>
       {found.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
-      {opened ? (
-        <AppWindow
-          {...parts(opened)}
-          error={connect.error ?? disconnect.error}
-          onClose={() => {
-            clear();
-            setOpened(null);
-          }}
-        />
+      {openedType ? (
+        <AppWindow {...parts(openedType)} error={connect.error ?? disconnect.error} onClose={close} />
+      ) : null}
+      {openedApp ? (
+        <OwnAppWindow app={openedApp} {...ownParts(openedApp)} may={mayOwn} error={own.error} onClose={close} />
       ) : null}
     </>
   );

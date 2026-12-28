@@ -372,11 +372,27 @@ dl.facts dd { margin: 0; }
 .app-window p { margin: 0 0 6px; }
 .app-window ul { margin: 0; padding-left: 20px; }
 @media (max-width: 560px) {
-  .sub-bar > .app-picks { flex: 1 1 100%; flex-wrap: nowrap; }
-  .sub-bar > .app-picks > .bar-pick { flex: 1 1 0; min-width: 0; }
+  .sub-bar > .app-picks { flex: 1 1 100%; }
+  .sub-bar > .app-picks > .bar-pick { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .sub-bar > .app-picks > button { flex: 1 1 100%; justify-content: center; text-align: center; }
   .app-top { flex-wrap: wrap; }
   .app-top > button { width: 100%; }
 }
+/* The page of a company's own application (customer's decision of 28.12.2026): the rest of the
+   window under the header belongs to it. */
+.shell:has(.own-app) { display: flex; flex-direction: column; height: 100dvh; }
+.shell-body:has(.own-app) { flex: 1 1 0; min-height: 0; }
+/* Whatever stands between them (the windows of the sections wrap every page) passes the height on. */
+.shell-main:has(.own-app), .shell-main :has(.own-app), .own-app { flex: 1 1 0; display: flex; flex-direction: column;
+  min-width: 0; min-height: 0; }
+.own-app-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap;
+  padding: 10px 24px; border-bottom: 1px solid var(--border); }
+.own-app-bar h1 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.own-app > iframe { flex: 1 1 0; width: 100%; min-height: 320px; border: 0; background: #fff; }
+.own-app-url { overflow-wrap: anywhere; }
+.app-window > .own-app-open { margin: 16px 0 0; }
+.rail-own.active .avatar { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 760px) { .own-app-bar { padding: 10px 12px; } }
 .choice-row { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 
 /* Toggle buttons of item attributes (decision of 25.10.2026). */

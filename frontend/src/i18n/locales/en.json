@@ -320,7 +320,10 @@
     "tyre_work_created": "Work of the tyre fitting created",
     "tyre_work_changed": "Work of the tyre fitting changed",
     "tyre_work_prices_changed": "Prices of a work of the tyre fitting changed",
-    "tyre_settings_radii_changed": "Radii of the tyre fitting changed"
+    "tyre_settings_radii_changed": "Radii of the tyre fitting changed",
+    "company_app_added": "Own application added",
+    "company_app_changed": "Own application changed",
+    "company_app_deleted": "Own application deleted"
   },
   "finance_articles": {
     "archive": "Archive",
@@ -1531,7 +1534,12 @@
     "tyre_quantity_invalid": "Give the number of wheels as a whole number from 1.",
     "tyre_radius_invalid": "Enter the radius in inches, for example 16 or 17.5.",
     "tyre_name_taken": "This name is already used.",
-    "tyre_catalog_not_empty": "The list is already begun: the usual one is taken only into an empty list."
+    "tyre_catalog_not_empty": "The list is already begun: the usual one is taken only into an empty list.",
+    "app_url_not_https": "The address of the page must begin with https://.",
+    "app_url_invalid": "This does not look like the address of a page. Check it; it must have no name and password in it.",
+    "app_url_own_site": "This is the address of c4rsys itself. Give the page of your application.",
+    "app_name_taken": "The company already has an application with this name.",
+    "apps_too_many": "A company may have no more than {{max}} applications of its own."
   },
   "history": {
     "action": "Action",
@@ -7960,5 +7968,24 @@
     "radii_hint": "These are the lines of the table of prices. A radius taken off is not offered at the intake; its prices are kept.",
     "radius_off": "Take off R{{radius}}",
     "radius_new": "New radius"
+  },
+  "own_apps": {
+    "add": "Add an application",
+    "add_button": "Add",
+    "change_title": "Own application",
+    "change": "Change",
+    "delete": "Delete",
+    "delete_ask": "Delete the application? It cannot be brought back.",
+    "name": "Name",
+    "about": "Description",
+    "url": "Address of the page",
+    "url_info": "The page of your application: the address begins with https://. Employees open it from the menu, inside c4rsys. It has no access to the company's data in c4rsys.",
+    "only_yours": "Your company only",
+    "who_sees": "Who sees it",
+    "added": "Added",
+    "open": "Open the application",
+    "new_tab": "Open in a new tab",
+    "not_on": "This application is switched off or deleted.",
+    "to_catalog": "All applications"
   }
 }

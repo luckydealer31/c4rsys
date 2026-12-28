@@ -103,17 +103,36 @@ function Menu({ company }: { company: Company }) {
     productivity: useSectionHome("productivity", useProductivityTabs(), "/dashboards"),
     finance: useSectionHome("finance", useFinanceTabs(), "/finance"),
   };
+  const items = companyMenu(company).map(([key, path, icon]) => (
+    <RailLink
+      key={key}
+      to={companyPath(company, homes[key] ?? path)}
+      icon={icon}
+      label={t(`nav.${key}`)}
+      also={(INSIDE[key] ?? []).map((part) => companyPath(company, part))}
+    />
+  ));
+  // The company's own applications, for every employee (§ 25.7.4, customer's decision of
+  // 28.12.2026): after the directions, before the settings (PROPOSAL). They have no icon of
+  // their own, so the letters of the name tell one from another (PROPOSAL).
+  const own = (company.own_apps ?? [])
+    .filter((app) => app.enabled)
+    .map((app) => (
+      <NavLink
+        key={app.id}
+        to={companyPath(company, `/apps/${app.id}`)}
+        className="rail-item rail-own"
+        aria-label={app.name}
+        data-tip={app.name}
+      >
+        <Avatar file={null} name={app.name} size={28} square />
+      </NavLink>
+    ));
   return (
     <>
-      {companyMenu(company).map(([key, path, icon]) => (
-        <RailLink
-          key={key}
-          to={companyPath(company, homes[key] ?? path)}
-          icon={icon}
-          label={t(`nav.${key}`)}
-          also={(INSIDE[key] ?? []).map((part) => companyPath(company, part))}
-        />
-      ))}
+      {items.slice(0, -1)}
+      {own}
+      {items.slice(-1)}
     </>
   );
 }

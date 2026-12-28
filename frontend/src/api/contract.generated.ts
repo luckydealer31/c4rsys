@@ -37,6 +37,7 @@ export const company: Company = {
     "warehouse",
     "tyres"
   ],
+  "own_apps": [],
   "phone": "",
   "phone_label": "",
   "public_fields": [],

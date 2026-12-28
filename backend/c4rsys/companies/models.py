@@ -91,6 +91,36 @@ class Company(models.Model):
         return self.public_id
 
 
+class CompanyApp(models.Model):
+    """An application of the company's own (§ 25.7.4, customer's decisions of 28.12.2026): only
+    this company sees it. c4rsys keeps its card and the address of its page; the program works on
+    the side of the company and has no access to the data of c4rsys (companies.own_apps)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=40)
+    description = models.CharField(max_length=200, blank=True, default="")
+    url = models.CharField(max_length=500)
+    enabled = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=now)
+    # When the name, the description or the address was last changed; not the switching.
+    updated_at = models.DateTimeField(default=now)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = "company_app"
+        constraints = [
+            models.UniqueConstraint("company", Lower("name"), name="company_app_name_uniq"),
+            models.CheckConstraint(condition=~Q(name=""), name="company_app_name_not_empty"),
+            models.CheckConstraint(
+                condition=Q(url__istartswith="https://"), name="company_app_url_https"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class OwnershipShare(models.Model):
     """Share of a user or of another company in the company (§ 3.3.4).
 

@@ -29,6 +29,7 @@ import { CounterpartyPage, InvestorPage } from "./pages/clients/Counterparties";
 import { NewClientPage, NewContactPage, NewCounterpartyPage, NewInvestorPage } from "./pages/clients/NewCardWizard";
 import { LinkRequestsPage } from "./pages/company/LinkRequestsPage";
 import { AppsPage } from "./pages/company/AppsPage";
+import { OwnAppPage } from "./pages/company/OwnAppPage";
 import { TagPage, TagsPage } from "./pages/tags/TagsPage";
 import { CompanyPage } from "./pages/company/CompanyPage";
 import { ImportPage } from "./pages/imports/ImportPage";
@@ -281,6 +282,7 @@ function MainApp({ cabinet }: { cabinet: boolean }) {
         <Route path="settings" element={<SettingsPage />} />
         {/* The second page of the tab «Locations» (customer's decision of 28.12.2026). */}
         <Route path="company/apps" element={<AppsPage />} />
+        <Route path="apps/:id" element={<OwnAppPage />} />
         <Route path="company/tags" element={<TagsPage />} />
         <Route path="company/tags/:id" element={<TagPage />} />
         {/* The settings are one place, in the menu on the left (decision of 04.12.2026); the old

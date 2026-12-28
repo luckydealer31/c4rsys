@@ -2,6 +2,7 @@
 
 import re
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from django.core.exceptions import ValidationError
@@ -10,7 +11,7 @@ from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from c4rsys.accounts.middleware import require_user
-from c4rsys.companies import access, history, locations, ownership, schedules, services
+from c4rsys.companies import access, history, locations, own_apps, ownership, schedules, services
 from c4rsys.companies.models import MVP_MODULES, ActivityContext, Company, Location
 from c4rsys.companies.permissions import PERMISSIONS
 from c4rsys.platform import errors
@@ -114,6 +115,8 @@ def _company_payload(company: Company, context: services.CompanyContext | None) 
         "timezone": company.timezone or None,
         # § 4.1.9: the connected modules; the interface offers only their context types.
         "modules": list(company.modules),
+        # § 25.7.4: the company's own applications — items of the menu of every employee.
+        "own_apps": [own_apps.payload(app) for app in own_apps.apps_of(company.id)],
         "main_currency": company.main_currency_id,
         "created_at": company.created_at.isoformat(),
         "version": company.version,
@@ -556,6 +559,86 @@ def module_connect(request: HttpRequest, cmp: str, module: str) -> JsonResponse:
 @require_POST
 def module_disconnect(request: HttpRequest, cmp: str, module: str) -> JsonResponse:
     return _module_command(request, cmp, module, connect=False)
+
+
+# --- Applications of the company's own (§ 25.7.4; customer's decisions of 28.12.2026) ------------
+
+
+def _own_app_texts(request: HttpRequest, data: dict[str, Any], *, new: bool) -> dict[str, Any]:
+    """The name, the description and the address: all of them of a new application, the sent ones
+    of a change."""
+    texts: dict[str, Any] = {}
+    if new or "name" in data:
+        texts["name"] = get_str(data, "name", max_length=own_apps.NAME_MAX)
+    if new or "description" in data:
+        texts["description"] = get_str(
+            data, "description", max_length=own_apps.DESCRIPTION_MAX, required=False
+        )
+    if new or "url" in data:
+        host = urlsplit(f"//{request.get_host()}").hostname or ""
+        url = get_str(data, "url", max_length=own_apps.URL_MAX)
+        texts["url"] = own_apps.check_url(url, host)
+    return texts
+
+
+def _own_apps_actor(request: HttpRequest, cmp: str) -> tuple[services.CompanyContext, Actor]:
+    """Only an owner or an employee with the full rights of an administrator makes applications
+    of the company's own (customer's decision of 28.12.2026); the same people change, switch and
+    delete them (PROPOSAL)."""
+    user, session = require_user(request)
+    context = services.resolve_company(user, cmp, session.id)
+    if not (
+        access.has_full_rights(context.employment)
+        or ownership.is_owner(context.company.id, user.id)
+    ):
+        raise errors.permission_denied("company.full_access")
+    return context, services.company_actor(user, context, session.id)
+
+
+@require_POST
+def own_app_list(request: HttpRequest, cmp: str) -> JsonResponse:
+    context, actor = _own_apps_actor(request, cmp)
+    texts = _own_app_texts(request, parse_json(request), new=True)
+
+    def handler(ctx: CommandContext) -> CommandResult:
+        # Fresh check inside the transaction: the rights may have changed meanwhile (§ 23.3.8).
+        _own_apps_actor(request, cmp)
+        app = own_apps.add(ctx, context.company.id, **texts)
+        return CommandResult(201, {"app": own_apps.payload(app)})
+
+    return run_and_respond(request, "company.add_app", actor, texts, handler)
+
+
+@require_http_methods(["PATCH", "DELETE"])
+def own_app_detail(request: HttpRequest, cmp: str, app_id: UUID) -> JsonResponse:
+    context, actor = _own_apps_actor(request, cmp)
+    payload: dict[str, Any] = {"app_id": str(app_id)}
+    if request.method == "DELETE":
+
+        def delete(ctx: CommandContext) -> CommandResult:
+            _own_apps_actor(request, cmp)
+            own_apps.delete(ctx, context.company.id, app_id)
+            return CommandResult(200, {"deleted": str(app_id)})
+
+        return run_and_respond(request, "company.delete_app", actor, payload, delete)
+
+    data = parse_json(request)
+    expected_version = get_int(data, "expected_version")
+    changes = _own_app_texts(request, data, new=False)
+    if "enabled" in data:
+        if not isinstance(data["enabled"], bool):
+            raise errors.validation_error("enabled")
+        changes["enabled"] = data["enabled"]
+    if not changes:
+        raise errors.validation_error("body", code="NOTHING_TO_CHANGE")
+
+    def handler(ctx: CommandContext) -> CommandResult:
+        _own_apps_actor(request, cmp)
+        app = own_apps.change(ctx, context.company.id, app_id, changes, expected_version)
+        return CommandResult(200, {"app": own_apps.payload(app)})
+
+    payload |= {**changes, "expected_version": expected_version}
+    return run_and_respond(request, "company.change_app", actor, payload, handler)
 
 
 # --- Schedules (§ 4.2.3, § 4.2.4, § 22.1.6; block 16 B) -----------------------------------------

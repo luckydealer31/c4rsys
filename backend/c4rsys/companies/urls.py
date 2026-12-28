@@ -12,6 +12,9 @@ urlpatterns = [
     # The company connects its applications itself (§ 4.1.9, decisions of 16.11.2026).
     path("c/<str:cmp>/modules/<str:module>/connect", views.module_connect),
     path("c/<str:cmp>/modules/<str:module>/disconnect", views.module_disconnect),
+    # Applications of the company's own (§ 25.7.4, decisions of 28.12.2026).
+    path("c/<str:cmp>/own-apps", views.own_app_list),
+    path("c/<str:cmp>/own-apps/<uuid:app_id>", views.own_app_detail),
     path("c/<str:cmp>/locations", views.location_list),
     path("c/<str:cmp>/locations/<uuid:location_id>", views.location_detail),
     path("c/<str:cmp>/locations/<uuid:location_id>/contexts", views.location_contexts),

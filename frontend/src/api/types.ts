@@ -41,9 +41,22 @@ export type CompanySummary = {
   setup: { profile: boolean; finance: boolean };
 };
 
+/** An application of the company's own: only its card and the address of its page. */
+export type OwnApp = {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+  version: number;
+};
+
 export type Company = CompanySummary & {
   timezone: string | null;
   modules?: string[]; // § 4.1.9: the connected applications (decision of 16.11.2026)
+  own_apps?: OwnApp[]; // § 25.7.4: the company's own applications (decisions of 28.12.2026)
   main_currency: string | null;
   created_at: string;
   version: number;

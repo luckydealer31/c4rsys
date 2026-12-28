@@ -41,6 +41,18 @@ export function arranged<T extends { on: boolean; name: string; updated: string 
     });
 }
 
+/** The address of the page of a company's own application, or null when it is not to be shown
+ * inside c4rsys. The server checks it too; a page of this very site in a frame could reach the
+ * page around it, so it is looked at once more where the frame is made. */
+export function framed(url: string, here: string): string | null {
+  try {
+    const address = new URL(url);
+    return address.protocol === "https:" && address.host !== new URL(here).host ? address.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The items of a text written one on a line. */
 export function lines(text: string): string[] {
   return text.split("\n").filter(Boolean);
