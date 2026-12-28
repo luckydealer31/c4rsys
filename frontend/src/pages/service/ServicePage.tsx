@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
@@ -25,10 +24,12 @@ import { MyWorks } from "./MyWorks";
 import { PostSchedule } from "./PostSchedule";
 import { ServiceSettings } from "./ServiceSettings";
 import {
-  OPERATION_KEYS,
   serviceLocations,
+  useHeld,
+  useOperationRefresh,
   useServiceOperations,
   useServiceQueue,
+  type OperationAnswer,
 } from "./hooks";
 
 /** The tabs of «Service» (customer's decisions of 13.12.2026 and 25.12.2026): the operations; the
@@ -201,8 +202,9 @@ function Queue() {
 function QueueRow({ job, path }: { job: QueueJob; path: string }) {
   const { t } = useTranslation();
   const company = useCompany();
-  const queryClient = useQueryClient();
-  const take = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}/service/jobs/${job.id}/take`);
+  const refresh = useOperationRefresh();
+  const [held, hold] = useHeld();
+  const take = useCommand<Record<string, unknown>, OperationAnswer>(`/c/${company.public_id}/service/jobs/${job.id}/take`);
   return (
     <tr>
       <td>
@@ -214,12 +216,8 @@ function QueueRow({ job, path }: { job: QueueJob; path: string }) {
         <button
           type="button"
           className="secondary small"
-          disabled={take.pending}
-          onClick={() =>
-            void take.run({ expected_version: job.version }).then(async (r) => {
-              if (r) for (const k of OPERATION_KEYS) await queryClient.invalidateQueries({ queryKey: [k] });
-            })
-          }
+          disabled={take.pending || held}
+          onClick={() => void take.run({ expected_version: job.version }).then((r) => (r ? hold(refresh(r)) : undefined))}
         >
           {t("service.take")}
         </button>

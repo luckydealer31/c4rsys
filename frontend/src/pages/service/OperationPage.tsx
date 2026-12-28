@@ -31,8 +31,8 @@ import {
   HOLDING_STATES,
   useContractors,
   useMaintenanceRefresh,
-  useOperationAnswer,
   useOperationRefresh,
+  type OperationAnswer as Result,
   useServiceOperation,
   useServicePosts,
   useServiceWorks,
@@ -43,8 +43,6 @@ import { Jobs, JobWindow, type JobMode } from "./OperationJobs";
 import { worksOfSet } from "./sets";
 import { WaitLines, WaitsWindow } from "./Waits";
 import { AddSet, TakeParts, WorkOptions } from "./WorkSets";
-
-type Result = { operation: ServiceOperation };
 
 /** The windows of the card besides those of its works. */
 type Shown = "add_job" | "set_parts" | "plan" | "place" | "waits" | "hand_over" | "end" | "reopen" | { mode: JobMode; job: string };
@@ -445,7 +443,7 @@ function Accept({ op, zone }: { op: ServiceOperation; zone: string }) {
     event.preventDefault();
     const moment = entered ?? toLocalInput(new Date(), zone);
     const result = await accept.run({ accepted_at: fromLocalInput(moment, zone), post_id: postId || null, expected_version: op.version });
-    if (result) await refresh();
+    if (result) await refresh(result);
   }
   return (
     <div className="next-step-form">
@@ -508,8 +506,8 @@ function Plan({ op, zone, onClose }: { op: ServiceOperation; zone: string; onClo
       expected_version: op.version,
     });
     if (!result) return;
-    await refresh();
     onClose();
+    await refresh(result);
   }
   return (
     <Modal roomy title={t("service.plan_title")} onClose={onClose}>
@@ -544,8 +542,8 @@ function Place({ op, onClose }: { op: ServiceOperation; onClose: () => void }) {
     event.preventDefault();
     const result = await place.run({ post_id: postId || null, expected_version: op.version });
     if (!result) return;
-    await refresh();
     onClose();
+    await refresh(result);
   }
   return (
     <Modal centered title={t("service.place_title")} onClose={onClose}>
@@ -572,7 +570,7 @@ function Finish({ op }: { op: ServiceOperation }) {
       <button
         type="button"
         disabled={finish.pending}
-        onClick={() => void finish.run({ expected_version: op.version }).then((r) => (r ? refresh() : undefined))}
+        onClick={() => void finish.run({ expected_version: op.version }).then((r) => (r ? refresh(r) : undefined))}
       >
         {t("service.finish")}
       </button>
@@ -591,10 +589,10 @@ function Reopen({ op, onClose }: { op: ServiceOperation; onClose: () => void }) 
   const reopen = useCommand<Record<string, unknown>, Result>(opCommand(company.public_id, op, "reopen"));
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (await reopen.run({ reason, expected_version: op.version })) {
-      await refresh();
-      onClose();
-    }
+    const result = await reopen.run({ reason, expected_version: op.version });
+    if (!result) return;
+    onClose();
+    await refresh(result);
   }
   return (
     <Modal centered title={t("service.reopen_title")} onClose={onClose}>
@@ -625,25 +623,26 @@ function End({ op, onClose }: { op: ServiceOperation; onClose: () => void }) {
   // The only position of its order: the order is offered to be cancelled with it (decision of
   // 16–17.11.2026). A started operation is terminated, not cancelled: what was done stays.
   const offer = useOrderOffer(started ? null : op.order_id, [op.id]);
-  const [orderLeft, setOrderLeft] = useState(false);
-  async function done() {
-    await refresh();
+  // Ended, and its order could not be cancelled: this is said before the window is closed.
+  const [orderLeft, setOrderLeft] = useState<Result | null>(null);
+  async function done(result: Result) {
     onClose();
+    await refresh(result);
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
     const result = await end.run({ reason, expected_version: op.version });
     if (!result) return;
     if (offer.wanted && !(await offer.cancel(reason))) {
-      setOrderLeft(true);
+      setOrderLeft(result);
       return;
     }
-    await done();
+    await done(result);
   }
   if (orderLeft) {
     return (
-      <Modal centered title={t("service.cancel_title")} onClose={() => void done()}>
-        <OrderLeft offer={offer} onClose={() => void done()} />
+      <Modal centered title={t("service.cancel_title")} onClose={() => void done(orderLeft)}>
+        <OrderLeft offer={offer} onClose={() => void done(orderLeft)} />
       </Modal>
     );
   }
@@ -672,7 +671,6 @@ function AddJob({ op, onClose }: { op: ServiceOperation; onClose: () => void }) 
   const { t } = useTranslation();
   const company = useCompany();
   const refresh = useOperationRefresh();
-  const answer = useOperationAnswer();
   const can = useCan();
   const works = useServiceWorks();
   const query = useWorkSets();
@@ -694,8 +692,7 @@ function AddJob({ op, onClose }: { op: ServiceOperation; onClose: () => void }) 
     const result = await add.run({ work_id: picked, contractor_id: contractorId || null, expected_version: op.version });
     if (result) {
       told([active.find((w) => w.id === picked)?.name ?? ""]);
-      await answer(result.operation);
-      await refresh();
+      await refresh(result);
     }
   }
   const choice = (
@@ -797,8 +794,8 @@ function HandOver({ op, zone, onClose }: { op: ServiceOperation; zone: string; o
       expected_version: op.version,
     });
     if (!result) return;
-    await refresh();
     onClose();
+    await refresh(result);
   }
   return (
     <Modal roomy title={t("service.to_contractor")} onClose={onClose}>
@@ -849,7 +846,7 @@ function ReturnHandover({ handoverId, version, zone }: { handoverId: string; ver
       className="row"
       onSubmit={(event) => {
         event.preventDefault();
-        void back.run({ returned_at: fromLocalInput(at, zone), expected_version: version }).then((r) => (r ? refresh() : undefined));
+        void back.run({ returned_at: fromLocalInput(at, zone), expected_version: version }).then((r) => (r ? refresh(r) : undefined));
       }}
     >
       <Field label={t("service.returned")}>

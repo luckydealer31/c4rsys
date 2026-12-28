@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
+import { useState } from "react";
 
 import { api, type ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
@@ -207,23 +208,37 @@ export const OPERATION_KEYS = [
 /** What a decision on a finding changes: also the restriction and the warning at the issue. */
 export const FINDING_KEYS = [...OPERATION_KEYS, "vehicle", "vehicle-warnings"] as const;
 
-/** The operation as the answer to a command brings it, in place of the card on the screen: the next
- * command goes with its version at once, however long the card is being read again. */
-export function useOperationAnswer() {
+/** What a command on an operation answers. */
+export type OperationAnswer = { operation: ServiceOperation };
+
+/** Everything a command on an operation changes is read again. The card takes the operation from the
+ * answer first: what is pressed next goes with its version, however long the reading lasts. */
+export function useOperationRefresh(more: readonly string[] = []) {
   const queryClient = useQueryClient();
   const company = useCompany();
-  return async (operation: ServiceOperation) => {
-    const queryKey = ["service-operation", company.public_id, operation.id];
-    // A reading begun before the command would bring the operation as it was.
-    await queryClient.cancelQueries({ queryKey });
-    queryClient.setQueryData(queryKey, { operation });
+  return async (answer?: OperationAnswer) => {
+    if (answer) {
+      const { operation } = answer;
+      const queryKey = ["service-operation", company.public_id, operation.id];
+      // A reading begun before the command would bring the operation as it was.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, { operation });
+    }
+    await Promise.all([...OPERATION_KEYS, ...more].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
   };
 }
 
-/** Everything a command on an operation changes is read again. */
-export function useOperationRefresh() {
-  const queryClient = useQueryClient();
-  return async () => {
-    for (const key of OPERATION_KEYS) await queryClient.invalidateQueries({ queryKey: [key] });
-  };
+/** For what does not take the answer of a command: its button is held until the change is read, or
+ * a second press would do the same once more. */
+export function useHeld(): [boolean, (reading: Promise<unknown>) => Promise<void>] {
+  const [held, setHeld] = useState(false);
+  async function hold(reading: Promise<unknown>) {
+    setHeld(true);
+    try {
+      await reading;
+    } finally {
+      setHeld(false);
+    }
+  }
+  return [held, hold];
 }

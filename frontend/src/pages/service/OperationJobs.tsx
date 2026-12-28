@@ -16,12 +16,18 @@ import { StockAdder } from "../warehouse/Sales";
 import { progressOf, worksSum } from "./board";
 import { notBefore } from "./card";
 import { CLIENT_DECLINED } from "./findingRules";
-import { FINAL_STATES, HOLDING_STATES, price, useExecutors, useOperationRefresh } from "./hooks";
+import {
+  FINAL_STATES,
+  HOLDING_STATES,
+  price,
+  useExecutors,
+  useHeld,
+  useOperationRefresh,
+  type OperationAnswer as Result,
+} from "./hooks";
 import { MaterialExtras, OwnMaterials, RemovePart, ReplacesPicker, useWarehouseChoices } from "./Parts";
 import { WorkPhotos } from "./WorkPhotos";
 import { SetPartsNote } from "./WorkSets";
-
-type Result = { operation: ServiceOperation };
 
 /** What is done with a work in a window of its own. */
 export type JobMode =
@@ -154,13 +160,13 @@ function useGoodsLink() {
   const company = useCompany();
   const can = useCan();
   const refresh = useOperationRefresh();
-  const link = useCommand<{ job_id: string; line_id: string; expected_version: number }, unknown>(
+  const link = useCommand<{ job_id: string; line_id: string; expected_version: number }, Result>(
     (b) => `/c/${company.public_id}/service/jobs/${b.job_id}/goods`,
   );
-  const unlink = useCommand<{ line_id: string }, unknown>((b) => `/c/${company.public_id}/service/goods/${b.line_id}/unlink`);
-  const takeOff = useCommand<{ line_id: string }, unknown>((b) => `/c/${company.public_id}/service/goods/${b.line_id}/take-off`);
-  const done = async (result: unknown) => {
-    if (result !== null) await refresh();
+  const unlink = useCommand<{ line_id: string }, Result>((b) => `/c/${company.public_id}/service/goods/${b.line_id}/unlink`);
+  const takeOff = useCommand<{ line_id: string }, Result>((b) => `/c/${company.public_id}/service/goods/${b.line_id}/take-off`);
+  const done = async (result: Result | null) => {
+    if (result) await refresh(result);
   };
   return { link, unlink, takeOff, done, may: can("service.create") || can("service.work") };
 }
@@ -264,7 +270,7 @@ function JobActions({ op, job, onOpen }: { op: ServiceOperation; job: ServiceJob
   const waiting = job.state === "planned" || job.state === "in_progress";
   const editing = (job.state === "done" || job.state === "terminated") && Boolean(job.editing_since);
   const now = (command: typeof take) => () =>
-    void command.run({ expected_version: job.version }).then((r) => (r ? refresh() : undefined));
+    void command.run({ expected_version: job.version }).then((r) => (r ? refresh(r) : undefined));
   const opens = (mode: JobMode): Action => ({ key: mode, label: t(LABELS[mode]), run: () => onOpen(mode) });
   const taking: Action = { key: "take", label: t("service.take"), run: now(take), disabled: take.pending };
 
@@ -419,6 +425,7 @@ export function JobForm({
   prices,
   reading,
   said = SAID[mode] ?? "common.save",
+  whenRead = false,
   onDone,
 }: {
   mode: Exclude<JobMode, "material">;
@@ -432,11 +439,14 @@ export function JobForm({
   reading?: { value: string; hint?: string };
   /** What the button says. */
   said?: string;
+  /** The page behind the window does not take the answer: it is closed when the page is read again. */
+  whenRead?: boolean;
   onDone: () => void;
 }) {
   const { t } = useTranslation();
   const company = useCompany();
   const refresh = useOperationRefresh();
+  const [held, hold] = useHeld();
   const executors = useExecutors(mode === "assign");
   // The values shown at the opening of the form: a correction sends only what was changed, so
   // that the seconds the form does not show and the odometer reading stay (§ 16.8.2).
@@ -496,10 +506,10 @@ export function JobForm({
       body.reason = reason;
     }
     const result = await command.run(body);
-    if (result) {
-      await refresh();
-      onDone();
-    }
+    if (!result) return;
+    if (whenRead) await hold(refresh(result));
+    onDone();
+    if (!whenRead) await refresh(result);
   }
 
   const fields: ReactNode[] = [];
@@ -645,7 +655,7 @@ export function JobForm({
     <form className="row" onSubmit={submit}>
       {fields}
       <div className="actions">
-        <button type="submit" className={mode === "terminate" || mode === "cancel" ? "danger" : ""} disabled={command.pending || blocked}>
+        <button type="submit" className={mode === "terminate" || mode === "cancel" ? "danger" : ""} disabled={command.pending || held || blocked}>
           {t(said)}
         </button>
       </div>
@@ -740,8 +750,8 @@ function AddMaterial({ op, job, onDone }: { op: ServiceOperation; job: ServiceJo
         alternatives={can("warehouse.issue") ? [{ button: t("parts.plan_material"), extra: { plan: true } }] : []}
         onAdded={async (result) => {
           if (result === null) return;
-          await refresh();
           onDone();
+          await refresh(result as Result);
         }}
       />
       <p className="muted small">{t("parts.plan_hint")}</p>
@@ -774,7 +784,7 @@ function MaterialRow({ op, material, zone }: { op: ServiceOperation; material: S
     if (result) {
       setMode("");
       setValue("");
-      await refresh();
+      await refresh(result);
     }
   }
   return (

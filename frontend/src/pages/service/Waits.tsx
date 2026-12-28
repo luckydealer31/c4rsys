@@ -42,11 +42,11 @@ export function WaitsWindow({ op, onClose }: { op: ServiceOperation; onClose: ()
   async function submit(event: FormEvent) {
     event.preventDefault();
     const waits = chosenWaits(comments);
-    if (!sameWaits(op.waits, waits)) {
-      if (!(await save.run({ waits, expected_version: op.version }))) return;
-      await refresh();
-    }
+    if (sameWaits(op.waits, waits)) return onClose();
+    const result = await save.run({ waits, expected_version: op.version });
+    if (!result) return;
     onClose();
+    await refresh(result);
   }
   return (
     <Modal centered title={t("service.waits")} onClose={onClose}>

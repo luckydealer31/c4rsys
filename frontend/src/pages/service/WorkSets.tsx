@@ -7,7 +7,7 @@ import type { ServiceOperation, ServiceSetPart, ServiceWork, ServiceWorkSet } fr
 import { useCommand } from "../../api/useCommand";
 import { ErrorMessage, Field, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
-import { useCatalogPrices, useContractors, useOperationAnswer, useOperationRefresh, useServiceWorks, useWorkGroups, useWorkSets, workTerms } from "./hooks";
+import { useCatalogPrices, useContractors, useOperationRefresh, useServiceWorks, useWorkGroups, useWorkSets, workTerms } from "./hooks";
 import { useWarehouseChoices } from "./Parts";
 import { groupWorks, offered, toggleSet, toggleWork, worksOfSet, type Choice } from "./sets";
 
@@ -226,7 +226,6 @@ export function AddSet({ op, set, onAdded }: { op: ServiceOperation; set: Servic
   const company = useCompany();
   const can = useCan();
   const refresh = useOperationRefresh();
-  const answer = useOperationAnswer();
   const works = useServiceWorks();
   const contractors = useContractors(can("service.external"));
   const lines = set.lines.filter((line) => line.work_state === "active");
@@ -251,8 +250,7 @@ export function AddSet({ op, set, onAdded }: { op: ServiceOperation; set: Servic
     if (!result) return;
     // Told first: it takes the set out of the window, so it cannot be added a second time.
     onAdded(lines.filter((line) => chosen.includes(line.work_id)).map((line) => line.name));
-    await answer(result.operation);
-    await refresh();
+    await refresh(result);
   }
   return (
     <form className="stack" onSubmit={submit}>
@@ -336,9 +334,10 @@ export function TakeParts({ op, onClose }: { op: ServiceOperation; onClose: () =
   );
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!(await take.run({ expected_version: op.version, ...choice.body("job_id") }))) return;
-    await refresh();
+    const result = await take.run({ expected_version: op.version, ...choice.body("job_id") });
+    if (!result) return;
     onClose();
+    await refresh(result);
   }
   const jobs = op.jobs.filter((job) => rows.some((row) => row.owner === job.id));
   return (

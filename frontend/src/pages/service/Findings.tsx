@@ -11,7 +11,7 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { PhotoInput, PhotoThumb } from "../inspections/Media";
 import { byVehicle, CLIENT_DECLINED, isOver, isUndecided, openJobs, URGENCIES, URGENCY_BADGE } from "./findingRules";
-import { FINDING_KEYS, FINAL_STATES, useServiceWorks, zoneOf } from "./hooks";
+import { FINDING_KEYS, FINAL_STATES, useHeld, useServiceWorks, zoneOf } from "./hooks";
 import { WorkOptions } from "./WorkSets";
 
 /** What is wrong with a vehicle, noticed by an employee (customer's decisions of 25–26.12.2026):
@@ -20,11 +20,12 @@ import { WorkOptions } from "./WorkSets";
 
 const PHOTOS_MAX = 10;
 
+/** What a decision on a finding changes is read again; until then its button is held: the answer
+ * brings the finding alone, and a second press would write the same down once more. */
 function useFindingRefresh() {
   const queryClient = useQueryClient();
-  return async () => {
-    await Promise.all(FINDING_KEYS.map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
-  };
+  const [held, hold] = useHeld();
+  return { held, refresh: () => hold(Promise.all(FINDING_KEYS.map((key) => queryClient.invalidateQueries({ queryKey: [key] })))) };
 }
 
 function useFindingCommand(finding: ServiceFinding, action = "", method: "POST" | "PATCH" = "POST") {
@@ -281,7 +282,7 @@ function ForbidIssue({ finding }: { finding: ServiceFinding }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
-  const refresh = useFindingRefresh();
+  const { held, refresh } = useFindingRefresh();
   const forbid = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}/vehicles/${finding.vehicle_card_id}/restrictions`);
   if (finding.vehicle_relation === "client" || !company.context_types.includes("rental")) return null;
   if (finding.rental_forbidden) {
@@ -298,7 +299,7 @@ function ForbidIssue({ finding }: { finding: ServiceFinding }) {
       <button
         type="button"
         className="secondary small"
-        disabled={forbid.pending}
+        disabled={forbid.pending || held}
         onClick={async () => {
           const done = await forbid.run({
             reason: "technical_fault",
@@ -319,14 +320,14 @@ function ForbidIssue({ finding }: { finding: ServiceFinding }) {
 
 function Reopen({ finding }: { finding: ServiceFinding }) {
   const { t } = useTranslation();
-  const refresh = useFindingRefresh();
+  const { held, refresh } = useFindingRefresh();
   const reopen = useFindingCommand(finding, "reopen");
   return (
     <>
       <button
         type="button"
         className="secondary small"
-        disabled={reopen.pending}
+        disabled={reopen.pending || held}
         onClick={() => void reopen.run({ expected_version: finding.version }).then((r) => (r ? refresh() : undefined))}
       >
         {t("findings.reopen")}
@@ -351,7 +352,7 @@ export function FindingWindow({
 }) {
   const { t } = useTranslation();
   const company = useCompany();
-  const refresh = useFindingRefresh();
+  const { held, refresh } = useFindingRefresh();
   const [description, setDescription] = useState(finding?.description ?? "");
   const [urgency, setUrgency] = useState<ServiceFinding["urgency"] | "">(finding?.urgency ?? "");
   const [photos, setPhotos] = useState<string[]>(finding?.photos ?? []);
@@ -404,7 +405,7 @@ export function FindingWindow({
         </div>
         <ErrorMessage error={save.error} />
         <div className="actions">
-          <button type="submit" disabled={save.pending || !description.trim() || !urgency}>
+          <button type="submit" disabled={save.pending || held || !description.trim() || !urgency}>
             {t("common.save")}
           </button>
         </div>
@@ -416,7 +417,7 @@ export function FindingWindow({
 /** A work for the finding: a new one of the catalog with its price, or one the operation has. */
 function WorkWindow({ finding, op, onClose }: { finding: ServiceFinding; op: ServiceOperation; onClose: () => void }) {
   const { t } = useTranslation();
-  const refresh = useFindingRefresh();
+  const { held, refresh } = useFindingRefresh();
   const works = useServiceWorks();
   const add = useFindingCommand(finding, "work");
   const active = (works.data?.works ?? []).filter((w) => w.state === "active");
@@ -453,7 +454,7 @@ function WorkWindow({ finding, op, onClose }: { finding: ServiceFinding; op: Ser
         </Field>
         <ErrorMessage error={add.error} />
         <div className="actions">
-          <button type="submit" disabled={add.pending || !picked}>
+          <button type="submit" disabled={add.pending || held || !picked}>
             {t("service.add")}
           </button>
         </div>
@@ -464,7 +465,7 @@ function WorkWindow({ finding, op, onClose }: { finding: ServiceFinding; op: Ser
 
 function DecisionWindow({ finding, action, onClose }: { finding: ServiceFinding; action: "defer" | "close"; onClose: () => void }) {
   const { t } = useTranslation();
-  const refresh = useFindingRefresh();
+  const { held, refresh } = useFindingRefresh();
   const [text, setText] = useState("");
   const decide = useFindingCommand(finding, action);
   async function submit(event: FormEvent) {
@@ -484,7 +485,7 @@ function DecisionWindow({ finding, action, onClose }: { finding: ServiceFinding;
         </Field>
         <ErrorMessage error={decide.error} />
         <div className="actions">
-          <button type="submit" disabled={decide.pending || (action === "close" && !text.trim())}>
+          <button type="submit" disabled={decide.pending || held || (action === "close" && !text.trim())}>
             {t(`findings.${action}`)}
           </button>
         </div>

@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,17 +7,10 @@ import { useCommand } from "../../api/useCommand";
 import { ErrorMessage, Field } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { fromLocalInput, toLocalInput } from "../../time";
-import { OPERATION_KEYS } from "./hooks";
+import { useOperationRefresh, type OperationAnswer } from "./hooks";
 import { MomentField } from "../../components/MomentField";
 
-function useRefresh() {
-  const queryClient = useQueryClient();
-  return async () => {
-    for (const key of [...OPERATION_KEYS, "vehicle-parts", "warehouse-removed-parts", "warehouse-reserves"]) {
-      await queryClient.invalidateQueries({ queryKey: [key] });
-    }
-  };
-}
+const useRefresh = () => useOperationRefresh(["vehicle-parts", "warehouse-removed-parts", "warehouse-reserves"]);
 
 export function useWarehouseChoices() {
   const company = useCompany();
@@ -44,14 +36,14 @@ export function MaterialExtras({ op, material, zone }: { op: ServiceOperation; m
   const [at, setAt] = useState(toLocalInput(new Date(), zone));
   const [odometer, setOdometer] = useState("");
   const [replaces, setReplaces] = useState(material.replaces_id ?? "");
-  const command = useCommand<Record<string, unknown>, unknown>(
+  const command = useCommand<Record<string, unknown>, OperationAnswer>(
     (b) => `/c/${company.public_id}/service/materials/${material.id}/${String(b.step)}`,
   );
   async function run(step: string, body: Record<string, unknown> = {}) {
-    if ((await command.run({ step, expected_version: material.version, ...body })) !== null) {
-      setInstalling(false);
-      await refresh();
-    }
+    const result = await command.run({ step, expected_version: material.version, ...body });
+    if (!result) return;
+    setInstalling(false);
+    await refresh(result);
   }
   const installed = op.installations.find((i) => i.id === material.installation_id);
   const replaced = op.installed_parts.find((i) => i.id === material.replaces_id) ?? op.installations.find((i) => i.id === material.replaces_id);
@@ -161,7 +153,7 @@ export function RemovePart({ op, job, zone }: { op: ServiceOperation; job: Servi
   const [at, setAt] = useState(toLocalInput(new Date(), zone));
   const [odometer, setOdometer] = useState("");
   const [comment, setComment] = useState("");
-  const remove = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}/service/jobs/${job.id}/remove-part`);
+  const remove = useCommand<Record<string, unknown>, OperationAnswer>(`/c/${company.public_id}/service/jobs/${job.id}/remove-part`);
   if (!op.installed_parts.length || !can("service.work") || job.state === "cancelled") return null;
   if (!open) {
     return (
@@ -207,9 +199,9 @@ export function RemovePart({ op, job, zone }: { op: ServiceOperation; job: Servi
               odometer: odometer || null,
               comment,
             });
-            if (result !== null) {
+            if (result) {
               setOpen(false);
-              await refresh();
+              await refresh(result);
             }
           }}
         >
@@ -238,8 +230,8 @@ export function OwnMaterials({ op, job }: { op: ServiceOperation; job: ServiceJo
   const [quantity, setQuantity] = useState("");
   const [unit, setUnit] = useState("");
   const [cost, setCost] = useState("");
-  const add = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}/service/jobs/${job.id}/own-materials`);
-  const remove = useCommand<{ id: string; expected_version: number; reason: string }, unknown>(
+  const add = useCommand<Record<string, unknown>, OperationAnswer>(`/c/${company.public_id}/service/jobs/${job.id}/own-materials`);
+  const remove = useCommand<{ id: string; expected_version: number; reason: string }, OperationAnswer>(
     (b) => `/c/${company.public_id}/service/own-materials/${b.id}/remove`,
   );
   if (!external || (!items.length && !can("service.create"))) return null;
@@ -257,7 +249,8 @@ export function OwnMaterials({ op, job }: { op: ServiceOperation; job: ServiceJo
               className="link"
               onClick={async () => {
                 const reason = window.prompt(t("parts.own_remove_reason"));
-                if (reason && (await remove.run({ id: m.id, expected_version: m.version, reason })) !== null) await refresh();
+                const result = reason ? await remove.run({ id: m.id, expected_version: m.version, reason }) : null;
+                if (result) await refresh(result);
               }}
             >
               {t("parts.own_remove")}
@@ -294,13 +287,13 @@ export function OwnMaterials({ op, job }: { op: ServiceOperation; job: ServiceJo
                     unit,
                     cost: cost ? cost.replace(",", ".") : null,
                   });
-                  if (result !== null) {
+                  if (result) {
                     setOpen(false);
                     setName("");
                     setQuantity("");
                     setUnit("");
                     setCost("");
-                    await refresh();
+                    await refresh(result);
                   }
                 }}
               >
