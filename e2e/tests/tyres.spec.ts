@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { violations } from "../lib/a11y";
 import { bangkok, bangkokIso, ok, registerUser, uniqueEmail, waitForServer } from "../lib/api";
 import { t } from "../lib/i18n";
+import { doneButton, orderButton } from "../lib/tabs";
 
 // Customer's decision of 26.12.2026 (ТЗ § 25.8): the tyre fitting is an application of its own,
 // switched on in each location; the price is of the type of the vehicle, the radius and the
@@ -35,7 +36,7 @@ test("the tyre fitting from the application to the payment", async ({ page }) =>
   await page.getByRole("tab", { name: t("tyres.tab_prices"), exact: true }).click();
   await button(t("tyres.starter_fill")).click();
   const price = async (work: string, cells: [string, string][]) => {
-    await page.getByRole("navigation", { name: t("tyres.works") }).getByRole("button", { name: work }).click();
+    await page.getByRole("group", { name: t("tyres.works") }).getByRole("button", { name: work }).click();
     // The cells of every work are named alike: the table of this one is waited for.
     const table = page.getByRole("form", { name: work, exact: true });
     for (const [cell, value] of cells) await table.getByRole("textbox", { name: cell, exact: true }).fill(value);
@@ -161,6 +162,98 @@ test("the tyre fitting from the application to the payment", async ({ page }) =>
   await expect(lines).toContainText(t("tyres.state_waiting"));
   await expect(page.getByText(t("orders.condition_not_finished_tyre_visit"))).toBeVisible();
   await clean();
+});
+
+// Customer's decision of 29.12.2026: the works stand as tabs in the line under the tabs of the
+// section, the table of prices is as wide as the page; the archived works are behind a switch.
+test("the works of the tyre fitting are tabs over their prices", async ({ page }) => {
+  await waitForServer(page);
+  await registerUser(page, uniqueEmail("tyretabs"), "Анна", "Петрова");
+  const company = (
+    await ok(page, "POST", "/companies", { display_name: "Шина", timezone: "Asia/Bangkok", main_currency: "THB" })
+  ).company as { public_id: string };
+  const c = `/c/${company.public_id}`;
+  const location = ((await ok(page, "POST", `${c}/locations`, { name: "Пхукет" })).location as { id: string }).id;
+  await ok(page, "POST", `${c}/modules/tyres/connect`, { locations: [location] });
+  await ok(page, "POST", `${c}/tyres/starter`, { language: "ru" });
+
+  await page.setViewportSize({ width: 1552, height: 900 });
+  await page.goto(`${c}/tyres?tab=prices`);
+  const bar = page.getByTestId("sub-bar");
+  const tabs = bar.getByRole("group", { name: t("tyres.works"), exact: true });
+  const tab = (name: string) => tabs.getByRole("button", { name, exact: true });
+  const table = (name: string) => page.getByRole("form", { name, exact: true });
+  const names = async () => (await tabs.getByRole("button").allTextContents()).map((name) => name.trim());
+  const first = "Комплекс: сезонная замена шин";
+  await expect(tab(first)).toHaveAttribute("aria-pressed", "true");
+  await expect(table(first)).toBeVisible();
+  const [line, card] = [(await bar.boundingBox())!, (await table(first).boundingBox())!];
+  expect(Math.abs(card.width - line.width)).toBeLessThan(1);
+  await tab("Балансировка").click();
+  await expect(table("Балансировка")).toBeVisible();
+  const archived = bar.getByRole("switch", { name: t("rentals.catalog_archived"), exact: true });
+  await expect(archived).toHaveCount(0);
+
+  // Put away, a work leaves the line; the switch shows it after the others, and it is brought back.
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: `${t("common.edit")}: Балансировка`, exact: true }).click();
+  await dialog.getByRole("button", { name: t("service.archive"), exact: true }).click();
+  await expect(tab("Балансировка")).toHaveCount(0);
+  await expect(table(first)).toBeVisible();
+  await expect(archived).not.toBeChecked();
+  await archived.click();
+  const away = tab(`Балансировка — ${t("tariffs.archived")}`);
+  expect((await names()).at(-1)).toContain("Балансировка");
+  await away.click();
+  await expect(table("Балансировка")).toContainText(t("tariffs.archived"));
+  expect(await violations(page)).toEqual([]);
+  // The address of an archived work shows it by itself.
+  await page.reload();
+  await expect(archived).toBeChecked();
+  await page.getByRole("button", { name: `${t("common.edit")}: Балансировка`, exact: true }).click();
+  await dialog.getByRole("button", { name: t("service.restore"), exact: true }).click();
+  await expect(tab("Балансировка")).toBeVisible();
+  await expect(archived).toHaveCount(0);
+
+  // The button of the section puts them in the user's order, and the page opens on the first.
+  const usual = await names();
+  await orderButton(page).click();
+  await tab("Балансировка").focus();
+  const kept = page.waitForResponse((r) => r.url().endsWith("/api/me") && r.request().method() === "PATCH");
+  await page.keyboard.press("ArrowLeft");
+  expect((await kept).status()).toBe(200);
+  for (let left = usual.indexOf("Балансировка") - 1; left > 0; left -= 1) await page.keyboard.press("ArrowLeft");
+  const own = ["Балансировка", ...usual.filter((name) => name !== "Балансировка")];
+  await expect.poll(names).toEqual(own);
+  await doneButton(page).click();
+  await page.waitForLoadState("networkidle");
+  await page.goto(`${c}/tyres?tab=prices`);
+  await expect(table("Балансировка")).toBeVisible();
+  expect(await names()).toEqual(own);
+
+  // More works than one line holds: the tabs go to the next line, the switch and the button stay
+  // at the first; nothing pushes the page sideways, on a phone either.
+  const more = ["Правка диска", "Мойка колёс", "Шиповка", "Герметик", "Подкачка азотом", "Датчик давления", "Хранение шин", "Утилизация шин"];
+  for (const name of more) await ok(page, "POST", `${c}/tyres/works`, { name, kind: "wheel", by_radius: true, surcharged: true });
+  const { entry } = (await ok(page, "POST", `${c}/tyres/works`, { name: "Старая работа", kind: "wheel", by_radius: true, surcharged: true })) as {
+    entry: { id: string; version: number };
+  };
+  await ok(page, "PATCH", `${c}/tyres/works/${entry.id}`, { archived: true, expected_version: entry.version });
+  await page.reload();
+  await expect(tab("Утилизация шин")).toBeVisible();
+  const middle = async (what: ReturnType<typeof tab>) => {
+    const box = (await what.boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  const top = await middle(tab("Балансировка"));
+  expect((await middle(tab("Утилизация шин"))) - top).toBeGreaterThan(30);
+  for (const beside of [bar.locator(".switch"), bar.getByRole("button", { name: t("tyres.add_work"), exact: true })])
+    expect(Math.abs((await middle(beside)) - top)).toBeLessThan(8);
+  for (const width of [1552, 1000, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(tab("Утилизация шин")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  }
 });
 
 // The starting set «Tyre fitter» works on the posts without the prices and the orders.

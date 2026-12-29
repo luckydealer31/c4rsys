@@ -285,6 +285,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const garageSearch = page.locator(".tabs-bar").first().getByRole("searchbox", { name: t("search.section_placeholder"), exact: true });
   await expect(garageSearch).toBeVisible();
   await expect(page.locator(".topbar-search")).toHaveCount(0);
+  // Counted when the list has been read: before that there are no rows to count.
+  await expect(page.locator("table tbody tr").first()).toBeVisible();
   const garageRowsAll = await page.locator("table tbody tr").count();
   await garageSearch.fill("нет такого т/с");
   await garageSearch.press("Enter");

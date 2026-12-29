@@ -224,7 +224,8 @@ export function SectionTabs<T extends string>({
 /** The tabs under the tabs of a section that choose what the page shows — «Clients» and
  * «Suppliers» of the settlements, the dashboards. They are put in order as the tabs above them
  * and by the same button (customer's remark of 28.12.2026): they have no button of their own.
- * `section` — the name their order is kept under. */
+ * `section` — the name their order is kept under. An item may carry a mark — «archived»: such a
+ * tab is grey, and the mark is said to a screen reader and shown under the pointer. */
 export function SubTabs<K extends string>({
   section,
   label,
@@ -234,7 +235,7 @@ export function SubTabs<K extends string>({
 }: {
   section: string;
   label?: string;
-  items: [K, string][];
+  items: [key: K, text: string, mark?: string][];
   value: K;
   onChange: (key: K) => void;
 }) {
@@ -242,22 +243,28 @@ export function SubTabs<K extends string>({
     section,
     items.map(([key]) => key),
   );
-  const text = new Map(items);
+  const named = new Map(items.map(([key, text, mark]) => [key, { text, mark }]));
   return (
     <div {...row} className={`tabs left${ordering ? " ordering" : ""}`} role="group" aria-label={label}>
-      {shown.map((key) => (
-        <button
-          key={key}
-          type="button"
-          data-tab={key}
-          aria-pressed={value === key}
-          className={[value === key ? "active" : "", dragged === key ? "dragging" : ""].filter(Boolean).join(" ") || undefined}
-          onClick={() => (ordering ? undefined : onChange(key))}
-          onKeyDown={(event) => onKeyDown(event, key)}
-        >
-          {text.get(key)}
-        </button>
-      ))}
+      {shown.map((key) => {
+        const { text, mark } = named.get(key) ?? {};
+        const looks = [value === key ? "active" : "", mark ? "marked" : "", dragged === key ? "dragging" : ""];
+        return (
+          <button
+            key={key}
+            type="button"
+            data-tab={key}
+            aria-pressed={value === key}
+            title={mark}
+            className={looks.filter(Boolean).join(" ") || undefined}
+            onClick={() => (ordering ? undefined : onChange(key))}
+            onKeyDown={(event) => onKeyDown(event, key)}
+          >
+            {text}
+            {mark ? <span className="sr-only"> — {mark}</span> : null}
+          </button>
+        );
+      })}
     </div>
   );
 }

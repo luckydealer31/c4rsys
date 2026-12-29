@@ -254,6 +254,9 @@ def me(request: HttpRequest) -> JsonResponse:
 
 
 _TAB_KEY = re.compile(r"^[a-z][a-z0-9_]{0,29}$")
+# A tab may be a record of the company — a work of the tyre fitting: its key is then its id.
+_TAB_OR_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
+_TABS_MAX = 100
 
 
 def _tab_orders(raw: Any) -> dict[str, list[str]]:
@@ -266,9 +269,9 @@ def _tab_orders(raw: Any) -> dict[str, list[str]]:
             not isinstance(section, str)
             or not _TAB_KEY.match(section)
             or not isinstance(keys, list)
-            or len(keys) > 30
+            or len(keys) > _TABS_MAX
             or len(set(map(str, keys))) != len(keys)
-            or not all(isinstance(key, str) and _TAB_KEY.match(key) for key in keys)
+            or not all(isinstance(key, str) and _TAB_OR_ID.match(key) for key in keys)
         ):
             raise errors.validation_error("tab_orders")
     return {str(section): [str(key) for key in keys] for section, keys in raw.items()}

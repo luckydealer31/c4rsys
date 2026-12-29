@@ -167,6 +167,10 @@ def test_order_of_tabs_is_kept_for_the_user_by_sections(client: Client) -> None:
         "finance": ["orders", "money"],
     }
     assert client.get("/api/me").json()["user"]["tab_orders"]["rentals"] == ["park", "rentals"]
+    # A tab may be a record of the company: it is named by its id (the works of the tyre fitting).
+    works = ["01a2bc62-a1f5-7bbd-968e-9c518318e497", "9f1c0d52-0000-7000-8000-000000000001"]
+    assert put({"tyre_works_cmpabcd1234": works}, "tabs-3").status_code == 200
+    assert UserAccount.objects.get().tab_orders["tyre_works_cmpabcd1234"] == works
     # A repeated key, a key that is not a name and a list in place of the sections are refused.
     for number, wrong in enumerate(
         ({"rentals": ["park", "park"]}, {"rentals": ["<b>"]}, ["park"], {"rentals": "park"})

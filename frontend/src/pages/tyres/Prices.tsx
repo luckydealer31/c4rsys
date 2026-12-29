@@ -5,30 +5,46 @@ import { useSearchParams } from "react-router";
 
 import type { Location, TyreCatalog, TyreWork } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { ErrorMessage, Field, IconButton, Loading, Modal, UnconfiguredConfirm } from "../../components/ui";
+import { ErrorMessage, Field, IconButton, Loading, Modal, Switch, UnconfiguredConfirm } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
+import { SubTabs } from "../../layout/SectionTabs";
 import { BarPick, InSubBar } from "../../layout/SubBar";
+import { useFirstTab } from "../../layout/tabOrder";
 import { useTyreCatalog } from "./hooks";
 import { cellKey, changedCells, tableOf } from "./table";
 
 /** The works and what they cost (customer's decision of 26.12.2026): a line for each radius, a
  * column for each type of vehicle the company has made. The table is common for the company; a
- * location may put its own price over it. */
+ * location may put its own price over it. The works are tabs in the line under the tabs of the
+ * section, the table is as wide as the page (customer's decision of 29.12.2026). */
 export function Prices({ places, q }: { places: Location[]; q: string }) {
   const { t } = useTranslation();
   const can = useCan();
+  const company = useCompany();
   const catalog = useTyreCatalog();
   const [params, setParams] = useSearchParams();
   const [editing, setEditing] = useState<TyreWork | "new" | null>(null);
+  // The archived works are not shown until they are switched on, as in the catalog of the rental;
+  // an address that names one shows them at once.
+  const [switched, setSwitched] = useState<boolean | null>(null);
+  // The works are of the company, and so is their order.
+  const section = `tyre_works_${company.public_id.toLowerCase().replace(/[^a-z0-9]/g, "")}`;
+  const firstWork = useFirstTab(section);
   const may = can("tyres.catalog");
   const data = catalog.data;
   if (!data) return catalog.isLoading ? <Loading /> : <ErrorMessage error={catalog.error as never} />;
   const place = places.find((l) => l.id === params.get("of")) ?? null;
   const text = q.trim().toLowerCase();
   const listed = data.works.filter((work) => work.name.toLowerCase().includes(text));
+  const asked = data.works.find((w) => w.id === params.get("work"));
+  const archived = switched ?? asked?.state === "archived";
   // The archived ones stand after the others.
-  const works = [...listed.filter((w) => w.state === "active"), ...listed.filter((w) => w.state === "archived")];
-  const chosen = works.find((w) => w.id === params.get("work")) ?? works[0];
+  const works = [
+    ...listed.filter((w) => w.state === "active"),
+    ...(archived ? listed.filter((w) => w.state === "archived") : []),
+  ];
+  const opened = works.some((w) => w.id === asked?.id) ? asked?.id : firstWork(works.map((w) => w.id));
+  const chosen = works.find((w) => w.id === opened);
   const put = (key: string, value: string) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
@@ -38,9 +54,29 @@ export function Prices({ places, q }: { places: Location[]; q: string }) {
   const empty = data.works.length === 0 && data.vehicle_types.length === 0;
   return (
     <>
-      {places.length > 1 ? (
+      {data.works.length ? (
         <InSubBar>
-          <div className="list-bar">
+          <div className="tabs-bar own-tabs">
+            <SubTabs
+              section={section}
+              label={t("tyres.works")}
+              items={works.map((work) => [work.id, work.name, work.state === "archived" ? t("tariffs.archived") : undefined])}
+              value={chosen?.id ?? ""}
+              onChange={(id) => put("work", id)}
+            />
+            {data.works.some((w) => w.state === "archived") ? (
+              <div className="tabs-after">
+                <Switch name={t("rentals.catalog_archived")} checked={archived} onChange={setSwitched}>
+                  {t("rentals.catalog_archived")}
+                </Switch>
+              </div>
+            ) : null}
+          </div>
+        </InSubBar>
+      ) : null}
+      {may || places.length > 1 ? (
+        <InSubBar end>
+          {places.length > 1 ? (
             <BarPick label={t("tyres.prices_of")} value={place?.id ?? ""} onChange={(value) => put("of", value)}>
               <option value="">{t("tyres.prices_company")}</option>
               {places.map((l) => (
@@ -49,48 +85,40 @@ export function Prices({ places, q }: { places: Location[]; q: string }) {
                 </option>
               ))}
             </BarPick>
-          </div>
-        </InSubBar>
-      ) : null}
-      {may ? (
-        <InSubBar end>
-          <div className="section-actions">
-            <button type="button" className="secondary" onClick={() => setEditing("new")}>
-              {t("tyres.add_work")}
-            </button>
-          </div>
+          ) : null}
+          {may ? (
+            <div className="section-actions">
+              <button type="button" className="secondary" onClick={() => setEditing("new")}>
+                {t("tyres.add_work")}
+              </button>
+            </div>
+          ) : null}
         </InSubBar>
       ) : null}
       {empty ? <Starter may={may} /> : null}
-      {!empty && works.length === 0 ? <p className="muted">{t(data.works.length ? "rentals.none_found" : "tyres.no_works")}</p> : null}
-      {chosen ? (
-        <div className="tyre-prices">
-          <nav className="card" aria-label={t("tyres.works")}>
-            <ul>
-              {works.map((work) => (
-                <li key={work.id}>
-                  <button type="button" aria-current={work.id === chosen.id ? "true" : undefined} onClick={() => put("work", work.id)}>
-                    {work.name}
-                    <span className="muted small">
-                      {work.state === "archived" ? t("tariffs.archived") : t(work.kind === "complex" ? "tyres.kind_complex" : "tyres.kind_wheel")}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <Table
-            // What was typed belongs to one work of one place, and to the prices it was typed over.
-            key={`${chosen.id}/${place?.id ?? ""}`}
-            catalog={data}
-            work={chosen}
-            place={place}
-            may={may}
-            onEdit={() => setEditing(chosen)}
-          />
-        </div>
+      {!empty && works.length === 0 ? (
+        <p className="muted">{t(!data.works.length ? "tyres.no_works" : text ? "rentals.none_found" : "tyres.works_archived")}</p>
       ) : null}
-      {editing ? <WorkWindow work={editing === "new" ? null : editing} onClose={() => setEditing(null)} onMade={(id) => put("work", id)} /> : null}
+      {chosen ? (
+        <Table
+          // What was typed belongs to one work of one place, and to the prices it was typed over.
+          key={`${chosen.id}/${place?.id ?? ""}`}
+          catalog={data}
+          work={chosen}
+          place={place}
+          may={may}
+          onEdit={() => setEditing(chosen)}
+        />
+      ) : null}
+      {editing ? (
+        <WorkWindow
+          work={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+          onMade={(id) => put("work", id)}
+          // Put away, it leaves the line as the archived ones do; switched on, they stay.
+          onArchived={() => (switched ? undefined : put("work", ""))}
+        />
+      ) : null}
     </>
   );
 }
@@ -148,7 +176,9 @@ function Table({ catalog, work, place, may, onEdit }: { catalog: TyreCatalog; wo
   return (
     <form className="card" onSubmit={submit} aria-label={work.name}>
       <div className="order-contents-head">
-        <h2>{work.name}</h2>
+        <h2>
+          {work.name} {work.state === "archived" ? <span className="badge">{t("tariffs.archived")}</span> : null}
+        </h2>
         {may ? <IconButton icon="edit" label={`${t("common.edit")}: ${work.name}`} onClick={onEdit} /> : null}
       </div>
       <p className="muted small">
@@ -222,7 +252,17 @@ function Table({ catalog, work, place, may, onEdit }: { catalog: TyreCatalog; wo
   );
 }
 
-function WorkWindow({ work, onClose, onMade }: { work: TyreWork | null; onClose: () => void; onMade: (id: string) => void }) {
+function WorkWindow({
+  work,
+  onClose,
+  onMade,
+  onArchived,
+}: {
+  work: TyreWork | null;
+  onClose: () => void;
+  onMade: (id: string) => void;
+  onArchived: () => void;
+}) {
   const { t } = useTranslation();
   const company = useCompany();
   const refresh = useCatalogRefresh();
@@ -240,6 +280,7 @@ function WorkWindow({ work, onClose, onMade }: { work: TyreWork | null; onClose:
     if (!result) return;
     await refresh();
     if (!work) onMade(result.entry.id);
+    if (body.archived === true) onArchived();
     onClose();
   }
   const fields = { name: name.trim(), kind, by_radius: byRadius, surcharged };
