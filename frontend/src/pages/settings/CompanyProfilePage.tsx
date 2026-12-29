@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/queries";
@@ -473,5 +473,143 @@ export function CompanyProfileForm({
         ) : null}
       </form>
   );
-  return onClose ? form_ : <Card>{form_}</Card>;
+  // In the card of the company (customer's remark of 29.12.2026) the fields are changed where
+  // they are read and in the same order: the description, then a caption at the left and its
+  // value at the right, the logo large at the right of the card.
+  const line = (label: string, control: ReactNode, hint?: string) => (
+    <>
+      <label>
+        <span>{label}</span>
+        {control}
+      </label>
+      {hint ? <small className="muted">{hint}</small> : null}
+    </>
+  );
+  const plain = (key: RequisiteField) =>
+    line(
+      t(`company.${key}`),
+      <input value={extra[key]} onChange={(e) => setExtra({ ...extra, [key]: e.target.value })} />,
+    );
+  if (onClose) {
+    return (
+      <form className="company-card" onSubmit={submit}>
+        <div className="company-facts">
+          <textarea
+            rows={2}
+            value={extra.description}
+            aria-label={t("company.description")}
+            placeholder={t("company.description")}
+            onChange={(e) => setExtra({ ...extra, description: e.target.value })}
+          />
+          <div className="facts-edit">
+            {line(
+              t("companies.display_name"),
+              <input value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />,
+            )}
+            {plain("legal_name")}
+            {plain("legal_form")}
+            {line(
+              t("company.country"),
+              <select value={extra.country} onChange={(e) => setExtra({ ...extra, country: e.target.value })}>
+                <option value="">—</option>
+                {countries(i18n.language).map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>,
+            )}
+            {identifierRows.map((item, index) => (
+              <div className="facts-pair" key={`id${index}`}>
+                <input
+                  value={item.type}
+                  aria-label={`${t("company.identifier_type")}${index ? ` ${index + 1}` : ""}`}
+                  placeholder={t("company.identifier_type")}
+                  onChange={(e) => setIdentifier(index, { ...item, type: e.target.value })}
+                />
+                <input
+                  value={item.value}
+                  aria-label={`${t("company.identifier_value")}${index ? ` ${index + 1}` : ""}`}
+                  placeholder={t("company.identifier_value")}
+                  onChange={(e) => setIdentifier(index, { ...item, value: e.target.value })}
+                />
+              </div>
+            ))}
+            <button
+              type="button"
+              className="link"
+              onClick={() => setExtra({ ...extra, identifiers: [...identifierRows, { type: "", value: "" }] })}
+            >
+              + {t("company.identifier_add")}
+            </button>
+            {plain("legal_address")}
+            {plain("actual_address")}
+            {phoneRows.map((item, index) => (
+              <div className="facts-pair" key={`phone${index}`}>
+                <input
+                  value={item.label}
+                  aria-label={`${t("company.phone_label")} ${index + 1}`}
+                  placeholder={t("company.phone_label")}
+                  onChange={(e) => setPhone(index, { ...item, label: e.target.value })}
+                />
+                <input
+                  type="tel"
+                  value={item.number}
+                  aria-label={`${t("company.phone")} ${index + 1}`}
+                  placeholder={t("company.phone")}
+                  onChange={(e) => setPhone(index, { ...item, number: e.target.value })}
+                />
+              </div>
+            ))}
+            <button
+              type="button"
+              className="link"
+              onClick={() => setExtra({ ...extra, extra_phones: [...extra.extra_phones, { number: "", label: "" }] })}
+            >
+              + {t("company.phone_add")}
+            </button>
+            {plain("email")}
+            {plain("website")}
+            {line(
+              t("companies.timezone"),
+              <TimeZoneSelect value={form.timezone} onChange={(timezone) => setForm({ ...form, timezone })} />,
+              company.timezone ? undefined : t("companies.timezone_confirm"),
+            )}
+            {line(
+              t("companies.main_currency"),
+              <select value={form.main_currency} onChange={(e) => setForm({ ...form, main_currency: e.target.value })}>
+                <option value="">—</option>
+                {currencies().map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </select>,
+              t("companies.main_currency_hint"),
+            )}
+          </div>
+          <ErrorMessage error={save.error} />
+          <div className="actions">
+            <button type="submit" disabled={save.pending}>
+              {t("common.save")}
+            </button>
+            <button type="button" className="secondary" onClick={cancel}>
+              {t("common.cancel")}
+            </button>
+          </div>
+        </div>
+        <div className="company-logo-edit">
+          <ImagePicker
+            purpose="company_logo"
+            value={form.logo}
+            name={form.display_name}
+            square
+            size={320}
+            onChange={(logo) => setForm({ ...form, logo })}
+          />
+        </div>
+      </form>
+    );
+  }
+  return <Card>{form_}</Card>;
 }

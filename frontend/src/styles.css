@@ -2152,21 +2152,37 @@ table.fit { width: auto; }
 .sub-bar .bar-pick { flex: 0 1 max(180px, calc(25vw - 28px)); width: auto; }
 .sub-bar .list-bar .bar-pick select { width: 100%; }
 /* «About the company» (customer's remark of 23.12.2026): the name and the id stand in the line
-   under the tabs; the card is three quarters of the page wide, its logo large at the right. */
+   under the tabs; the card is as wide as the page (remark of 29.12.2026), its logo large at the right. */
 .bar-title { display: flex; align-items: baseline; gap: 12px; align-self: center; padding: 8px 0; }
 .bar-title h1 { margin: 0; min-width: 0; font-size: 1.25rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-title .muted { flex: none; }
-.company-wide { max-width: 75%; }
+.sub-bar > .icon-button { align-self: center; margin-left: 8px; }
+.sub-bar > .sub-bar-main + .icon-button { margin-left: auto; }
+.sub-bar > .icon-button[data-tip]:hover::after, .sub-bar > .icon-button[data-tip]:focus-visible::after { left: auto; right: 0; line-height: 1.3; }
+.bar-title .icon-button { align-self: center; margin: -8px 0; }
 .company-card { display: flex; gap: 24px; align-items: flex-start; }
 .company-facts { flex: 1 1 0; min-width: 0; }
 .company-facts > :first-child { margin-top: 0; }
 .company-facts > p + dl { margin-top: 16px; }
+/* The card of the company while it is changed (remark of 29.12.2026): the same lines, a caption
+   at the left and its field at the right; the logo with its buttons at the right of the card. */
+.company-facts > textarea { width: 100%; margin-bottom: 12px; }
+.facts-edit { display: grid; grid-template-columns: minmax(180px, max-content) 1fr; gap: 8px 16px; align-items: center; }
+.facts-edit > label, .facts-edit > .facts-pair { display: contents; }
+.facts-edit > label > span:first-child { color: var(--muted, #666); }
+.facts-edit input, .facts-edit select { width: 100%; min-width: 0; }
+.facts-edit > small, .facts-edit > button.link { grid-column: 2; justify-self: start; }
+.company-logo-edit { flex: none; max-width: 40%; }
+.company-logo-edit .image-picker { flex-direction: column; align-items: flex-start; }
+.company-logo-edit .avatar { max-width: 100%; height: auto !important; aspect-ratio: 1; object-fit: cover; }
 .company-card > .avatar { flex: none; max-width: 40%; height: auto !important; aspect-ratio: 1; object-fit: cover; }
-@media (max-width: 900px) { .company-wide { max-width: none; } }
 @media (max-width: 760px) {
   .company-card { flex-wrap: wrap; }
   .company-facts { flex-basis: calc(100% - 60px); }
   .company-card > .avatar { order: 2; max-width: 100%; }
+  .company-logo-edit { max-width: 100%; }
+  .facts-edit { grid-template-columns: 1fr; }
+  .facts-edit > small, .facts-edit > button.link { grid-column: 1; }
 }
 /* A button beside a choice of the line is of the size of the buttons at its right end. */
 .sub-bar .list-bar > .button { padding: 6px 12px; font-size: 0.9rem; white-space: nowrap; }

@@ -549,7 +549,8 @@
     "extra_phones": "เบอร์โทรเพิ่มเติม",
     "tab_tags": "แท็ก",
     "tab_locations": "สาขา",
-    "tab_apps": "แอปพลิเคชัน"
+    "tab_apps": "แอปพลิเคชัน",
+    "switch": "เปลี่ยนบริษัท"
   },
   "contexts": {
     "module_later": "Work in this section comes with its module; its sections by location are already shown.",

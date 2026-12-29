@@ -16,7 +16,6 @@ import { ScopeContext, useAutoSync, useOfflineDatasets } from "../offline/hooks"
 import { rememberCompany } from "../offline/profile";
 import { AppShell, RailLink } from "./AppShell";
 import { useCompanyTabs, useFinanceTabs, useProductivityTabs, useSectionHome } from "./CompanyTabs";
-import { SearchBox } from "../pages/search/SearchPage";
 import { OrderWindows } from "../pages/orders/OrdersPage";
 import { RentalWindows } from "../pages/rentals/RentalPage";
 import { ServiceLineWindows } from "../pages/rentals/Services";
@@ -192,11 +191,9 @@ export function CompanyShell({ user }: { user: User }) {
   const mini = isMini();
   const rest = useLocation().pathname.slice(`/c/${cmp}`.length).replace(/\/$/, "");
   const data = company.data?.company;
-  // A section that searches itself shows no search of the whole company in the header
-  // (customer's decision of 12.12.2026): there one searches in the section, and the other
-  // field is in the way. So far the rental and the service; the productivity, the company
-  // and the settings keep it.
-  const ownSearch = ["/rentals", "/service", "/finance", "/orders", "/warehouse", "/settings", "/company", "/vehicles", "/clients", "/documents", "/dashboards", "/tasks"].some((part) => rest === part || rest.startsWith(`${part}/`));
+  // No search of the whole company in the header (customer's remark of 29.12.2026): each section
+  // searches itself, and a second field above it says nothing. The page of the single search
+  // stays at its address.
   const sidebar = data ? (
     // The menu knows the rights and the tabs of the sections, as the pages do.
     <CompanyContext.Provider value={company.data ?? null}>
@@ -209,7 +206,7 @@ export function CompanyShell({ user }: { user: User }) {
   );
 
   return (
-    <AppShell user={user} sidebar={sidebar} search={data && !ownSearch ? <SearchBox /> : null}>
+    <AppShell user={user} sidebar={sidebar}>
       {company.isLoading ? (
         <div className="page">
           <Loading />

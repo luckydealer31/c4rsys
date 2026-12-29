@@ -1,3 +1,4 @@
+import { SectionSearch } from "../search/SearchPage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -197,6 +198,7 @@ export function NotificationsPage({ current = "" }: { current?: string }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [unread, setUnread] = useState(false);
+  const [q, setQ] = useState("");
   const companies = useQuery({
     queryKey: ["companies"],
     queryFn: async () => (await api<{ companies: CompanySummary[] }>("/companies")).companies,
@@ -224,10 +226,25 @@ export function NotificationsPage({ current = "" }: { current?: string }) {
   // where he may not see the list of locations.
   const places = new Map(items.flatMap((n) => (n.location ? [[n.location.id, n.location.name] as const] : [])));
   if (location) places.set(location.id, location.name);
+  const needle = q.trim().toLowerCase();
+  const found = items
+    .map((n) => ({ n, text: notificationText(t, n) }))
+    .filter(
+      ({ n, text }) =>
+        !needle ||
+        [text, t(`notifications.kind_${n.kind}`), n.company.name, n.location?.name ?? ""].some((part) =>
+          part.toLowerCase().includes(needle),
+        ),
+    );
 
   return (
     <div className="page">
-      <h1>{t("notifications.title")}</h1>
+      {/* The search of the page (customer's remark of 29.12.2026: no search of the whole company
+          in the header, each page searches itself): by what a line of the list shows. */}
+      <div className="card-head">
+        <h1>{t("notifications.title")}</h1>
+        <SectionSearch compact value={q} onSearch={setQ} />
+      </div>
       {/* With one company there is nothing to switch between: only the list. */}
       {current && several ? (
         <div className="segmented" role="group" style={{ marginBottom: 16 }}>
@@ -310,10 +327,9 @@ export function NotificationsPage({ current = "" }: { current?: string }) {
       <ErrorMessage error={read.error} />
       <Card>
         {list.isLoading ? <Loading /> : null}
-        {list.data && !items.length ? <p className="muted">{t("notifications.none")}</p> : null}
-        {items.map((n) => {
+        {list.data && !found.length ? <p className="muted">{t("notifications.none")}</p> : null}
+        {found.map(({ n, text }) => {
           const href = objectHref(n);
-          const text = notificationText(t, n);
           return (
             <div key={n.id} className="small" style={{ padding: "8px 0", borderBottom: "1px solid var(--border, #ddd)", fontWeight: n.read ? 400 : 600 }}>
               <span className={`badge ${n.kind === "warning" || n.kind === "action" ? "warn" : ""}`}>{t(`notifications.kind_${n.kind}`)}</span>{" "}

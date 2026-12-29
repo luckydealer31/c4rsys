@@ -41,7 +41,10 @@ export function ImagePicker({
   onChange,
   disabled,
   square,
+  size = 64,
 }: {
+  /** The side of the picture shown, px. */
+  size?: number;
   purpose: "avatar" | "company_logo" | "item_photo";
   value: string | null;
   name: string;
@@ -70,7 +73,7 @@ export function ImagePicker({
 
   return (
     <div className="image-picker">
-      <Avatar file={value} name={name} size={64} square={square} />
+      <Avatar file={value} name={name} size={size} square={square} />
       {!disabled ? (
         <div className="stack">
           <input

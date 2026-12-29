@@ -133,11 +133,10 @@ test("base example from registration to closing survives a restart", async ({ pa
   await page.goto(`${base}/settings/company`);
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole("tab", { name: t("settings.tab_company") })).toHaveAttribute("aria-selected", "true");
-  // The data of the company are changed in a window opened by the pencil in its card.
+  // The data of the company are changed in its card, opened by the pencil by its name.
   await expect(page.getByLabel(t("companies.main_currency"))).toHaveCount(0);
   await page.goto(`${base}/company`);
-  await page.getByTestId("company-menu").getByRole("button", { name: t("vehicles.actions_title") }).click();
-  await page.getByRole("menuitem", { name: t("common.edit") }).click();
+  await page.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
   await page.getByLabel(t("companies.main_currency")).selectOption("THB");
   // Several phones of the company, each with whose it is; a new row appears by itself.
   await page.getByLabel(`${t("company.phone")} 1`).fill("+66 80 000 0001");
@@ -147,9 +146,8 @@ test("base example from registration to closing survives a restart", async ({ pa
   await page.getByRole("button", { name: `+ ${t("company.phone_add")}` }).click();
   await page.getByLabel(`${t("company.phone")} 2`).fill("+66 80 000 0002");
   await page.getByLabel(`${t("company.phone_label")} 2`).fill("Бухгалтер");
-  await page.getByRole("dialog").getByRole("button", { name: t("common.save") }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText("+66 80 000 0002")).toBeVisible();
+  await page.locator("form").getByRole("button", { name: t("common.save") }).click();
+  await expect(page.locator("dl.facts")).toContainText("+66 80 000 0002");
 
   await page.goto(`${base}/company`);
   await expect(page.locator("dl.facts")).toContainText("Директор");

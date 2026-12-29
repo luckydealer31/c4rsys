@@ -130,15 +130,46 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await page.goto(`${s.base}/company/locations`);
   await expect(bar.locator(".section-actions").getByRole("button", { name: t("locations.create_title"), exact: true })).toBeVisible();
   await page.goto(`${s.base}/company`);
-  // The name and the id of the company stand in the line; its card is three quarters of the
-  // page wide and does not repeat them (customer's remark of 23.12.2026).
+  // The name and the id of the company stand in the line; its card is as wide as the page and
+  // does not repeat them (customer's remarks of 23.12.2026 and 29.12.2026).
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText("Тест Аренда");
   await expect(bar.locator(".bar-title")).toContainText(/CMP-[A-Z0-9]+/);
-  const about = page.locator(".company-wide .card");
+  const about = page.locator(".card", { has: page.locator(".company-card") });
   await expect(about.getByRole("heading")).toHaveCount(0);
   await expect(about).not.toContainText("CMP-");
   const [aboutAt, barAt] = [(await about.boundingBox())!, (await bar.boundingBox())!];
-  expect(Math.abs(aboutAt.width - barAt.width * 0.75)).toBeLessThan(3);
+  expect(Math.abs(aboutAt.width - barAt.width)).toBeLessThan(3);
+  // No three dots in the card: the pencil stands by the name, and the icon of the exit, named
+  // «Change the company», at the right end of the line; no search of the whole company in the
+  // header.
+  await expect(page.getByTestId("company-menu")).toHaveCount(0);
+  await expect(bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true })).toBeVisible();
+  const leave = bar.getByRole("button", { name: t("company.switch"), exact: true });
+  await expect(leave).toHaveClass(/icon-button/);
+  await expect(bar.getByRole("button", { name: t("company.leave"), exact: true })).toHaveCount(0);
+  expect((await leave.boundingBox())!.x + (await leave.boundingBox())!.width).toBeGreaterThan(barAt.x + barAt.width - 3);
+  await expect(page.locator(".topbar-search")).toHaveCount(0);
+  // The pencil turns the card into its fields, a caption at the left and the field at the right,
+  // the logo at the right of the card; cancelling returns the card.
+  await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const currency = page.getByLabel(t("companies.main_currency"));
+  await expect(currency).toBeVisible();
+  const [fieldNameAt, logoAt] = [
+    (await page.getByLabel(t("companies.display_name")).boundingBox())!,
+    (await page.locator(".company-logo-edit").boundingBox())!,
+  ];
+  expect(logoAt.x).toBeGreaterThan(fieldNameAt.x + fieldNameAt.width);
+  expect(fieldNameAt.y).toBeLessThan((await currency.boundingBox())!.y);
+  await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  await expect(page.locator(".company-card")).toBeVisible();
+  await leave.hover();
+  // The notifications search themselves too.
+  await page.goto(`${s.base}/notifications`);
+  await expect(page.locator(".page").getByRole("searchbox", { name: t("search.section_placeholder"), exact: true })).toBeVisible();
+  await page.goto(`${s.base}/trips`);
+  await expect(page.locator(".topbar-search")).toHaveCount(0);
+  await page.goto(`${s.base}/company`);
   const titleAt = (await bar.locator(".bar-title h1").boundingBox())!;
   expect(Math.abs(titleAt.y + titleAt.height / 2 - (barAt.y + 28))).toBeLessThan(3);
   await expect(page.locator(".side-actions")).toHaveCount(0);

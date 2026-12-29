@@ -1,13 +1,10 @@
-import { useCallback, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 
-import { Icon } from "../../components/icons";
 import { Avatar } from "../../components/images";
-import { MotionIcon } from "../../components/motion/MotionIcon";
-import { Card, Modal } from "../../components/ui";
+import { Card, IconButton } from "../../components/ui";
 import { SubBar } from "../../layout/SubBar";
-import { useDismiss } from "../../components/useDismiss";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
 import { CompanyProfileForm } from "../settings/CompanyProfilePage";
@@ -25,10 +22,6 @@ export function CompanyPage() {
   const can = useCan();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
-  const [menu, setMenu] = useState(false);
-  const menuRoot = useRef<HTMLDivElement>(null);
-  const closeMenu = useCallback(() => setMenu(false), []);
-  useDismiss(menu, closeMenu, menuRoot);
   const country = company.country
     ? new Intl.DisplayNames([i18n.language], { type: "region" }).of(company.country)
     : "";
@@ -71,15 +64,27 @@ export function CompanyPage() {
           <div className="bar-title">
             <h1>{company.display_name}</h1>
             <span className="muted">{company.public_id}</span>
+            {/* The pencil by the name opens the fields of the card to change, in the card itself
+                (customer's remark of 29.12.2026). */}
+            {can("company.settings") && !editing ? (
+              <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(true)} />
+            ) : null}
           </div>
         }
-        end={mayLinks ? (
-          <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
-            <Link className="button secondary" to={companyPath(company, "/link-requests")}>
-              {t("links.incoming_title")}
-            </Link>
-          </div>
-        ) : null}
+        end={
+          <>
+            {mayLinks ? (
+              <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
+                <Link className="button secondary" to={companyPath(company, "/link-requests")}>
+                  {t("links.incoming_title")}
+                </Link>
+              </div>
+            ) : null}
+            {/* The icon of the exit returns to «My companies» (decision of 24.10.2026); its name,
+                shown on hover, is «Change the company» (customer's remark of 29.12.2026). */}
+            <IconButton icon="exit" label={t("company.switch")} tip onClick={() => navigate("/companies")} />
+          </>
+        }
       />
       <RowSearch q={q}>
       {company.setup_completed_at === null && can("company.settings") ? (
@@ -90,12 +95,14 @@ export function CompanyPage() {
       ) : null}
       <div>
         <div>
-          {/* The card is three quarters of the page wide and holds what is known of the company:
-              its description, the filled fields and, at the right, its logo, large (customer's
-              remark of 23.12.2026; the width and the size are the agent's choice). The name and
-              the id are in the line above. */}
-          <div className="company-wide">
-            <Card>
+          {/* The card is as wide as the page (customer's remark of 29.12.2026) and holds what is
+              known of the company: its description, the filled fields and, at the right, its
+              logo, large. The name and the id are in the line above. With the pencil the card
+              becomes the form of all the fields of the company. */}
+          <Card>
+            {editing ? (
+              <CompanyProfileForm withRequisites onClose={() => setEditing(false)} />
+            ) : (
               <div className="company-card">
                 <div className="company-facts">
                   {company.description ? <p>{company.description}</p> : null}
@@ -111,53 +118,11 @@ export function CompanyPage() {
                   ) : null}
                 </div>
                 {company.logo ? <Avatar file={company.logo} name={company.display_name} size={320} square /> : null}
-                {/* Three dots, one above another, in the right corner of the card, to the right
-                    of the logo: they open «Edit» and «Leave the company» (customer's decisions
-                    of 04.12.2026). «Edit» opens the data of the company in a window; leaving
-                    returns to «My companies» (decision of 24.10.2026). */}
-                <div className="row-menu card-corner" ref={menuRoot} data-testid="company-menu">
-                  <button
-                    type="button"
-                    className="row-menu-button upright"
-                    aria-label={t("vehicles.actions_title")}
-                    title={t("vehicles.actions_title")}
-                    aria-expanded={menu}
-                    aria-haspopup="true"
-                    onClick={() => setMenu(!menu)}
-                  >
-                    <MotionIcon name="more" size={18} />
-                  </button>
-                  {menu ? (
-                    <div className="popup row-menu-pop" role="menu">
-                      {can("company.settings") ? (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="menu-row"
-                          onClick={() => {
-                            setMenu(false);
-                            setEditing(true);
-                          }}
-                        >
-                          <Icon name="edit" size={18} /> {t("common.edit")}
-                        </button>
-                      ) : null}
-                      <button type="button" role="menuitem" className="menu-row" onClick={() => navigate("/companies")}>
-                        <Icon name="exit" size={18} /> {t("company.leave")}
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
               </div>
-            </Card>
-          </div>
+            )}
+          </Card>
         </div>
       </div>
-      {editing ? (
-        <Modal wide title={t("company.edit_title")} onClose={() => setEditing(false)}>
-          <CompanyProfileForm withRequisites onClose={() => setEditing(false)} />
-        </Modal>
-      ) : null}
       </RowSearch>
     </div>
   );
