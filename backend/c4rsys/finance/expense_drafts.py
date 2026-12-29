@@ -20,6 +20,7 @@ from django.db.models import QuerySet
 
 from c4rsys.companies import access
 from c4rsys.companies.models import Company, Employment
+from c4rsys.files.models import StoredFile
 from c4rsys.finance import records
 from c4rsys.finance.models import CashAccount, ExpenseDraft, MoneyMovement
 from c4rsys.platform import errors
@@ -128,6 +129,15 @@ def file_reader(user_id: UUID, item: Any) -> bool:
         return False
     actor = Actor(user_id=user_id, company_id=draft.company_id, employment_id=employment.id)
     return sees_all(actor)
+
+
+def draft_of(company_id: UUID, item: StoredFile) -> ExpenseDraft | None:
+    """The draft made of the photo already."""
+    return (
+        ExpenseDraft.objects.filter(company_id=company_id, file_id=item.id)
+        .exclude(state=ExpenseDraft.State.REMOVED)
+        .first()
+    )
 
 
 def create(

@@ -35,8 +35,7 @@ PAPER: dict[str, Any] = {
     "color": "White",
     "fuel_type": "petrol",
     "seats": 5,
-    "owner_name": "Somchai Jaidee",
-    "owner_kind": "person",
+    "owners": [{"name": "Somchai Jaidee", "kind": "person"}],
 }
 
 

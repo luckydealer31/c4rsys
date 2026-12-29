@@ -9,6 +9,7 @@ import type { CatalogMake, CatalogModel, Vehicle, VehicleOptions } from "../../a
 import { useCommand } from "../../api/useCommand";
 import { MotionIcon } from "../../components/motion/MotionIcon";
 import { Card, ErrorMessage, Field, Info, Loading } from "../../components/ui";
+import { useReadFile } from "../../components/useReadFile";
 import { ReadDoubts, type ReadDoubt } from "../../components/ReadDoubts";
 import { NO_OWNER, OwnerCardPicker, ownerBody, type OwnerValue } from "./OwnerCardPicker";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -47,7 +48,8 @@ type Form = {
 };
 
 /** What is read from a paper of a vehicle: an empty text or null — not read. */
-type Paper = Record<string, string | number | boolean | null> & { checks: ReadDoubt[] };
+type ReadOwner = Record<"role" | "kind" | "name" | "last_name" | "first_name" | "middle_name" | "address", string>;
+type Paper = Record<string, string | number | boolean | null> & { checks: ReadDoubt[]; owners: ReadOwner[] };
 /** A document of the card offered after a paper is read. */
 type ReadDocument = {
   on: boolean;
@@ -55,7 +57,8 @@ type ReadDocument = {
   number: string;
   issued_by: string;
   valid_from: string;
-  file_id: string;
+  /** The document that was read itself: its copy may be kept with it. */
+  read: boolean;
 };
 // What the steps do not ask: read from the paper, it is written into the card with the rest.
 const PAPER_MORE = [
@@ -145,6 +148,13 @@ export function NewVehiclePage() {
   const [doubts, setDoubts] = useState<ReadDoubt[]>([]);
   const [ownerRead, setOwnerRead] = useState("");
   const [documents, setDocuments] = useState<ReadDocument[]>([]);
+  // The document is kept only when the employee says so (customer's decision of 29.12.2026).
+  const [paperId, setPaperId] = useState("");
+  const [keepable, setKeepable] = useState(false);
+  const [keep, setKeep] = useState(false);
+  const [owners, setOwners] = useState<ReadOwner[]>([]);
+  const [others, setOthers] = useState("");
+  const file = useReadFile(company.public_id);
   const [refused, setRefused] = useState<ApiError | null>(null);
   async function readPaper(files: File[]) {
     setNothing(false);
@@ -159,7 +169,29 @@ export function NewVehiclePage() {
     } finally {
       setUploading(false);
     }
+    file.hold(id);
+    // Another document: whose it is and whether to keep it are asked anew.
+    setPaperId("");
+    setKeepable(false);
+    setKeep(false);
+    setOwners([]);
     await fill(id);
+  }
+  /** One the document names, as the owner of the form. */
+  function ownerOf(read: ReadOwner): OwnerValue {
+    // A person apart when the paper tells the parts; else the name as read goes to the last
+    // name, to be split by hand (agent's choice, not confirmed).
+    const company = read.kind === "organization";
+    const parts = read.last_name || read.first_name || read.middle_name;
+    return {
+      ...NO_OWNER,
+      party: company ? "company" : "person",
+      company_name: company ? read.name : "",
+      last_name: company ? "" : parts ? read.last_name : read.name,
+      first_name: company || !parts ? "" : read.first_name,
+      middle_name: company || !parts ? "" : read.middle_name,
+      address: read.address,
+    };
   }
   /** The steps are filled from a paper already kept: one uploaded here, or one sent to the
    * Telegram bot, whose button «Check on the site» leads here with `?paper=` (customer's decision
@@ -168,6 +200,9 @@ export function NewVehiclePage() {
     const paper = await reading.run({ document_id: id });
     if (!paper) return;
     setDoubts(paper.checks);
+    setPaperId(id);
+    setKeepable(paper.paper_keepable === true);
+    setOwners(paper.owners);
     const text = (key: string) => (paper[key] === null || paper[key] === undefined ? "" : String(paper[key]));
     const type = text("catalog_type") || text("vehicle_type") || form.vehicle_type;
     const inCatalog = text("make_code") !== "" && (options.data?.catalog_types ?? []).includes(type);
@@ -182,20 +217,16 @@ export function NewVehiclePage() {
     // The owner named in the paper is put into the step of the owner (customer's decision of
     // 22.11.2026): it is written for a managed or a client vehicle, not for an own one.
     if (text("owner_name")) {
-      // A person apart when the paper tells the parts; else the name as read goes to the last
-      // name, to be split by hand (agent's choice, not confirmed).
-      const company = text("owner_kind") === "organization";
-      const parts = text("owner_last_name") || text("owner_first_name") || text("owner_middle_name");
-      step.owner = {
-        ...NO_OWNER,
-        party: company ? "company" : "person",
-        company_name: company ? text("owner_name") : "",
-        last_name: company ? "" : parts ? text("owner_last_name") : text("owner_name"),
-        first_name: company || !parts ? "" : text("owner_first_name"),
-        middle_name: company || !parts ? "" : text("owner_middle_name"),
+      step.owner = ownerOf({
+        role: "",
+        kind: text("owner_kind"),
+        name: text("owner_name"),
+        last_name: text("owner_last_name"),
+        first_name: text("owner_first_name"),
+        middle_name: text("owner_middle_name"),
         address: text("owner_address"),
-      };
-    }
+      });
+    } else if (paper.owners.length) step.owner = NO_OWNER;
     // The documents of the card made with the vehicle (customer's decision of 23.11.2026): the
     // paper itself, with its file, and the vehicle passport the paper names.
     const made: ReadDocument[] = [
@@ -205,7 +236,7 @@ export function NewVehiclePage() {
         number: text("paper_number"),
         issued_by: text("paper_issued_by"),
         valid_from: text("paper_issued_on"),
-        file_id: paper.paper_keepable ? id : "",
+        read: true,
       },
     ];
     if (text("passport_number")) {
@@ -215,16 +246,17 @@ export function NewVehiclePage() {
         number: text("passport_number"),
         issued_by: "",
         valid_from: "",
-        file_id: "",
+        read: false,
       });
     }
     setDocuments(made);
+    setOthers(text("other_vehicles"));
     setOwnerRead(text("owner_name"));
     const rest = Object.fromEntries(PAPER_MORE.filter((key) => text(key)).map((key) => [key, text(key)]));
     setForm({ ...form, ...step });
     setCustomName(null);
     setMore(rest);
-    setNothing(Object.keys(rest).length === 0 && !text("owner_name") && !text("make") && !text("year") && !text("vin") && !text("plate"));
+    setNothing(Object.keys(rest).length === 0 && !text("owner_name") && paper.owners.length === 0 && !text("make") && !text("year") && !text("vin") && !text("plate"));
   }
 
   const fromBot = params.get("paper") ?? "";
@@ -304,6 +336,7 @@ export function NewVehiclePage() {
       if (key === "body_type" && !(options.data?.body_types_by_type[form.vehicle_type] ?? []).includes(value)) continue;
       if (value.trim() !== "") body[key] = PAPER_WHOLE.has(key) ? Number(value) : value.trim();
     }
+    if (paperId) body.paper_id = paperId;
     if (more) {
       body.documents = documents
         .filter((d) => d.on && d.name.trim() !== "")
@@ -312,12 +345,13 @@ export function NewVehiclePage() {
           number: d.number.trim(),
           issued_by: d.issued_by.trim(),
           valid_from: d.valid_from || null,
-          file_id: d.file_id || null,
-          file_name: d.file_id ? d.name.trim() : "",
+          file_id: d.read && keep ? paperId : null,
+          file_name: d.read && keep ? d.name.trim() : "",
         }));
     }
     const result = await create.run(body);
     if (result !== null) {
+      file.saved();
       await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
       await client.invalidateQueries({ queryKey: ["readiness", company.public_id] });
       navigate(companyPath(company, `/vehicles/${result.vehicle.id}`));
@@ -655,6 +689,11 @@ export function NewVehiclePage() {
               {t("vehicles.paper_done")}
             </p>
             <ReadDoubts doubts={doubts} />
+            {others ? (
+              <div className="alert warn small" data-testid="paper-others">
+                {t("document_reading.warning_other_vehicles", { value: others })}
+              </div>
+            ) : null}
             <div className="paper-part">
               <p className="small muted">{titles.owner}</p>
               {ownerRead && form.relation === "own" ? (
@@ -663,6 +702,24 @@ export function NewVehiclePage() {
                 </p>
               ) : null}
               {part("owner", false)}
+              {owners.length && form.relation !== "own" ? (
+                <fieldset key={paperId} className="reading-group reading-several" data-testid="paper-owners">
+                  <legend>{t("vehicles.paper_whose")}</legend>
+                  {owners.map((one, n) => (
+                    <label key={n}>
+                      <input
+                        type="radio"
+                        name="paper-owner"
+                        onChange={() => {
+                          set({ owner: ownerOf(one) });
+                          setOwnerRead(one.name);
+                        }}
+                      />{" "}
+                      {[one.role, one.name].filter(Boolean).join(" — ")}
+                    </label>
+                  ))}
+                </fieldset>
+              ) : null}
             </div>
             <p className="small muted">{t("vehicles.paper_form")}</p>
             <div className="paper-facts">
@@ -732,15 +789,36 @@ export function NewVehiclePage() {
                 {t("vehicles.documents_title")} <Info text={t("vehicles.paper_documents_hint")} />
               </p>
               {documents.map((d, n) => {
+                const kept = d.read && keep;
                 const edit = (changes: Partial<ReadDocument>) =>
                   setDocuments(documents.map((one, i) => (i === n ? { ...one, ...changes } : one)));
                 return (
                   <div key={n} className="paper-document">
                     <label>
-                      <input type="checkbox" checked={d.on} onChange={(e) => edit({ on: e.target.checked })} />{" "}
+                      <input
+                        type="checkbox"
+                        checked={d.on}
+                        onChange={(e) => {
+                          edit({ on: e.target.checked });
+                          if (d.read && !e.target.checked) setKeep(false);
+                        }}
+                      />{" "}
                       {t("vehicles.paper_document_add")}
-                      {d.file_id ? ` · ${t("vehicles.paper_document_file")}` : ""}
                     </label>
+                    {d.read && keepable ? (
+                      <label style={{ display: "block" }}>
+                        <input
+                          type="checkbox"
+                          checked={kept}
+                          onChange={(e) => {
+                            setKeep(e.target.checked);
+                            // A copy is kept with the record of its document.
+                            if (e.target.checked) edit({ on: true });
+                          }}
+                        />{" "}
+                        {t("document_reading.keep_copy")} <Info text={t("document_reading.keep_copy_hint")} />
+                      </label>
+                    ) : null}
                     {d.on ? (
                       <div className="paper-facts">
                         <Field label={t("vehicles.document_name")}>

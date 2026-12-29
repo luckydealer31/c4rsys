@@ -14,6 +14,9 @@ export type Review = {
   options: Record<string, { code: string; name: string }[]>;
   /** What the document says that is not written anywhere. */
   notes: { code: string; value: string }[];
+  /** Whom the document names, when it names several; an empty `variant` — not chosen yet. */
+  variants: { code: string; name: string }[];
+  variant: string;
 };
 export type ReadingState = "queued" | "reading" | "ready" | "failed" | "applied" | "cancelled";
 export type DocumentReading = {

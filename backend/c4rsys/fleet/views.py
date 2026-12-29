@@ -291,6 +291,11 @@ def vehicle_list(request: HttpRequest, cmp: str) -> JsonResponse:
     )
 
     read = _read_documents(data)
+    # The document the form was filled from (customer's decision of 29.12.2026).
+    try:
+        paper_id = UUID(str(data["paper_id"])) if data.get("paper_id") else None
+    except ValueError as exc:
+        raise errors.validation_error("paper_id") from exc
 
     def handler(ctx: CommandContext) -> CommandResult:
         if relation == VehicleCard.Relation.MANAGED:
@@ -307,6 +312,9 @@ def vehicle_list(request: HttpRequest, cmp: str) -> JsonResponse:
         card = services.create_vehicle(ctx, context.company, new)
         for document in read:
             card_documents.add(ctx, context.company.id, card.id, document)
+        if paper_id is not None:
+            # Attached above it belongs to the card, else it is not kept.
+            reader.discard(context.company.id, actor.user_id, paper_id)
         return CommandResult(
             201,
             {
@@ -321,6 +329,7 @@ def vehicle_list(request: HttpRequest, cmp: str) -> JsonResponse:
         "odometer_unit": unit,
         "relation": relation,
         "owner": owner.payload(),
+        "paper_id": str(paper_id or ""),
         "documents": [
             {**d.__dict__, "file_id": str(d.file_id or ""), "valid_from": str(d.valid_from or "")}
             for d in read
@@ -480,6 +489,8 @@ def vehicle_recognize(request: HttpRequest, cmp: str) -> JsonResponse:
         {
             **paper.texts,
             **paper.numbers,
+            # Whom the paper names as an owner, when it names several.
+            "owners": paper.owners if len(paper.owners) > 1 else [],
             # What does not add up and is to be compared with the paper.
             "checks": [check.payload() for check in paper.doubts],
             # The make and the model of the catalog, when they are found there.

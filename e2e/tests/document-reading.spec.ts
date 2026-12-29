@@ -17,25 +17,35 @@ const POLICY = {
   vin: "",
   plate: "",
 };
-const LICENCE = {
+const NOBODY = Object.fromEntries(
+  [
+    "party_kind", "id_type", "mrz", "country", "license_country", "birth_date", "issued_on", "expires_on",
+    "license_issued_on", "license_expires_on", "role", "last_name", "first_name", "middle_name", "phone", "email",
+    "number", "issued_by", "license_number", "license_issued_by", "license_categories", "address", "company_name",
+    "legal_form", "registration_number", "tax_number", "director_name",
+  ].map((key) => [key, ""]),
+);
+const HOLDER = {
+  ...NOBODY,
   party_kind: "person",
-  document_kind: "driver_license",
   last_name: "Петров",
   first_name: "Иван",
   middle_name: "Сергеевич",
   birth_date: "1990-02-03",
-  number: "99 11 223344",
-  country: "RU",
-  issued_on: "2020-05-06",
-  expires_on: "2099-05-06",
-  issued_by: "ГИБДД 7701",
-  categories: "B, C",
-  address: "",
-  company_name: "",
-  legal_form: "",
-  registration_number: "",
-  tax_number: "",
-  director_name: "",
+  license_number: "99 11 223344",
+  license_country: "RU",
+  license_issued_on: "2020-05-06",
+  license_expires_on: "2099-05-06",
+  license_issued_by: "ГИБДД 7701",
+  license_categories: "B, C",
+};
+const LICENCE = { document_kind: "driver_license", parties: [HOLDER] };
+const CONTRACT = {
+  document_kind: "other",
+  parties: [
+    { ...HOLDER, role: "Продавец", last_name: "Орлов", license_number: "" },
+    { ...HOLDER, role: "Покупатель", last_name: "Белов", birth_date: "1985-06-07", address: "Пермь, Вымышленная 8" },
+  ],
 };
 
 /** A real JPEG: the pages of one document are drawn again before they are joined. */
@@ -103,9 +113,38 @@ test("documents are read in the queue and written after a check", async ({ page 
   await expect(page.getByRole("checkbox", { name: t("document_reading.group_driver_license") })).toBeChecked();
   await expect(page.locator(".file-preview-pages canvas")).toHaveCount(2);
   expect(await violations(page)).toEqual([]);
+  await page.getByRole("checkbox", { name: t("document_reading.keep_copy") }).check();
   await save.click();
   await expect(page.getByText(/99 11 223344/)).toBeVisible();
   const card = (await ok(page, "GET", `${s.base}/clients/${s.client}`)).client as Record<string, unknown>;
   expect(card).toMatchObject({ middle_name: "Сергеевич", birth_date: "1990-02-03" });
   expect(card.papers).toHaveLength(1);
+
+  // A contract names two, neither of them as the card: the employee chooses, and the file is not
+  // kept without a word (customer's decision of 29.12.2026).
+  await add.click();
+  const sent = page.waitForResponse((r) => r.url().includes("/api/files?purpose=party_paper") && r.status() === 201);
+  await files.setInputFiles([await photo(page, "contract.jpg")]);
+  await read.click();
+  const file = ((await (await sent).json()) as { file: { id: string } }).file.id;
+  await expect(reader.getByRole("listitem")).toHaveCount(1);
+  await readDocuments({ party: CONTRACT });
+  await reader.getByRole("button", { name: t("document_reading.check") }).click();
+  const whose = page.getByTestId("reading-variants");
+  await expect(whose.getByRole("radio")).toHaveCount(2);
+  await expect(whose.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(page.getByTestId("read-card.registration_address")).toHaveCount(0);
+  await expect(save).toBeDisabled();
+  await whose.getByRole("radio", { name: /Белов/ }).check();
+  const address = page.getByTestId("read-card.registration_address");
+  await expect(address.getByRole("textbox")).toHaveValue("Пермь, Вымышленная 8");
+  expect(await violations(page)).toEqual([]);
+  await address.getByRole("checkbox").check();
+  await expect(page.getByRole("checkbox", { name: t("document_reading.keep_copy") })).not.toBeChecked();
+  await save.click();
+  await expect(reader.getByRole("listitem")).toHaveCount(0);
+  const after = (await ok(page, "GET", `${s.base}/clients/${s.client}`)).client as Record<string, unknown>;
+  expect(after.registration_address).toBe("Пермь, Вымышленная 8");
+  expect(after.papers).toHaveLength(1);
+  expect((await page.request.get(`/api/files/${file}`)).ok()).toBe(false);
 });

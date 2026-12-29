@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from django.test import Client
 
+from c4rsys.files.models import StoredFile
 from c4rsys.fleet import recognition
 from c4rsys.fleet.models import VehicleMake, VehicleModel
 from tests.accounts.helpers import post
@@ -38,8 +39,7 @@ ANSWER: dict[str, Any] = {
     "doors": True,
     "curb_weight_kg": None,
     "gross_weight_kg": 1500,
-    "owner_name": "  Somchai   Jaidee ",
-    "owner_kind": "Person",
+    "owners": [{"name": "  Somchai   Jaidee ", "kind": "Person"}],
 }
 
 
@@ -182,7 +182,7 @@ def test_the_paper_becomes_documents_of_the_new_card(owner: Client, cmp: str, se
     is kept in one line."""
     service["answer"] = {
         **ANSWER,
-        "owner_address": " Екатеринбург,  ул. Малышева, 1 ",
+        "owners": [{"name": "Ромашка", "address": " Екатеринбург,  ул. Малышева, 1 "}],
         "paper_name": "Свидетельство о регистрации ТС",
         "paper_number": "99 12 345678",
         "paper_issued_on": "2021-03-15",
@@ -236,3 +236,48 @@ def test_the_paper_becomes_documents_of_the_new_card(owner: Client, cmp: str, se
         f"/api/c/{cmp}/vehicles/{vehicle['id']}/card-documents/{documents[0]['id']}/file"
     )
     assert file.status_code == 200
+
+
+def test_a_contract_names_several_owners_and_vehicles(
+    owner: Client, cmp: str, service: Any
+) -> None:
+    """Customer's decision of 29.12.2026: the employee chooses the owner among those named."""
+    service["answer"] = {
+        **ANSWER,
+        "owners": [
+            {"role": "Продавец", "kind": "person", "last_name": "Иванов", "first_name": "Иван"},
+            {"role": "Покупатель", "kind": "organization", "name": "ООО Ромашка"},
+            {"role": "Банк", "kind": "", "name": ""},
+            "nobody",
+        ],
+        "other_vehicles": "Honda Click 1กข 2",
+    }
+    read = _read(owner, cmp, _paper(owner)).json()
+    assert [(o["role"], o["name"]) for o in read["owners"]] == [
+        ("Продавец", "Иванов Иван"),
+        ("Покупатель", "ООО Ромашка"),
+    ]
+    # None is chosen instead of the employee.
+    assert (read["owner_name"], read["owner_kind"]) == ("", "")
+    assert read["other_vehicles"] == "Honda Click 1กข 2"
+
+
+@pytest.mark.parametrize("keep", [True, False])
+def test_the_file_is_kept_by_a_choice(owner: Client, cmp: str, service: Any, keep: bool) -> None:
+    made = upload(owner, "vehicle_paper", content=b"%PDF-1.4\n%%EOF\n", key="paper-pdf")
+    paper = str(made.json()["file"]["id"])
+    assert _read(owner, cmp, paper).status_code == 200
+    body = {
+        "name": "Polo",
+        "relation": "client",
+        "odometer_unit": "km",
+        "owner_kind": "none",
+        "paper_id": paper,
+        "documents": [{"name": "Договор", "number": "7", "file_id": paper if keep else None}],
+    }
+    created = post(owner, f"/api/c/{cmp}/vehicles", body, key())
+    assert created.status_code == 201, created.content
+    [document] = created.json()["vehicle"]["card_documents"]
+    # The data of the document are written either way.
+    assert (document["number"], document["has_file"]) == ("7", keep)
+    assert (StoredFile.objects.get(pk=paper).removed_at is None) is keep

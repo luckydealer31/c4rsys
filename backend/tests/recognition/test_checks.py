@@ -79,15 +79,20 @@ def test_the_zone_does_not_change_the_card() -> None:
     """A wrong printed number stays as read: the employee is told, nothing is corrected."""
     read = parties.parse(
         {
-            "party_kind": "person",
             "document_kind": "passport",
-            "last_name": "ERIKSSON",
-            "number": "L898902C8",
-            "birth_date": "1974-08-12",
-            "expires_on": "2012-04-15",
-            "mrz": UTO,
+            "parties": [
+                {
+                    "party_kind": "person",
+                    "id_type": "passport",
+                    "last_name": "ERIKSSON",
+                    "number": "L898902C8",
+                    "birth_date": "1974-08-12",
+                    "expires_on": "2012-04-15",
+                    "mrz": UTO,
+                }
+            ],
         }
-    )
+    )["parties"][0]
     assert read["card"]["id_document"]["number"] == "L898902C8"
     assert read["checks"] == [{"field": "number", "code": "mrz_differs", "value": "L898902C3"}]
     assert "mrz" not in read["card"]

@@ -27,8 +27,10 @@ from django.db import connection, transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 
+from c4rsys.files import services as files
+from c4rsys.files.models import StoredFile
 from c4rsys.platform import errors
-from c4rsys.recognition.models import KeptAnswer, Reading
+from c4rsys.recognition.models import Job, KeptAnswer, Reading
 
 logger = logging.getLogger(__name__)
 
@@ -206,3 +208,33 @@ def read[T](kind: Kind[T], content: bytes, content_type: str, asker: Asker) -> T
         [KeptAnswer(**place, answer=reply.answer)], ignore_conflicts=True
     )
     return result
+
+
+# The files put only to be read: what they say is what is needed, the file itself is kept when the
+# employee chooses so (customer's decision of 29.12.2026).
+ONLY_READ = (StoredFile.Purpose.VEHICLE_PAPER, StoredFile.Purpose.PARTY_PAPER)
+
+
+def forget(company_id: UUID, sha256: str) -> None:
+    KeptAnswer.objects.filter(company_id=company_id, sha256=sha256).delete()
+
+
+def discard(company_id: UUID, user_id: UUID, file_id: UUID) -> None:
+    """The file is not kept: it is removed with the kept answer of the service, which repeats the
+    document. A file attached to a record belongs to the company and stays, and so does one that
+    still waits in the queue. Call inside a transaction."""
+    item = (
+        StoredFile.objects.select_for_update()
+        .filter(
+            pk=file_id,
+            uploaded_by=user_id,
+            company_id__isnull=True,
+            purpose__in=ONLY_READ,
+            removed_at__isnull=True,
+        )
+        .first()
+    )
+    if item is None or Job.objects.filter(file_id=file_id, state__in=Job.OPEN).exists():
+        return
+    forget(company_id, item.sha256)
+    files.remove(file_id)

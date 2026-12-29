@@ -799,7 +799,6 @@ def expense_drafts(request: HttpRequest, cmp: str) -> JsonResponse:
     from c4rsys.files import services as files
     from c4rsys.files.models import StoredFile
     from c4rsys.finance import expense_drafts as drafts
-    from c4rsys.finance.inbox import draft_of
 
     context, actor = _actor(request, cmp)
     if request.method == "POST":
@@ -811,7 +810,7 @@ def expense_drafts(request: HttpRequest, cmp: str) -> JsonResponse:
             or item.uploaded_by != actor.user_id
         ):
             raise errors.validation_error("file_id", code="FILE_NOT_USABLE")
-        held = draft_of(context.company.id, item)
+        held = drafts.draft_of(context.company.id, item)
         if held is not None:
             # Sent once more: one photo makes one draft.
             return JsonResponse({"id": str(held.id), "refusal": None})
@@ -825,7 +824,7 @@ def expense_drafts(request: HttpRequest, cmp: str) -> JsonResponse:
 
         def create(ctx: CommandContext) -> CommandResult:
             StoredFile.objects.select_for_update().get(pk=item.id)
-            if draft_of(context.company.id, item) is not None:
+            if drafts.draft_of(context.company.id, item) is not None:
                 raise errors.validation_error("file_id", code="FILE_NOT_USABLE")
             draft = drafts.create(ctx, context.company, item.id, read, "site")
             return CommandResult(201, {"id": str(draft.id), "refusal": refusal})

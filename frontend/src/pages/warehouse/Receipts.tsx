@@ -218,7 +218,7 @@ function ReceiptEditor({ receipt }: { receipt?: Receipt }) {
     source: receipt?.source ?? "purchase",
     supplier_id: receipt?.supplier?.id ?? "",
     purchase_id: receipt?.purchase?.id ?? fromPurchase,
-    document_id: receipt?.document_id ?? params.get("document") ?? "",
+    document_id: receipt?.document_id ?? "",
     received_at: localInput(receipt ? new Date(receipt.received_at) : new Date()),
     comment: receipt?.comment ?? "",
     document_number: receipt?.document_number ?? "",

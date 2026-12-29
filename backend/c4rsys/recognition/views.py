@@ -112,16 +112,19 @@ def _checked(data: dict[str, Any]) -> queue.Checked:
 def job_action(request: HttpRequest, cmp: str, job_id: UUID, action: str) -> JsonResponse:
     context, actor = _actor(request, cmp)
     job = queue.get(context.company.id, actor.user_id, job_id)
-    if action not in ("retry", "cancel", "apply"):
+    if action not in ("retry", "cancel", "choose", "apply"):
         raise errors.not_found()
     if action != "cancel":
         _allowed(actor, job)
     checked = _checked(parse_json(request)) if action == "apply" else None
+    variant = get_str(parse_json(request), "variant", max_length=10) if action == "choose" else ""
 
     def handler(ctx: CommandContext) -> CommandResult:
         locked = queue.get(context.company.id, actor.user_id, job_id, lock=True)
         if checked is not None:
             queue.apply(ctx, context.company, locked, checked)
+        elif action == "choose":
+            queue.choose(ctx, actor, locked, variant)
         elif action == "retry":
             queue.retry(ctx, locked)
         else:
@@ -131,4 +134,21 @@ def job_action(request: HttpRequest, cmp: str, job_id: UUID, action: str) -> Jso
     payload: dict[str, Any] = {"job_id": str(job_id)}
     if checked is not None:
         payload.update(checked.__dict__)
+    if variant:
+        payload["variant"] = variant
     return run_and_respond(request, f"recognition.{action}", actor, payload, handler)
+
+
+@require_POST
+def file_discard(request: HttpRequest, cmp: str, file_id: UUID) -> JsonResponse:
+    """The employee has left the form or has taken another document: the file put only to be read
+    is removed (customer's decision of 29.12.2026). One kept with a record stays."""
+    context, actor = _actor(request, cmp)
+
+    def handler(ctx: CommandContext) -> CommandResult:
+        services.discard(context.company.id, actor.user_id, file_id)
+        ctx.audit("recognition.file_discarded", object_type="stored_file", object_id=file_id)
+        return CommandResult(200, {})
+
+    payload = {"file_id": str(file_id)}
+    return run_and_respond(request, "recognition.discard", actor, payload, handler)

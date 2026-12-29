@@ -345,6 +345,7 @@ class Talk:
             "relation": relation,
             "data": data,
             "name": name,
+            "paper": str(file_id),
             "owner": {"name": read["owner_name"], "kind": read["owner_kind"] or "person"},
         }
         _save(self.link, state)
@@ -432,6 +433,9 @@ class Talk:
 
             def handler(ctx: CommandContext) -> CommandResult:
                 card = fleet.create_vehicle(ctx, context.company, new)
+                if state.get("paper"):
+                    # Its data are in the card now (customer's decision of 29.12.2026).
+                    reader.discard(context.company.id, actor.user_id, UUID(state["paper"]))
                 return CommandResult(201, {"id": str(card.id), "name": card.name})
 
             made = run_command(

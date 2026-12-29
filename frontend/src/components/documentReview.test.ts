@@ -32,7 +32,7 @@ const review: Review = {
   version: 1,
   keepable: true,
   options: {},
-  notes: [],
+  notes: [], variants: [], variant: "",
 };
 
 describe("what a document offers", () => {

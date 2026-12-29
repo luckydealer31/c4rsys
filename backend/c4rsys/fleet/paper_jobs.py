@@ -234,6 +234,8 @@ def _paper_review(job: Job, actor: Actor) -> Review:
         for name in CARD_FIELDS
     ]
     warnings = other_vehicle(data, read["vin"], read["plate"])
+    if texts.get("other_vehicles"):
+        warnings.append(("other_vehicles", texts["other_vehicles"]))
     blank = dict.fromkeys((*DOCUMENT_TEXTS, *DOCUMENT_DATES), "")
     paper = {
         **blank,

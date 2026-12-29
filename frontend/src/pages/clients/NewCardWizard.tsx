@@ -1,20 +1,21 @@
 import { apiList, cardPath as pathOfCard, listPath, type CardType } from "./cardLists";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { api, ApiError, uploadPages } from "../../api/client";
 import { useApi } from "../../api/queries";
-import type { Client, Counterparty } from "../../api/types";
+import type { Client, ClientContact, Counterparty } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { MotionIcon } from "../../components/motion/MotionIcon";
 import { Card, ErrorMessage, Field, Info } from "../../components/ui";
+import { useReadFile } from "../../components/useReadFile";
 import { ReadDoubts, type ReadDoubt } from "../../components/ReadDoubts";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { isMini } from "../../mini";
 import { clientName, useMatches } from "./ClientsPage";
-import { ContactsEditor, contactValid, contactsOf, phoneAndEmail, type ContactRow } from "./ContactsEditor";
+import { ContactsEditor, contactValid, contactsOf, phoneAndEmail, rowsOf, type ContactRow } from "./ContactsEditor";
 import { DateField } from "../../components/PeriodControl";
 
 type Step = "kind" | "name" | "birth" | "contacts";
@@ -30,9 +31,16 @@ type Form = {
   comment: string;
 };
 
-/** What was read from a photo of a document: the kind of the card, which document it is and the
- * fields of the card the creation takes (customer's decision of 28.11.2026). */
-type Reading = { kind: "person" | "company"; document_kind: string; card: Record<string, unknown>; checks: ReadDoubt[] };
+/** One of those a document names: what the document calls them, and the fields of the card the
+ * creation takes (customer's decisions of 28.11.2026 and 29.12.2026). */
+type Party = {
+  role: string;
+  kind: "person" | "company";
+  card: Record<string, unknown>;
+  contacts: ClientContact[];
+  checks: ReadDoubt[];
+};
+type Reading = { document_kind: string; parties: Party[] };
 const NAMES = ["last_name", "first_name", "middle_name", "birth_date", "company_name"];
 
 const ROLES: CardType[] = ["client", "investor", "counterparty"];
@@ -152,8 +160,9 @@ function NewCardWizard({
     `/c/${company.public_id}/${path}`,
   );
   // A photo of a passport, a licence or a paper of a company fills the card: the names go into
-  // the steps, the rest is shown to be checked and is written with the card; the photo is kept
-  // with the card (customer's decisions of 28.11.2026). Nothing is made until the last step.
+  // the steps, the rest is shown to be checked and is written with the card. Any document that
+  // names the person or the company will do, and its photo is kept with the card only when the
+  // employee says so (customer's decision of 29.12.2026). Nothing is made until the last step.
   const able = useApi<{ available: boolean }>(
     ["card-recognition", company.public_id],
     `/c/${company.public_id}/cards/recognize`,
@@ -164,6 +173,10 @@ function NewCardWizard({
   const [uploading, setUploading] = useState(false);
   const [refused, setRefused] = useState<ApiError | null>(null);
   const [paper, setPaper] = useState<{ file_id: string; kind: string } | null>(null);
+  const [parties, setParties] = useState<Party[]>([]);
+  const [taken, setTaken] = useState<Party | null>(null);
+  const [keep, setKeep] = useState(false);
+  const file = useReadFile(company.public_id);
   const [more, setMore] = useState<Record<string, unknown>>({});
   const [nothing, setNothing] = useState(false);
   const [doubts, setDoubts] = useState<ReadDoubt[]>([]);
@@ -180,23 +193,40 @@ function NewCardWizard({
     } finally {
       setUploading(false);
     }
-    await fill(id);
-  }
-
-  /** The card is filled from a file already kept: one uploaded here, or one put without a place
-   * and brought by `?paper=` (§ 25.9.4, stage 5). */
-  async function fill(id: string) {
+    file.hold(id);
+    // Another document: whether to keep it is asked anew.
+    setKeep(false);
+    setPaper(null);
+    setParties([]);
     const read = await reading.run({ document_id: id, card_type: cardType });
     if (read === null) return;
+    setPaper({ file_id: id, kind: read.document_kind });
+    setParties(read.parties);
+    setNothing(read.parties.length === 0);
+    // Of several the employee chooses whose card it is.
+    const [only] = read.parties;
+    if (only && read.parties.length === 1) take(only);
+    else {
+      setTaken(null);
+      setMore({});
+      setDoubts([]);
+    }
+  }
+
+  function take(read: Party) {
+    setTaken(read);
     setDoubts(read.checks);
     const text = (key: string) => (typeof read.card[key] === "string" ? (read.card[key] as string) : "");
     const rest = Object.fromEntries(
       Object.entries(read.card).filter(([key, value]) => !NAMES.includes(key) && value !== "" && value !== null),
     );
-    const named = NAMES.some((key) => text(key));
-    setNothing(!named && !Object.keys(rest).length);
+    // The contacts entered by hand stay; those of another one of the document do not.
+    const entered = JSON.stringify(contactsOf(form.contacts));
+    const replaced = entered === "[]" || entered === JSON.stringify(taken?.contacts);
+    const contacts = read.contacts.length ? rowsOf(read.contacts) : [{ choice: "", value: "" }];
     setForm({
       ...form,
+      ...(replaced ? { contacts } : {}),
       kind: read.kind,
       first_name: text("first_name"),
       last_name: text("last_name"),
@@ -205,21 +235,9 @@ function NewCardWizard({
       company_name: text("company_name"),
     });
     setMore(rest);
-    setPaper({ file_id: id, kind: read.document_kind });
     // To the names, to be checked.
     setIndex(1);
   }
-
-  const [params] = useSearchParams();
-  const brought = params.get("paper") ?? "";
-  const filled = useRef(false);
-  useEffect(() => {
-    if (!brought || filled.current || !able.data?.available) return;
-    filled.current = true;
-    void fill(brought);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the reading is known to work
-  }, [brought, able.data]);
-
   // Possible existing clients for the entered data (§ 6.1.11); the manager compares and decides.
   const matches = useMatches({ ...form, ...phoneAndEmail(form.contacts) }, cardType === "client");
   // The same one in the other lists: he gets the role instead of a second card.
@@ -270,8 +288,10 @@ function NewCardWizard({
     for (const [key, value] of Object.entries(more)) {
       if ((form.kind === "person") === person.includes(key)) body[key] = value;
     }
-    if (paper) body.paper = paper;
-    await opened(await create.run(body));
+    if (paper) body.paper = { ...paper, keep };
+    const made = await create.run(body);
+    if (made) file.saved();
+    await opened(made);
   }
 
   function next(event: FormEvent) {
@@ -453,14 +473,34 @@ function NewCardWizard({
           <ErrorMessage error={refused ?? reading.error} />
         </div>
       ) : null}
+      {parties.length > 1 ? (
+        <fieldset className="reading-group reading-several" data-testid="card-parties" style={{ maxWidth: 760 }}>
+          <legend>{t("document_reading.whose")}</legend>
+          {parties.map((one, n) => (
+            <label key={n}>
+              <input type="radio" name="party" checked={taken === one} onChange={() => take(one)} /> {partyName(one)}
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
       {paper && !nothing ? (
         <div className="alert ok small" data-testid="card-read" style={{ maxWidth: 760 }}>
-          <strong>{t("cards.paper_read_title", { document: t(`cards.paper_${paper.kind}`) })}</strong>
-          <ReadFacts values={more} />
-          <div>{t("cards.paper_read_check")}</div>
+          {taken ? (
+            <>
+              <strong>{t("cards.paper_read_title", { document: t(`cards.paper_${paper.kind}`) })}</strong>
+              <ReadFacts values={more} />
+              <div>{t("cards.paper_read_check")}</div>
+            </>
+          ) : (
+            <strong>{t("document_reading.whose_hint")}</strong>
+          )}
+          <label style={{ display: "block", marginTop: 8 }}>
+            <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> {t("document_reading.keep_copy")}{" "}
+            <Info text={t("document_reading.keep_copy_hint")} />
+          </label>
         </div>
       ) : null}
-      {paper ? <ReadDoubts doubts={doubts} /> : null}
+      {taken ? <ReadDoubts doubts={doubts} /> : null}
       <form onSubmit={next} key={step}>
         <Card title={titles[step]}>
           {content}
@@ -484,6 +524,13 @@ function NewCardWizard({
       </form>
     </div>
   );
+}
+
+/** «Seller — Ivanov Ivan»: how the document calls one of those it names. */
+function partyName(party: Party): string {
+  const keys = party.kind === "person" ? ["last_name", "first_name", "middle_name"] : ["company_name"];
+  const name = keys.map((key) => party.card[key]).filter(Boolean).join(" ");
+  return [party.role, name].filter(Boolean).join(" — ") || party.contacts.map((c) => c.value).join(", ") || "—";
 }
 
 /** What was read besides the names, in words: it is written with the card and is corrected in

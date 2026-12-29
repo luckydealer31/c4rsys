@@ -41,9 +41,6 @@ class StoredFile(models.Model):
         EXPENSE_RECEIPT = "expense_receipt"
         # A slip of a bank transfer that waits to be compared with the account.
         BANK_TRANSFER = "bank_transfer"
-        # A document uploaded without saying what it is (§ 25.9.4, stage 5): what is done with it
-        # takes a copy of its own.
-        INBOX = "inbox"
         # A photo or a PDF of a document of a client, an investor or a counterparty, read to
         # fill a new card and kept with it (customer's decision of 28.11.2026).
         PARTY_PAPER = "party_paper"

@@ -275,3 +275,21 @@ def test_the_rights(owner: Client, s: Scenario, garage: str, box: dict[str, Any]
     # The reading of one employee is not seen by another.
     assert owner.get(f"/api/c/{s.cmp}/recognitions/{job['id']}").status_code == 404
     assert Job.objects.get().state == "ready"
+
+
+def test_the_mileage_of_one_document_is_taken_once(
+    owner: Client,
+    s: Scenario,
+    garage: str,  # noqa: F811
+    box: dict[str, Any],
+) -> None:
+    """The document of the record is read into the card of the vehicle as well."""
+    box["answer"] = _order(odometer="30000", odometer_unit="km")
+    op = _op(owner, s, [_work(owner, s)["id"]], location_id=None, counterparty_id=garage)
+    of_op = _read(owner, s, "service_operation", op["id"])
+    assert _group(of_op, "mileage")["chosen"]
+    assert _apply(owner, s, of_op, _groups(of_op, "mileage")).status_code == 200
+    of_card = _read(owner, s, "vehicle_card", s.vehicle)
+    # Written already: it is not chosen by itself once more.
+    assert not any(g["chosen"] for g in of_card["review"]["groups"] if g["name"] == "mileage")
+    assert OdometerReading.objects.filter(value=30000).count() == 1

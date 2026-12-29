@@ -148,8 +148,7 @@ def client_list(request: HttpRequest, cmp: str) -> JsonResponse:
 
     def handler(ctx: CommandContext) -> CommandResult:
         card = services.create_client(ctx, context.company, client, contacts)
-        if paper is not None:
-            papers.attach(ctx, card, *paper)
+        papers.settle(ctx, card, paper)
         query = services.MatchQuery(
             first_name=client.first_name,
             last_name=client.last_name,
@@ -172,7 +171,7 @@ def client_list(request: HttpRequest, cmp: str) -> JsonResponse:
         **{key: getattr(client, key) for key in CLIENT_TEXTS},
         **extended.as_payload(client.extended),
         "contacts": [c.as_dict() for c in contacts],
-        "paper": [str(paper[0]), paper[1]] if paper else None,
+        "paper": [str(paper.file_id), paper.kind, paper.keep] if paper else None,
     }
     return run_and_respond(request, "client.create", actor, payload, handler)
 
@@ -517,8 +516,7 @@ def counterparty_list(request: HttpRequest, cmp: str, role: str = COUNTERPARTY) 
 
     def handler(ctx: CommandContext) -> CommandResult:
         card = counterparties.create(ctx, context.company, card_data, contacts)
-        if paper is not None:
-            papers.attach(ctx, card, *paper)
+        papers.settle(ctx, card, paper)
         card = counterparties.get(context.company.id, card.id)
         return CommandResult(201, {"counterparty": _counterparty_payload(card)})
 
@@ -533,7 +531,7 @@ def counterparty_list(request: HttpRequest, cmp: str, role: str = COUNTERPARTY) 
         **{key: getattr(card_data, key) for key in COUNTERPARTY_TEXTS},
         **extended.as_payload(card_data.extended),
         "contacts": [c.as_dict() for c in contacts],
-        "paper": [str(paper[0]), paper[1]] if paper else None,
+        "paper": [str(paper.file_id), paper.kind, paper.keep] if paper else None,
     }
     return run_and_respond(request, f"{role}.create", actor, payload, handler)
 

@@ -1,7 +1,8 @@
-"""The photos of the documents a card was filled from (customer's decision of 28.11.2026): the
-photo read to fill a new card is kept with the card as a file. The data of the documents stay in
-their own fields (extended.py); here are only the files."""
+"""The photos of the documents a card was filled from, kept with the card as files when the
+employee chooses so (customer's decisions of 28.11.2026 and 29.12.2026).
+The data of the documents stay in their own fields (extended.py); here are only the files."""
 
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -13,13 +14,24 @@ from c4rsys.parties import recognition
 from c4rsys.parties.models import ClientCard, Counterparty
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
+from c4rsys.recognition import services as reader
 
 PURPOSE = StoredFile.Purpose.PARTY_PAPER
 MAX = 20
 
 
-def parse(data: Any) -> tuple[UUID, str] | None:
-    """`{file_id, kind}` of the body of a new card, or nothing."""
+@dataclass(frozen=True)
+class Read:
+    """The document a new card was filled from. It is kept with the card only when the employee
+    says so, else it is removed (customer's decision of 29.12.2026)."""
+
+    file_id: UUID
+    kind: str
+    keep: bool
+
+
+def parse(data: Any) -> Read | None:
+    """`{file_id, kind, keep}` of the body of a new card, or nothing."""
     if data in (None, "", {}):
         return None
     if not isinstance(data, dict):
@@ -31,7 +43,17 @@ def parse(data: Any) -> tuple[UUID, str] | None:
     kind = data.get("kind")
     if kind not in recognition.DOCUMENT_KINDS:
         raise errors.validation_error("paper.kind", code="VALUE_UNKNOWN")
-    return file_id, kind
+    # A page opened before 29.12.2026 does not send `keep`: it has told that the photo is kept.
+    return Read(file_id, kind, data.get("keep") is not False)
+
+
+def settle(ctx: CommandContext, card: ClientCard | Counterparty, read: Read | None) -> None:
+    if read is None:
+        return
+    if read.keep:
+        attach(ctx, card, read.file_id, read.kind)
+    else:
+        reader.discard(card.company_id, ctx.actor.user_id, read.file_id)
 
 
 def attach(ctx: CommandContext, card: ClientCard | Counterparty, file_id: UUID, kind: str) -> None:

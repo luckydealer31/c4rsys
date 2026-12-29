@@ -2,90 +2,114 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { violations } from "../lib/a11y";
 import { createCompany, ok, registerUser, uniqueEmail, waitForServer } from "../lib/api";
-import { readDocuments } from "../lib/docker";
 import { t } from "../lib/i18n";
-import { sideScroll } from "../lib/mobile";
 
-// ТЗ § 25.9.4, stage 5: a document is uploaded without saying what it is; the system tells the kind
-// and offers what to do, and every action is begun by the employee and is done once.
+// Customer's decision of 29.12.2026: the data are taken from any document in the form that needs
+// them; of several people the employee chooses one; a copy is kept only by a choice. The outer
+// service is not connected here: its answer is put in its place.
 
-const KEYS = [
-  "title", "vin", "chassis_number", "plate", "last_name", "first_name", "birth_date", "person_document_number",
-  "company_name", "tax_number", "registration_number", "number", "document_date", "total", "currency",
-];
-const known = (kind: string, values: Record<string, string> = {}) => ({
-  ...Object.fromEntries(KEYS.map((k) => [k, ""])),
-  kind,
-  ...values,
+const person = (role: string, last_name: string, phone: string) => ({
+  role,
+  kind: "person",
+  card: { last_name, first_name: "Иван", middle_name: "", birth_date: "1985-06-07", registration_address: "" },
+  contacts: [{ kind: "phone", value: phone }],
+  checks: [],
 });
-const POLICY = {
-  name: "ОСАГО", number: "ХХХ 0123456789", issued_by: "Страховщик", valid_from: "2026-05-01", valid_until: "2099-04-30", vin: "", plate: "",
+const VEHICLE = {
+  ...Object.fromEntries(
+    [
+      "body_number", "chassis_number", "frame_number", "engine_number", "color", "body_type", "fuel_type", "transmission",
+      "drive", "power_kw", "vehicle_category", "eco_class", "type_approval", "special_marks", "plate_region", "plate_country",
+      "owner_name", "owner_kind", "owner_last_name", "owner_first_name", "owner_middle_name", "owner_address", "passport_number",
+      "paper_issued_by", "vin",
+    ].map((key) => [key, ""]),
+  ),
+  vehicle_type: "passenger_car", make: "Vymysel", model: "One", year: 2018, plate: "А123ВС196",
+  engine_volume_cc: null, power_hp: null, seats: null, doors: null, curb_weight_kg: null, gross_weight_kg: null,
+  make_code: null, model_code: null, catalog_type: null, paper_keepable: true, checks: [],
+  paper_name: "Договор купли-продажи", paper_number: "17", paper_issued_on: "2026-03-12",
+  other_vehicles: "GAZ Next К222КК96",
+  owners: ["Орлов", "Белов"].map((last_name, n) => ({
+    role: n ? "Покупатель" : "Продавец", kind: "person", name: `${last_name} Иван`, last_name, first_name: "Иван", middle_name: "", address: "",
+  })),
 };
 
-async function put(page: Page, name: string) {
-  await page.getByLabel(t("document_reading.files")).setInputFiles([
-    { name, mimeType: "image/jpeg", buffer: await page.screenshot({ type: "jpeg", quality: 60 }) },
-  ]);
-  await page.getByRole("button", { name: t("document_reading.read"), exact: true }).click();
-  await expect(page.getByText(t("document_reading.state_queued")).first()).toBeVisible();
+async function put(page: Page, purpose: string): Promise<string> {
+  const sent = page.waitForResponse((r) => r.url().includes(`/api/files?purpose=${purpose}`) && r.status() === 201);
+  // A picture of a screen.
+  const buffer = await page.screenshot({ type: "png" });
+  await page.locator(".paper-reading input[type=file]").setInputFiles([{ name: "screen.png", mimeType: "image/png", buffer }]);
+  return ((await (await sent).json()) as { file: { id: string } }).file.id;
 }
+const there = async (page: Page, file: string) => (await page.request.get(`/api/files/${file}`)).ok();
 
-test("a document is recognised and its actions are offered", async ({ page }) => {
+test("a card and a vehicle are filled from a contract", async ({ page }) => {
   await waitForServer(page);
   await registerUser(page, uniqueEmail("any"), "Анна", "Петрова");
   const s = await createCompany(page);
-  const c = `/c/${s.cmp}`;
-  const name = ((await ok(page, "GET", `${c}/vehicles/${s.vehicle}`)).vehicle as { name: string }).name;
-
-  // The way in stands beside the bell on every page of the company.
-  await page.goto(`${s.base}/settings`);
-  await page.getByRole("link", { name: t("inbox.title"), exact: true }).click();
-  const card = page.getByTestId("upload-document");
-
-  // The vehicle of the policy is not found: it is told, and the vehicle is chosen by hand.
-  await put(page, "scan-1.jpg");
-  await readDocuments({ any: known("insurance", { title: "Страховой полис ОСАГО", vin: "JTDBR32E720012345", number: "ХХХ 0123456789" }) });
-  const policy = page.getByTestId("offer-insurance");
-  await expect(policy).toContainText(t("inbox.blocked_needs_record"));
-  await expect(page.getByTestId("offer-add_vehicle")).toBeVisible();
+  await expect(page.locator(".topbar .upload-link")).toHaveCount(0);
+  await page.route("**/cards/recognize", (route) =>
+    route.fulfill({
+      json:
+        route.request().method() === "GET"
+          ? { available: true }
+          : { document_kind: "other", parties: [person("Продавец", "Орлов", "+79120001122"), person("Покупатель", "Белов", "+79023334455")] },
+    }),
+  );
+  await page.goto(`${s.base}/clients/new`);
+  const first = await put(page, "party_paper");
+  const whose = page.getByTestId("card-parties");
+  await expect(whose.getByRole("radio")).toHaveCount(2);
+  const keep = page.getByRole("checkbox", { name: t("document_reading.keep_copy") });
+  await expect(keep).not.toBeChecked();
   expect(await violations(page)).toEqual([]);
-  await policy.getByRole("button", { name: t("inbox.pick"), exact: true }).click();
-  await policy.getByRole("searchbox").fill(name);
-  await policy.getByRole("button", { name: t("search.title"), exact: true }).click();
-  await policy.getByRole("button", { name }).first().click();
-  await expect(policy).toContainText(t("inbox.by_chosen"));
-  await readDocuments({ insurance: POLICY });
-  await policy.getByRole("button", { name: t("document_reading.check"), exact: true }).click();
-  await page.getByRole("button", { name: t("document_reading.apply"), exact: true }).click();
-  await expect(policy).toContainText(t("inbox.state_done"));
-  expect(JSON.stringify(await ok(page, "GET", `${c}/vehicles/${s.vehicle}`))).toContain(POLICY.number);
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(await sideScroll(page)).toBeLessThanOrEqual(0);
-  await page.setViewportSize({ width: 1280, height: 800 });
-  // The record is taken, so a new vehicle is not offered beside it.
-  await expect(page.getByTestId("offer-add_vehicle")).toHaveCount(0);
-  await card.getByRole("button", { name: t("inbox.close"), exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: t("inbox.close"), exact: true }).click();
-  await expect(card).toHaveCount(0);
+  // Another document in the place of the first one: the first is not kept, and the mark is anew.
+  await keep.check();
+  const second = await put(page, "party_paper");
+  await expect.poll(() => there(page, first)).toBe(false);
+  await expect(keep).not.toBeChecked();
+  await whose.getByRole("radio", { name: /Орлов/ }).check();
+  await expect(page.getByLabel(t("profile.last_name"), { exact: true })).toHaveValue("Орлов");
+  await whose.getByRole("radio", { name: /Белов/ }).check();
+  await expect(page.getByLabel(t("profile.last_name"), { exact: true })).toHaveValue("Белов");
+  const next = page.getByRole("button", { name: t("wizard.next"), exact: true });
+  await next.click();
+  await next.click();
+  // The contacts of the chosen one, not of the first.
+  await expect(page.getByLabel(t("clients.contact_value_phone"))).toHaveValue("+79023334455");
+  await page.getByRole("button", { name: t("clients.create") }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Белов");
+  const id = /clients\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
+  const card = (await ok(page, "GET", `${s.base}/clients/${id}`)).client as Record<string, unknown>;
+  expect(card).toMatchObject({ birth_date: "1985-06-07", papers: [] });
+  expect(await there(page, second)).toBe(false);
 
-  // The kind was not told: the employee names it. A draft is made once.
-  await put(page, "scan-2.jpg");
-  await readDocuments({ any: known("other") });
-  await expect(card).toContainText(t("inbox.nothing_other"));
-  await card.getByLabel(t("inbox.kind")).selectOption("receipt");
-  const draft = page.getByTestId("offer-expense_draft");
-  await draft.getByRole("button", { name: t("inbox.do_expense_draft"), exact: true }).click();
-  await expect(draft).toContainText(t("inbox.state_done"));
-  expect(((await ok(page, "GET", `${c}/expense-drafts`)).drafts as unknown[]).length).toBe(1);
-  await expect(draft.getByRole("button")).toHaveCount(0);
+  // The form left: its file goes with it.
+  await page.goto(`${s.base}/clients`);
+  await page.getByRole("link", { name: t("clients.new_button") }).click();
+  const left = await put(page, "party_paper");
+  await expect(whose).toBeVisible();
+  await page.getByRole("link", { name: /^←/ }).click();
+  await expect.poll(() => there(page, left)).toBe(false);
 
-  // A paper of a person nobody knows leads to the form of a new card, with the file.
-  await card.getByLabel(t("inbox.kind")).selectOption("person_paper");
-  const person = page.getByTestId("offer-new_card");
-  await person.getByRole("button", { name: t("inbox.do_new_card"), exact: true }).click();
-  await expect(page).toHaveURL(/\/clients\/contact\/new\?paper=/);
-  // What is begun waits in the list, and the number on the button tells of it.
-  await page.getByRole("link", { name: t("inbox.title_count", { n: "1" }), exact: true }).click();
-  await expect(person).toContainText(t("inbox.state_started"));
+  // A vehicle: the owner is chosen among those named, the copy is kept by a mark.
+  await page.route("**/api/catalog/vehicle-options", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...(await answer.json()), paper_recognition: true } });
+  });
+  await page.route("**/vehicles/recognize", (route) => route.fulfill({ json: VEHICLE }));
+  await page.goto(`${s.base}/vehicles/new?relation=client`);
+  const contract = await put(page, "vehicle_paper");
+  const form = page.locator(".paper-read");
+  await expect(page.getByTestId("paper-others")).toContainText("GAZ Next");
+  await page.getByTestId("paper-owners").getByRole("radio", { name: /Белов/ }).check();
+  await expect(form.getByLabel(t("vehicles.owner_last_name"))).toHaveValue("Белов");
+  // The buyer is a client already: the card made above is offered.
+  await form.getByRole("button", { name: /Белов Иван/ }).click();
+  await expect(keep).not.toBeChecked();
+  await keep.check();
   expect(await violations(page)).toEqual([]);
+  await page.getByRole("button", { name: t("vehicles.create") }).click();
+  await expect(page.locator(".document-summary")).toContainText("Договор купли-продажи");
+  expect(await there(page, contract)).toBe(true);
 });

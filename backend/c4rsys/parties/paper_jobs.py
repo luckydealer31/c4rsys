@@ -1,6 +1,7 @@
-"""Documents of a person or a company read into a card that exists already (ТЗ § 25.9.4, stage 3):
-a passport, both sides of a driving licence, a paper of a registration. The employee checks what
-was read (recognition/queue.py), and the card is changed as by hand; the photo is kept with it."""
+"""Documents read into a card of a person or a company that exists already (ТЗ § 25.9.4, stage 3):
+a passport, both sides of a licence, a paper of a registration, a contract — any that names them.
+The employee checks what was read (recognition/queue.py), and the card is changed as by hand; the
+photo is kept with it when the employee chooses so."""
 
 from datetime import date
 from typing import Any
@@ -70,15 +71,60 @@ def _bare(number: Any) -> str:
     return "".join(str(number or "").split()).casefold()
 
 
+def _is_of(card: ClientCard | Counterparty, party: dict[str, Any]) -> bool:
+    """The document names the one of the card: by the name, or by a number of a company."""
+    read = party["card"]
+    if card.kind == "person":
+        last = read.get("last_name", "").casefold()
+        if not last or last != card.last_name.casefold():
+            return False
+        first = read.get("first_name", "").casefold()
+        return not first or not card.first_name or first == card.first_name.casefold()
+    if any(
+        _bare(read.get(key)) and _bare(read.get(key)) == _bare(getattr(card, key))
+        for key in ("tax_number", "registration_number")
+    ):
+        return True
+    return bool(_bare(card.company_name)) and _bare(read["company_name"]) == _bare(
+        card.company_name
+    )
+
+
+def _title(party: dict[str, Any]) -> str:
+    read = party["card"]
+    names = ("last_name", "first_name", "middle_name") if party["kind"] == "person" else ()
+    name = " ".join(filter(None, [read.get(k, "") for k in names])) or read.get("company_name", "")
+    return " — ".join(filter(None, [party["role"], name]))
+
+
+def _party(card: ClientCard | Counterparty, parties: list[dict[str, Any]], chosen: str) -> str:
+    """The number of the one whose data are shown: the chosen by the employee, the only one of the
+    document, the only one named as the card; nothing — the employee has to choose."""
+    fit = {str(n): p for n, p in enumerate(parties) if p["kind"] == card.kind}
+    if chosen in fit:
+        return chosen
+    if len(fit) > 1:
+        fit = {n: p for n, p in fit.items() if _is_of(card, p)}
+    return next(iter(fit)) if len(fit) == 1 else ""
+
+
 def review(job: Job, actor: Actor) -> Review:
     card = _card(job.company_id, job.target_type, job.target_id)
     result = job.result or {}
-    read = result.get("card") or {}
-    if result.get("kind") != card.kind:
+    parties: list[dict[str, Any]] = result.get("parties") or []
+    fit = [(str(n), _title(p)) for n, p in enumerate(parties) if p["kind"] == card.kind]
+    if not fit:
         # A passport put into the card of a company, or the reverse: only the photo may be kept.
-        return Review([], [("kind_other", str(result.get("kind")))], card.version, keepable=True)
-    errors_of = {c["field"]: c["code"] for c in result.get("checks", [])}
-    proved = result.get("proved", [])
+        code = "kind_other" if parties else "nobody"
+        return Review([], [(code, "")], card.version, keepable=True)
+    variants = fit if len(fit) > 1 else []
+    chosen = _party(card, parties, str(result.get("chosen", "")))
+    if not chosen:
+        return Review([], [], card.version, keepable=True, variants=variants)
+    party = parties[int(chosen)]
+    read = party["card"]
+    errors_of = {c["field"]: c["code"] for c in party["checks"]}
+    proved = party["proved"]
     warnings: list[tuple[str, str]] = []
 
     def one(name: str, value: Any, current: Any) -> queue.FieldRead:
@@ -108,9 +154,9 @@ def review(job: Job, actor: Actor) -> Review:
         until = document.get("expires_on")
         if until and until < timezone.localdate().isoformat():
             warnings.append(("document_expired", until))
-    for check in result.get("checks", []):
+    for check in party["checks"]:
         warnings.append((f"{check['code']}_{check['field']}", check["value"]))
-    return Review(groups, warnings, card.version, keepable=True)
+    return Review(groups, warnings, card.version, keepable=True, variants=variants, variant=chosen)
 
 
 def _changes(card: ClientCard | Counterparty, checked: Checked) -> dict[str, Any]:

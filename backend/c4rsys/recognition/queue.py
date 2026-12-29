@@ -34,7 +34,7 @@ from c4rsys.recognition.services import Asker, Kind
 logger = logging.getLogger(__name__)
 
 State = Job.State
-OPEN = (State.QUEUED, State.READING, State.READY, State.FAILED)
+OPEN = Job.OPEN
 MAX_ATTEMPTS = 3
 PAUSE = timedelta(seconds=30)
 
@@ -97,6 +97,10 @@ class Review:
     options: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
     # What the document says that is not written anywhere: codes with a value for the text.
     notes: list[tuple[str, str]] = field(default_factory=list)
+    # Whom the document names, when it names several: (code, text). The employee chooses one
+    # (customer's decision of 29.12.2026); an empty `variant` — not chosen yet.
+    variants: list[tuple[str, str]] = field(default_factory=list)
+    variant: str = ""
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -111,6 +115,8 @@ class Review:
                 for name, values in self.options.items()
             },
             "notes": [{"code": code, "value": value} for code, value in self.notes],
+            "variants": [{"code": code, "name": name} for code, name in self.variants],
+            "variant": self.variant,
         }
 
 
@@ -156,7 +162,7 @@ def task_of(code: Any, target_type: Any) -> Task:
 # --- Commands of the employee --------------------------------------------------------------------
 
 
-def audit(ctx: CommandContext, job: Job, action: str, **after: Any) -> None:
+def _audit(ctx: CommandContext, job: Job, action: str, **after: Any) -> None:
     ctx.audit(
         action,
         # As the other commands of the card name it in the journal.
@@ -187,7 +193,7 @@ def put(
         file_id=file_id,
         file_name=file_name,
     )
-    audit(ctx, job, "recognition.queued")
+    _audit(ctx, job, "recognition.queued")
     return job
 
 
@@ -221,7 +227,7 @@ def retry(ctx: CommandContext, job: Job) -> None:
     job.state, job.error, job.attempts = State.QUEUED, "", 0
     job.not_before = timezone.now()
     job.save()
-    audit(ctx, job, "recognition.retried")
+    _audit(ctx, job, "recognition.retried")
 
 
 def cancel(ctx: CommandContext, job: Job) -> None:
@@ -229,7 +235,18 @@ def cancel(ctx: CommandContext, job: Job) -> None:
     job.state, job.result = State.CANCELLED, None
     job.finished_at = timezone.now()
     job.save()
-    audit(ctx, job, "recognition.cancelled")
+    services.discard(job.company_id, job.user_id, job.file_id)
+    _audit(ctx, job, "recognition.cancelled")
+
+
+def choose(ctx: CommandContext, actor: Actor, job: Job, variant: str) -> None:
+    """The one of the document whose data are taken. Nothing of the card changes."""
+    _need(job, State.READY)
+    if variant not in [code for code, _ in _tasks[job.task].review(job, actor).variants]:
+        raise errors.validation_error("variant", code="VALUE_UNKNOWN")
+    job.result = {**(job.result or {}), "chosen": variant}
+    job.save(update_fields=["result"])
+    _audit(ctx, job, "recognition.chosen")
 
 
 def apply(ctx: CommandContext, company: Company, job: Job, checked: Checked) -> None:
@@ -240,7 +257,11 @@ def apply(ctx: CommandContext, company: Company, job: Job, checked: Checked) -> 
     job.state, job.result = State.APPLIED, None
     job.finished_at = timezone.now()
     job.save()
-    audit(ctx, job, "recognition.applied", fields={k: sorted(v) for k, v in checked.groups.items()})
+    if not checked.keep_file:
+        services.discard(job.company_id, job.user_id, job.file_id)
+    _audit(
+        ctx, job, "recognition.applied", fields={k: sorted(v) for k, v in checked.groups.items()}
+    )
 
 
 def payload(job: Job, actor: Actor) -> dict[str, Any]:
@@ -331,6 +352,9 @@ def work(job: Job) -> None:
         _finish(job.id, job.attempts, State.FAILED, error="RECOGNITION_FAILED")
     else:
         _finish(job.id, job.attempts, State.READY, result=result, error="")
+        # Given up while it was being read: the answer is not kept without its file.
+        if StoredFile.objects.filter(pk=item.id, removed_at__isnull=False).exists():
+            services.forget(job.company_id, item.sha256)
 
 
 def run_one() -> bool:

@@ -325,7 +325,7 @@ test("base example from registration to closing survives a restart", async ({ pa
         make_code: null, model_code: null, catalog_type: null, owner_name: "Somchai Jaidee", owner_last_name: "Jaidee", owner_first_name: "Somchai", owner_middle_name: "", owner_kind: "person",
         power_kw: "63.0", vehicle_category: "B", eco_class: "Euro 5", type_approval: "", special_marks: "",
         owner_address: "Phuket, 1 Beach Rd", paper_name: "Registration book", paper_number: "RB-778",
-        paper_issued_on: "2022-05-01", paper_issued_by: "DLT", passport_number: "PS-42", paper_keepable: true, plate_region: "Phuket",
+        paper_issued_on: "2022-05-01", paper_issued_by: "DLT", passport_number: "PS-42", paper_keepable: true, plate_region: "Phuket", owners: [], other_vehicles: "",
         checks: [{ field: "vin", code: "vin_check_digit", value: "" }],
       },
     }),
@@ -387,7 +387,10 @@ test("base example from registration to closing survives a restart", async ({ pa
   const offered = paper.locator(".paper-document");
   await expect(offered).toHaveCount(2);
   await expect(offered.nth(0).getByLabel(t("vehicles.document_number"))).toHaveValue("RB-778");
-  await expect(offered.nth(0)).toContainText(t("vehicles.paper_document_file"));
+  // A copy is kept only by a choice (customer's decision of 29.12.2026).
+  const copy = offered.nth(0).getByRole("checkbox", { name: t("document_reading.keep_copy") });
+  await expect(copy).not.toBeChecked();
+  await copy.check();
   await expect(offered.nth(1).getByLabel(t("vehicles.document_number"))).toHaveValue("PS-42");
   await offered.nth(1).getByRole("checkbox").uncheck();
   const made = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/vehicles"));
@@ -495,7 +498,8 @@ test("base example from registration to closing survives a restart", async ({ pa
   await page.goto(`${base}/clients`);
   await expect(page.getByRole("link", { name: "Иван Петров" })).toBeVisible();
   // A new card is filled from a photo of a document (customer's decisions of 28.11.2026): the
-  // names go into the steps, the rest is shown to be checked, the photo is kept with the card.
+  // names go into the steps, the rest is shown to be checked, the photo is kept with the card when
+  // the employee says so (29.12.2026).
   // The outer service is not asked here: its answer is put in its place.
   await page.route("**/api/c/*/cards/recognize", (route) =>
     route.fulfill({
@@ -503,24 +507,30 @@ test("base example from registration to closing survives a restart", async ({ pa
         route.request().method() === "GET"
           ? { available: true }
           : {
-              kind: "person",
               document_kind: "passport",
-              card: {
-                last_name: "SOMCHAI",
-                first_name: "JAIDEE",
-                middle_name: "",
-                birth_date: "1990-02-03",
-                registration_address: "",
-                id_document: {
-                  type: "passport",
-                  number: "AB1234567",
-                  country: "TH",
-                  issued_on: "2020-05-06",
-                  expires_on: "2030-05-06",
-                  issued_by: "MFA",
+              parties: [
+                {
+                  role: "",
+                  kind: "person",
+                  contacts: [],
+                  card: {
+                    last_name: "SOMCHAI",
+                    first_name: "JAIDEE",
+                    middle_name: "",
+                    birth_date: "1990-02-03",
+                    registration_address: "",
+                    id_document: {
+                      type: "passport",
+                      number: "AB1234567",
+                      country: "TH",
+                      issued_on: "2020-05-06",
+                      expires_on: "2030-05-06",
+                      issued_by: "MFA",
+                    },
+                  },
+                  checks: [{ field: "number", code: "mrz_differs", value: "AB1234568" }],
                 },
-              },
-              checks: [{ field: "number", code: "mrz_differs", value: "AB1234568" }],
+              ],
             },
     }),
   );
@@ -530,6 +540,7 @@ test("base example from registration to closing survives a restart", async ({ pa
   await expect(page.getByTestId("read-doubts")).toHaveText(
     t("read_doubts.mrz_differs_number", { value: "AB1234568" }),
   );
+  await page.getByTestId("card-read").getByRole("checkbox", { name: t("document_reading.keep_copy") }).check();
   await expect(page.getByLabel(t("profile.last_name"), { exact: true })).toHaveValue("SOMCHAI");
   await further.click();
   await expect(page.getByLabel(t("clients.birth_date"), { exact: true })).toHaveValue("03.02.1990");
