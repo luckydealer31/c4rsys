@@ -98,6 +98,10 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   expect(searchAt.y).toBeLessThan(firstTab.y + firstTab.height);
   expect(searchAt.y + searchAt.height).toBeGreaterThan(firstTab.y);
   expect(Math.abs(searchAt.x + searchAt.width - (wholeLineAt.x + wholeLineAt.width))).toBeLessThan(3);
+    // The button of the order of the tabs stays in the first line, by the search.
+    const orderAt = (await tabsLine.locator("button.tabs-order").boundingBox())!;
+    expect(orderAt.y + orderAt.height).toBeLessThanOrEqual(firstTab.y + firstTab.height + 1);
+    expect(orderAt.x + orderAt.width).toBeLessThanOrEqual(searchAt.x);
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   await sectionSearch.fill("стеллаж 1");
