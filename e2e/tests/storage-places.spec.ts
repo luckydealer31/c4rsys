@@ -81,6 +81,25 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   // 13.12.2026); the header has no search of the whole company there.
   const sectionSearch = page.locator(".tabs-bar").first().getByRole("searchbox", { name: t("search.section_placeholder"), exact: true });
   await expect(page.locator(".topbar-search")).toHaveCount(0);
+  // On a window too narrow for the tabs and the search in one line, the search stays at the
+  // right end of the first line and the tabs go to a second one (customer's remark of
+  // 29.12.2026).
+  {
+  await page.setViewportSize({ width: 960, height: 720 });
+  const tabsLine = page.locator(".tabs-bar").first();
+  const tabsOf = tabsLine.getByRole("tab");
+  const [firstTab, lastTab, searchAt, wholeLineAt] = [
+    (await tabsOf.first().boundingBox())!,
+    (await tabsOf.last().boundingBox())!,
+    (await sectionSearch.boundingBox())!,
+    (await tabsLine.boundingBox())!,
+  ];
+  expect(lastTab.y).toBeGreaterThan(firstTab.y + firstTab.height - 2);
+  expect(searchAt.y).toBeLessThan(firstTab.y + firstTab.height);
+  expect(searchAt.y + searchAt.height).toBeGreaterThan(firstTab.y);
+  expect(Math.abs(searchAt.x + searchAt.width - (wholeLineAt.x + wholeLineAt.width))).toBeLessThan(3);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   await sectionSearch.fill("стеллаж 1");
   await sectionSearch.press("Enter");
   await expect(rows).toHaveCount(1);
