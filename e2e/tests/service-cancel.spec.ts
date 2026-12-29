@@ -231,6 +231,40 @@ test("a completed service is cancelled in its order", async ({ page }) => {
   expect(Math.abs(newOperation.x + newOperation.width - (serviceLine.x + serviceLine.width))).toBeLessThan(2);
   await expect(page.locator("table[data-cols=service_operations] thead th").first()).toHaveText(t("rentals.number_column"));
   await expect(page.locator(".card > .cols-menu")).toBeVisible();
+  // On a low screen the calendar of the planned start, at the bottom of the window of a new
+  // operation, is shown whole: over the field when there is no room under it (customer's remark
+  // of 29.12.2026).
+  await page.setViewportSize({ width: 1280, height: 620 });
+  await page.locator(".section-actions").getByRole("link", { name: t("service.new_operation"), exact: true }).click();
+  const fresh = page.locator("dialog.modal");
+  await fresh.getByRole("button", { name: t("moment.choose") }).first().click();
+  const momentPop = fresh.locator(".period-pop");
+  await expect(momentPop).toBeVisible();
+  await expect
+    .poll(() =>
+      momentPop.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= innerHeight && el.contains(document.elementFromPoint(box.left + 5, box.bottom - 5));
+      }),
+    )
+    .toBe(true);
+  // The window grows under the open calendar — the calendar follows its field and stays whole.
+  await fresh.locator("textarea").first().evaluate((el) => {
+    (el as HTMLElement).style.height = "20px";
+  });
+  await expect
+    .poll(() =>
+      momentPop.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const field = el.parentElement!.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= innerHeight && (Math.abs(box.bottom + 6 - field.top) < 2 || Math.abs(box.top - 6 - field.bottom) < 2);
+      }),
+    )
+    .toBe(true);
+  await fresh.getByRole("button", { name: t("moment.choose") }).first().click();
+  await expect(momentPop).toHaveCount(0);
+  await page.goto(page.url());
+  await page.setViewportSize({ width: 1280, height: 720 });
   await serviceTabs.getByRole("tab", { name: t("service.tab_zones"), exact: true }).click();
   await expect(page.getByText(t("service.general_zone")).first()).toBeVisible();
   await expect(filters).toHaveCount(0);

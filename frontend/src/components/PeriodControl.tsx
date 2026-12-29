@@ -159,22 +159,28 @@ export function useWholePop(root: RefObject<HTMLElement | null>, open: boolean) 
     const el = pop.current;
     const field = root.current;
     if (!open || !el || !field || !field.closest(".modal-body")) return;
+    // The calendar is put anew on every frame while it is open (customer's remark of
+    // 29.12.2026: it stood under the field, cut by the screen): the window may grow or be
+    // scrolled, the calendar may get its height later, and none of that is an event to wait for.
+    let last = "";
+    let frame = 0;
     const place = () => {
       const box = field.getBoundingClientRect();
       const [width, height] = [el.offsetWidth, el.offsetHeight];
+      const screen = Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight, window.visualViewport?.height ?? window.innerHeight);
       const left = Math.max(8, Math.min(box.left, window.innerWidth - width - 8));
       const under = box.bottom + 6;
       const over = box.top - 6 - height;
-      const top = under + height <= window.innerHeight - 8 ? under : over >= 8 ? over : Math.max(8, window.innerHeight - height - 8);
-      Object.assign(el.style, { position: "fixed", left: `${left}px`, top: `${top}px`, right: "auto", bottom: "auto" });
+      const top = under + height <= screen - 8 ? under : over >= 8 ? over : Math.max(8, screen - height - 8);
+      const next = `${Math.round(left)}:${Math.round(top)}`;
+      if (next !== last) {
+        last = next;
+        Object.assign(el.style, { position: "fixed", left: `${Math.round(left)}px`, top: `${Math.round(top)}px`, right: "auto", bottom: "auto" });
+      }
+      frame = requestAnimationFrame(place);
     };
     place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    return () => {
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
-    };
+    return () => cancelAnimationFrame(frame);
   }, [open, root]);
   return pop;
 }
