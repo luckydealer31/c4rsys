@@ -2194,7 +2194,8 @@ table.fit { width: auto; }
    of 23.12.2026). */
 .sub-bar .bar-pick { flex: 0 1 auto; width: auto; min-width: 0; }
 .sub-bar .list-bar .bar-pick select { width: auto; max-width: 100%; }
-.sub-bar .bar-pick select, .sub-bar button.multi-pick-button { font-weight: 400; }
+/* Every choice of the line, however its tab is built (found on «Payments», 30.12.2026). */
+.sub-bar .pick-button select, .sub-bar button.multi-pick-button { font-weight: 400; }
 /* «About the company» (customer's remark of 23.12.2026): the name and the id stand in the line
    under the tabs; the card is as wide as the page (remark of 29.12.2026), its logo large at the right. */
 .bar-title { display: flex; align-items: baseline; gap: 12px; align-self: center; padding: 8px 0; }

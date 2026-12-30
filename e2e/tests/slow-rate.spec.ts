@@ -205,6 +205,8 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   const byAccount = moneyBar.locator(".pick-button").getByLabel(t("payments.account"), { exact: true });
   const byArticle = moneyBar.locator(".pick-button").getByLabel(t("money.article"), { exact: true });
   const days = moneyBar.getByRole("button", { name: t("period.choose"), exact: true });
+  // No choice of the line under the tabs is bold (customer's remark of 30.12.2026).
+  for (const pick of [byAccount, byArticle]) expect(await pick.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("400");
   // The tab is «Payments» and the card of the list has no name of its own; nothing chosen —
   // the button is empty, and its list begins with a dash; the choices stand in the line of the
   // buttons of the section, and the list is scrolled under them.
