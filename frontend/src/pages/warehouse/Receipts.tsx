@@ -26,6 +26,7 @@ import { PlaceSelect } from "./Places";
 import { parseTags, useMoney, useQuantity } from "./Stock";
 import { DateField } from "../../components/PeriodControl";
 import { MomentField } from "../../components/MomentField";
+import { currencies } from "../../time";
 
 /** Receipts of the warehouses the employee may see, drafts and posted (§ 11.2.7, § 11.6.2). */
 export function ReceiptsList() {
@@ -110,6 +111,12 @@ type HeadForm = {
   document_number: string;
   received_at: string;
   comment: string;
+  /** The currency of the document; the main one of the company by default. In another currency
+   * the rate of the purchase or what was paid in the main currency is written (customer's
+   * decision of 30.12.2026). */
+  currency: string;
+  rate: string;
+  paid: string;
 };
 
 function newLine(item: ItemBrief): LineForm {
@@ -137,8 +144,14 @@ function localInput(moment: Date): string {
   return shifted.toISOString().slice(0, 16);
 }
 
-function bodyOf(head: HeadForm, lines: LineForm[]): Record<string, unknown> {
+function bodyOf(head: HeadForm, lines: LineForm[], main: string, offered: string | null): Record<string, unknown> {
+  const foreign = Boolean(head.currency) && head.currency !== main;
+  const number = (value: string) => value.trim().replace(",", ".") || null;
   return {
+    currency: head.currency || null,
+    // What was paid decides the rate; else the typed rate; else the offered one.
+    paid_total: foreign ? number(head.paid) : null,
+    rate: foreign && !number(head.paid) ? (number(head.rate) ?? offered) : null,
     context_id: head.context_id || null,
     source: head.source,
     supplier_id: head.source === "purchase" && !head.purchase_id ? head.supplier_id || null : null,
@@ -222,7 +235,21 @@ function ReceiptEditor({ receipt }: { receipt?: Receipt }) {
     received_at: localInput(receipt ? new Date(receipt.received_at) : new Date()),
     comment: receipt?.comment ?? "",
     document_number: receipt?.document_number ?? "",
+    currency: receipt?.currency ?? company.main_currency ?? "",
+    rate: receipt?.cost_rate ?? "",
+    paid: "",
   });
+  const main = company.main_currency ?? "";
+  const foreign = Boolean(head.currency) && head.currency !== main;
+  // The rate of the day of the receipt is offered; it may be typed over.
+  const offer = useApi<{ rate: string | null }>(
+    ["warehouse-receipt-rate", company.public_id, head.currency, head.received_at.slice(0, 10)],
+    `/c/${company.public_id}/warehouse/receipts/rate?currency=${head.currency}${
+      head.received_at ? `&at=${encodeURIComponent(new Date(head.received_at).toISOString())}` : ""
+    }`,
+    foreign,
+  );
+  const offered = foreign ? (offer.data?.rate ?? null) : null;
   const [lines, setLines] = useState<LineForm[]>(() => (receipt?.lines ?? []).map(lineFromReceipt));
   const [newSupplier, setNewSupplier] = useState(false);
   // The name a new supplier starts with: the one read from the document.
@@ -282,7 +309,7 @@ function ReceiptEditor({ receipt }: { receipt?: Receipt }) {
   }
 
   async function save(): Promise<Receipt | null> {
-    const body = bodyOf(head, lines);
+    const body = bodyOf(head, lines, main, offered);
     const result = saved
       ? await update.run({ ...body, id: saved.id, expected_version: saved.version })
       : await create.run(body);
@@ -344,7 +371,32 @@ function ReceiptEditor({ receipt }: { receipt?: Receipt }) {
           <Field label={t("receipts.received_at")}>
             <MomentField value={head.received_at} onChange={(moment) => setHead({ ...head, received_at: moment })} />
           </Field>
+          <Field label={t("receipts.currency")}>
+            <select value={head.currency} onChange={(e) => setHead({ ...head, currency: e.target.value, rate: "", paid: "" })}>
+              {currencies().map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </select>
+          </Field>
         </div>
+        {foreign ? (
+          <div className="row">
+            <Field label={t("receipts.rate", { from: head.currency, to: main })} hint={t("receipts.rate_hint")}>
+              <input
+                inputMode="decimal"
+                value={head.rate}
+                placeholder={offered ?? ""}
+                disabled={Boolean(head.paid.trim())}
+                onChange={(e) => setHead({ ...head, rate: e.target.value })}
+              />
+            </Field>
+            <Field label={t("receipts.paid", { currency: main })} hint={t("receipts.paid_hint")}>
+              <input inputMode="decimal" value={head.paid} onChange={(e) => setHead({ ...head, paid: e.target.value })} />
+            </Field>
+          </div>
+        ) : null}
         {usable.length === 0 && storages.data ? <p className="alert warn">{t("warehouse.no_storages")}</p> : null}
         {head.source === "purchase" ? (
           byPurchase ? (
@@ -764,6 +816,16 @@ function PostedReceipt({ receipt }: { receipt: Receipt }) {
           {t("receipts.total")}: <strong>{money(receipt.total_cost, receipt.currency)}</strong>{" "}
           {receipt.cost_incomplete ? <span className="badge warn">{t("receipts.cost_incomplete")}</span> : null}
         </p>
+        {receipt.cost_rate && receipt.cost_currency ? (
+          <p className="muted">
+            {t("receipts.by_rate", {
+              from: receipt.currency,
+              rate: receipt.cost_rate,
+              to: receipt.cost_currency,
+              total: money(receipt.total_cost_main ?? null, receipt.cost_currency),
+            })}
+          </p>
+        ) : null}
       </Card>
       <Card title={t("receipts.lines")}>
         <table>

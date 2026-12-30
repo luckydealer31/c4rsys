@@ -668,6 +668,21 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: t("receipts.new_supplier_title") })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: t("receipts.new_supplier_title") })).toHaveCount(0);
+  // A receipt is in the main currency by default; in another one the rate of the purchase or
+  // what was paid in the main currency is written (customer's decision of 30.12.2026).
+  {
+    const currency = page.getByLabel(t("receipts.currency"));
+    const paidLabel = t("receipts.paid", { currency: "THB" });
+    await expect(currency).toHaveValue("THB");
+    await expect(page.getByLabel(paidLabel)).toHaveCount(0);
+    await currency.selectOption("USD");
+    const rate = page.getByLabel(t("receipts.rate", { from: "USD", to: "THB" }));
+    await expect(rate).toBeEnabled();
+    await page.getByLabel(paidLabel).fill("3400");
+    await expect(rate).toBeDisabled();
+    await currency.selectOption("THB");
+    await expect(page.getByLabel(paidLabel)).toHaveCount(0);
+  }
 
   // A document of a supplier is read into offers (customer's decision of 20.11.2026). The outer
   // service is not chosen yet, so its answer is put here in place of the server's.

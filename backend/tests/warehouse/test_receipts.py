@@ -384,3 +384,54 @@ def test_storage_places_are_a_list_of_the_warehouse(owner: Client, cmp: str) -> 
     assert Asset.objects.filter(place_id=place["id"]).count() == 1
     # The places are not tags any more: the tags have no group of them.
     assert owner.get(f"/api/c/{cmp}/tags").json()["groups"] == []
+
+
+def test_a_receipt_in_another_currency_keeps_the_rate_of_the_purchase(
+    owner: Client, cmp: str
+) -> None:
+    """Customer's decision of 30.12.2026: the rate, or what was paid in the main currency, is
+    written into the receipt; the costs of the stock are kept by it and follow no later rate."""
+    ctx = warehouse(owner, cmp)
+    pads = item(owner, cmp, "Brake pads", "piece")
+    oil = item(owner, cmp, "Oil", "liter")
+
+    # No system rate and none typed: nothing is guessed.
+    line = {"item_id": pads["id"], "quantity": 2, "unit_cost": "10.00"}
+    refused = receipt(owner, cmp, context_id=ctx, currency="USD", lines=[line])
+    assert refused.status_code == 422, refused.content
+    assert refused.json()["error"]["code"] == "RATE_UNAVAILABLE"
+
+    # The typed rate: bought at 33, whatever the rate of today is.
+    typed = receipt(owner, cmp, context_id=ctx, currency="USD", rate="33", lines=[line])
+    assert typed.status_code == 201, typed.content
+    body = typed.json()["receipt"]
+    assert (body["currency"], body["cost_currency"], body["cost_rate"]) == ("USD", "THB", "33")
+    assert (body["total_cost"], body["total_cost_main"]) == ("20.00", "660.00")
+    assert post_receipt(owner, cmp, body).status_code == 200
+    unit = Asset.objects.first()
+    assert unit is not None
+    assert (unit.purchase_cost, unit.currency) == (Decimal("330.0000"), "THB")
+
+    # What was paid for the whole document: the rate follows from it.
+    paid = receipt(
+        owner,
+        cmp,
+        context_id=ctx,
+        currency="USD",
+        paid_total="1700",
+        lines=[{"item_id": oil["id"], "quantity": 5, "unit_cost": "10.00"}],
+    )
+    assert paid.status_code == 201, paid.content
+    body = paid.json()["receipt"]
+    assert (body["cost_rate"], body["total_cost_main"]) == ("34", "1700.00")
+    assert post_receipt(owner, cmp, body).status_code == 200
+    lot = Lot.objects.get()
+    assert lot.currency == "THB"
+    assert lot.layers.get().unit_cost == Decimal("340.0000")
+
+    # The main currency needs no rate.
+    plain = receipt(owner, cmp, context_id=ctx, lines=[line]).json()["receipt"]
+    assert (plain["currency"], plain["cost_currency"], plain["cost_rate"]) == ("THB", None, None)
+
+    offered = owner.get(f"/api/c/{cmp}/warehouse/receipts/rate?currency=USD").json()
+    assert (offered["main_currency"], offered["rate"]) == ("THB", None)

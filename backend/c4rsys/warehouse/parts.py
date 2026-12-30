@@ -69,7 +69,9 @@ def asset_cost_at(asset: Asset, moment: datetime) -> Decimal | None:
     if earlier:
         return earlier[-1].valuation
     if asset.receipt_line_id is not None and asset.receipt_line is not None:
-        return asset.receipt_line.unit_cost
+        from c4rsys.warehouse.stock import stock_cost
+
+        return stock_cost(asset.receipt_line.receipt, asset.receipt_line.unit_cost)
     return valuations[0].cost_before
 
 

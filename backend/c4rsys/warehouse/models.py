@@ -450,7 +450,14 @@ class Receipt(models.Model):
     document = models.ForeignKey(
         StoredFile, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
+    # The currency of the document: what the costs of the lines are written in.
     currency = models.CharField(max_length=3)
+    # A receipt in another currency than the main one of the company: the main currency of the
+    # day and the rate of the purchase, 1 `currency` = `cost_rate` × `cost_currency`. The costs
+    # of the stock are kept in `cost_currency` by this rate and do not follow later rates
+    # (customer's decision of 30.12.2026). Empty — the receipt is in the main currency.
+    cost_currency = models.CharField(max_length=3, blank=True, default="")
+    cost_rate = models.DecimalField(max_digits=28, decimal_places=12, null=True, blank=True)
     # The number the supplier gave to its document: a repeated one is told by it.
     document_number = models.CharField(max_length=100, blank=True, default="")
     comment = models.TextField(blank=True, default="")

@@ -1791,6 +1791,11 @@ export type Receipt = {
   purchase: { id: string; number: number } | null;
   document_id: string | null;
   currency: string;
+  /** A receipt in another currency: the main currency of the purchase, the rate written into
+   * the receipt and the total by it. */
+  cost_currency?: string | null;
+  cost_rate?: string | null;
+  total_cost_main?: string | null;
   comment: string;
   document_number: string;
   received_at: string;

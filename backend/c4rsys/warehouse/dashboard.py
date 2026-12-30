@@ -294,7 +294,7 @@ def _period(scope: Scope) -> dict[str, Any]:
         receipt_count += 1
         for rl in chosen:
             amount = rl.corrected_quantity if rl.corrected_quantity is not None else rl.quantity
-            received.add(rl.unit_cost, amount)
+            received.add(stock.stock_cost(receipt, rl.unit_cost), amount)
     result["receipts"] = {"count": receipt_count, "cost": received.payload(currency)}
     for kind in PERIOD_KINDS:
         found = StockOperation.objects.filter(

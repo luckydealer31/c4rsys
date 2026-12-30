@@ -181,9 +181,18 @@ class ReceiptData:
     # The number the supplier gave to its document (stage 4 of § 25.9.4).
     document_number: str = ""
     lines: tuple[LineData, ...] = field(default_factory=tuple)
+    # The currency of the document; empty — the main one of the company. In another currency
+    # either the rate of the purchase or what was paid in the main currency is given; with
+    # neither the rate of the day of the receipt is taken (customer's decision of 30.12.2026).
+    currency: str | None = None
+    rate: Decimal | None = None
+    paid_total: Decimal | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
+            "currency": self.currency,
+            "rate": str(self.rate) if self.rate is not None else None,
+            "paid_total": str(self.paid_total) if self.paid_total is not None else None,
             "context_id": str(self.context_id) if self.context_id else None,
             "source": self.source,
             "supplier_id": str(self.supplier_id) if self.supplier_id else None,
@@ -354,8 +363,65 @@ def _check_document(
         )
 
 
+def stock_currency(receipt: Receipt) -> str:
+    """The currency the costs of the stock of a receipt are kept in."""
+    return receipt.cost_currency or receipt.currency
+
+
+def stock_cost(receipt: Receipt, unit_cost: Decimal | None) -> Decimal | None:
+    """A cost of the document as a cost of the stock: by the rate written into the receipt."""
+    if unit_cost is None or receipt.cost_rate is None:
+        return unit_cost
+    return round_money(unit_cost * receipt.cost_rate, 4)
+
+
+def _suggested_rate(source: str, target: str, at: datetime) -> Decimal:
+    from c4rsys.finance import rates
+
+    suggestion = rates.suggest(source, target, at)
+    if suggestion is None:
+        raise errors.business_rule("RATE_UNAVAILABLE", field="rate", source=source, target=target)
+    return suggestion.rate
+
+
+def _purchase_rate(
+    company: Company,
+    data: ReceiptData,
+    checked: list[tuple[LineData, Item, Decimal, Packaging | None]],
+    received_at: datetime,
+) -> tuple[str, str, Decimal | None]:
+    """The currency of the document, the currency of the costs of the stock and the rate
+    between them; a receipt in the main currency has no rate."""
+    from c4rsys.finance import rates
+
+    main = company_currency(company)
+    code = (data.currency or main.code).upper()
+    if code == main.code:
+        return code, "", None
+    if not Currency.objects.filter(code=code).exists():
+        raise errors.validation_error("currency", code="CURRENCY_INVALID")
+    if data.paid_total is not None:
+        # What was paid in the main currency: the rate follows from it.
+        if any(line.unit_cost is None for line, _, _, _ in checked):
+            raise errors.validation_error("paid_total", code="PAID_NEEDS_COSTS")
+        total = sum((amount * (line.unit_cost or ZERO) for line, _, amount, _ in checked), ZERO)
+        if total <= 0 or data.paid_total <= 0:
+            raise errors.validation_error("paid_total", code="PAID_NEEDS_COSTS")
+        rate = rates.quantize(data.paid_total / total)
+    elif data.rate is not None:
+        rate = rates.quantize(data.rate)
+    else:
+        rate = _suggested_rate(code, main.code, received_at)
+    if rate <= 0:
+        raise errors.validation_error("rate", code="AMOUNT_INVALID")
+    return code, main.code, rate
+
+
 def receipt_snapshot(receipt: Receipt) -> dict[str, Any]:
     return {
+        "currency": receipt.currency,
+        "cost_currency": receipt.cost_currency or None,
+        "cost_rate": str(receipt.cost_rate) if receipt.cost_rate is not None else None,
         "number": receipt.number,
         "context": str(receipt.context_id),
         "source": receipt.source,
@@ -387,10 +453,11 @@ def receipt_snapshot(receipt: Receipt) -> dict[str, Any]:
 
 def create_receipt(ctx: CommandContext, company: Company, data: ReceiptData) -> Receipt:
     context = _warehouse(company.id, data.context_id)
-    currency = company_currency(company)
     supplier_id, purchase = _resolve_parties(company.id, data)
     checked = _validate_lines(company.id, context, purchase, data.lines)
     _check_document(data, ctx.actor.user_id, company.id, None)
+    received_at = data.received_at or timezone.now()
+    currency, cost_currency, cost_rate = _purchase_rate(company, data, checked, received_at)
     receipt = Receipt.objects.create(
         company=company,
         number=next_number(company.id, "warehouse_receipt"),
@@ -399,10 +466,12 @@ def create_receipt(ctx: CommandContext, company: Company, data: ReceiptData) -> 
         supplier_id=supplier_id,
         purchase=purchase,
         document_id=data.document_id,
-        currency=currency.code,
+        currency=currency,
+        cost_currency=cost_currency,
+        cost_rate=cost_rate,
         comment=data.comment,
         document_number=data.document_number,
-        received_at=data.received_at or timezone.now(),
+        received_at=received_at,
         created_by_user_id=ctx.actor.user_id,
     )
     _write_lines(receipt, checked)
@@ -459,6 +528,9 @@ def update_receipt(
     receipt.comment = data.comment
     receipt.document_number = data.document_number
     receipt.received_at = data.received_at or receipt.received_at
+    receipt.currency, receipt.cost_currency, receipt.cost_rate = _purchase_rate(
+        company, data, checked, receipt.received_at
+    )
     receipt.version += 1
     receipt.save()
     _write_lines(receipt, checked)
@@ -512,6 +584,14 @@ def post_receipt(
         raise errors.business_rule("WAREHOUSE_NOT_USABLE", field="context_id")
     if receipt.supplier_id is not None and receipt.purchase_id is None:
         counterparties.usable(company_id, receipt.supplier_id)
+    # The main currency may have changed while the receipt was a draft: the costs of the stock
+    # are kept in the main currency of the day of the posting.
+    main = company_currency(Company.objects.get(pk=company_id)).code
+    if receipt.currency == main:
+        receipt.cost_currency, receipt.cost_rate = "", None
+    elif receipt.cost_currency != main or receipt.cost_rate is None:
+        receipt.cost_currency = main
+        receipt.cost_rate = _suggested_rate(receipt.currency, main, receipt.received_at)
     now = timezone.now()
     created_assets: list[str] = []
     created_lots: list[str] = []
@@ -534,8 +614,8 @@ def post_receipt(
                     serial_number=line.serial_numbers[unit]
                     if unit < len(line.serial_numbers)
                     else "",
-                    purchase_cost=line.unit_cost,
-                    currency=receipt.currency,
+                    purchase_cost=stock_cost(receipt, line.unit_cost),
+                    currency=stock_currency(receipt),
                     receipt_line=line,
                     created_at=now,
                 )
@@ -565,7 +645,7 @@ def post_receipt(
                 external_number=line.lot_external_number,
                 production_date=line.lot_production_date,
                 expiry_date=line.lot_expiry_date,
-                currency=receipt.currency,
+                currency=stock_currency(receipt),
                 created_at=now,
             )
             lot.public_id = allocate_public_id("LOT", entity_type="warehouse_lot", entity_id=lot.id)
@@ -584,7 +664,7 @@ def post_receipt(
                 raise errors.business_rule("LOT_UNKNOWN", field=f"{where}.lot_id")
             # The cost of a lot is kept in one currency: a receipt in another one would be
             # read as an amount of the lot's currency.
-            if found.currency != receipt.currency:
+            if found.currency != stock_currency(receipt):
                 raise errors.business_rule("LOT_CURRENCY_DIFFERS", field=f"{where}.lot_id")
             lot = found
             storage.put(ctx, company_id, storage.LOT, [lot.id], marks)
@@ -594,7 +674,7 @@ def post_receipt(
             receipt_line=line,
             received_quantity=line.quantity,
             remaining=line.quantity,
-            unit_cost=line.unit_cost,
+            unit_cost=stock_cost(receipt, line.unit_cost),
             received_at=receipt.received_at,
         )
         _add_lot_stock(lot, line.packaging, line.quantity)
@@ -615,7 +695,16 @@ def post_receipt(
     receipt.posted_at = now
     receipt.posted_by_user_id = ctx.actor.user_id
     receipt.version += 1
-    receipt.save(update_fields=["state", "posted_at", "posted_by_user_id", "version"])
+    receipt.save(
+        update_fields=[
+            "state",
+            "posted_at",
+            "posted_by_user_id",
+            "version",
+            "cost_currency",
+            "cost_rate",
+        ]
+    )
     ctx.audit(
         "warehouse.receipt_posted",
         object_type="warehouse_receipt",
@@ -686,6 +775,8 @@ def set_line_cost(
 def propagate_line_cost(line: ReceiptLine, unit_cost: Decimal | None) -> None:
     """The cost of the units of a receipt line, of its layer, of what was already taken from it
     and of child layers made from it (§ 11.2.5, § 11.3.3). Prices for clients do not change."""
+    # The cost of the line is of the document; the stock keeps it by the rate of the receipt.
+    unit_cost = stock_cost(line.receipt, unit_cost)
     # A unit valued anew after its removal from a vehicle keeps that valuation (§ 11.4.7); its
     # earlier consumption counts by the receipt line's cost.
     Asset.objects.filter(receipt_line=line).exclude(installations__disposition="warehouse").update(
@@ -864,7 +955,7 @@ def post_initial_line(
                 external_number=data.lot_external_number,
                 production_date=data.lot_production_date,
                 expiry_date=data.lot_expiry_date,
-                currency=receipt.currency,
+                currency=stock_currency(receipt),
                 created_at=now,
             )
             lot.public_id = allocate_public_id("LOT", entity_type="warehouse_lot", entity_id=lot.id)

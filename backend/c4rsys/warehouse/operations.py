@@ -50,7 +50,14 @@ from c4rsys.warehouse.models import (
     WarehouseSettings,
     WriteOffReason,
 )
-from c4rsys.warehouse.stock import ZERO, expired, local_today, propagate_line_cost
+from c4rsys.warehouse.stock import (
+    ZERO,
+    expired,
+    local_today,
+    propagate_line_cost,
+    stock_cost,
+    stock_currency,
+)
 
 MAX_LINES = 200
 MAX_PHOTOS = 10
@@ -1379,8 +1386,8 @@ def correct_receipt_line(
                 company_id=company.id,
                 item=line.item,
                 context=context,
-                purchase_cost=unit_cost if change_cost else line.unit_cost,
-                currency=receipt.currency,
+                purchase_cost=stock_cost(receipt, unit_cost if change_cost else line.unit_cost),
+                currency=stock_currency(receipt),
                 receipt_line=line,
             )
             asset.public_id = allocate_public_id(

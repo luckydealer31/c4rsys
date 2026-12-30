@@ -24,6 +24,7 @@ from c4rsys.parties import counterparties
 from c4rsys.platform import errors
 from c4rsys.platform.commands import Actor, CommandContext, CommandResult
 from c4rsys.platform.http import get_int, get_str, parse_json
+from c4rsys.platform.models import Currency
 from c4rsys.recognition import services as reader
 from c4rsys.tags import services as tags
 from c4rsys.warehouse import catalog, invoices, operations, prices, recognition, reserves, stock
@@ -153,7 +154,27 @@ def _minor_units(context: companies.CompanyContext) -> int:
     return stock.company_currency(context.company).minor_units
 
 
-def _lines(data: dict[str, Any], minor_units: int) -> tuple[stock.LineData, ...]:
+def _rate(value: Any, field: str) -> Decimal | None:
+    """A rate of a purchase: a positive number."""
+    if value in (None, ""):
+        return None
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        raise errors.validation_error(field)
+    try:
+        number = Decimal(str(value))
+    except ArithmeticError as exc:
+        raise errors.validation_error(field) from exc
+    if not number.is_finite() or number <= 0 or number >= Decimal("1000000000"):
+        raise errors.validation_error(field, code="AMOUNT_INVALID")
+    return number
+
+
+def _lines(
+    data: dict[str, Any], minor_units: int, cost_minor: int | None = None
+) -> tuple[stock.LineData, ...]:
+    """`cost_minor` — the minor units of the currency of the document, when it is not the main
+    one: the costs are of the document, the selling prices of the company."""
+    cost_minor = minor_units if cost_minor is None else cost_minor
     lines = data.get("lines")
     if not isinstance(lines, list):
         raise errors.validation_error("lines")
@@ -174,7 +195,7 @@ def _lines(data: dict[str, Any], minor_units: int) -> tuple[stock.LineData, ...]
                 expected_quantity=_expected(
                     line.get("expected_quantity"), f"{where}.expected_quantity"
                 ),
-                unit_cost=stock.money(line.get("unit_cost"), f"{where}.unit_cost", minor_units),
+                unit_cost=stock.money(line.get("unit_cost"), f"{where}.unit_cost", cost_minor),
                 tags=tuple(stock.tags(line.get("tags"), f"{where}.tags")),
                 serial_numbers=_serials(line.get("serial_numbers"), f"{where}.serial_numbers"),
                 lot_id=_uuid(line.get("lot_id"), f"{where}.lot_id"),
@@ -200,7 +221,17 @@ def _require_price_right(actor: Actor, data: stock.ReceiptData, context: Activit
 
 
 def _receipt_data(data: dict[str, Any], minor_units: int) -> stock.ReceiptData:
+    code = get_str(data, "currency", max_length=3, required=False).upper() or None
+    cost_minor = None
+    if code is not None:
+        found = Currency.objects.filter(code=code).first()
+        if found is None:
+            raise errors.validation_error("currency", code="CURRENCY_INVALID")
+        cost_minor = found.minor_units
     return stock.ReceiptData(
+        currency=code,
+        rate=_rate(data.get("rate"), "rate"),
+        paid_total=stock.money(data.get("paid_total"), "paid_total", minor_units),
         context_id=_uuid(data.get("context_id"), "context_id"),
         source=get_str(data, "source", max_length=20),
         supplier_id=_uuid(data.get("supplier_id"), "supplier_id"),
@@ -209,7 +240,7 @@ def _receipt_data(data: dict[str, Any], minor_units: int) -> stock.ReceiptData:
         received_at=_moment(data.get("received_at"), "received_at"),
         comment=get_str(data, "comment", max_length=COMMENT_MAX, required=False),
         document_number=get_str(data, "document_number", max_length=100, required=False),
-        lines=_lines(data, minor_units),
+        lines=_lines(data, minor_units, cost_minor),
     )
 
 
@@ -269,7 +300,7 @@ def _receipt_payload(receipt: Receipt, suppliers: dict[UUID, str]) -> dict[str, 
                 if line.expected_quantity is not None
                 else None,
                 "unit_cost": stock.money_text(line.unit_cost, receipt.currency),
-                "sale_price": stock.money_text(line.sale_price, receipt.currency),
+                "sale_price": stock.money_text(line.sale_price, stock.stock_currency(receipt)),
                 "total_cost": stock.money_text(cost, receipt.currency),
                 "tags": line.tags,
                 "serial_numbers": line.serial_numbers,
@@ -332,6 +363,14 @@ def _receipt_payload(receipt: Receipt, suppliers: dict[UUID, str]) -> dict[str, 
         else None,
         "document_id": str(receipt.document_id) if receipt.document_id else None,
         "currency": receipt.currency,
+        # A receipt in another currency: the main currency of the purchase, the rate written
+        # into the receipt and the total by it; the costs of the stock are kept so.
+        "cost_currency": receipt.cost_currency or None,
+        "cost_rate": str(receipt.cost_rate.normalize()) if receipt.cost_rate is not None else None,
+        "total_cost_main": stock.money_text(
+            total * receipt.cost_rate if receipt.cost_rate is not None else None,
+            stock.stock_currency(receipt),
+        ),
         "comment": receipt.comment,
         "document_number": receipt.document_number,
         "received_at": receipt.received_at.isoformat(),
@@ -622,6 +661,31 @@ def purchase_cancel_rest(request: HttpRequest, cmp: str, purchase_id: UUID) -> J
 
 
 # --- Stock -------------------------------------------------------------------------------------
+
+
+@require_GET
+def receipt_rate(request: HttpRequest, cmp: str) -> JsonResponse:
+    """The rate offered for a receipt in another currency (customer's decision of 30.12.2026):
+    the system rate of the day of the receipt, 1 `currency` = `rate` × the main currency;
+    `rate` is null when there is none — then it is typed."""
+    from c4rsys.finance import rates
+
+    context, actor = _actor(request, cmp)
+    _require(actor, "warehouse.receive")
+    code = request.GET.get("currency", "").upper()
+    if not Currency.objects.filter(code=code).exists():
+        raise errors.validation_error("currency", code="CURRENCY_INVALID")
+    main = stock.company_currency(context.company).code
+    at = _moment(request.GET.get("at"), "at")
+    suggestion = rates.suggest(code, main, at) if code != main else None
+    return JsonResponse(
+        {
+            "currency": code,
+            "main_currency": main,
+            "rate": str(suggestion.rate.normalize()) if suggestion else None,
+            "fetched_at": suggestion.fetch.fetched_at.isoformat() if suggestion else None,
+        }
+    )
 
 
 @require_POST

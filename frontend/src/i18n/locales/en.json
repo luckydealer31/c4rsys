@@ -3496,7 +3496,13 @@
     "sale_price_hint": "Optional; saved at posting for the item or, in the lot mode, for its lot",
     "sale_price_value": "selling price {{price}}",
     "new_supplier_title": "New supplier",
-    "document_number": "Number of the supplier’s document"
+    "document_number": "Number of the supplier’s document",
+    "currency": "Currency of the document",
+    "rate": "Rate: 1 {{from}} in {{to}}",
+    "rate_hint": "The rate of the day of the receipt is offered. Type the rate you bought at.",
+    "paid": "Paid, {{currency}}",
+    "paid_hint": "Instead of the rate: what was paid for the whole document. The rate follows from it.",
+    "by_rate": "At the rate 1 {{from}} = {{rate}} {{to}}: {{total}}"
   },
   "purchases": {
     "create": "New purchase",
