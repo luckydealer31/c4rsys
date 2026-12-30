@@ -219,6 +219,18 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   const barBox = await moneyBar.boundingBox();
   expect(Math.abs((actionsBox?.y ?? 0) + (actionsBox?.height ?? 0) / 2 - (barBox?.y ?? 0) - (barBox?.height ?? 0) / 2)).toBeLessThan(12);
   await expect(page.getByTestId("payments-window")).toBeVisible();
+  // A choice whose words do not fit into its button shows them whole while the pointer is over
+  // it; a choice seen whole shows nothing (customer's remark of 30.12.2026).
+  const articleNames = await byArticle.locator("option").allTextContents();
+  const longest = articleNames.reduce((a, b) => (b.length > a.length ? b : a));
+  await byArticle.selectOption({ label: longest });
+  await byArticle.hover();
+  await expect(page.getByTestId("cut-tip")).toHaveText(longest.trim());
+  await byAccount.hover();
+  await expect(page.getByTestId("cut-tip")).toHaveCount(0);
+  await byArticle.selectOption({ index: 0 });
+  await byArticle.hover();
+  await expect(page.getByTestId("cut-tip")).toHaveCount(0);
   // A button of the section opens its form in a window over the list, which stays.
   await page.locator(".section-actions").getByRole("button", { name: t("money.record_title"), exact: true }).click();
   const recordWindow = page.getByRole("dialog");
