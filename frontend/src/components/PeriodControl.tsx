@@ -41,10 +41,10 @@ export function useStoredDates(key: string): [string, string, (from: string, to:
  * 20.11.2026). With no date it is the calendar alone and the list shows everything. The calendar
  * opens our calendar with today chosen: «OK» is today, another date or a period of any length
  * may be pressed, a click outside the window leaves things as they are and the small «Reset»
- * takes the dates away. A chosen date or period is shown beside the calendar. One day has arrows
- * that turn it day by day; a period has none — it is only shown (customer's decision of
- * 13.12.2026, in place of the one of 20.11.2026). `from` and `to` are days («2026-11-20»);
- * empty — all. */
+ * takes the dates away. A chosen date or period is shown beside the calendar with the arrows
+ * that turn it by its own length: a day by a day, a period of a week by a week (customer's
+ * decision of 30.12.2026, in place of the one of 13.12.2026). `from` and `to` are days
+ * («2026-11-20»); empty — all. */
 export function PeriodControl({
   from,
   to,
@@ -74,15 +74,18 @@ export function PeriodControl({
   const short = (value: string) =>
     new Intl.DateTimeFormat(i18n.language, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(utc(value));
   const dates = from ? (last !== from ? `${short(from)} – ${short(last)}` : short(from)) : "";
-  const oneDay = from !== "" && last === from;
-  const turn = (direction: number) => onDates(iso(utc(from) + direction * DAY), iso(utc(from) + direction * DAY));
+  const chosen = from !== "";
+  // The arrows turn the chosen days by their own length: a day by a day, a week by a week
+  // (customer's decision of 30.12.2026, in place of the one of 13.12.2026).
+  const step = chosen ? utc(last) - utc(from) + DAY : DAY;
+  const turn = (direction: number) => onDates(iso(utc(from) + direction * step), iso(utc(last) + direction * step));
   const pick = (a: string, b: string) => {
     onDates(a, b);
     close();
   };
   return (
     <div className={`period-control${from ? "" : " empty"}`} ref={root} role="group" aria-label={t("period.title")}>
-      {oneDay ? (
+      {chosen ? (
         <button type="button" aria-label={t("period.back")} onClick={() => turn(-1)}>
           ←
         </button>
@@ -100,7 +103,7 @@ export function PeriodControl({
         <Icon name="calendar" size={18} />
         {dates ? <span>{dates}</span> : null}
       </button>
-      {oneDay ? (
+      {chosen ? (
         <button type="button" aria-label={t("period.forward")} onClick={() => turn(1)}>
           →
         </button>

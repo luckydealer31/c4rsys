@@ -847,8 +847,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await okay(window).click();
   await expect(window).toHaveCount(0);
   await expect(list).toHaveCount(0);
-  // A period: from tomorrow to the day the booking begins. It is only shown — a period has no
-  // arrows (customer's decision of 13.12.2026, in place of the one of 20.11.2026).
+  // A period: from tomorrow to the day the booking begins. The arrows turn it by its own length
+  // — two days by two days (customer's decision of 30.12.2026, in place of the one of 13.12.2026).
   await calendar.click();
   await press(window, date(1));
   await press(window, date(2));
@@ -858,8 +858,13 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   expect(await searchAt()).toBe(still);
   await expect(calendar).toHaveAttribute("data-from", date(1));
   await expect(calendar).toHaveAttribute("data-to", date(2));
-  await expect(arrow("forward")).toHaveCount(0);
-  await expect(arrow("back")).toHaveCount(0);
+  await arrow("forward").click();
+  await expect(calendar).toHaveAttribute("data-from", date(3));
+  await expect(calendar).toHaveAttribute("data-to", date(4));
+  await arrow("back").click();
+  await expect(calendar).toHaveAttribute("data-from", date(1));
+  await expect(calendar).toHaveAttribute("data-to", date(2));
+  await expect(booking).toHaveCount(1);
   // There is no «Cancel»: a click outside the window changes nothing, though the calendar
   // offered today again (customer's decision of 13.12.2026).
   await calendar.click();
