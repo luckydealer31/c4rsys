@@ -819,7 +819,20 @@ tr.opens { cursor: pointer; }
 .scroll-window { max-height: 420px; overflow: auto; }
 /* The common balance of the accounts: a short choice of the currency, then the balance in it. */
 .total-line { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 var(--gap); }
-.total-bar .total-line { margin: 0; }
+/* The words of the balance begin where the words of the tabs above begin, not at the very
+   edge (customer's remark of 30.12.2026). */
+.total-bar .total-line { margin: 0; padding-left: 16px; }
+/* The main currency of the company beside the balance, with the pencil (30.12.2026). */
+.main-currency { display: inline-flex; align-items: center; margin-left: -8px; }
+.main-chosen { margin: 0; }
+/* A currency chosen by typing: a short list that is scrolled (remark of 30.12.2026). */
+.currency-picker { display: grid; gap: 8px; }
+.currency-list { max-height: 360px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.currency-list > button { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 0; background: none; color: inherit; font-weight: 400; text-align: left; }
+.currency-list > button:hover, .currency-list > button:focus-visible { background: var(--hover, rgba(0, 0, 0, 0.05)); }
+.currency-list > button[aria-selected="true"] { background: var(--hover, rgba(0, 0, 0, 0.08)); font-weight: 600; }
+.currency-list > p { margin: 0; padding: 8px 12px; }
+.main-currency .icon-button { margin: -8px 0; }
 .total-bar .stack { gap: 6px; }
 select.total-currency { width: auto; }
 /* A choice that looks a button: the word and, behind a line, the arrow. */

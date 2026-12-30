@@ -43,13 +43,13 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   await expect(amount).toBeFocused();
 
   // A press on a head of the accounts puts them in the alphabet, the next press turns the list
-  // over, and only that head carries the arrow; the choice of the currency of the common
-  // balance looks a button (customer's remarks of 20 and 21.12.2026).
+  // over, and only that head carries the arrow (customer's remarks of 20 and 21.12.2026); the
+  // common balance has no choice of a currency (customer's decision of 30.12.2026).
   await ok(page, "POST", `/c/${s.cmp}/cash-accounts`, { name: "Wallet THB", type: "bank", currency: "THB" });
   await page.goto(`${s.base}/finance?tab=accounts`);
   const accountRows = page.locator("section.card tbody tr");
   await expect(accountRows).toHaveCount(2);
-  await expect(page.getByTestId("accounts-total").locator(".pick-button select")).toBeVisible();
+  await expect(page.getByTestId("accounts-total").locator("select")).toHaveCount(0);
   const heads = page.locator("section.card thead");
   await expect(heads.locator(".sort-arrow")).toHaveCount(0);
   const currencyHead = heads.getByRole("button", { name: t("cash.currency"), exact: true });

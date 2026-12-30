@@ -235,7 +235,7 @@ function ReadinessCheck({ readiness }: { readiness: Readiness }) {
   const company = useCompany();
   const links: Record<string, string> = {
     timezone: "/company",
-    main_currency: "/company",
+    main_currency: "/finance?tab=accounts",
     display_name: "/company",
     no_timezone: "/company/locations",
     no_context: "/company/locations",

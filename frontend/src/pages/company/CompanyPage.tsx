@@ -39,7 +39,6 @@ export function CompanyPage() {
     [t("company.website"), company.website],
     // Shortly — «UTC+7»: the cities are for the choice of a zone, not for reading it.
     [t("companies.timezone"), zoneShort(company.timezone)],
-    [t("companies.main_currency"), company.main_currency ?? ""],
   ];
   // Only what is filled: no dashes for empty fields (decision of 14.11.2026).
   const filled = facts.filter(([, value]) => value);

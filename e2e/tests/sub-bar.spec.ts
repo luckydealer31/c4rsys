@@ -153,14 +153,16 @@ test("one line of one height stands under the tabs of a section on every tab", a
   // the logo at the right of the card; cancelling returns the card.
   await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const currency = page.getByLabel(t("companies.main_currency"));
-  await expect(currency).toBeVisible();
+  // The main currency is not here: it is set in «Finance», beside the balance (30.12.2026).
+  await expect(page.getByLabel(t("companies.main_currency"))).toHaveCount(0);
+  const website = page.getByLabel(t("company.website"));
+  await expect(website).toBeVisible();
   const [fieldNameAt, logoAt] = [
     (await page.getByLabel(t("companies.display_name")).boundingBox())!,
     (await page.locator(".company-logo-edit").boundingBox())!,
   ];
   expect(logoAt.x).toBeGreaterThan(fieldNameAt.x + fieldNameAt.width);
-  expect(fieldNameAt.y).toBeLessThan((await currency.boundingBox())!.y);
+  expect(fieldNameAt.y).toBeLessThan((await website.boundingBox())!.y);
   await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();
   await expect(page.locator(".company-card")).toBeVisible();
   await leave.hover();

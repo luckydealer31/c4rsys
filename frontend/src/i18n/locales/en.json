@@ -1754,7 +1754,13 @@
     "kind_deposit": "Deposit refund",
     "total_currency": "Show the total in",
     "make_document": "Document",
-    "tab_drafts": "Drafts of expenses"
+    "tab_drafts": "Drafts of expenses",
+    "main_currency": "Main currency",
+    "main_currency_none": "The currency is not set",
+    "main_currency_change": "Change the main currency",
+    "main_currency_warning": "New prices, tariffs, accounts and receipts are offered in the main currency. Amounts already entered stay in their own currency and are not recalculated.",
+    "currency_search": "Code or name of the currency",
+    "currency_none_found": "Nothing found"
   },
   "moves": {
     "actual_end": "Actual end",

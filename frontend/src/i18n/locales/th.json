@@ -1754,7 +1754,13 @@
     "kind_deposit": "คืนมัดจำ",
     "total_currency": "แสดงยอดรวมเป็น",
     "make_document": "เอกสาร",
-    "tab_drafts": "ร่างค่าใช้จ่าย"
+    "tab_drafts": "ร่างค่าใช้จ่าย",
+    "main_currency": "สกุลเงินหลัก",
+    "main_currency_none": "ยังไม่ได้เลือกสกุลเงิน",
+    "main_currency_change": "เปลี่ยนสกุลเงินหลัก",
+    "main_currency_warning": "ราคา อัตราค่าเช่า บัญชี และใบรับสินค้าใหม่จะเสนอเป็นสกุลเงินหลัก ยอดที่บันทึกไว้แล้วจะคงสกุลเงินเดิมและไม่ถูกคำนวณใหม่",
+    "currency_search": "รหัสหรือชื่อสกุลเงิน",
+    "currency_none_found": "ไม่พบ"
   },
   "moves": {
     "actual_end": "Actual end",

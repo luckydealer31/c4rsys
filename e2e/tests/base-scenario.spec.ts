@@ -135,9 +135,38 @@ test("base example from registration to closing survives a restart", async ({ pa
   await expect(page.getByRole("tab", { name: t("settings.tab_company") })).toHaveAttribute("aria-selected", "true");
   // The data of the company are changed in its card, opened by the pencil by its name.
   await expect(page.getByLabel(t("companies.main_currency"))).toHaveCount(0);
+  // The main currency is set in «Finance», beside the balance, by the pencil and a window with
+  // a warning; the card of the company does not have it (customer's decision of 30.12.2026).
+  await page.goto(`${base}/finance?tab=accounts`);
+  {
+    // Only the balance with its currency and a pencil at it, no caption (customer's remark of
+    // 30.12.2026); the currency is found by typing, in a short list that is scrolled.
+    const line = page.getByTestId("accounts-total");
+    await expect(line).toContainText(t("money.main_currency_none"));
+    await line.getByRole("button", { name: t("money.main_currency_change"), exact: true }).click();
+    const window = page.getByRole("dialog", { name: t("money.main_currency") });
+    await expect(window).toContainText(t("money.main_currency_warning"));
+    await expect(window.locator("select")).toHaveCount(0);
+    // The warning is read whole: it is wrapped inside the window.
+    {
+      const [textAt, windowAt] = [(await window.getByText(t("money.main_currency_warning")).boundingBox())!, (await window.boundingBox())!];
+      expect(textAt.x + textAt.width).toBeLessThanOrEqual(windowAt.x + windowAt.width);
+    }
+    const list = window.getByRole("listbox");
+    expect((await list.boundingBox())!.height).toBeLessThanOrEqual(362);
+    await window.getByRole("textbox").fill("th");
+    await expect(list.getByRole("option")).toHaveCount(1);
+    await list.getByRole("option", { name: /THB/ }).click();
+    await window.getByRole("button", { name: t("common.save"), exact: true }).click();
+    await expect(window).toHaveCount(0);
+    // No accounts yet: there is no balance, the currency alone.
+    await expect(line).toHaveText("THB");
+    await expect(line.getByRole("button", { name: t("money.main_currency_change"), exact: true })).toBeVisible();
+  }
   await page.goto(`${base}/company`);
+  await expect(page.locator(".company-card")).not.toContainText(t("companies.main_currency"));
   await page.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
-  await page.getByLabel(t("companies.main_currency")).selectOption("THB");
+  await expect(page.getByLabel(t("companies.main_currency"))).toHaveCount(0);
   // Several phones of the company, each with whose it is; a new row appears by itself.
   await page.getByLabel(`${t("company.phone")} 1`).fill("+66 80 000 0001");
   await page.getByLabel(`${t("company.phone_label")} 1`).fill("Директор");
@@ -192,13 +221,23 @@ test("base example from registration to closing survives a restart", async ({ pa
   await expect(page.getByRole("heading", { name: t("cash.title") })).toHaveCount(0);
   const totalLine = page.getByTestId("accounts-total");
   await expect(totalLine).toContainText(`${t("money.total_balance")}: 0.00 THB`);
-  await expect(totalLine.getByRole("combobox", { name: t("money.total_currency") })).toHaveValue("THB");
+  // The pencil of the main currency stands at the balance; there is no caption for it.
+  await expect(totalLine.getByRole("button", { name: t("money.main_currency_change"), exact: true })).toBeVisible();
+  await expect(totalLine).not.toContainText(t("money.main_currency"));
+  // The balance is in the main currency only: no choice of a currency beside it (customer's
+  // decision of 30.12.2026).
+  await expect(totalLine.locator("select")).toHaveCount(0);
+  // The words of the balance begin where the words of the tabs begin, not at the very edge.
+  {
+    const tab = page.getByRole("tab", { name: t("money.tab_money") });
+    const [tabAt, wordsAt] = [(await tab.boundingBox())!, (await totalLine.locator(".total-line > span").first().boundingBox())!];
+    expect(Math.abs(wordsAt.x - (tabAt.x + 16))).toBeLessThanOrEqual(2);
+  }
   // It is not of the list: it stands above the card, in the line of the button «Create».
   await expect(page.locator("section.card").getByTestId("accounts-total")).toHaveCount(0);
   const createBox = (await page.getByRole("link", { name: t("cash.create_button") }).boundingBox())!;
   const totalBox = (await totalLine.locator(".total-line").boundingBox())!;
   expect(Math.abs(totalBox.y + totalBox.height / 2 - (createBox.y + createBox.height / 2))).toBeLessThan(10);
-  expect((await totalLine.getByRole("combobox").boundingBox())!.width).toBeLessThan(140);
   // The articles are two tabs — income and expense — with one list at a time.
   await page.goto(`${base}/finance?tab=articles`);
   const kinds = page.getByRole("group", { name: t("finance_articles.kind") }).getByRole("button");

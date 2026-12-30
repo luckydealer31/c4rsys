@@ -14,6 +14,7 @@ import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { FinanceTabs } from "../../layout/CompanyTabs";
 import { InSubBar, SubBar } from "../../layout/SubBar";
 import { currencies, formatMoment, toLocalInput } from "../../time";
+import { CurrencyPicker } from "../../components/CurrencyPicker";
 import { clientName } from "../clients/ClientsPage";
 import { useOrders } from "../orders/OrdersPage";
 import { ClientFinder } from "../rentals/IssuePage";
@@ -152,10 +153,18 @@ export function FinancePage() {
       ) : null}
       {/* The common balance is not of the list: it stands apart, in the line of the button
           «Create» (customer's remark of 20.12.2026). */}
-      {tab === "accounts" && accounts.data?.total ? (
+      {tab === "accounts" ? (
         <InSubBar>
           <div className="list-bar total-bar">
-            <TotalLine total={accounts.data.total} />
+            {accounts.data?.total ? (
+              <TotalLine total={accounts.data.total} main />
+            ) : (
+              <p className="total-line" data-testid="accounts-total">
+                {/* No accounts yet: there is no balance, the currency alone. */}
+                {company.main_currency ? <strong>{company.main_currency}</strong> : <span className="muted">{t("money.main_currency_none")}</span>}
+                <MainCurrency />
+              </p>
+            )}
           </div>
         </InSubBar>
       ) : null}
@@ -456,39 +465,19 @@ export function transferText(
 
 /** The common balance in the main currency by the current rates; the accounts keep their own
  * currencies (§ 17.1.2, § 17.1.5). Accounts without a rate are named and left out. */
-function TotalLine({ total: byMain }: { total: AccountsTotal }) {
+function TotalLine({ total, main = false }: { total: AccountsTotal; main?: boolean }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
-  // § 17.1.2: the common balance may be shown in any chosen currency; the main one by default.
-  const [chosen, setChosen] = useState("");
-  const other = useApi<{ total?: AccountsTotal }>(
-    ["cash-accounts", company.public_id, "total", chosen],
-    `/c/${company.public_id}/cash-accounts?total_currency=${chosen}`,
-    Boolean(chosen) && chosen !== byMain.currency,
-  );
-  const total = (chosen && chosen !== byMain.currency ? other.data?.total : byMain) ?? byMain;
+  // The balance is shown in the main currency of the company and in no other: there is no
+  // choice of a currency here, the main one is changed by the pencil (customer's decision of
+  // 30.12.2026).
   return (
     <div className="stack" data-testid="accounts-total">
       <p className="total-line">
-        {/* The choice of the currency looks a button: the word and, apart, the arrow (customer's
-            remark of 20.12.2026). */}
-        <span className="pick-button">
-          <select
-            className="total-currency"
-            aria-label={t("money.total_currency")}
-            value={chosen || byMain.currency}
-            onChange={(e) => setChosen(e.target.value)}
-          >
-            {currencies().map((code) => (
-              <option key={code} value={code}>
-                {code}
-              </option>
-            ))}
-          </select>
-        </span>
         <span>
           {t("money.total_balance")}: <strong>{total.amount} {total.currency}</strong>
         </span>
+        {main ? <MainCurrency /> : null}
         {total.rates_at ? (
           <span className="muted small">
             {t("money.rate_at", { time: formatMoment(total.rates_at, company.timezone ?? "UTC", i18n.language) })}
@@ -500,6 +489,59 @@ function TotalLine({ total: byMain }: { total: AccountsTotal }) {
         <p className="alert error">{t("money.total_missing", { currencies: total.missing.join(", ") })}</p>
       ) : null}
     </div>
+  );
+}
+
+/** The main currency of the company is set here, beside the balance, not in the card of the
+ * company (customer's decision of 30.12.2026): the balance with its currency, and a pencil at
+ * it for who may change it — no caption (customer's remark of 30.12.2026). The choice at the
+ * left of the balance only shows the balance in another currency. */
+function MainCurrency() {
+  const { t } = useTranslation();
+  const can = useCan();
+  const [open, setOpen] = useState(false);
+  if (!can("company.settings")) return null;
+  return (
+    <span className="main-currency" data-testid="main-currency">
+      <IconButton icon="edit" label={t("money.main_currency_change")} tip onClick={() => setOpen(true)} />
+      {open ? <MainCurrencyWindow onClose={() => setOpen(false)} /> : null}
+    </span>
+  );
+}
+
+function MainCurrencyWindow({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const client = useQueryClient();
+  const [value, setValue] = useState(company.main_currency ?? "");
+  const save = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}`, "PATCH");
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if ((await save.run({ main_currency: value, expected_version: company.version })) === null) return;
+    await client.invalidateQueries({ queryKey: ["company", company.public_id] });
+    await client.invalidateQueries({ queryKey: ["cash-accounts", company.public_id] });
+    await client.invalidateQueries({ queryKey: ["readiness", company.public_id] });
+    onClose();
+  }
+  return (
+    <Modal title={t("money.main_currency")} onClose={onClose}>
+      <form className="stack" onSubmit={submit}>
+        <p className="main-chosen">
+          {t("money.main_currency")}: <strong>{value || "—"}</strong>
+        </p>
+        <CurrencyPicker value={value} onChange={setValue} label={t("money.main_currency")} />
+        <p className="muted small">{t("money.main_currency_warning")}</p>
+        <ErrorMessage error={save.error} />
+        <div className="actions">
+          <button type="submit" disabled={save.pending || !value || value === company.main_currency}>
+            {t("common.save")}
+          </button>
+          <button type="button" className="secondary" onClick={onClose}>
+            {t("common.cancel")}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

@@ -9,7 +9,7 @@ import { Avatar, ImagePicker } from "../../components/images";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect";
 import { Card, ErrorMessage, Field, FloatField, IconButton, Loading } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
-import { currencies, deviceTimeZone, formatMoment } from "../../time";
+import { deviceTimeZone, formatMoment } from "../../time";
 
 type RequisiteField = "legal_name" | "legal_form" | "legal_address" | "actual_address" | "email" | "website";
 
@@ -275,8 +275,6 @@ export function CompanyProfileForm({
     if (form.display_name !== company.display_name) changes.display_name = form.display_name;
     if (form.logo !== company.logo) changes.logo = form.logo ?? "";
     if (form.timezone !== company.timezone) changes.timezone = form.timezone;
-    if (form.main_currency && form.main_currency !== company.main_currency)
-      changes.main_currency = form.main_currency;
     if (withRequisites) {
       const before = requisitesOf(company);
       for (const key of Object.keys(extra) as (keyof Requisites)[]) {
@@ -442,20 +440,6 @@ export function CompanyProfileForm({
               onChange={(timezone) => setForm({ ...form, timezone })}
             />
           </FloatField>
-          <FloatField label={t("companies.main_currency")} hint={t("companies.main_currency_hint")}>
-            <select
-              value={form.main_currency}
-              disabled={!editable}
-              onChange={(e) => setForm({ ...form, main_currency: e.target.value })}
-            >
-              <option value="">—</option>
-              {currencies().map((code) => (
-                <option key={code} value={code}>
-                  {code}
-                </option>
-              ))}
-            </select>
-          </FloatField>
         </div>
         <ErrorMessage error={save.error} />
         {saved ? <div className="alert ok">{t("common.saved")}</div> : null}
@@ -574,18 +558,6 @@ export function CompanyProfileForm({
               t("companies.timezone"),
               <TimeZoneSelect value={form.timezone} onChange={(timezone) => setForm({ ...form, timezone })} />,
               company.timezone ? undefined : t("companies.timezone_confirm"),
-            )}
-            {line(
-              t("companies.main_currency"),
-              <select value={form.main_currency} onChange={(e) => setForm({ ...form, main_currency: e.target.value })}>
-                <option value="">—</option>
-                {currencies().map((code) => (
-                  <option key={code} value={code}>
-                    {code}
-                  </option>
-                ))}
-              </select>,
-              t("companies.main_currency_hint"),
             )}
           </div>
           <ErrorMessage error={save.error} />
