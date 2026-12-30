@@ -98,3 +98,16 @@ def test_rights_period_and_export(owner: Client, s: Scenario) -> None:
     assert sheet is not None
     values = [row[0] for row in sheet.iter_rows(values_only=True)]
     assert values[0] == "Обзор компании" and values[1] == "Период" and "Активные аренды" in values
+
+
+def test_the_application_alone_narrows_the_overview(owner: Client, s: Scenario) -> None:
+    issue(owner, s)
+    everything = _blocks(owner, s)
+    assert "rental.active" in everything
+    # The application without a location: the blocks of the other applications are not shown,
+    # those of no application stay.
+    service = _blocks(owner, s, "app=service")
+    assert "rental.active" not in service and "fleet.total" in service
+    rental = _blocks(owner, s, "app=rental")
+    assert rental["rental.active"]["value"] == 1
+    assert _report(owner, s, "app=bogus").status_code == 400

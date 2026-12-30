@@ -995,6 +995,20 @@ button.multi-pick-button:hover { border-color: var(--accent); }
    the end, the control before it grows to the left. */
 .bar-end { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .bar-end .period-control, .bar-end .section-search.compact { margin-left: 0; }
+/* The days of a dashboard among its filters: at the left, as wide as its words. */
+.period-field { flex: 0 0 auto; }
+/* The filters of a dashboard are as wide as their words, not stretched over the line
+   (customer's remark of 30.12.2026). */
+.row.report-filters { align-items: stretch; }
+.row.report-filters > * { flex: 0 1 auto; min-width: 0; }
+/* No names over the choices (customer's remark of 30.12.2026): they are left for the screen
+   reader; the calendar is as high as the choices beside it. */
+.row.report-filters > .field > span:first-child { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.row.report-filters > .field { position: relative; display: flex; }
+.row.report-filters .period-control { height: 100%; }
+.row.report-filters input { width: 160px; }
+.row.report-filters select { width: auto; max-width: 220px; text-overflow: ellipsis; }
+.period-field .period-control { margin-left: 0; width: fit-content; }
 /* The last control of the line reaches its right edge. */
 .bar-end > .segmented:last-child { margin-right: 0; }
 @media (max-width: 900px) { .bar-end { flex-wrap: wrap; width: 100%; margin-left: 0; } }

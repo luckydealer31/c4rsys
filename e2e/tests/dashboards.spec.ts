@@ -43,6 +43,44 @@ test("each application has its dashboard with what is there now", async ({ page 
 
   // Only the rental is on: neither the service nor the tyre fitting nor the warehouse is named.
   await page.goto(`${c}/dashboards`);
+  // The days of a dashboard are chosen in the one control of every list — the calendar alone,
+  // then the chosen day beside it — and not in two fields (customer's remark of 30.12.2026).
+  // The filters of the overview (customer's remarks of 30.12.2026): the location; the application
+  // by itself, without the location written again; no choice of one vehicle; the time zone is
+  // chosen from a list and not typed.
+  const filters = page.locator(".report-filters");
+  const app = filters.getByLabel(t("reports.app"));
+  await expect(app.locator("option").first()).toHaveText(t("reports.all_apps"));
+  for (const name of await app.locator("option").allTextContents()) expect(name).not.toContain("·");
+  await expect(filters.getByLabel(t("reports.vehicle"))).toHaveCount(0);
+  await expect(filters.locator("input")).toHaveCount(0);
+  await expect(filters.locator("select")).toHaveCount(2);
+  // No names are written over the choices; the calendar is as high as they are.
+  await expect(filters.getByText(t("reports.location"), { exact: true })).not.toBeInViewport();
+  const [placeBox, calendarBox] = [(await filters.getByLabel(t("reports.location")).boundingBox())!, (await filters.locator(".period-control").boundingBox())!];
+  expect(Math.abs(placeBox.height - calendarBox.height)).toBeLessThan(2);
+  expect(Math.abs(placeBox.y - calendarBox.y)).toBeLessThan(2);
+  await expect(filters.getByLabel(t("reports.location")).locator("option").first()).toHaveText(t("reports.all_locations"));
+  expect((await filters.getByLabel(t("reports.location")).boundingBox())!.width).toBeLessThanOrEqual(221);
+  // Another application: the blocks of the rental are not shown; back — they are.
+  await expect(page.getByText(t("reports.metric_rental_active"), { exact: true })).toBeVisible();
+  await app.selectOption("rental");
+  await expect(page.getByText(t("reports.metric_rental_active"), { exact: true })).toBeVisible();
+  await app.selectOption("");
+  const days = page.getByRole("button", { name: t("period.choose"), exact: true });
+  await expect(days).toHaveCount(1);
+  await expect(page.locator(".date-field")).toHaveCount(0);
+  await expect(days).toHaveAttribute("data-from", "");
+  await days.click();
+  const daysWindow = page.getByRole("dialog", { name: t("period.choose") });
+  const daysBox = (await daysWindow.boundingBox())!;
+  expect(daysBox.x).toBeGreaterThanOrEqual(0);
+  await daysWindow.getByRole("button", { name: t("calendar.ok"), exact: true }).click();
+  await expect(days).not.toHaveAttribute("data-from", "");
+  await expect(page.getByRole("button", { name: t("period.forward"), exact: true })).toBeVisible();
+  await days.click();
+  await daysWindow.getByRole("button", { name: t("calendar.reset"), exact: true }).click();
+  await expect(days).toHaveAttribute("data-from", "");
   const dashboards = page.getByTestId("sub-bar").getByRole("group", { name: t("nav.dashboards"), exact: true }).getByRole("button");
   const named = (...codes: string[]) => codes.map((code) => t(`reports.dashboard_${code}`));
   await expect(dashboards).toHaveText(named("overview", "rental", "finance", "personal"));

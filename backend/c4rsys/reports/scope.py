@@ -118,6 +118,22 @@ def parse(params: QueryDict, company: Company) -> Filters:
         if location_id is not None and location_id != found[0]:
             raise errors.validation_error("context", code="CONTEXT_NOT_IN_LOCATION")
         location_id, context_type = found
+    # The application alone, whatever the location (customer's remark of 30.12.2026): the blocks
+    # of the other applications are not shown. With a location that has it, it is the context of
+    # that location.
+    app = params.get("app") or ""
+    if app and context_id is None:
+        if app not in ActivityContext.Type.values:
+            raise errors.validation_error("app", code="APP_UNKNOWN")
+        context_type = app
+        if location_id is not None:
+            context_id = (
+                ActivityContext.objects.filter(
+                    location__company=company, location_id=location_id, type=app
+                )
+                .values_list("id", flat=True)
+                .first()
+            )
     if location_id is not None and not locations.location_exists(company.id, location_id):
         raise errors.validation_error("location", code="LOCATION_UNKNOWN")
     zone = params.get("tz") or ""
@@ -180,6 +196,8 @@ def area(
     blocks belong to: with a context filter of another type they are not applicable and are not
     shown (§ 21.2.5; PROPOSAL); with one of its type the right is checked in that context."""
     resolver = access.RightsResolver()
+    if filters.context_type and kind and kind != filters.context_type:
+        return None
     if filters.context_id is not None and kind:
         if kind != filters.context_type or filters.location_id is None:
             return None

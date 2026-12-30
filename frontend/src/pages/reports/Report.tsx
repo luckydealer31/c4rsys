@@ -13,8 +13,8 @@ import { useLocations } from "../settings/LocationsPage";
 import { useServicePosts, useSystemWorks } from "../service/hooks";
 import { useTariffs } from "../tariffs/TariffsPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
-import { zoneShort } from "../../time";
-import { DateField } from "../../components/PeriodControl";
+import { toLocalInput, zoneShort } from "../../time";
+import { PeriodControl } from "../../components/PeriodControl";
 
 export type ReportBlock = {
   code: string;
@@ -43,6 +43,8 @@ export type ReportFilters = {
   vehicle: string;
   /** § 21.2.2, § 21.2.5: one context of a location; applied to the blocks of its type. */
   context?: string;
+  /** The application alone, whatever the location (customer's remark of 30.12.2026). */
+  app?: string;
   /** § 21.4.1: category (the kind of the vehicle) and tariff. */
   category?: string;
   tariff?: string;
@@ -131,7 +133,7 @@ function ServiceFilters({ value, onChange }: { value: ReportFilters; onChange: (
         <input
           inputMode="numeric"
           value={value.order ?? ""}
-          placeholder="12"
+          placeholder={t("reports.order")}
           onChange={(e) => onChange({ ...value, order: e.target.value.replace(/[^0-9]/g, "") })}
         />
       </Field>
@@ -156,19 +158,17 @@ function FilterBar({
   const { t } = useTranslation();
   const locations = useLocations();
   const vehicles = useVehicles();
-  const contexts = (locations.data?.locations ?? []).flatMap((l) =>
-    l.contexts.map((c) => ({ id: c.id, location: l.id, label: `${l.name} · ${t(`contexts.${c.type}`)}` })),
-  );
+  const company = useCompany();
+  const today = toLocalInput(new Date(), company.timezone ?? "UTC").slice(0, 10);
+  // The applications that work in the company, each once, in the order of the first met.
+  const apps = [...new Set((locations.data?.locations ?? []).flatMap((l) => l.contexts.map((c) => c.type)))];
   return (
-    <div className="row no-print">
-      <Field label={t("reports.start")}>
-        <DateField value={value.start} onChange={(day) => onChange({ ...value, start: day })} />
-      </Field>
-      <Field label={t("reports.end")}>
-        <DateField value={value.end} onChange={(day) => onChange({ ...value, end: day })} />
-      </Field>
+    // The choices have no names written over them: each says what it is by its words; the
+    // names stay for the screen reader. The time zone is the one of the company and is not
+    // chosen here (customer's remarks of 30.12.2026).
+    <div className="row report-filters no-print">
       <Field label={t("reports.location")}>
-        <select value={value.location} onChange={(e) => onChange({ ...value, location: e.target.value, context: "" })}>
+        <select value={value.location} onChange={(e) => onChange({ ...value, location: e.target.value })}>
           <option value="">{t("reports.all_locations")}</option>
           {(locations.data?.locations ?? []).map((l) => (
             <option key={l.id} value={l.id}>
@@ -177,33 +177,40 @@ function FilterBar({
           ))}
         </select>
       </Field>
+      {/* The application is chosen by itself: the location has a choice of its own and is not
+          written here again (customer's remark of 30.12.2026). */}
       {code !== "finance" ? (
-        <Field label={t("reports.context")} hint={t("reports.context_hint")}>
-          <select value={value.context ?? ""} onChange={(e) => onChange({ ...value, context: e.target.value })}>
-            <option value="">{t("reports.all_contexts")}</option>
-            {contexts
-              .filter((c) => !value.location || c.location === value.location)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
+        <Field label={t("reports.app")}>
+          <select value={value.app ?? ""} onChange={(e) => onChange({ ...value, app: e.target.value })}>
+            <option value="">{t("reports.all_apps")}</option>
+            {apps.map((type) => (
+              <option key={type} value={type}>
+                {t(`contexts.${type}`)}
+              </option>
+            ))}
           </select>
         </Field>
       ) : null}
-      <Field label={t("reports.vehicle")}>
-        <select value={value.vehicle} onChange={(e) => onChange({ ...value, vehicle: e.target.value })}>
-          <option value="">{t("reports.all_vehicles")}</option>
-          {(vehicles.data?.vehicles ?? []).map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.name}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label={t("reports.zone")} hint={t("reports.zone_hint")}>
-        <input value={value.tz} placeholder="Asia/Bangkok" onChange={(e) => onChange({ ...value, tz: e.target.value.trim() })} />
-      </Field>
+      {/* The days in the one control of every list (customer's remark of 30.12.2026): the calendar
+          alone while the period is the usual one, the chosen day or days beside it. */}
+      <div className="field period-field">
+        <span>{t("period.title")}</span>
+        <PeriodControl from={value.start} to={value.end} today={today} onDates={(start, end) => onChange({ ...value, start, end })} />
+      </div>
+      {/* One vehicle is not a matter of the overview of the company (customer's remark of
+          30.12.2026). */}
+      {code !== "overview" ? (
+        <Field label={t("reports.vehicle")}>
+          <select value={value.vehicle} onChange={(e) => onChange({ ...value, vehicle: e.target.value })}>
+            <option value="">{t("reports.all_vehicles")}</option>
+            {(vehicles.data?.vehicles ?? []).map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      ) : null}
       {code === "rental" ? <RentalFilters value={value} onChange={onChange} /> : null}
       {code === "service" ? <ServiceFilters value={value} onChange={onChange} /> : null}
     </div>
