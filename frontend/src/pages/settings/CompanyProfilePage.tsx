@@ -457,17 +457,15 @@ export function CompanyProfileForm({
         ) : null}
       </form>
   );
-  // In the card of the company (customer's remark of 29.12.2026) the fields are changed where
-  // they are read and in the same order: the description, then a caption at the left and its
-  // value at the right, the logo large at the right of the card.
+  // In the card of the company the fields are changed where they are read; two of them stand in
+  // a line, a caption above each, the description takes the whole width, the logo is at the
+  // right of the card (customer's remarks of 29 and 30.12.2026).
   const line = (label: string, control: ReactNode, hint?: string) => (
-    <>
-      <label>
-        <span>{label}</span>
-        {control}
-      </label>
+    <label>
+      <span>{label}</span>
+      {control}
       {hint ? <small className="muted">{hint}</small> : null}
-    </>
+    </label>
   );
   const plain = (key: RequisiteField) =>
     line(
@@ -478,20 +476,20 @@ export function CompanyProfileForm({
     return (
       <form className="company-card" onSubmit={submit}>
         <div className="company-facts">
-          <textarea
-            rows={2}
-            value={extra.description}
-            aria-label={t("company.description")}
-            placeholder={t("company.description")}
-            onChange={(e) => setExtra({ ...extra, description: e.target.value })}
-          />
           <div className="facts-edit">
             {line(
-              t("companies.display_name"),
+              t("company.name"),
               <input value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />,
             )}
             {plain("legal_name")}
-            {plain("legal_form")}
+            <textarea
+              rows={2}
+              className="whole"
+              value={extra.description}
+              aria-label={t("company.description")}
+              placeholder={t("company.description")}
+              onChange={(e) => setExtra({ ...extra, description: e.target.value })}
+            />
             {line(
               t("company.country"),
               <select value={extra.country} onChange={(e) => setExtra({ ...extra, country: e.target.value })}>
@@ -503,6 +501,7 @@ export function CompanyProfileForm({
                 ))}
               </select>,
             )}
+            {plain("legal_form")}
             {identifierRows.map((item, index) => (
               <div className="facts-pair" key={`id${index}`}>
                 <input

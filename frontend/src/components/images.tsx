@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, fileUrl, uploadFile } from "../api/client";
-import { ErrorMessage } from "./ui";
+import { ErrorMessage, Info } from "./ui";
 
 /** Photo or logo; without one — initials on a circle. */
 export function Avatar({
@@ -97,8 +97,10 @@ export function ImagePicker({
                 {t("images.remove")}
               </button>
             ) : null}
+            {/* What files are taken is said under the «i», not printed all the time
+                (customer's remark of 30.12.2026). */}
+            <Info text={t("images.hint")} />
           </div>
-          <small className="muted">{t("images.hint")}</small>
           <ErrorMessage error={error} />
         </div>
       ) : null}

@@ -524,13 +524,12 @@ function MainCurrencyWindow({ onClose }: { onClose: () => void }) {
     onClose();
   }
   return (
-    <Modal title={t("money.main_currency")} onClose={onClose}>
+    // One line names the window: «Main currency: THB», with the explanation under the «i»
+    // beside it — no second caption and no text under the list (customer's remark of
+    // 30.12.2026).
+    <Modal title={`${t("money.main_currency")}: ${value || "—"}`} info={t("money.main_currency_warning")} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
-        <p className="main-chosen">
-          {t("money.main_currency")}: <strong>{value || "—"}</strong>
-        </p>
         <CurrencyPicker value={value} onChange={setValue} label={t("money.main_currency")} />
-        <p className="muted small">{t("money.main_currency_warning")}</p>
         <ErrorMessage error={save.error} />
         <div className="actions">
           <button type="submit" disabled={save.pending || !value || value === company.main_currency}>

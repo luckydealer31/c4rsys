@@ -230,6 +230,7 @@ th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
 }
 .avatar.square { border-radius: 8px; }
 .image-picker { display: flex; gap: 16px; align-items: flex-start; }
+.image-picker .actions { align-items: center; }
 .profile-head { display: flex; gap: 16px; align-items: center; }
 .company-link { display: flex; gap: 12px; align-items: center; }
 .company-tiles { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
@@ -824,7 +825,6 @@ tr.opens { cursor: pointer; }
 .total-bar .total-line { margin: 0; padding-left: 16px; }
 /* The main currency of the company beside the balance, with the pencil (30.12.2026). */
 .main-currency { display: inline-flex; align-items: center; margin-left: -8px; }
-.main-chosen { margin: 0; }
 /* A currency chosen by typing: a short list that is scrolled (remark of 30.12.2026). */
 .currency-picker { display: grid; gap: 8px; }
 .currency-list { max-height: 360px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
@@ -2202,12 +2202,15 @@ table.fit { width: auto; }
 .company-facts > p + dl { margin-top: 16px; }
 /* The card of the company while it is changed (remark of 29.12.2026): the same lines, a caption
    at the left and its field at the right; the logo with its buttons at the right of the card. */
-.company-facts > textarea { width: 100%; margin-bottom: 12px; }
-.facts-edit { display: grid; grid-template-columns: minmax(180px, max-content) 1fr; gap: 8px 16px; align-items: center; }
-.facts-edit > label, .facts-edit > .facts-pair { display: contents; }
-.facts-edit > label > span:first-child { color: var(--muted, #666); }
-.facts-edit input, .facts-edit select { width: 100%; min-width: 0; }
-.facts-edit > small, .facts-edit > button.link { grid-column: 2; justify-self: start; }
+/* Two fields in a line, a caption above each; a pair — whose number and the number — takes a
+   half of the line, its first part the shorter (customer's remark of 30.12.2026). */
+.facts-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: end; }
+.facts-edit > label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.facts-edit > label > span:first-child { color: var(--muted, #666); font-size: 13px; }
+.facts-edit > .facts-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+.facts-edit input, .facts-edit select, .facts-edit textarea { width: 100%; min-width: 0; }
+.facts-edit > .whole, .facts-edit > button.link { grid-column: 1 / -1; }
+.facts-edit > button.link { justify-self: start; }
 .company-logo-edit { flex: none; max-width: 40%; }
 .company-logo-edit .image-picker { flex-direction: column; align-items: flex-start; }
 .company-logo-edit .avatar { max-width: 100%; height: auto !important; aspect-ratio: 1; object-fit: cover; }
@@ -2218,7 +2221,6 @@ table.fit { width: auto; }
   .company-card > .avatar { order: 2; max-width: 100%; }
   .company-logo-edit { max-width: 100%; }
   .facts-edit { grid-template-columns: 1fr; }
-  .facts-edit > small, .facts-edit > button.link { grid-column: 1; }
 }
 /* A button beside a choice of the line is of the size of the buttons at its right end. */
 .sub-bar .list-bar > .button { padding: 6px 12px; font-size: 0.9rem; white-space: nowrap; }

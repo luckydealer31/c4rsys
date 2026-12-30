@@ -149,8 +149,8 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(bar.getByRole("button", { name: t("company.leave"), exact: true })).toHaveCount(0);
   expect((await leave.boundingBox())!.x + (await leave.boundingBox())!.width).toBeGreaterThan(barAt.x + barAt.width - 3);
   await expect(page.locator(".topbar-search")).toHaveCount(0);
-  // The pencil turns the card into its fields, a caption at the left and the field at the right,
-  // the logo at the right of the card; cancelling returns the card.
+  // The pencil turns the card into its fields, two in a line with a caption above each, the
+  // logo at the right of the card; cancelling returns the card.
   await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // The main currency is not here: it is set in «Finance», beside the balance (30.12.2026).
@@ -158,9 +158,37 @@ test("one line of one height stands under the tabs of a section on every tab", a
   const website = page.getByLabel(t("company.website"));
   await expect(website).toBeVisible();
   const [fieldNameAt, logoAt] = [
-    (await page.getByLabel(t("companies.display_name")).boundingBox())!,
+    (await page.getByLabel(t("company.name"), { exact: true }).boundingBox())!,
     (await page.locator(".company-logo-edit").boundingBox())!,
   ];
+  // Two fields share a line: the name and the legal name, the country and the legal form, the
+  // e-mail and the site; the description under the names takes the whole width; a number and
+  // whose it is take a half, the number the longer (customer's remark of 30.12.2026).
+  {
+    const at = async (key: string) => (await page.getByLabel(t(key), { exact: true }).boundingBox())!;
+    const [legalName, description, country, legalForm, email, site] = [
+      await at("company.legal_name"), await at("company.description"),
+      // The name of a choice carries what is chosen, so it is not looked for word for word.
+      (await page.getByLabel(t("company.country")).boundingBox())!,
+      await at("company.legal_form"), await at("company.email"), await at("company.website"),
+    ];
+    expect(Math.abs(legalName.y - fieldNameAt.y)).toBeLessThan(3);
+    expect(Math.abs(legalName.width - fieldNameAt.width)).toBeLessThan(3);
+    expect(description.y).toBeGreaterThan(fieldNameAt.y + fieldNameAt.height);
+    expect(description.width).toBeGreaterThan(fieldNameAt.width + legalName.width);
+    expect(country.y).toBeGreaterThan(description.y + description.height);
+    expect(Math.abs(country.y - legalForm.y)).toBeLessThan(3);
+    expect(Math.abs(email.y - site.y)).toBeLessThan(3);
+    const [whose, number] = [await at("company.identifier_type"), await at("company.identifier_value")];
+    expect(Math.abs(whose.y - number.y)).toBeLessThan(3);
+    expect(number.width).toBeGreaterThan(whose.width * 1.5);
+    expect(whose.width + number.width).toBeLessThan(description.width / 2);
+    // What files a picture may be is said under the «i», not printed all the time.
+    const picture = page.locator(".company-logo-edit");
+    await expect(picture.getByText(t("images.hint"))).toHaveCount(0);
+    await picture.getByRole("note").hover();
+    await expect(page.locator(".info-pop")).toHaveText(t("images.hint"));
+  }
   expect(logoAt.x).toBeGreaterThan(fieldNameAt.x + fieldNameAt.width);
   expect(fieldNameAt.y).toBeLessThan((await website.boundingBox())!.y);
   await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();

@@ -145,13 +145,14 @@ test("base example from registration to closing survives a restart", async ({ pa
     await expect(line).toContainText(t("money.main_currency_none"));
     await line.getByRole("button", { name: t("money.main_currency_change"), exact: true }).click();
     const window = page.getByRole("dialog", { name: t("money.main_currency") });
-    await expect(window).toContainText(t("money.main_currency_warning"));
+    // One line names the window, «Main currency: —», and the explanation stands under the
+    // «i» beside it, not printed all the time (customer's remark of 30.12.2026).
+    await expect(window.getByRole("heading")).toHaveText(new RegExp(`^${t("money.main_currency")}: —`));
+    await expect(window.getByText(t("money.main_currency"))).toHaveCount(1);
+    await expect(window.getByText(t("money.main_currency_warning"))).toHaveCount(0);
+    await window.getByRole("note").hover();
+    await expect(window.locator(".info-pop")).toHaveText(t("money.main_currency_warning"));
     await expect(window.locator("select")).toHaveCount(0);
-    // The warning is read whole: it is wrapped inside the window.
-    {
-      const [textAt, windowAt] = [(await window.getByText(t("money.main_currency_warning")).boundingBox())!, (await window.boundingBox())!];
-      expect(textAt.x + textAt.width).toBeLessThanOrEqual(windowAt.x + windowAt.width);
-    }
     const list = window.getByRole("listbox");
     expect((await list.boundingBox())!.height).toBeLessThanOrEqual(362);
     await window.getByRole("textbox").fill("th");

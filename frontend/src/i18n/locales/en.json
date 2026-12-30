@@ -550,7 +550,8 @@
     "tab_tags": "Tags",
     "tab_locations": "Locations",
     "tab_apps": "Applications",
-    "switch": "Change the company"
+    "switch": "Change the company",
+    "name": "Name"
   },
   "contexts": {
     "module_later": "Work in this section comes with its module; its sections by location are already shown.",

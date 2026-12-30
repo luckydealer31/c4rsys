@@ -550,7 +550,8 @@
     "tab_tags": "แท็ก",
     "tab_locations": "สาขา",
     "tab_apps": "แอปพลิเคชัน",
-    "switch": "เปลี่ยนบริษัท"
+    "switch": "เปลี่ยนบริษัท",
+    "name": "ชื่อ"
   },
   "contexts": {
     "module_later": "Work in this section comes with its module; its sections by location are already shown.",
