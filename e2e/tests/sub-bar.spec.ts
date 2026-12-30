@@ -209,6 +209,15 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await page.goto(`${s.base}/documents`);
   await expect(page.getByRole("heading", { name: t("nav.documents"), exact: true })).toHaveCount(0);
   await expect(bar.getByRole("combobox", { name: t("documents.show"), exact: true }).locator("option:checked")).toHaveText(t("documents.show_active"));
+  // The choice begins where the words of the tabs begin, is as wide as its words and is not
+  // bold (customer's remarks of 30.12.2026).
+  {
+    const pick = page.getByRole("combobox", { name: t("documents.show"), exact: true });
+    const [pickAt, lineAt] = [(await pick.boundingBox())!, (await page.locator(".tabs-bar").first().boundingBox())!];
+    expect(Math.abs(pickAt.x - (lineAt.x + 16))).toBeLessThan(2);
+    expect(pickAt.width).toBeLessThan(220);
+    expect(await pick.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("400");
+  }
   // «Documents» and «Templates» are tabs of the line under the tabs of the company, and the
   // open one has a line of its own under it (customer's decision of 24.12.2026): the choice of
   // the list and, at the right end, the button that adds a document in a window; the same place
@@ -283,6 +292,11 @@ test("one line of one height stands under the tabs of a section on every tab", a
   const line = page.getByTestId("sub-bar");
   const newOrder = page.getByTestId("new-order");
   await expect(line.locator(".section-actions").getByTestId("new-order")).toBeVisible();
+  // The switch at the left of the line begins where the words of the tabs begin.
+  {
+    const [first, lineAt] = [(await line.locator(".switch").first().boundingBox())!, (await line.boundingBox())!];
+    expect(Math.abs(first.x - (lineAt.x + 16))).toBeLessThan(2);
+  }
   const lookOf = (control: Locator) =>
     control.evaluate((el) => {
       const c = getComputedStyle(el);

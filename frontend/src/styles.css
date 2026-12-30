@@ -820,9 +820,7 @@ tr.opens { cursor: pointer; }
 .scroll-window { max-height: 420px; overflow: auto; }
 /* The common balance of the accounts: a short choice of the currency, then the balance in it. */
 .total-line { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 var(--gap); }
-/* The words of the balance begin where the words of the tabs above begin, not at the very
-   edge (customer's remark of 30.12.2026). */
-.total-bar .total-line { margin: 0; padding-left: 16px; }
+.total-bar .total-line { margin: 0; }
 /* The main currency of the company beside the balance, with the pencil (30.12.2026). */
 .main-currency { display: inline-flex; align-items: center; margin-left: -8px; }
 /* A currency chosen by typing: a short list that is scrolled (remark of 30.12.2026). */
@@ -2151,6 +2149,11 @@ table.fit { width: auto; }
 .sub-bar-main > * { flex: 1 1 auto; min-width: 0; margin: 0; border-bottom: 0; }
 .sub-bar-main > .list-bar, .sub-bar-main > .schedule-bar { align-self: center; padding: 8px 0; }
 .sub-bar-main > .tabs-bar > .tabs-after, .sub-bar-main > .tabs-bar > .bar-end { padding: 8px 0; }
+/* What stands at the left of the line — a filter, a switch, a title — begins where the words of
+   the tabs above begin, not at the very edge (customer's remarks of 30.12.2026). The tabs of
+   the second level are tabs and keep their own indent; the line of a schedule is full from
+   edge to edge and would not stay one line with it. */
+.sub-bar-main > :not(.tabs-bar, .schedule-bar) { padding-left: 16px; }
 .sub-bar > .section-actions, .sub-bar-end { display: flex; align-items: center; gap: 8px; float: none; margin: 0 0 0 auto; padding: 8px 0; }
 .sub-bar-end > .section-actions { float: none; margin: 0; }
 .tabs-bar.second { min-height: var(--sub-bar); }
@@ -2185,12 +2188,13 @@ table.fit { width: auto; }
   .own-tabs > .tabs-after, .sub-bar:has(.own-tabs) > .sub-bar-end { align-self: flex-start; box-sizing: border-box; height: calc(var(--sub-bar) - 1px); }
 }
 /* With no tabs before them, the filters begin at the left edge of the line. */
-.sub-bar-main > .tabs-bar > .tabs-after:first-child { margin-left: 0; }
-/* A choice in the line under the tabs: a quarter of the line wide, whatever stands at its right
-   end (customer's remark of 23.12.2026). The line is the page without the menu and the margins,
-   112px; a percent would be of the room the buttons leave, and differ from tab to tab. */
-.sub-bar .bar-pick { flex: 0 1 max(180px, calc(25vw - 28px)); width: auto; }
-.sub-bar .list-bar .bar-pick select { width: 100%; }
+.sub-bar-main > .tabs-bar > .tabs-after:first-child { margin-left: 0; padding-left: 16px; }
+/* A choice in the line under the tabs is as wide as its words and is not bold (customer's
+   decision of 30.12.2026, for every filter of the line; it replaces «a quarter of the line»
+   of 23.12.2026). */
+.sub-bar .bar-pick { flex: 0 1 auto; width: auto; min-width: 0; }
+.sub-bar .list-bar .bar-pick select { width: auto; max-width: 100%; }
+.sub-bar .bar-pick select, .sub-bar button.multi-pick-button { font-weight: 400; }
 /* «About the company» (customer's remark of 23.12.2026): the name and the id stand in the line
    under the tabs; the card is as wide as the page (remark of 29.12.2026), its logo large at the right. */
 .bar-title { display: flex; align-items: baseline; gap: 12px; align-self: center; padding: 8px 0; }
@@ -2234,7 +2238,7 @@ dl.facts.facts-view dd { overflow-wrap: anywhere; }
 /* A button beside a choice of the line is of the size of the buttons at its right end. */
 .sub-bar .list-bar > .button { padding: 6px 12px; font-size: 0.9rem; white-space: nowrap; }
 /* A list with marks is as wide as every choice of the line. */
-.sub-bar .multi-pick { flex: 0 1 max(180px, calc(25vw - 28px)); min-width: 0; }
+.sub-bar .multi-pick { flex: 0 1 auto; min-width: 0; }
 /* The name of a choice before its particular value, inside the button. */
 
 /* The parts of a dashboard: what is there now and the figures of a period. */
