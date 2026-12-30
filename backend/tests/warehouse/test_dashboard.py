@@ -66,6 +66,14 @@ def test_vehicle_returns_to_the_garage(owner: Client, cmp: str) -> None:
     )
     to_warehouse(owner, cmp, car, ctx)
 
+    # A new price takes the chosen currency and keeps it (customer's decision of 30.12.2026).
+    price_url = f"/api/c/{cmp}/warehouse/vehicles/{car}/price"
+    assert put(owner, price_url, {"amount": "9000", "currency": "USD"}).status_code == 200
+    assert put(owner, price_url, {"amount": "9500", "currency": "THB"}).status_code == 400
+    assert put(owner, price_url, {"amount": "9500"}).status_code == 200
+    shown = owner.get(f"/api/c/{cmp}/warehouse/vehicle-prices").json()
+    assert shown["currencies"][car] == "USD"
+    put(owner, price_url, {"amount": None})
     # A vehicle reserved in an open order stays in the warehouse.
     put(owner, f"/api/c/{cmp}/warehouse/vehicles/{car}/price", {"amount": "300000"})
     client = post(

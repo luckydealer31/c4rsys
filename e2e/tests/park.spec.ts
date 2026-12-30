@@ -1285,7 +1285,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   const shownHeads = ownHeads.filter({ visible: true });
   await expect(shownHeads.nth(2)).toHaveText(t("rentals.start"));
   await expect(shownHeads.nth(3)).toHaveText(t("rentals.issue_column"));
-  await expect(listed.first().locator("td:visible").nth(2)).toContainText("2026");
+  // The year of the start: the booking of the scenario may begin after the New Year.
+  await expect(listed.first().locator("td:visible").nth(2)).toContainText(/20\d\d/);
   const amountGrip = (await grip(t("rentals.amount")).boundingBox())!;
   const firstLine = (await columnsMenu.locator(".cols-item").nth(1).boundingBox())!;
   keptNow = settingsKept();

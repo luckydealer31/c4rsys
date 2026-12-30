@@ -582,6 +582,10 @@ def post_receipt(
             )
             if found is None or found.context_id != context.id or found.item_id != item.id:
                 raise errors.business_rule("LOT_UNKNOWN", field=f"{where}.lot_id")
+            # The cost of a lot is kept in one currency: a receipt in another one would be
+            # read as an amount of the lot's currency.
+            if found.currency != receipt.currency:
+                raise errors.business_rule("LOT_CURRENCY_DIFFERS", field=f"{where}.lot_id")
             lot = found
             storage.put(ctx, company_id, storage.LOT, [lot.id], marks)
         LotLayer.objects.create(
@@ -635,7 +639,18 @@ def _apply_sale_prices(ctx: CommandContext, company_id: UUID, lines: list[Receip
     for line in priced:
         item = Item.objects.get(pk=line.item_id)
         lot_id = line.lot_id if item.price_mode == prices.LOT_MODE else None
-        prices.set_price(ctx, company, item.id, lot_id, line.packaging_id, line.sale_price)
+        # The selling price does not follow the currency of the receipt: it is in the main
+        # currency of the company, as every new price (customer's decision of 30.12.2026).
+        prices.set_price(
+            ctx,
+            company,
+            item.id,
+            lot_id,
+            line.packaging_id,
+            line.sale_price,
+            company_currency(company).code,
+            replace_currency=True,
+        )
 
 
 def has_sale_prices(receipt: Receipt) -> bool:

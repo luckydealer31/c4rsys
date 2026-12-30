@@ -18,6 +18,7 @@ from c4rsys.companies.views import run_and_respond
 from c4rsys.platform import errors
 from c4rsys.platform.commands import Actor, CommandContext, CommandResult
 from c4rsys.platform.http import get_int, get_str, parse_json
+from c4rsys.platform.models import Currency
 from c4rsys.warehouse import catalog, prices, stock, vehicles
 from c4rsys.warehouse import dashboard as dashboard_service
 from c4rsys.warehouse.stock_views import _actor, _minor_units, _require, _uuid, _visible
@@ -38,6 +39,14 @@ def _amount(data: dict[str, Any], context: Any, field: str = "amount") -> Decima
     return stock.money(data.get(field), field, _minor_units(context))
 
 
+def _currency(data: dict[str, Any]) -> str | None:
+    """The currency of a new price, when it is not the main one of the company."""
+    currency = get_str(data, "currency", max_length=3, required=False).upper() or None
+    if currency is not None and not Currency.objects.filter(code=currency).exists():
+        raise errors.validation_error("currency", code="CURRENCY_INVALID")
+    return currency
+
+
 @require_GET
 def item_prices(request: HttpRequest, cmp: str, item_id: UUID) -> JsonResponse:
     context, actor = _actor(request, cmp)
@@ -54,10 +63,11 @@ def set_price(request: HttpRequest, cmp: str, item_id: UUID) -> JsonResponse:
     lot_id = _uuid(data.get("lot_id"), "lot_id")
     packaging_id = _uuid(data.get("packaging_id"), "packaging_id")
     amount = _amount(data, context)
+    currency = _currency(data)
     visible = set(_visible(context.company.id, actor))
 
     def handler(ctx: CommandContext) -> CommandResult:
-        prices.set_price(ctx, context.company, item_id, lot_id, packaging_id, amount)
+        prices.set_price(ctx, context.company, item_id, lot_id, packaging_id, amount, currency)
         return CommandResult(200, {"prices": prices.item_prices(context.company, item_id, visible)})
 
     payload = {
@@ -65,6 +75,7 @@ def set_price(request: HttpRequest, cmp: str, item_id: UUID) -> JsonResponse:
         "lot_id": str(lot_id) if lot_id else None,
         "packaging_id": str(packaging_id) if packaging_id else None,
         "amount": str(amount) if amount is not None else None,
+        "currency": currency,
     }
     return run_and_respond(request, "warehouse.set_price", actor, payload, handler)
 
@@ -104,10 +115,12 @@ def set_mode(request: HttpRequest, cmp: str, item_id: UUID) -> JsonResponse:
 def asset_price(request: HttpRequest, cmp: str, asset_id: UUID) -> JsonResponse:
     context, actor = _actor(request, cmp)
     _require(actor, "warehouse.price.set")
-    amount = _amount(parse_json(request), context)
+    data = parse_json(request)
+    amount = _amount(data, context)
+    currency = _currency(data)
 
     def handler(ctx: CommandContext) -> CommandResult:
-        asset = prices.set_asset_price(ctx, context.company, asset_id, amount)
+        asset = prices.set_asset_price(ctx, context.company, asset_id, amount, currency)
         return CommandResult(
             200,
             {
@@ -116,7 +129,11 @@ def asset_price(request: HttpRequest, cmp: str, asset_id: UUID) -> JsonResponse:
             },
         )
 
-    payload = {"asset_id": str(asset_id), "amount": str(amount) if amount is not None else None}
+    payload = {
+        "asset_id": str(asset_id),
+        "amount": str(amount) if amount is not None else None,
+        "currency": currency,
+    }
     return run_and_respond(request, "warehouse.set_asset_price", actor, payload, handler)
 
 
@@ -128,15 +145,17 @@ def units_price(request: HttpRequest, cmp: str, item_id: UUID) -> JsonResponse:
     data = parse_json(request)
     ids = stock.unit_ids(data.get("asset_ids"))
     amount = _amount(data, context)
+    currency = _currency(data)
 
     def handler(ctx: CommandContext) -> CommandResult:
-        changed = prices.set_units_price(ctx, context.company, item_id, ids, amount)
+        changed = prices.set_units_price(ctx, context.company, item_id, ids, amount, currency)
         return CommandResult(200, {"changed": changed})
 
     payload = {
         "item_id": str(item_id),
         "asset_ids": [str(i) for i in ids],
         "amount": str(amount) if amount is not None else None,
+        "currency": currency,
     }
     return run_and_respond(request, "warehouse.set_units_price", actor, payload, handler)
 
@@ -145,10 +164,12 @@ def units_price(request: HttpRequest, cmp: str, item_id: UUID) -> JsonResponse:
 def vehicle_price(request: HttpRequest, cmp: str, vehicle_id: UUID) -> JsonResponse:
     context, actor = _actor(request, cmp)
     _require(actor, "warehouse.price.set")
-    amount = _amount(parse_json(request), context)
+    data = parse_json(request)
+    amount = _amount(data, context)
+    currency = _currency(data)
 
     def handler(ctx: CommandContext) -> CommandResult:
-        prices.set_vehicle_price(ctx, context.company, vehicle_id, amount)
+        prices.set_vehicle_price(ctx, context.company, vehicle_id, amount, currency)
         return CommandResult(
             200,
             {
@@ -157,7 +178,11 @@ def vehicle_price(request: HttpRequest, cmp: str, vehicle_id: UUID) -> JsonRespo
             },
         )
 
-    payload = {"vehicle_id": str(vehicle_id), "amount": str(amount) if amount is not None else None}
+    payload = {
+        "vehicle_id": str(vehicle_id),
+        "amount": str(amount) if amount is not None else None,
+        "currency": currency,
+    }
     return run_and_respond(request, "warehouse.set_vehicle_price", actor, payload, handler)
 
 
@@ -170,6 +195,8 @@ def vehicle_prices(request: HttpRequest, cmp: str) -> JsonResponse:
     return JsonResponse(
         {
             "prices": {str(k): v[0] for k, v in found.items()},
+            # Each price in the currency it was set in (customer's decision of 30.12.2026).
+            "currencies": {str(k): v[1] for k, v in found.items()},
             "places": {str(k): name for k, name in places.items()},
         }
     )

@@ -887,6 +887,8 @@ tr.markable { cursor: pointer; }
   padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
 .units-bar > button { flex: 0 0 auto; }
 .units-bar .price-input > input { width: 180px; }
+/* The currency of a new price, chosen beside its amount (decision of 30.12.2026). */
+.price-input > select.price-currency { flex: 0 0 auto; width: auto; padding: 6px 8px; font-size: 0.9rem; }
 .scroll-window .price-input > input { width: 140px; }
 .units-bar + table > thead th { top: 54px; }
 /* What the goods are, in a line: a small name over a value. */

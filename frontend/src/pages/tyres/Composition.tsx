@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import type { TyreCatalog, TyreVisit, TyreWork } from "../../api/types";
 import { usePrices } from "./hooks";
-import { linesOf, priceOf, takenLines, withWheels, type Chosen, type Line } from "./price";
+import { linesOf, priceOf, tableCurrency, takenLines, withWheels, type Chosen, type Line } from "./price";
 import { amountText } from "./words";
 
 const WHEELS = 4;
@@ -69,9 +69,28 @@ export function CompositionFields({
     onChange({ ...value, lines });
   }
 
+  // A price is shown in the currency it was set in, not in the main one of the day.
+  const currencyOf = (line: Line) =>
+    tableCurrency(catalog.prices, locationId, line.work, value.vehicleType, line.radius) ?? catalog.currency ?? "";
+  // Prices in different currencies are not added up: a total for each currency.
+  const totals = () => {
+    const taken = takenLines(worksFor(catalog, visit), value);
+    const codes = [...new Set(taken.map(({ line }) => currencyOf(line)))];
+    if (codes.length < 2) return amountText(prices, codes[0] ?? catalog.currency, catalog.minor_units, t);
+    return codes
+      .map((code) =>
+        amountText(
+          prices.filter((_, i) => { const at = taken[i]; return at !== undefined && currencyOf(at.line) === code; }),
+          code,
+          catalog.minor_units,
+          t,
+        ),
+      )
+      .join(" + ");
+  };
   const priceText = (line: Line, quantity: number) => {
     const price = agreedPrice(visit, value, line, quantity) ?? priceOf(catalog, locationId, value, line, quantity);
-    return price === null ? t("tyres.no_price") : `${price} ${catalog.currency ?? ""}`;
+    return price === null ? t("tyres.no_price") : `${price} ${currencyOf(line)}`;
   };
   const row = (work: TyreWork) => {
     const own = linesOf(work, value);
@@ -174,7 +193,7 @@ export function CompositionFields({
       ) : null}
       {seen && prices.length ? (
         <p className="tyre-total" role="status">
-          <span className="muted">{t("tyres.total")}</span> <strong>{amountText(prices, catalog.currency, catalog.minor_units, t)}</strong>
+          <span className="muted">{t("tyres.total")}</span> <strong>{totals()}</strong>
         </p>
       ) : null}
     </div>

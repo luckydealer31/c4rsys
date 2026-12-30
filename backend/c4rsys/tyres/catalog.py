@@ -286,8 +286,10 @@ def set_prices(
                 radius=cell.radius,
                 location_id=location_id,
             )
+            # A new price is in the main currency of the company; a price that is set keeps
+            # its currency, whatever the main one becomes (customer's decision of 30.12.2026).
+            row.currency = currency
         row.price = cell.price
-        row.currency = currency
         row.updated_by_user_id = ctx.actor.user_id
         row.save()
     if not after:

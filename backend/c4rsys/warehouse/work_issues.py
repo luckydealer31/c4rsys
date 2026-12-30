@@ -51,13 +51,17 @@ class IssuedLine:
     quantity: Decimal
     price: Decimal | None
     price_per: Decimal
+    # The currency the price was set in; empty while there is no price.
+    currency: str = ""
 
 
 def _issued(line: OperationLine) -> IssuedLine:
     operation = line.operation
     packaging = line.packaging if line.opened_package_id is None else None
-    price = prices.price_for(line.item, lot=line.lot, packaging=packaging, asset=line.asset)
+    priced = prices.priced_for(line.item, lot=line.lot, packaging=packaging, asset=line.asset)
+    price = priced.amount if priced else None
     return IssuedLine(
+        currency=priced.currency if priced else "",
         line_id=line.id,
         operation_id=operation.id,
         operation_number=operation.number,
@@ -203,6 +207,8 @@ class Planned:
     price: Decimal | None
     price_per: Decimal
     reserve_id: UUID | None
+    # The currency the price was set in; empty while there is no price.
+    currency: str = ""
 
     def stored(self) -> dict[str, Any]:
         return {"context_id": str(self.context_id), **self.take.as_dict()}
@@ -310,8 +316,10 @@ def _planned(
     packaging = None
     if take.packaging_id and take.opened_package_id is None:
         packaging = Packaging.objects.filter(pk=take.packaging_id).first()
-    price = prices.price_for(item, lot=lot, packaging=packaging, asset=asset)
+    priced = prices.priced_for(item, lot=lot, packaging=packaging, asset=asset)
+    price = priced.amount if priced else None
     return Planned(
+        currency=priced.currency if priced else "",
         take=take,
         context_id=context_id,
         item_name=item.name,

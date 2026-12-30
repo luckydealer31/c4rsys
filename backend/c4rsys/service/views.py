@@ -228,10 +228,11 @@ def _work_data(data: dict[str, Any]) -> catalog.WorkData:
         price=_amount(data, "price"),
         hours=_amount(data, "hours", places=2, positive=True),
         rate=_amount(data, "rate", positive=True),
+        currency=get_str(data, "currency", max_length=3, required=False) or None,
     )
 
 
-WORK_KEYS = ("name", "group_id", "system_work", "pricing", "price", "hours", "rate")
+WORK_KEYS = ("name", "group_id", "system_work", "pricing", "price", "hours", "rate", "currency")
 
 
 @require_http_methods(["GET", "POST"])
@@ -337,13 +338,18 @@ def rates(request: HttpRequest, cmp: str) -> JsonResponse:
     data = parse_json(request)
     location_id = _uuid(data, "location_id", required=False)
     rate = _amount(data, "rate", positive=True)
+    currency = get_str(data, "currency", max_length=3, required=False) or None
     _require(actor, "service.catalog", location_id)
 
     def handler(ctx: CommandContext) -> CommandResult:
-        catalog.set_rate(ctx, context.company, location_id, rate)
+        catalog.set_rate(ctx, context.company, location_id, rate, currency)
         return CommandResult(200, {"rates": _rates_payload(context.company.id)})
 
-    payload = {"location_id": str(location_id) if location_id else None, "rate": str(rate)}
+    payload = {
+        "location_id": str(location_id) if location_id else None,
+        "rate": str(rate),
+        "currency": currency,
+    }
     return run_and_respond(request, "service_rate.set", actor, payload, handler)
 
 

@@ -2044,7 +2044,7 @@ export type Inventory = {
   }[];
 };
 
-export type PriceEntry = { packaging_id: string | null; amount: string; updated_at: string };
+export type PriceEntry = { packaging_id: string | null; amount: string; currency: string; updated_at: string };
 
 /** Selling prices and minimums of an item (§ 11.7.4–11.7.8). */
 export type ItemPrices = {
@@ -2052,7 +2052,7 @@ export type ItemPrices = {
   currency: string;
   item_prices: PriceEntry[];
   lots: { id: string; public_id: string; prices: PriceEntry[] }[];
-  assets: { id: string; public_id: string; sale_price: string | null }[];
+  assets: { id: string; public_id: string; sale_price: string | null; currency: string | null }[];
   minimums: { context_id: string; location_name: string; quantity: string | null }[];
 };
 

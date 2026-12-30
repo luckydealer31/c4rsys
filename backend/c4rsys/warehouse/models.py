@@ -628,7 +628,11 @@ class Asset(models.Model):
     purchase_cost = models.DecimalField(max_digits=14, decimal_places=4, null=True, blank=True)
     # Its own selling price over the price of the item (§ 11.7.4); empty — the item's price.
     sale_price = models.DecimalField(max_digits=14, decimal_places=4, null=True, blank=True)
+    # The currency of the purchase cost.
     currency = models.CharField(max_length=3)
+    # The currency of the own selling price: it does not follow the purchase (customer's
+    # decision of 30.12.2026). Empty while there is no own price.
+    sale_currency = models.CharField(max_length=3, blank=True, default="")
     receipt_line = models.ForeignKey(
         ReceiptLine, on_delete=models.PROTECT, null=True, blank=True, related_name="assets"
     )

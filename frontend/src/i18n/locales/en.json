@@ -3738,7 +3738,8 @@
     "minimum_title": "Minimum stock",
     "minimum_hint": "Below the threshold the item is marked in the stock. Empty — no threshold; no purchase is created automatically.",
     "below_minimum": "below minimum",
-    "minimum_short": "min. {{value}}"
+    "minimum_short": "min. {{value}}",
+    "currency": "Currency of the price"
   },
   "sales": {
     "sell": "Sell",
@@ -4596,7 +4597,8 @@
     "wait_contractor": "Waiting for a contractor",
     "wait_comment": "What exactly, optional",
     "wait_since": "Since {{at}}",
-    "wait_client_known": "Marked automatically already: an added work waits for the client’s answer."
+    "wait_client_known": "Marked automatically already: an added work waits for the client’s answer.",
+    "currency": "Currency"
   },
   "trips": {
     "new": "New trip",

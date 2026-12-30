@@ -288,9 +288,8 @@ def order_line_return(
     if not _has(actor, "warehouse.sale.correct", line.context):
         raise errors.permission_denied("warehouse.sale.correct")
     data = parse_json(request)
-    amount = stock.money(
-        data.get("amount"), "amount", stock.company_currency(context.company).minor_units
-    )
+    # The valuation is in the currency of the line that was sold.
+    amount = stock.money(data.get("amount"), "amount", sales._minor(line.currency))
     if amount is None:
         raise errors.validation_error("amount", code="FIELD_REQUIRED")
     comment = get_str(data, "comment", max_length=COMMENT_MAX, required=False)

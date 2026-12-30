@@ -749,7 +749,7 @@ def _add_job(
         work=work,
         snapshot={**terms.snapshot, "set": origin} if origin else terms.snapshot,
         price=terms.price,
-        currency=work.currency,
+        currency_id=terms.currency,
         executor_id=_employee(op.company_id, executor_id),
         contractor_id=contractor_id,
         created_by_user_id=ctx.actor.user_id,

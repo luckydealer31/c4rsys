@@ -14,6 +14,7 @@ import { Fits } from "./FitCatalog";
 import { named, serviceLocations, useCatalogPrices, useServiceRates, useServiceWorks, useSystemWorks, useWorkGroups, workTerms } from "./hooks";
 import { groupWorks } from "./sets";
 import { SubTabs } from "../../layout/SectionTabs";
+import { currencies } from "../../time";
 
 /** The old address of the catalog: it is a tab of «Service» now (customer's decision of
  * 13.12.2026). */
@@ -133,6 +134,9 @@ function WorkForm({ work, onDone }: { work?: ServiceWork; onDone: () => void }) 
   const [priceValue, setPrice] = useState(work?.price ? String(Number(work.price)) : "");
   const [hours, setHours] = useState(work?.hours ? String(Number(work.hours)) : "");
   const [rate, setRate] = useState(work?.rate ? String(Number(work.rate)) : "");
+  // A new work is offered in the main currency and another may be chosen; a work keeps the
+  // currency it was made in (customer's decision of 30.12.2026).
+  const [currency, setCurrency] = useState(work?.currency ?? company.main_currency ?? "");
   const save = useCommand<Record<string, unknown>, { work: ServiceWork }>(
     work ? `/c/${company.public_id}/service/works/${work.id}` : `/c/${company.public_id}/service/works`,
     work ? "PATCH" : "POST",
@@ -159,6 +163,7 @@ function WorkForm({ work, onDone }: { work?: ServiceWork; onDone: () => void }) 
       rate: pricing === "hours" ? number(rate) : null,
     };
     if (work) body.expected_version = work.version;
+    else if (currency) body.currency = currency;
     const result = await save.run(body);
     if (result) {
       await refresh();
@@ -210,7 +215,7 @@ function WorkForm({ work, onDone }: { work?: ServiceWork; onDone: () => void }) 
             </select>
           </Field>
           {pricing === "fixed" ? (
-            <Field label={`${t("service.price")}, ${company.main_currency ?? ""}`} hint={t("service.price_later")}>
+            <Field label={`${t("service.price")}, ${currency}`} hint={t("service.price_later")}>
               <input inputMode="decimal" value={priceValue} onChange={(e) => setPrice(e.target.value)} />
             </Field>
           ) : (
@@ -218,10 +223,21 @@ function WorkForm({ work, onDone }: { work?: ServiceWork; onDone: () => void }) 
               <Field label={t("service.hours")} hint={t("service.price_later")}>
                 <input inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} />
               </Field>
-              <Field label={`${t("service.own_rate")}, ${company.main_currency ?? ""}`} hint={t("service.own_rate_hint")}>
+              <Field label={`${t("service.own_rate")}, ${currency}`} hint={t("service.own_rate_hint")}>
                 <input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
               </Field>
             </>
+          )}
+          {work ? null : (
+            <Field label={t("service.currency")}>
+              <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                {currencies().map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </select>
+            </Field>
           )}
         </div>
         <ErrorMessage error={save.error ?? archive.error} />
@@ -314,8 +330,7 @@ type RateOf = { id: string | null; name: string; current?: ServiceRate };
 
 function RateText({ rate }: { rate: ServiceRate }) {
   const { t } = useTranslation();
-  const company = useCompany();
-  return <>{t("service.rate_per_hour", { sum: Number(rate.rate), currency: company.main_currency ?? "" })}</>;
+  return <>{t("service.rate_per_hour", { sum: Number(rate.rate), currency: rate.currency })}</>;
 }
 
 function RateWindow({ of, onClose }: { of: RateOf; onClose: () => void }) {
@@ -323,10 +338,17 @@ function RateWindow({ of, onClose }: { of: RateOf; onClose: () => void }) {
   const company = useCompany();
   const queryClient = useQueryClient();
   const [value, setValue] = useState(of.current ? String(Number(of.current.rate)) : "");
+  // A new rate is offered in the main currency and another may be chosen; a rate that is set
+  // keeps its currency (customer's decision of 30.12.2026).
+  const [currency, setCurrency] = useState(of.current?.currency ?? company.main_currency ?? "");
   const save = useCommand<Record<string, unknown>, { rates: ServiceRate[] }>(`/c/${company.public_id}/service/rates`, "PUT");
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const result = await save.run({ location_id: of.id, rate: value.trim().replace(",", ".") || null });
+    const result = await save.run({
+      location_id: of.id,
+      rate: value.trim().replace(",", ".") || null,
+      ...(of.current || !currency ? {} : { currency }),
+    });
     if (!result) return;
     await queryClient.invalidateQueries({ queryKey: ["service-rates", company.public_id] });
     onClose();
@@ -335,11 +357,22 @@ function RateWindow({ of, onClose }: { of: RateOf; onClose: () => void }) {
     <Modal title={of.name} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
         <Field
-          label={`${t("service.rate_hour")}, ${company.main_currency ?? ""}`}
+          label={`${t("service.rate_hour")}, ${currency}`}
           hint={t(of.id === null ? "service.rate_empty_company" : "service.rate_empty_location")}
         >
           <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
         </Field>
+        {of.current ? null : (
+          <Field label={t("service.currency")}>
+            <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {currencies().map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <ErrorMessage error={save.error} />
         <div className="actions">
           <button type="submit" disabled={save.pending}>

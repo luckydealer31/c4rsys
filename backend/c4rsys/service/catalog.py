@@ -79,6 +79,19 @@ class WorkData:
     hours: Decimal | None
     rate: Decimal | None
     group_id: UUID | None = None
+    # The currency of a new work, when it is not the main one of the company; a work keeps the
+    # currency it was made in (customer's decision of 30.12.2026).
+    currency: str | None = None
+
+
+def _chosen(company: Company, code: str | None) -> Currency:
+    """The main currency of the company, or another one chosen for a new price."""
+    if not code:
+        return _currency(company)
+    found = Currency.objects.filter(code=code.upper()).first()
+    if found is None:
+        raise errors.validation_error("currency", code="CURRENCY_INVALID")
+    return found
 
 
 def _validate(company_id: UUID, data: WorkData) -> None:
@@ -104,7 +117,7 @@ def create_work(ctx: CommandContext, company: Company, data: WorkData) -> Servic
         price=data.price,
         hours=data.hours,
         rate=data.rate,
-        currency=_currency(company),
+        currency=_chosen(company, data.currency),
         created_by_user_id=ctx.actor.user_id,
         created_at=timezone.now(),
     )
@@ -127,6 +140,8 @@ def change_work(ctx: CommandContext, work: ServiceWork, data: WorkData) -> Servi
     """Name, group, link, pricing, price, hours and own rate; added works keep their terms
     (§ 16.1.3)."""
     _validate(work.company_id, data)
+    if data.currency and data.currency.upper() != work.currency_id:
+        raise errors.validation_error("currency", code="PRICE_CURRENCY_FIXED")
     before = snapshot(work)
     work.name = data.name
     work.group_id = data.group_id
@@ -190,9 +205,15 @@ def rates_of(company_id: UUID) -> list[ServiceRate]:
 
 
 def set_rate(
-    ctx: CommandContext, company: Company, location_id: UUID | None, rate: Decimal | None
+    ctx: CommandContext,
+    company: Company,
+    location_id: UUID | None,
+    rate: Decimal | None,
+    currency: str | None = None,
 ) -> ServiceRate | None:
-    """Sets or removes the rate of the company or of a service location."""
+    """Sets or removes the rate of the company or of a service location. A new rate is in the
+    main currency of the company unless another is chosen; a rate that is set keeps its
+    currency (customer's decision of 30.12.2026)."""
     if location_id is not None:
         if "service" not in locations.enabled_context_types(company.id, location_id):
             raise errors.validation_error("location_id", code="LOCATION_WITHOUT_SERVICE")
@@ -209,12 +230,14 @@ def set_rate(
     else:
         if current is None:
             current = ServiceRate(company=company, location_id=location_id)
+            current.currency = _chosen(company, currency)
+        elif currency and currency.upper() != current.currency_id:
+            raise errors.validation_error("currency", code="PRICE_CURRENCY_FIXED")
         elif current.rate == rate:
             raise errors.business_rule("NOTHING_CHANGED")
         else:
             current.version += 1
         current.rate = rate
-        current.currency = _currency(company)
         current.updated_by_user_id = ctx.actor.user_id
         current.updated_at = timezone.now()
         current.save()
@@ -236,12 +259,15 @@ class Terms:
 
     price: Decimal | None
     snapshot: dict[str, Any]
+    currency: str = ""
 
 
 def terms_for(work: ServiceWork, location_id: UUID | None) -> Terms:
     """Fixed: the catalog price, maybe not known yet. Hours: norm hours × the rate of the work, of
-    the location or of the company; without hours or a rate the price is not known (§ 16.1.4)."""
-    minor = work.currency.minor_units
+    the location or of the company; without hours or a rate the price is not known (§ 16.1.4).
+    The price is in the currency of the work; hours by the rate of a location or of the company
+    — in the currency of that rate."""
+    currency = work.currency
     rate: Decimal | None = None
     source = None
     if work.pricing == Pricing.HOURS:
@@ -253,15 +279,19 @@ def terms_for(work: ServiceWork, location_id: UUID | None) -> Terms:
                 found = ServiceRate.objects.filter(_rate_of(work.company_id, loc)).first()
                 if found is not None:
                     rate, source = found.rate, name
+                    currency = found.currency
                     break
+        minor = currency.minor_units
         price = (
             round_money(work.hours * rate, minor)
             if work.hours is not None and rate is not None
             else None
         )
     else:
+        minor = currency.minor_units
         price = round_money(work.price, minor) if work.price is not None else None
     return Terms(
+        currency=currency.code,
         price=price,
         snapshot={
             "work_id": str(work.id),
@@ -273,7 +303,7 @@ def terms_for(work: ServiceWork, location_id: UUID | None) -> Terms:
             "rate": amount_text(rate),
             "rate_source": source,
             "price": amount_text(price),
-            "currency": work.currency_id,
+            "currency": currency.code,
             "currency_minor_units": minor,
         },
     )

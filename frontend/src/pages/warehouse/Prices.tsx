@@ -7,6 +7,7 @@ import type { ItemPrices, PriceEntry, WarehouseItem } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { ErrorMessage, Field, Info } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
+import { currencies } from "../../time";
 import { useQuantity } from "./Stock";
 
 /** Forms that have a price: loose sale of the base unit (a piece for pieces) and each active
@@ -27,6 +28,12 @@ function amountOf(entries: PriceEntry[], packagingId: string | null) {
   return entries.find((e) => e.packaging_id === packagingId)?.amount ?? "";
 }
 
+/** A price is shown in the currency it was set in; one not set yet — in the main currency of
+ * the company, which a new price takes (customer's decision of 30.12.2026). */
+function currencyOf(entries: PriceEntry[], packagingId: string | null, main: string) {
+  return entries.find((e) => e.packaging_id === packagingId)?.currency ?? main;
+}
+
 /** One price with its own input; empty clears it. */
 function PriceInput({
   value,
@@ -37,10 +44,14 @@ function PriceInput({
   value: string;
   currency: string;
   disabled: boolean;
-  onSave: (amount: string | null) => Promise<boolean>;
+  onSave: (amount: string | null, currency?: string) => Promise<boolean>;
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<string | null>(null);
+  // A new price is offered in the main currency, and another may be chosen for it; a price
+  // that is set stays in its currency (customer's decision of 30.12.2026).
+  const [chosen, setChosen] = useState(currency);
+  const fresh = !value && !disabled;
   const shown = draft ?? value;
   return (
     <span className="price-input">
@@ -52,15 +63,25 @@ function PriceInput({
         placeholder={t("prices.not_set")}
         onChange={(e) => setDraft(e.target.value)}
       />
-      <span className="small muted" style={{ flex: "0 0 auto" }}>
-        {currency}
-      </span>
+      {fresh ? (
+        <select className="price-currency" aria-label={t("prices.currency")} value={chosen} onChange={(e) => setChosen(e.target.value)}>
+          {currencies().map((code) => (
+            <option key={code} value={code}>
+              {code}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span className="small muted" style={{ flex: "0 0 auto" }}>
+          {currency}
+        </span>
+      )}
       {draft !== null && draft !== value ? (
         <button
           type="button"
           style={{ flex: "0 0 auto" }}
           onClick={async () => {
-            if (await onSave(draft.trim() === "" ? null : draft)) setDraft(null);
+            if (await onSave(draft.trim() === "" ? null : draft, fresh ? chosen : undefined)) setDraft(null);
           }}
         >
           {t("common.save")}
@@ -92,8 +113,8 @@ export function PricesCard({ item }: { item: WarehouseItem }) {
     await client.invalidateQueries({ queryKey: ["warehouse-stock", company.public_id] });
     return true;
   };
-  const save = (lotId: string | null, packagingId: string | null) => async (amount: string | null) =>
-    refresh(await setPrice.run({ lot_id: lotId, packaging_id: packagingId, amount }));
+  const save = (lotId: string | null, packagingId: string | null) => async (amount: string | null, currency?: string) =>
+    refresh(await setPrice.run({ lot_id: lotId, packaging_id: packagingId, amount, ...(currency ? { currency } : {}) }));
 
   return (
     <section className="card">
@@ -114,7 +135,7 @@ export function PricesCard({ item }: { item: WarehouseItem }) {
                 <td>
                   <PriceInput
                     value={amountOf(prices.item_prices, form.packaging_id)}
-                    currency={prices.currency}
+                    currency={currencyOf(prices.item_prices, form.packaging_id, prices.currency)}
                     disabled={!editable}
                     onSave={save(null, form.packaging_id)}
                   />
@@ -135,7 +156,7 @@ export function PricesCard({ item }: { item: WarehouseItem }) {
                     <td>
                       <PriceInput
                         value={amountOf(lot.prices, form.packaging_id)}
-                        currency={prices.currency}
+                        currency={currencyOf(lot.prices, form.packaging_id, prices.currency)}
                         disabled={!editable}
                         onSave={save(lot.id, form.packaging_id)}
                       />
@@ -202,8 +223,10 @@ export function AssetPrice({ item, assetId }: { item: WarehouseItem; assetId: st
   );
   const prices = data.data?.prices;
   if (!prices) return null;
-  const value = prices.assets.find((a) => a.id === assetId)?.sale_price ?? amountOf(prices.item_prices, null);
+  const own = prices.assets.find((a) => a.id === assetId);
+  const value = own?.sale_price ?? amountOf(prices.item_prices, null);
+  const currency = (own?.sale_price ? own.currency : null) ?? currencyOf(prices.item_prices, null, prices.currency);
   return (
-    <span className="price-shown">{value ? `${value} ${prices.currency}` : <span className="muted">{t("prices.not_set")}</span>}</span>
+    <span className="price-shown">{value ? `${value} ${currency}` : <span className="muted">{t("prices.not_set")}</span>}</span>
   );
 }

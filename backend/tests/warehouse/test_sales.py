@@ -361,3 +361,90 @@ def test_sold_goods_are_returned_with_a_valuation(
         key(),
     )
     assert again.status_code == 201, again.content
+
+
+def test_a_price_keeps_its_currency_when_the_main_one_changes(
+    owner: Client, cmp: str, setup: dict[str, Any]
+) -> None:
+    """Customer's decision of 30.12.2026: the main currency is only what a new record is offered
+    in; a price set before stays in its own currency, and so does what is sold by it."""
+    from tests.companies.helpers import patch_company
+
+    version = owner.get(f"/api/c/{cmp}").json()["company"]["version"]
+    changed = patch_company(owner, cmp, {"main_currency": "RUB", "expected_version": version})
+    assert changed.status_code == 200, changed.content
+
+    base = f"/api/c/{cmp}/warehouse/items"
+    shown = owner.get(f"{base}/{setup['pads']}/prices").json()["prices"]
+    assert [(p["amount"], p["currency"]) for p in shown["item_prices"]] == [("900.00", "THB")]
+
+    pad = Asset.objects.first()
+    assert pad is not None
+    added = post(
+        owner,
+        lines_url(cmp, setup["order"]),
+        {"context_id": setup["ctx"], "item_id": setup["pads"], "asset_ids": [str(pad.id)]},
+        key(),
+    )
+    assert added.status_code == 201, added.content
+    line = SaleLine.objects.get(asset=pad)
+    assert (line.amount, line.currency) == (Decimal("900.00"), "THB")
+    assert charged_for_order(line.company_id, line.order_id) == {"THB": Decimal("900.00")}
+
+    # A price changed afterwards keeps its currency; a new one is in the new main currency.
+    put(owner, f"{base}/{setup['pads']}/price", {"amount": "950"})
+    filter_ = new_item(owner, cmp, "Filter", "piece")
+    put(owner, f"{base}/{filter_['id']}/price", {"amount": "300"})
+    again = owner.get(f"{base}/{setup['pads']}/prices").json()["prices"]
+    assert [(p["amount"], p["currency"]) for p in again["item_prices"]] == [("950.00", "THB")]
+    fresh = owner.get(f"{base}/{filter_['id']}/prices").json()["prices"]
+    assert [(p["amount"], p["currency"]) for p in fresh["item_prices"]] == [("300.00", "RUB")]
+
+    # Another currency may be chosen for a new price; afterwards the price stays in it.
+    belt = new_item(owner, cmp, "Belt", "piece")
+    chosen = put(owner, f"{base}/{belt['id']}/price", {"amount": "20", "currency": "USD"})
+    assert chosen.status_code == 200, chosen.content
+    assert [(p["amount"], p["currency"]) for p in chosen.json()["prices"]["item_prices"]] == [
+        ("20.00", "USD")
+    ]
+    refused = put(owner, f"{base}/{belt['id']}/price", {"amount": "25", "currency": "RUB"})
+    assert refused.status_code == 400
+    assert "PRICE_CURRENCY_FIXED" in refused.content.decode()
+    kept = put(owner, f"{base}/{belt['id']}/price", {"amount": "25"})
+    assert [(p["amount"], p["currency"]) for p in kept.json()["prices"]["item_prices"]] == [
+        ("25.00", "USD")
+    ]
+
+
+def test_the_own_price_of_a_unit_does_not_follow_its_purchase(
+    owner: Client, cmp: str, setup: dict[str, Any]
+) -> None:
+    """Customer's decision of 30.12.2026: a unit bought in one currency is priced in the main
+    currency of the company by default, or in a chosen one; the price then keeps its currency."""
+    first, second = list(Asset.objects.order_by("created_at"))
+    Asset.objects.filter(pk=first.pk).update(currency="USD")
+    url = f"/api/c/{cmp}/warehouse/assets"
+    assert put(owner, f"{url}/{first.id}/price", {"amount": "1000"}).status_code == 200
+    assert (
+        put(owner, f"{url}/{second.id}/price", {"amount": "30", "currency": "EUR"}).status_code
+        == 200
+    )
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert (first.currency, first.sale_currency) == ("USD", "THB")
+    assert second.sale_currency == "EUR"
+    refused = put(owner, f"{url}/{second.id}/price", {"amount": "35", "currency": "THB"})
+    assert refused.status_code == 400
+    assert put(owner, f"{url}/{second.id}/price", {"amount": "35"}).status_code == 200
+    second.refresh_from_db()
+    assert (second.sale_price, second.sale_currency) == (Decimal("35"), "EUR")
+
+    added = post(
+        owner,
+        lines_url(cmp, setup["order"]),
+        {"context_id": setup["ctx"], "item_id": setup["pads"], "asset_ids": [str(second.id)]},
+        key(),
+    )
+    assert added.status_code == 201, added.content
+    line = SaleLine.objects.get(asset=second)
+    assert (line.amount, line.currency) == (Decimal("35.00"), "EUR")

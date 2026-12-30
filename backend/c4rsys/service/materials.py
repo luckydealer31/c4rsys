@@ -308,7 +308,8 @@ def add(
             quantity=line.quantity,
             price=line.price,
             price_per=line.price_per,
-            currency_id=job.currency_id,
+            # The price of the warehouse comes in its own currency (decision of 30.12.2026).
+            currency_id=line.currency or job.currency_id,
             created_by_user_id=ctx.actor.user_id,
         )
         ctx.audit(
@@ -481,7 +482,7 @@ def plan(
             quantity=planned.quantity,
             price=planned.price,
             price_per=planned.price_per,
-            currency_id=job.currency_id,
+            currency_id=planned.currency or job.currency_id,
             replaces_id=replaces if planned.take.asset_ids else None,
             created_by_user_id=ctx.actor.user_id,
         )

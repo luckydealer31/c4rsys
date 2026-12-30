@@ -29,6 +29,7 @@ from c4rsys.orders.models import Order
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
 from c4rsys.platform.counters import next_number
+from c4rsys.platform.models import Currency
 from c4rsys.platform.money import round_money
 from c4rsys.warehouse import operations, prices, reserves
 from c4rsys.warehouse.models import (
@@ -151,7 +152,12 @@ def _charge(
     )
 
 
-def _price(value: Decimal | None) -> Decimal:
+def _minor(currency: str) -> int:
+    found = Currency.objects.filter(pk=currency).values_list("minor_units", flat=True).first()
+    return 2 if found is None else int(found)
+
+
+def _price(value: prices.Priced | None) -> prices.Priced:
     if value is None:
         # § 11.7.6: the price is set first by an employee with the right to set prices.
         raise errors.business_rule("PRICE_NOT_SET")
@@ -181,22 +187,24 @@ def add(ctx: CommandContext, company: Company, order_id: UUID, data: SaleData) -
     context = locations.storage_context(company.id, data.context_id)
     if context is None:
         raise errors.validation_error("context_id", code="WAREHOUSE_NOT_USABLE")
-    currency = company_currency(company)
-    minor = currency.minor_units
+    main = company_currency(company)
 
-    def line(units: Decimal, **fields: Any) -> SaleLine:
-        """`units` — what the price is for: packages of a packaging, or base units."""
+    def line(units: Decimal, priced: prices.Priced, **fields: Any) -> SaleLine:
+        """`units` — what the price is for: packages of a packaging, or base units. The line is
+        in the currency of its price, not in the main currency of the day (customer's decision
+        of 30.12.2026)."""
         created = SaleLine(
             company=company,
             order=order,
             context=context,
-            currency=currency.code,
+            currency=priced.currency,
             created_by_user_id=ctx.actor.user_id,
             for_vehicle=target,
             at_cost=at_cost,
+            unit_price=priced.amount,
             **fields,
         )
-        created.amount = round_money(created.unit_price * units, minor)
+        created.amount = round_money(created.unit_price * units, _minor(priced.currency))
         created.save(force_insert=True)
         _charge(ctx, order, created, created.amount, "sale")
         return created
@@ -208,8 +216,8 @@ def add(ctx: CommandContext, company: Company, order_id: UUID, data: SaleData) -
             raise errors.validation_error("vehicle_id", code="VEHICLE_NOT_IN_WAREHOUSE")
         if reserves.vehicle_reserved(card.id):
             raise errors.business_rule("VEHICLE_RESERVED")
-        price = _price(prices.vehicle_price(company.id, card.id))
-        created.append(line(Decimal(1), vehicle_id=card.id, quantity=Decimal(1), unit_price=price))
+        price = _price(prices.vehicle_priced(company.id, card.id))
+        created.append(line(Decimal(1), price, vehicle_id=card.id, quantity=Decimal(1)))
     else:
         item = Item.objects.filter(company_id=company.id, pk=data.item_id or UUID(int=0)).first()
         if item is None:
@@ -229,13 +237,11 @@ def add(ctx: CommandContext, company: Company, order_id: UUID, data: SaleData) -
                 # The purchase cost of a unit is known now; an unknown one counts as zero and
                 # the costs of the vehicle are marked incomplete (§ 11.2.9).
                 price = (
-                    (asset.purchase_cost or ZERO)
+                    prices.Priced(asset.purchase_cost or ZERO, asset.currency or main.code)
                     if at_cost
-                    else _price(prices.price_for(item, asset=asset))
+                    else _price(prices.priced_for(item, asset=asset))
                 )
-                created.append(
-                    line(Decimal(1), item=item, asset=asset, quantity=Decimal(1), unit_price=price)
-                )
+                created.append(line(Decimal(1), price, item=item, asset=asset, quantity=Decimal(1)))
             if len(created) != len(set(data.asset_ids)):
                 raise errors.validation_error("asset_ids", code="ASSET_UNKNOWN")
         else:
@@ -262,8 +268,11 @@ def _add_lot(
     """`at_cost`: the cost of a material is known when it is used — the earlier receipts first —
     so the line holds zero until the order is closed."""
 
-    def priced(**where: Any) -> Decimal:
-        return ZERO if at_cost else _price(prices.price_for(item, **where))
+    def priced(**where: Any) -> prices.Priced:
+        if at_cost:
+            lot = where.get("lot")
+            return prices.Priced(ZERO, lot.currency if lot is not None else "")
+        return _price(prices.priced_for(item, **where))
 
     if data.quantity is None:
         raise errors.validation_error("quantity", code="FIELD_REQUIRED")
@@ -294,12 +303,12 @@ def _add_lot(
         price = priced(lot=lot)
         result: SaleLine = line(
             amount,
+            price,
             item=item,
             lot=lot,
             packaging_id=opened.packaging_id,
             opened_package=opened,
             quantity=amount,
-            unit_price=price,
         )
         return result
     packaging = None
@@ -317,7 +326,7 @@ def _add_lot(
         raise errors.business_rule("STOCK_NOT_ENOUGH", field="quantity", available=str(free))
     price = priced(lot=lot, packaging=packaging)
     units = amount / packaging.quantity if packaging is not None else amount
-    result = line(units, item=item, lot=lot, packaging=packaging, quantity=amount, unit_price=price)
+    result = line(units, price, item=item, lot=lot, packaging=packaging, quantity=amount)
     return result
 
 
@@ -397,8 +406,7 @@ def on_order_close(ctx: CommandContext, company_id: UUID, order_id: UUID) -> Non
                 from c4rsys.warehouse import costs
 
                 found = costs.line_cost(costs._lines(company_id).get(pk=line.operation_line.id))
-                minor = company_currency(company).minor_units
-                line.amount = round_money(found.cost, minor)
+                line.amount = round_money(found.cost, _minor(line.currency))
                 line.unit_price = line.amount / line.quantity
         line.state = SaleLine.State.SOLD
         line.sold_at = now

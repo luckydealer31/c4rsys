@@ -57,6 +57,21 @@ export function tablePrice(
   return (cells.find((p) => p.location_id === locationId) ?? cells.find((p) => p.location_id === null))?.price ?? null;
 }
 
+/** The currency of the price of the table that works for the line: a price keeps the currency
+ * it was set in (customer's decision of 30.12.2026). */
+export function tableCurrency(
+  prices: TyrePrice[] | null,
+  locationId: string,
+  work: Pick<TyreWork, "id" | "by_radius">,
+  vehicleType: string | null,
+  radius: string | null,
+): string | null {
+  if (!prices || !vehicleType || (work.by_radius && !radius)) return null;
+  const wanted = work.by_radius ? radius : null;
+  const cells = prices.filter((p) => p.work_id === work.id && p.vehicle_type_id === vehicleType && p.radius === wanted);
+  return (cells.find((p) => p.location_id === locationId) ?? cells.find((p) => p.location_id === null))?.currency ?? null;
+}
+
 /** What is chosen for a visit: the wheels, the special tyres and the works with their number. */
 export type Chosen = {
   vehicleType: string | null;

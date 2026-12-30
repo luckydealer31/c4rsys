@@ -21,6 +21,7 @@ import { serviceLocations } from "../service/hooks";
 import { useLocations } from "../settings/LocationsPage";
 
 import { AssetPrice, PricesCard } from "./Prices";
+import { currencies } from "../../time";
 
 /** A quantity with the short unit; trailing zeros of hundredths are dropped. */
 export function useQuantity() {
@@ -337,7 +338,7 @@ export function StockList({ q: query = "" }: { q?: string }) {
  * storage place (customer's decision of 08.12.2026). */
 function useStoredVehicles() {
   const company = useCompany();
-  return useApi<{ prices: Record<string, string | null>; places: Record<string, string> }>(
+  return useApi<{ prices: Record<string, string | null>; currencies?: Record<string, string>; places: Record<string, string> }>(
     ["warehouse-vehicle-prices", company.public_id],
     `/c/${company.public_id}/warehouse/vehicle-prices`,
   );
@@ -348,10 +349,13 @@ function useStoredVehicles() {
 function StoredPrice({ vehicleId }: { vehicleId: string }) {
   const { t } = useTranslation();
   const company = useCompany();
-  const value = useStoredVehicles().data?.prices[vehicleId];
+  const stored = useStoredVehicles().data;
+  const value = stored?.prices[vehicleId];
+  // The price is in the currency it was set in, not in the main one of the day.
+  const currency = stored?.currencies?.[vehicleId] ?? company.main_currency ?? "";
   return (
     <span className="price-shown">
-      {value ? `${value} ${company.main_currency ?? ""}` : <span className="muted">{t("prices.not_set")}</span>}
+      {value ? `${value} ${currency}` : <span className="muted">{t("prices.not_set")}</span>}
     </span>
   );
 }
@@ -645,7 +649,11 @@ function VehicleBar({
   const [tags, setTags] = useState<string[]>(place ? [place] : []);
   const [target, setTarget] = useState("");
   const others = useWarehouses().filter((w) => w.context_id !== contextId);
-  const currency = company.main_currency ?? "";
+  // A new price or cost is offered in the main currency and another may be chosen; a price
+  // that is set keeps its currency (customer's decisions of 30.12.2026).
+  const stored = useStoredVehicles().data;
+  const kept = stored?.prices[vehicle.id] ? (stored.currencies?.[vehicle.id] ?? null) : null;
+  const [currency, setCurrency] = useState(company.main_currency ?? "");
   const pending = price.pending || cost.pending || placing.pending || moving.pending;
   const done = async (result: unknown) => {
     if (result === null) return;
@@ -656,7 +664,7 @@ function VehicleBar({
   };
   const save = () => {
     const value = amount.trim() === "" ? null : amount;
-    if (what === "price") return price.run({ amount: value });
+    if (what === "price") return price.run({ amount: value, ...(kept || !currency ? {} : { currency }) });
     if (what === "cost") return cost.run({ cost: value, currency: value ? currency : null, expected_version: vehicle.version });
     if (what === "place") return placing.run({ tags });
     return moving.run({ context_id: target, expected_version: vehicle.version });
@@ -708,7 +716,17 @@ function VehicleBar({
             <Field label={label}>
               <span className="price-input">
                 <input inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} />
-                <span className="small muted">{currency}</span>
+                {what === "price" && kept ? (
+                  <span className="small muted">{kept}</span>
+                ) : (
+                  <select className="price-currency" aria-label={t("prices.currency")} value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                    {currencies().map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </span>
             </Field>
           ) : null}
@@ -1082,6 +1100,15 @@ function UnitsBar({
   const withService = serviceLocations(useLocations().data?.locations).some((l) => l.id === locationId);
   const marked = { item, contextId, ids };
   const [amount, setAmount] = useState("");
+  // The own price of the marked units: a new one is offered in the main currency, and another
+  // may be chosen; units that have an own price keep its currency (customer's decision of
+  // 30.12.2026).
+  const known = useApi<{ prices: ItemPrices }>(
+    ["warehouse-prices", company.public_id, item.id],
+    `/c/${company.public_id}/warehouse/items/${item.id}/prices`,
+  ).data?.prices.assets;
+  const kept = known?.find((a) => ids.includes(a.id) && a.sale_price !== null)?.currency ?? null;
+  const [chosen, setChosen] = useState(company.main_currency ?? "");
   const [tags, setTags] = useState<string[]>([]);
   const navigate = useNavigate();
   // The marked units go straight into an operation of the warehouse (customer's remark of
@@ -1140,12 +1167,24 @@ function UnitsBar({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
-            <span className="small muted">{company.main_currency ?? ""}</span>
+            {kept ? (
+              <span className="small muted">{kept}</span>
+            ) : (
+              <select className="price-currency" aria-label={t("prices.currency")} value={chosen} onChange={(e) => setChosen(e.target.value)}>
+                {currencies().map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </select>
+            )}
           </span>
           <button
             type="button"
             disabled={price.pending}
-            onClick={async () => done(await price.run({ asset_ids: ids, amount: amount.trim() === "" ? null : amount }))}
+            onClick={async () =>
+              done(await price.run({ asset_ids: ids, amount: amount.trim() === "" ? null : amount, ...(kept || !chosen ? {} : { currency: chosen }) }))
+            }
           >
             {t("common.save")}
           </button>

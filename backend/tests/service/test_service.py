@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from django.test import Client
 
+from c4rsys.companies.models import Company
 from c4rsys.service.models import SystemWork
 from tests.accounts.helpers import post
 from tests.companies.helpers import hire, key
@@ -333,3 +334,43 @@ def test_mechanic_takes_free_work(owner: Client, s: Scenario) -> None:
     assert _job(mechanic, s, op["jobs"][1], "price", price="1").status_code == 403
     assert _do(mechanic, s, op, "finish").status_code == 403
     assert other_employment != employment
+
+
+def test_a_work_and_a_rate_keep_their_currency(owner: Client, s: Scenario) -> None:
+    """Customer's decisions of 30.12.2026: a new price is offered in the main currency and
+    another may be chosen; afterwards it stays in its currency, whatever the main one becomes."""
+    rates = f"/api/c/{s.cmp}/service/rates"
+
+    def rate(**body: Any) -> Any:
+        return owner.put(rates, data=body, content_type="application/json", headers=key())
+
+    fixed = _work(owner, s, name="Wash")
+    dollars = _work(owner, s, name="Polish", price="20", currency="USD")
+    hours = _work(owner, s, name="Diagnostics", pricing="hours", price=None, hours="2")
+    assert (fixed["currency"], dollars["currency"]) == ("THB", "USD")
+    assert rate(rate="800").status_code == 200
+
+    company = Company.objects.get(public_id=s.cmp)
+    Company.objects.filter(pk=company.pk).update(main_currency_id="RUB")
+
+    # The rate that is set keeps its currency, and so does the work.
+    assert rate(rate="900", currency="RUB").status_code == 400
+    kept = rate(rate="900").json()["rates"]
+    assert [(r["rate"], r["currency"]) for r in kept] == [("900", "THB")]
+    changed = owner.patch(
+        f"/api/c/{s.cmp}/service/works/{fixed['id']}",
+        data={"name": "Wash", "pricing": "fixed", "price": "700", "expected_version": 1},
+        content_type="application/json",
+        headers=key(),
+    )
+    assert changed.json()["work"]["currency"] == "THB"
+    # A new work takes the new main currency.
+    assert _work(owner, s, name="Tint")["currency"] == "RUB"
+
+    op = _op(owner, s, [fixed["id"], dollars["id"], hours["id"]])
+    assert [(j["price"], j["currency"]) for j in op["jobs"]] == [
+        ("700", "THB"),
+        ("20", "USD"),
+        # Hours by the rate of the company — in the currency of that rate.
+        ("1800", "THB"),
+    ]

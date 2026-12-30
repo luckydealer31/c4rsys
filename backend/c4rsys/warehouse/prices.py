@@ -3,12 +3,14 @@
 A material sells at prices of the item or — in the lot mode — at prices of each lot. In either
 mode the price of each packaging and the price of the base unit sold loose are set separately;
 one is never derived from another. An individual item has the price of a piece, and a unit may
-have its own price over it; so may a vehicle transferred to a warehouse. Prices are kept in the
-main currency of the company. A changed price applies to new additions to orders only.
+have its own price over it; so may a vehicle transferred to a warehouse. A price keeps the
+currency it was set in: the main currency of the company is only what a new price is offered in,
+and changing it does not turn the prices set before into the new one (customer's decision of
+30.12.2026). A changed price applies to new additions to orders only.
 """
 
 from decimal import Decimal
-from typing import Any
+from typing import Any, NamedTuple
 from uuid import UUID
 
 from django.utils import timezone
@@ -66,8 +68,22 @@ def _write(
     lot: Lot | None,
     packaging: Packaging | None,
     amount: Decimal | None,
+    currency: str | None = None,
+    replace_currency: bool = False,
 ) -> None:
+    """A new price is in the main currency of the company unless another `currency` is chosen
+    for it; afterwards it stays in that currency, whatever is typed as its amount (customer's
+    decision of 30.12.2026). `replace_currency` — the amount comes from a form that shows the
+    main currency only, the receipt: the price is then in that currency."""
     current = SalePrice.objects.filter(item=item, lot=lot, packaging=packaging).first()
+    if (
+        current is not None
+        and amount is not None
+        and currency
+        and currency != current.currency
+        and not replace_currency
+    ):
+        raise errors.validation_error("currency", code="PRICE_CURRENCY_FIXED")
     before = str(current.amount) if current else None
     if amount is None:
         if current is not None:
@@ -79,14 +95,16 @@ def _write(
             lot=lot,
             packaging=packaging,
             amount=amount,
-            currency=company_currency(company).code,
+            currency=currency or company_currency(company).code,
             updated_by_user_id=ctx.actor.user_id,
         )
     else:
         current.amount = amount
+        if currency:
+            current.currency = currency
         current.updated_by_user_id = ctx.actor.user_id
         current.updated_at = timezone.now()
-        current.save(update_fields=["amount", "updated_by_user_id", "updated_at"])
+        current.save(update_fields=["amount", "currency", "updated_by_user_id", "updated_at"])
     ctx.audit(
         "warehouse.price_set",
         object_type="warehouse_item",
@@ -111,6 +129,8 @@ def set_price(
     lot_id: UUID | None,
     packaging_id: UUID | None,
     amount: Decimal | None,
+    currency: str | None = None,
+    replace_currency: bool = False,
 ) -> Item:
     """A price is set on the level of the current mode: of the item, or of a lot in the lot
     mode (§ 11.7.6). Empty clears it."""
@@ -125,7 +145,7 @@ def set_price(
             raise errors.validation_error("lot_id", code="LOT_UNKNOWN")
     elif lot_id is not None:
         raise errors.validation_error("lot_id", code="PRICE_ITEM_MODE")
-    _write(ctx, company, item, lot, packaging, amount)
+    _write(ctx, company, item, lot, packaging, amount, currency, replace_currency)
     return item
 
 
@@ -193,46 +213,87 @@ def set_mode(
 
 
 def set_asset_price(
-    ctx: CommandContext, company: Company, asset_id: UUID, amount: Decimal | None
+    ctx: CommandContext,
+    company: Company,
+    asset_id: UUID,
+    amount: Decimal | None,
+    currency: str | None = None,
 ) -> Asset:
     """A unit's own selling price over the price of the item; its purchase cost stays
-    (§ 11.7.4)."""
+    (§ 11.7.4). A new price is in the main currency of the company unless another `currency` is
+    chosen, whatever the unit was bought in; a price that is set stays in its currency
+    (customer's decisions of 30.12.2026)."""
     asset = Asset.objects.select_for_update().filter(company_id=company.id, pk=asset_id).first()
     if asset is None:
         raise errors.not_found()
     before = asset.sale_price
+    before_currency = asset_price_currency(asset)
+    if amount is None:
+        asset.sale_currency = ""
+    elif before is None:
+        asset.sale_currency = currency or company_currency(company).code
+    elif currency and currency != before_currency:
+        raise errors.validation_error("currency", code="PRICE_CURRENCY_FIXED")
+    else:
+        asset.sale_currency = before_currency or ""
     asset.sale_price = amount
-    asset.save(update_fields=["sale_price"])
+    asset.save(update_fields=["sale_price", "sale_currency"])
     ctx.audit(
         "warehouse.asset_price_set",
         object_type="warehouse_asset",
         object_id=asset.id,
-        before={"sale_price": str(before) if before is not None else None},
-        after={"sale_price": str(amount) if amount is not None else None},
+        before={
+            "sale_price": str(before) if before is not None else None,
+            "currency": before_currency,
+        },
+        after={
+            "sale_price": str(amount) if amount is not None else None,
+            "currency": asset.sale_currency or None,
+        },
     )
     return asset
 
 
+def asset_price_currency(asset: Asset) -> str | None:
+    """The currency of the own price of a unit; none while it has no own price."""
+    if asset.sale_price is None:
+        return None
+    return asset.sale_currency or asset.currency
+
+
 def set_units_price(
-    ctx: CommandContext, company: Company, item_id: UUID, ids: list[UUID], amount: Decimal | None
+    ctx: CommandContext,
+    company: Company,
+    item_id: UUID,
+    ids: list[UUID],
+    amount: Decimal | None,
+    currency: str | None = None,
 ) -> int:
     """The same own price for every chosen unit of an item (customer's decision of 21.11.2026);
     each change is in the journal."""
     units = units_of_item(company.id, item_id, ids)
     for unit in units:
-        set_asset_price(ctx, company, unit.id, amount)
+        set_asset_price(ctx, company, unit.id, amount, currency)
     return len(units)
 
 
 def set_vehicle_price(
-    ctx: CommandContext, company: Company, card_id: UUID, amount: Decimal | None
+    ctx: CommandContext,
+    company: Company,
+    card_id: UUID,
+    amount: Decimal | None,
+    currency: str | None = None,
 ) -> None:
-    """The price of a vehicle in a warehouse (§ 11.7.4)."""
+    """The price of a vehicle in a warehouse (§ 11.7.4). A new price is in the main currency of
+    the company unless another is chosen; a price that is set keeps its currency (customer's
+    decisions of 30.12.2026)."""
     card = fleet.get_card(company.id, card_id)
     if card.storage_context_id is None:
         raise errors.business_rule("VEHICLE_NOT_IN_WAREHOUSE")
     current = VehicleSalePrice.objects.filter(vehicle_id=card.id).first()
     before = str(current.amount) if current else None
+    if current is not None and amount is not None and currency and currency != current.currency:
+        raise errors.validation_error("currency", code="PRICE_CURRENCY_FIXED")
     if amount is None:
         if current is not None:
             current.delete()
@@ -242,7 +303,9 @@ def set_vehicle_price(
             defaults={
                 "company": company,
                 "amount": amount,
-                "currency": company_currency(company).code,
+                "currency": current.currency
+                if current is not None
+                else currency or company_currency(company).code,
                 "updated_by_user_id": ctx.actor.user_id,
                 "updated_at": timezone.now(),
             },
@@ -274,8 +337,20 @@ def forget_vehicle_price(ctx: CommandContext, company_id: UUID, card_id: UUID) -
     )
 
 
-def vehicle_price(company_id: UUID, card_id: UUID) -> Decimal | None:
+class Priced(NamedTuple):
+    """A price with the currency it was set in."""
+
+    amount: Decimal
+    currency: str
+
+
+def vehicle_priced(company_id: UUID, card_id: UUID) -> Priced | None:
     found = VehicleSalePrice.objects.filter(company_id=company_id, vehicle_id=card_id).first()
+    return Priced(found.amount, found.currency) if found else None
+
+
+def vehicle_price(company_id: UUID, card_id: UUID) -> Decimal | None:
+    found = vehicle_priced(company_id, card_id)
     return found.amount if found else None
 
 
@@ -286,6 +361,25 @@ def vehicle_prices(company_id: UUID) -> dict[UUID, tuple[str | None, str]]:
     }
 
 
+def priced_for(
+    item: Item,
+    *,
+    lot: Lot | None = None,
+    packaging: Packaging | None = None,
+    asset: Asset | None = None,
+) -> Priced | None:
+    """The applied price for an addition to an order (part С6), in its own currency: a unit's
+    own price first, then the price of the item or — in the lot mode — of the lot. Unknown — not
+    for sale yet."""
+    if asset is not None and asset.sale_price is not None:
+        return Priced(asset.sale_price, asset.sale_currency or asset.currency)
+    level_lot = (
+        lot if item.price_mode == LOT_MODE and item.accounting == Item.Accounting.BATCH else None
+    )
+    found = SalePrice.objects.filter(item=item, lot=level_lot, packaging=packaging).first()
+    return Priced(found.amount, found.currency) if found else None
+
+
 def price_for(
     item: Item,
     *,
@@ -293,14 +387,8 @@ def price_for(
     packaging: Packaging | None = None,
     asset: Asset | None = None,
 ) -> Decimal | None:
-    """The applied price for an addition to an order (part С6): a unit's own price first, then
-    the price of the item or — in the lot mode — of the lot. Unknown — not for sale yet."""
-    if asset is not None and asset.sale_price is not None:
-        return asset.sale_price
-    level_lot = (
-        lot if item.price_mode == LOT_MODE and item.accounting == Item.Accounting.BATCH else None
-    )
-    found = SalePrice.objects.filter(item=item, lot=level_lot, packaging=packaging).first()
+    """The amount of `priced_for` alone, where the currency is not asked for."""
+    found = priced_for(item, lot=lot, packaging=packaging, asset=asset)
     return found.amount if found else None
 
 
@@ -397,6 +485,7 @@ def item_prices(company: Company, item_id: UUID, context_ids: set[UUID]) -> dict
         return {
             "packaging_id": str(price.packaging_id) if price.packaging_id else None,
             "amount": money_text(price.amount, price.currency),
+            "currency": price.currency,
             "updated_at": price.updated_at.isoformat(),
         }
 
@@ -414,7 +503,11 @@ def item_prices(company: Company, item_id: UUID, context_ids: set[UUID]) -> dict
         {
             "id": str(a.id),
             "public_id": a.public_id,
-            "sale_price": money_text(a.sale_price, currency) if a.sale_price is not None else None,
+            "sale_price": money_text(a.sale_price, a.sale_currency or a.currency)
+            if a.sale_price is not None
+            else None,
+            # The currency of the own price; none — the unit sells at the price of the item.
+            "currency": asset_price_currency(a),
         }
         for a in Asset.objects.filter(
             item=item, context_id__in=context_ids, state=Asset.State.IN_STOCK
