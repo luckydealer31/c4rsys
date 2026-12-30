@@ -53,7 +53,7 @@ export function OwnerRequests({ base, title, hideEmpty }: { base: string; title:
 }
 
 type Question = (typeof QUESTIONS)[number];
-const PUBLIC = ["legal_name", "legal_form", "identifiers", "legal_address", "actual_address", "phone", "email", "website"] as const;
+const PUBLIC = ["legal_name", "legal_form", "identifiers", "legal_address", "phone", "email", "website"] as const;
 
 function vehicleName(request: IncomingOwnerRequest) {
   const v = request.vehicle;

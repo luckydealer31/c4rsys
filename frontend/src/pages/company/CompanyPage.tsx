@@ -27,11 +27,10 @@ export function CompanyPage() {
     : "";
   const facts: [string, string][] = [
     [t("company.legal_name"), company.legal_name],
-    [t("company.legal_form"), company.legal_form],
     [t("company.country"), country ?? ""],
+    [t("company.legal_form"), company.legal_form],
     ...company.identifiers.map((item): [string, string] => [item.type, item.value]),
     [t("company.legal_address"), company.legal_address],
-    [t("company.actual_address"), company.actual_address],
     // Each number with whose it is; without a caption — «Phone» (decision of 14.11.2026).
     [company.phone_label || t("company.phone"), company.phone],
     ...company.extra_phones.map((item): [string, string] => [item.label || t("company.phone"), item.number]),
@@ -106,9 +105,11 @@ export function CompanyPage() {
                 <div className="company-facts">
                   {company.description ? <p>{company.description}</p> : null}
                   {filled.length ? (
-                    <dl className="facts">
+                    // The card reads as its form does: two facts in a line, a caption above each,
+                    // in the order of the fields (customer's remark of 30.12.2026).
+                    <dl className="facts facts-view">
                       {filled.map(([label, value], index) => (
-                        <div key={index} style={{ display: "contents" }}>
+                        <div key={index}>
                           <dt>{label}</dt>
                           <dd>{value}</dd>
                         </div>

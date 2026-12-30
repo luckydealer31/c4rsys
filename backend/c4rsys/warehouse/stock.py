@@ -776,7 +776,15 @@ def propagate_line_cost(line: ReceiptLine, unit_cost: Decimal | None) -> None:
     """The cost of the units of a receipt line, of its layer, of what was already taken from it
     and of child layers made from it (§ 11.2.5, § 11.3.3). Prices for clients do not change."""
     # The cost of the line is of the document; the stock keeps it by the rate of the receipt.
+    kept_in = stock_currency(line.receipt)
     unit_cost = stock_cost(line.receipt, unit_cost)
+    # After the main currency was changed and the stock recalculated, its costs are not in the
+    # currency of the receipt any more: a cost of the receipt would be read as another money.
+    if (
+        Asset.objects.filter(receipt_line=line).exclude(currency=kept_in).exists()
+        or LotLayer.objects.filter(receipt_line=line).exclude(lot__currency=kept_in).exists()
+    ):
+        raise errors.business_rule("STOCK_REVALUED")
     # A unit valued anew after its removal from a vehicle keeps that valuation (§ 11.4.7); its
     # earlier consumption counts by the receipt line's cost.
     Asset.objects.filter(receipt_line=line).exclude(installations__disposition="warehouse").update(

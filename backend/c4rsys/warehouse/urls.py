@@ -5,8 +5,8 @@ from c4rsys.warehouse import inventory_views as inv
 from c4rsys.warehouse import operations_views as ops
 from c4rsys.warehouse import prices_views as pr
 from c4rsys.warehouse import reserve_views as rv
+from c4rsys.warehouse import revalue_views, stock_views, views
 from c4rsys.warehouse import sales_views as sl
-from c4rsys.warehouse import stock_views, views
 
 urlpatterns = [
     path("catalog/manufacturers", views.manufacturers),
@@ -112,6 +112,7 @@ urlpatterns = [
     path("c/<str:cmp>/warehouse/assets/<uuid:asset_id>/price", pr.asset_price),
     path("c/<str:cmp>/warehouse/items/<uuid:item_id>/units/price", pr.units_price),
     path("c/<str:cmp>/warehouse/vehicles/<uuid:vehicle_id>/price", pr.vehicle_price),
+    path("c/<str:cmp>/warehouse/stock-revaluation", revalue_views.stock_revaluation),
     path("c/<str:cmp>/warehouse/vehicle-prices", pr.vehicle_prices),
     path("c/<str:cmp>/warehouse/vehicles/<uuid:vehicle_id>/place", pr.vehicle_place),
     path("c/<str:cmp>/warehouse/vehicles/<uuid:vehicle_id>/move", pr.vehicle_move),

@@ -11,7 +11,9 @@ import { Card, ErrorMessage, Field, FloatField, IconButton, Loading } from "../.
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { deviceTimeZone, formatMoment } from "../../time";
 
-type RequisiteField = "legal_name" | "legal_form" | "legal_address" | "actual_address" | "email" | "website";
+// The actual address is not a field of the company: the offices are its locations (customer's
+// decision of 30.12.2026). What was written there before stays stored and is not shown.
+type RequisiteField = "legal_name" | "legal_form" | "legal_address" | "email" | "website";
 
 type Requisites = Pick<
   Company,
@@ -23,7 +25,6 @@ function requisitesOf(company: Company): Requisites {
     legal_name: company.legal_name,
     legal_form: company.legal_form,
     legal_address: company.legal_address,
-    actual_address: company.actual_address,
     phone: company.phone,
     phone_label: company.phone_label,
     extra_phones: company.extra_phones,
@@ -41,7 +42,6 @@ const PUBLIC_FIELDS = [
   "legal_form",
   "identifiers",
   "legal_address",
-  "actual_address",
   "phone",
   "email",
   "website",
@@ -344,7 +344,6 @@ export function CompanyProfileForm({
                 </select>
               </FloatField>
               {text("legal_address")}
-              {text("actual_address")}
             </>
           ) : null}
         </div>
@@ -525,8 +524,10 @@ export function CompanyProfileForm({
             >
               + {t("company.identifier_add")}
             </button>
-            {plain("legal_address")}
-            {plain("actual_address")}
+            <label className="whole">
+              <span>{t("company.legal_address")}</span>
+              <input value={extra.legal_address} onChange={(e) => setExtra({ ...extra, legal_address: e.target.value })} />
+            </label>
             {phoneRows.map((item, index) => (
               <div className="facts-pair" key={`phone${index}`}>
                 <input

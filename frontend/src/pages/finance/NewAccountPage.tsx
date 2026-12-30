@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field } from "../../components/ui";
+import { CurrencyPicker } from "../../components/CurrencyPicker";
+import { Card, ErrorMessage, Field, Info } from "../../components/ui";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
-import { currencies } from "../../time";
 
 const STEPS = ["type", "currency", "name"] as const;
 
@@ -51,16 +51,15 @@ export function NewAccountPage() {
     );
   } else if (step === "currency") {
     content = (
-      <Field label={t("cash.currency")} hint={t("cash.currency_hint")}>
-        <select autoFocus value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>
-          <option value="">—</option>
-          {currencies().map((code) => (
-            <option key={code} value={code}>
-              {code}
-            </option>
-          ))}
-        </select>
-      </Field>
+      // The currency is found by typing, as the main currency is (customer's remark of
+      // 30.12.2026): what is chosen stands above, the explanation under the «i».
+      <div className="stack">
+        <p className="currency-chosen">
+          <strong data-testid="account-currency">{form.currency || "—"}</strong>
+          <Info text={t("cash.currency_hint")} />
+        </p>
+        <CurrencyPicker value={form.currency} onChange={(currency) => setForm({ ...form, currency })} label={t("cash.currency")} />
+      </div>
     );
   } else {
     content = (

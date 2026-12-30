@@ -185,6 +185,16 @@ test("base example from registration to closing survives a restart", async ({ pa
   // The card of the company shows the filled fields only; the locations have a tab of their own,
   // and the applications are its second page (customer's decision of 28.12.2026).
   await expect(page.locator("dl.facts dd", { hasText: /^—$/ })).toHaveCount(0);
+  // The card reads as its form does: two facts in a line, a caption above each (customer's
+  // remark of 30.12.2026).
+  {
+    const facts = page.locator("dl.facts > div");
+    const [first, second] = [(await facts.nth(0).boundingBox())!, (await facts.nth(1).boundingBox())!];
+    expect(Math.abs(first.y - second.y)).toBeLessThan(3);
+    expect(second.x).toBeGreaterThan(first.x + first.width - 1);
+    const [caption, value] = [(await facts.nth(0).locator("dt").boundingBox())!, (await facts.nth(0).locator("dd").boundingBox())!];
+    expect(value.y).toBeGreaterThanOrEqual(caption.y + caption.height - 1);
+  }
   await expect(page.getByRole("button", { name: t("locations.create_title") })).toHaveCount(0);
   await page.getByRole("tab", { name: t("company.tab_locations") }).click();
   await page.getByRole("button", { name: t("company.tab_apps"), exact: true }).click();
@@ -212,7 +222,21 @@ test("base example from registration to closing survives a restart", async ({ pa
   await page.getByRole("link", { name: t("cash.create_button") }).click();
   await page.getByRole("radio", { name: t("cash.type_cash") }).check();
   await page.getByRole("button", { name: t("wizard.next"), exact: true }).click();
-  await page.getByRole("combobox", { name: t("cash.currency") }).selectOption("THB");
+  // The currency is found by typing, not chosen among hundreds of lines; the main one is
+  // offered, and that is said under the «i» (customer's remark of 30.12.2026).
+  {
+    const chosen = page.getByTestId("account-currency");
+    await expect(chosen).toHaveText("THB");
+    await expect(page.locator("select")).toHaveCount(0);
+    await expect(page.getByText(t("cash.currency_hint"))).toHaveCount(0);
+    const list = page.getByRole("listbox", { name: t("cash.currency") });
+    await page.getByRole("textbox", { name: t("cash.currency") }).fill("us");
+    await list.getByRole("option", { name: /USD/ }).click();
+    await expect(chosen).toHaveText("USD");
+    await page.getByRole("textbox", { name: t("cash.currency") }).fill("th");
+    await page.getByRole("textbox", { name: t("cash.currency") }).press("Enter");
+    await expect(chosen).toHaveText("THB");
+  }
   await page.getByRole("button", { name: t("wizard.next"), exact: true }).click();
   await page.getByRole("textbox", { name: t("cash.name"), exact: true }).fill("Касса Пхукет");
   await page.getByRole("button", { name: t("cash.create"), exact: true }).click();

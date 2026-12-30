@@ -1560,7 +1560,9 @@
     "api_data_closed": "The company has not opened this to the application.",
     "api_too_many_requests": "Too many requests in an hour.",
     "recognition_state": "This document has already been processed. Refresh the page.",
-    "service_read_work_not_taken": "For the part choose a work that is ticked too."
+    "service_read_work_not_taken": "For the part choose a work that is ticked too.",
+    "NOTHING_TO_REVALUE": "There is nothing to recalculate.",
+    "STOCK_REVALUED": "The cost of this stock was recalculated into another currency; the cost of the receipt cannot be corrected."
   },
   "history": {
     "action": "Action",
@@ -1761,7 +1763,13 @@
     "main_currency_change": "Change the main currency",
     "main_currency_warning": "New prices, tariffs, accounts and receipts are offered in the main currency. Amounts already entered stay in their own currency and are not recalculated.",
     "currency_search": "Code or name of the currency",
-    "currency_none_found": "Nothing found"
+    "currency_none_found": "Nothing found",
+    "revalue_title": "Recalculate the cost of the stock?",
+    "revalue_hint": "The cost of what lies on the stock is recalculated into the main currency by the rate of now. Receipts, issues and sales keep their amounts. If you refuse, the cost stays in the currency it was written in.",
+    "revalue_row": "In {{currency}}: units — {{units}}, lots — {{lots}}",
+    "revalue_no_rate": "no rate, it stays as it is",
+    "revalue_do": "Recalculate",
+    "revalue_keep": "Leave as it is"
   },
   "moves": {
     "actual_end": "Actual end",

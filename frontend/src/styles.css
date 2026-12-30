@@ -826,6 +826,10 @@ tr.opens { cursor: pointer; }
 /* The main currency of the company beside the balance, with the pencil (30.12.2026). */
 .main-currency { display: inline-flex; align-items: center; margin-left: -8px; }
 /* A currency chosen by typing: a short list that is scrolled (remark of 30.12.2026). */
+/* One currency of the stock in the offer of a recalculation. */
+.revalue-row { margin: 0; }
+/* What is chosen stands above the search of a currency. */
+.currency-chosen { margin: 0; display: flex; align-items: center; gap: 8px; }
 .currency-picker { display: grid; gap: 8px; }
 .currency-list { max-height: 360px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
 .currency-list > button { display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 0; background: none; color: inherit; font-weight: 400; text-align: left; }
@@ -2211,6 +2215,11 @@ table.fit { width: auto; }
 .facts-edit input, .facts-edit select, .facts-edit textarea { width: 100%; min-width: 0; }
 .facts-edit > .whole, .facts-edit > button.link { grid-column: 1 / -1; }
 .facts-edit > button.link { justify-self: start; }
+/* The card to read is laid as its form: two facts in a line, a caption above each. */
+dl.facts.facts-view { grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: start; }
+dl.facts.facts-view > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+dl.facts.facts-view dt { font-size: 13px; }
+dl.facts.facts-view dd { overflow-wrap: anywhere; }
 .company-logo-edit { flex: none; max-width: 40%; }
 .company-logo-edit .image-picker { flex-direction: column; align-items: flex-start; }
 .company-logo-edit .avatar { max-width: 100%; height: auto !important; aspect-ratio: 1; object-fit: cover; }
@@ -2220,7 +2229,7 @@ table.fit { width: auto; }
   .company-facts { flex-basis: calc(100% - 60px); }
   .company-card > .avatar { order: 2; max-width: 100%; }
   .company-logo-edit { max-width: 100%; }
-  .facts-edit { grid-template-columns: 1fr; }
+  .facts-edit, dl.facts.facts-view { grid-template-columns: 1fr; }
 }
 /* A button beside a choice of the line is of the size of the buttons at its right end. */
 .sub-bar .list-bar > .button { padding: 6px 12px; font-size: 0.9rem; white-space: nowrap; }

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
+import { api } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { AccountsTotal, CashAccount, Client, Payment } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
@@ -515,14 +516,21 @@ function MainCurrencyWindow({ onClose }: { onClose: () => void }) {
   const client = useQueryClient();
   const [value, setValue] = useState(company.main_currency ?? "");
   const save = useCommand<Record<string, unknown>, unknown>(`/c/${company.public_id}`, "PATCH");
+  const [offer, setOffer] = useState<StockRevaluation | null>(null);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if ((await save.run({ main_currency: value, expected_version: company.version })) === null) return;
     await client.invalidateQueries({ queryKey: ["company", company.public_id] });
     await client.invalidateQueries({ queryKey: ["cash-accounts", company.public_id] });
     await client.invalidateQueries({ queryKey: ["readiness", company.public_id] });
-    onClose();
+    // The costs of the stock written in another currency: a recalculation is offered, and
+    // refused, they stay as they are (customer's decision of 30.12.2026). Without the
+    // warehouse, or without the right to see it, there is nothing to offer.
+    const kept = await api<StockRevaluation>(`/c/${company.public_id}/warehouse/stock-revaluation`).catch(() => null);
+    if (kept && kept.pending.length > 0) setOffer(kept);
+    else onClose();
   }
+  if (offer) return <RevaluationOffer offer={offer} onClose={onClose} />;
   return (
     // One line names the window: «Main currency: THB», with the explanation under the «i»
     // beside it — no second caption and no text under the list (customer's remark of
@@ -540,6 +548,55 @@ function MainCurrencyWindow({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+type StockRevaluation = {
+  main_currency: string;
+  pending: { currency: string; units: number; lots: number; rate: string | null }[];
+};
+
+/** After the main currency is changed: what of the stock is written in another currency, the
+ * rate of now, and the choice — to recalculate or to leave it as it is. Receipts and other
+ * documents keep their amounts either way. */
+function RevaluationOffer({ offer, onClose }: { offer: StockRevaluation; onClose: () => void }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const client = useQueryClient();
+  const run = useCommand<Record<string, never>, unknown>(`/c/${company.public_id}/warehouse/stock-revaluation`);
+  const possible = offer.pending.some((row) => row.rate !== null);
+  async function recalculate() {
+    if ((await run.run({})) === null) return;
+    await client.invalidateQueries({ queryKey: ["warehouse-stock", company.public_id] });
+    onClose();
+  }
+  return (
+    <Modal title={t("money.revalue_title")} info={t("money.revalue_hint")} onClose={onClose}>
+      <div className="stack" data-testid="revalue-offer">
+        {offer.pending.map((row) => (
+          <p key={row.currency} className="revalue-row">
+            {t("money.revalue_row", { currency: row.currency, units: row.units, lots: row.lots })}
+            {" · "}
+            {row.rate !== null ? (
+              `1 ${row.currency} = ${row.rate} ${offer.main_currency}`
+            ) : (
+              <span className="muted">{t("money.revalue_no_rate")}</span>
+            )}
+          </p>
+        ))}
+        <ErrorMessage error={run.error} />
+        <div className="actions">
+          {possible ? (
+            <button type="button" disabled={run.pending} onClick={() => void recalculate()}>
+              {t("money.revalue_do")}
+            </button>
+          ) : null}
+          <button type="button" className="secondary" onClick={onClose}>
+            {t("money.revalue_keep")}
+          </button>
+        </div>
+      </div>
     </Modal>
   );
 }

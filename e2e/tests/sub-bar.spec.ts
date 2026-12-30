@@ -137,6 +137,7 @@ test("one line of one height stands under the tabs of a section on every tab", a
   const about = page.locator(".card", { has: page.locator(".company-card") });
   await expect(about.getByRole("heading")).toHaveCount(0);
   await expect(about).not.toContainText("CMP-");
+  await expect(about).not.toContainText(t("company.actual_address"));
   const [aboutAt, barAt] = [(await about.boundingBox())!, (await bar.boundingBox())!];
   expect(Math.abs(aboutAt.width - barAt.width)).toBeLessThan(3);
   // No three dots in the card: the pencil stands by the name, and the icon of the exit, named
@@ -183,6 +184,8 @@ test("one line of one height stands under the tabs of a section on every tab", a
     expect(Math.abs(whose.y - number.y)).toBeLessThan(3);
     expect(number.width).toBeGreaterThan(whose.width * 1.5);
     expect(whose.width + number.width).toBeLessThan(description.width / 2);
+    await expect(page.getByLabel(t("company.actual_address"))).toHaveCount(0);
+    expect((await at("company.legal_address")).width).toBeGreaterThan(description.width - 3);
     // What files a picture may be is said under the «i», not printed all the time.
     const picture = page.locator(".company-logo-edit");
     await expect(picture.getByText(t("images.hint"))).toHaveCount(0);

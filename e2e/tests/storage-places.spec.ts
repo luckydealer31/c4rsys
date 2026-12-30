@@ -742,4 +742,23 @@ test("storage places are a list of the warehouse", async ({ page }) => {
   await reading.getByRole("button", { name: t("recognition.create"), exact: true }).click();
   await expect(reading.getByText(t("recognition.added"))).toHaveCount(2);
   await expect(page.locator('input[value="1250.50"]')).toHaveCount(1);
+
+  // After the main currency is changed a recalculation of the costs of the stock is offered;
+  // refused, they stay as they are (customer's decision of 30.12.2026). The stand has no
+  // rates, so the window says so and offers nothing to press but to leave it.
+  {
+    await page.goto(`${s.base}/finance?tab=accounts`);
+    await page.getByRole("button", { name: t("money.main_currency_change"), exact: true }).click();
+    const choice = page.getByRole("dialog", { name: t("money.main_currency") });
+    await choice.getByRole("textbox").fill("usd");
+    await choice.getByRole("option", { name: /USD/ }).click();
+    await choice.getByRole("button", { name: t("common.save"), exact: true }).click();
+    const offer = page.getByRole("dialog", { name: t("money.revalue_title") });
+    await expect(offer.getByTestId("revalue-offer")).toContainText(/THB: .*\d/);
+    await expect(offer).toContainText(t("money.revalue_no_rate"));
+    await expect(offer.getByRole("button", { name: t("money.revalue_do"), exact: true })).toHaveCount(0);
+    await offer.getByRole("button", { name: t("money.revalue_keep"), exact: true }).click();
+    await expect(offer).toHaveCount(0);
+    await expect(page.getByTestId("accounts-total")).toContainText("USD");
+  }
 });

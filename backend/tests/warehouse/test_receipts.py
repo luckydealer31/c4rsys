@@ -435,3 +435,60 @@ def test_a_receipt_in_another_currency_keeps_the_rate_of_the_purchase(
 
     offered = owner.get(f"/api/c/{cmp}/warehouse/receipts/rate?currency=USD").json()
     assert (offered["main_currency"], offered["rate"]) == ("THB", None)
+
+
+def test_the_stock_is_revalued_after_the_main_currency_changes(owner: Client, cmp: str) -> None:
+    """Customer's decision of 30.12.2026: after a change of the main currency a recalculation
+    of the costs of the stock is offered — by the rate of that moment; refused, everything
+    stays in the currency it was written in."""
+    from c4rsys.finance import rates
+    from tests.companies.helpers import patch_company
+
+    ctx = warehouse(owner, cmp)
+    pads = item(owner, cmp, "Brake pads", "piece")
+    oil = item(owner, cmp, "Oil", "liter")
+    lines = [
+        {"item_id": pads["id"], "quantity": 2, "unit_cost": "330.00"},
+        {"item_id": oil["id"], "quantity": 5, "unit_cost": "100.00"},
+    ]
+    created = receipt(owner, cmp, context_id=ctx, lines=lines).json()["receipt"]
+    assert post_receipt(owner, cmp, created).status_code == 200
+    url = f"/api/c/{cmp}/warehouse/stock-revaluation"
+    # Everything is in the main currency: nothing to offer.
+    assert owner.get(url).json()["pending"] == []
+
+    version = owner.get(f"/api/c/{cmp}").json()["company"]["version"]
+    changed = patch_company(owner, cmp, {"main_currency": "USD", "expected_version": version})
+    assert changed.status_code == 200, changed.content
+    # Not recalculated: the costs stay in baht; without a rate nothing is guessed.
+    offered = owner.get(url).json()
+    assert offered["main_currency"] == "USD"
+    assert offered["pending"] == [{"currency": "THB", "units": 2, "lots": 1, "rate": None}]
+    idle = post(owner, url, {}, key())
+    assert idle.status_code == 422, idle.content
+    assert idle.json()["error"]["code"] == "NOTHING_TO_REVALUE"
+    assert set(Asset.objects.values_list("currency", flat=True)) == {"THB"}
+
+    rates.store(
+        {
+            "result": "success",
+            "time_last_update_unix": 1792886400,
+            "base_code": "USD",
+            "conversion_rates": {"USD": 1, "THB": 40},
+        }
+    )
+    assert owner.get(url).json()["pending"][0]["rate"] == "0.025"
+    done = post(owner, url, {}, key())
+    assert done.status_code == 200, done.content
+    assert done.json()["revalued"] == [{"currency": "THB", "rate": "0.025", "units": 2, "lots": 1}]
+    assert {(a.purchase_cost, a.currency) for a in Asset.objects.all()} == {
+        (Decimal("8.2500"), "USD")
+    }
+    lot = Lot.objects.get()
+    assert lot.currency == "USD"
+    assert [layer.unit_cost for layer in lot.layers.all()] == [Decimal("2.5000")]
+    # The receipt keeps what it was written with.
+    kept = owner.get(f"/api/c/{cmp}/warehouse/receipts/{created['id']}").json()["receipt"]
+    assert (kept["currency"], kept["total_cost"]) == ("THB", "1160.00")
+    assert owner.get(url).json()["pending"] == []
+    assert AuditEvent.objects.filter(action="warehouse.stock_revalued").count() == 1
