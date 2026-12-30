@@ -14,6 +14,7 @@ import { useServicePosts, useSystemWorks } from "../service/hooks";
 import { useTariffs } from "../tariffs/TariffsPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { toLocalInput, zoneShort } from "../../time";
+import { ListPick } from "../../components/ListPick";
 import { SpanControl } from "../../components/SpanControl";
 
 export type ReportBlock = {
@@ -95,28 +96,23 @@ function ServiceFilters({ value, onChange }: { value: ReportFilters; onChange: (
   const employees = useEmployees();
   const locations = useLocations();
   const placeName = (id: string) => (locations.data?.locations ?? []).find((l) => l.id === id)?.name ?? "";
+  // The posts of the chosen location; with none chosen — every post, with its location written.
+  // A location without posts has no choice of them (customer's remark of 31.12.2026).
+  const shown = (posts.data?.posts ?? []).filter((p) => !value.location || p.location_id === value.location);
   return (
     <>
-      <Field label={t("reports.post")}>
-        <select value={value.post ?? ""} onChange={(e) => onChange({ ...value, post: e.target.value })}>
-          <option value="">{t("reports.all_posts")}</option>
-          {(posts.data?.posts ?? []).map((p) => (
-            <option key={p.id} value={p.id}>
-              {placeName(p.location_id)} · {p.name}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label={t("reports.system_work")}>
-        <select value={value.work ?? ""} onChange={(e) => onChange({ ...value, work: e.target.value })}>
-          <option value="">{t("reports.all_works")}</option>
-          {(works.data?.system_works ?? []).map((w) => (
-            <option key={w.code} value={w.code}>
-              {w.names[i18n.language] ?? w.names.en ?? w.code}
-            </option>
-          ))}
-        </select>
-      </Field>
+      {shown.length ? (
+        <Field label={t("reports.post")}>
+          <select value={value.post ?? ""} onChange={(e) => onChange({ ...value, post: e.target.value })}>
+            <option value="">{t("reports.all_posts")}</option>
+            {shown.map((p) => (
+              <option key={p.id} value={p.id}>
+                {value.location ? p.name : `${placeName(p.location_id)} · ${p.name}`}
+              </option>
+            ))}
+          </select>
+        </Field>
+      ) : null}
       <Field label={t("reports.executor")}>
         <select value={value.executor ?? ""} onChange={(e) => onChange({ ...value, executor: e.target.value })}>
           <option value="">{t("reports.all_executors")}</option>
@@ -129,14 +125,16 @@ function ServiceFilters({ value, onChange }: { value: ReportFilters; onChange: (
             ))}
         </select>
       </Field>
-      <Field label={t("reports.order")}>
-        <input
-          inputMode="numeric"
-          value={value.order ?? ""}
-          placeholder={t("reports.order")}
-          onChange={(e) => onChange({ ...value, order: e.target.value.replace(/[^0-9]/g, "") })}
-        />
-      </Field>
+      {/* The works are many: their list is short and scrolled, not as high as the screen. */}
+      <ListPick
+        label={t("reports.system_work")}
+        all={t("reports.all_works")}
+        value={value.work ?? ""}
+        onChange={(work) => onChange({ ...value, work })}
+        options={(works.data?.system_works ?? []).map((w) => ({ id: w.code, name: w.names[i18n.language] ?? w.names.en ?? w.code }))}
+      />
+      {/* No number of an order here: an order is looked at in the order itself (customer's
+          decision of 31.12.2026). */}
     </>
   );
 }
@@ -172,7 +170,7 @@ function FilterBar({
           first, in a place of one width: the choices after them do not jump (31.12.2026). */}
       <SpanControl from={value.start} to={value.end} today={today} onDates={(start, end) => onChange({ ...value, start, end })} />
       <Field label={t("reports.location")}>
-        <select value={value.location} onChange={(e) => onChange({ ...value, location: e.target.value })}>
+        <select value={value.location} onChange={(e) => onChange({ ...value, location: e.target.value, post: "" })}>
           <option value="">{t("reports.all_locations")}</option>
           {(locations.data?.locations ?? []).map((l) => (
             <option key={l.id} value={l.id}>
@@ -183,7 +181,9 @@ function FilterBar({
       </Field>
       {/* The application is chosen by itself: the location has a choice of its own and is not
           written here again (customer's remark of 30.12.2026). */}
-      {code !== "finance" ? (
+      {/* Only where the applications stand together: the dashboard of an application is of that
+          application alone (customer's remark of 31.12.2026). */}
+      {code === "overview" ? (
         <Field label={t("reports.app")}>
           <select value={value.app ?? ""} onChange={(e) => onChange({ ...value, app: e.target.value })}>
             <option value="">{t("reports.all_apps")}</option>
@@ -195,6 +195,8 @@ function FilterBar({
           </select>
         </Field>
       ) : null}
+      {code === "rental" ? <RentalFilters value={value} onChange={onChange} /> : null}
+      {code === "service" ? <ServiceFilters value={value} onChange={onChange} /> : null}
       {/* One vehicle is not a matter of the overview of the company (customer's remark of
           30.12.2026). */}
       {code !== "overview" ? (
@@ -209,8 +211,6 @@ function FilterBar({
           </select>
         </Field>
       ) : null}
-      {code === "rental" ? <RentalFilters value={value} onChange={onChange} /> : null}
-      {code === "service" ? <ServiceFilters value={value} onChange={onChange} /> : null}
     </div>
   );
 }

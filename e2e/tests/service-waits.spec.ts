@@ -70,6 +70,28 @@ test("the board says what a vehicle waits for", async ({ page, browser, baseURL 
     await page.keyboard.press("Enter");
   };
   await page.goto(`${s.base}/dashboards?tab=service`);
+  // The choices of the dashboard of the service (customer's remarks of 31.12.2026): the days,
+  // the location, the posts; no choice of the application — it is the service alone; the works
+  // are a short list that is scrolled and stays inside the screen.
+  const choices = page.locator(".report-filters");
+  await expect(choices.getByLabel(t("reports.location"))).toBeVisible();
+  await expect(choices.getByLabel(t("reports.app"))).toHaveCount(0);
+  await expect(choices.locator("input")).toHaveCount(0);
+  const worksPick = choices.getByRole("button", { name: t("reports.system_work"), exact: true });
+  await expect(worksPick).toHaveText(t("reports.all_works"));
+  await worksPick.click();
+  const worksList = page.getByRole("listbox", { name: t("reports.system_work") });
+  const worksBox = (await worksList.boundingBox())!;
+  expect(worksBox.height).toBeLessThanOrEqual(176);
+  expect(worksBox.y + worksBox.height).toBeLessThanOrEqual(720);
+  expect(await worksList.getByRole("option").count()).toBeGreaterThan(5);
+  const firstWork = (await worksList.getByRole("option").nth(1).textContent())!;
+  await worksList.getByRole("option").nth(1).click();
+  await expect(worksList).toHaveCount(0);
+  await expect(worksPick).toHaveText(firstWork);
+  await worksPick.click();
+  await worksList.getByRole("option").first().click();
+  await expect(worksPick).toHaveText(t("reports.all_works"));
   await expect(onBoard).toContainText(t("service.wait_parts"));
   await expect(onBoard).toContainText("ремень вариатора, будет 29-го");
   await expect(onBoard).toContainText(t("service.wait_contractor"));

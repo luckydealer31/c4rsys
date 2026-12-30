@@ -1008,6 +1008,15 @@ button.multi-pick-button:hover { border-color: var(--accent); }
 .row.report-filters > .span-control { flex: 0 0 auto; flex-wrap: nowrap; justify-content: flex-start; margin: 0; }
 .span-control .schedule-pop { left: 0; right: auto; }
 .row.report-filters { margin-bottom: 12px; }
+/* A choice of one from a long list: five lines are seen, the rest is scrolled (customer's
+   remark of 31.12.2026). */
+.list-pick-pop { max-height: 172px; padding: 6px; gap: 0; }
+.list-pick-pop > button { flex: 0 0 32px; display: block; width: 100%; padding: 0 10px; border: 0; border-radius: 4px;
+  background: transparent; color: var(--text); font: inherit; font-weight: 400; text-align: left; line-height: 32px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.list-pick-pop > button:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.list-pick-pop > button[aria-selected="true"] { color: var(--accent); font-weight: 600; }
+.row.report-filters .multi-pick-button { font-weight: 400; max-width: 220px; padding-top: 8px; padding-bottom: 8px; }
 /* A phone: the spans and the date stand one under another, inside the screen. */
 @media (max-width: 760px) {
   .row.report-filters > .span-control { flex: 1 1 100%; flex-wrap: wrap; }
