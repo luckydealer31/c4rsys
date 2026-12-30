@@ -82,7 +82,7 @@ test("the board says what a vehicle waits for", async ({ page, browser, baseURL 
   await worksPick.click();
   const worksList = page.getByRole("listbox", { name: t("reports.system_work") });
   const worksBox = (await worksList.boundingBox())!;
-  expect(worksBox.height).toBeLessThanOrEqual(176);
+  expect(worksBox.height).toBeLessThanOrEqual(240);
   expect(worksBox.y + worksBox.height).toBeLessThanOrEqual(720);
   expect(await worksList.getByRole("option").count()).toBeGreaterThan(5);
   const firstWork = (await worksList.getByRole("option").nth(1).textContent())!;

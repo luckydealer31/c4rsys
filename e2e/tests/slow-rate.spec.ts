@@ -249,6 +249,36 @@ test("the amount typed while the rate is being loaded is kept, and the focus sta
   await actions.getByRole("button", { name: t("money.record_title"), exact: true }).click();
   await expect(win.locator("select")).toHaveCount(4);
   await expect(win.locator(".pick-button select")).toHaveCount(4);
+  // Every list that drops opens as a short list of ours, drawn inside the window: a few lines
+  // are seen, the rest is scrolled; the pointer or the keys choose (customer's decision of
+  // 31.12.2026).
+  const shortPick = win.getByRole("combobox", { name: t("money.article"), exact: true });
+  const shortList = win.getByRole("listbox");
+  const was = await shortPick.evaluate((el: HTMLSelectElement) => el.selectedIndex);
+  await shortPick.click();
+  await expect(shortList).toBeVisible();
+  const shortBox = (await shortList.boundingBox())!;
+  expect(shortBox.height).toBeLessThanOrEqual(240);
+  expect(shortBox.y + shortBox.height).toBeLessThanOrEqual(720);
+  await expect(shortList.getByRole("option")).toHaveCount(await shortPick.locator("option").count());
+  const lastOption = shortList.getByRole("option").last();
+  const lastText = (await lastOption.textContent())!;
+  await lastOption.click();
+  await expect(shortList).toHaveCount(0);
+  expect(await shortPick.evaluate((el: HTMLSelectElement) => el.selectedOptions[0]?.text)).toBe(lastText);
+  // The keys: an arrow opens the list, Escape closes it and leaves the window open.
+  await shortPick.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(shortList).toBeVisible();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  await expect(shortList).toHaveCount(0);
+  expect(await shortPick.evaluate((el: HTMLSelectElement) => el.selectedIndex)).toBe(0);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  await expect(shortList).toHaveCount(0);
+  await expect(win).toBeVisible();
+  await shortPick.selectOption({ index: was });
   await expect(win.getByText(t("money.location_hint"), { exact: true })).toBeHidden();
   // The operation and the article by halves; under them the account, the amount and the
   // location by thirds; the note has a line of its own — every line as wide as the window.

@@ -1008,14 +1008,18 @@ button.multi-pick-button:hover { border-color: var(--accent); }
 .row.report-filters > .span-control { flex: 0 0 auto; flex-wrap: nowrap; justify-content: flex-start; margin: 0; }
 .span-control .schedule-pop { left: 0; right: auto; }
 .row.report-filters { margin-bottom: 12px; }
-/* A choice of one from a long list: five lines are seen, the rest is scrolled (customer's
-   remark of 31.12.2026). */
-.list-pick-pop { max-height: 172px; padding: 6px; gap: 0; }
-.list-pick-pop > button { flex: 0 0 32px; display: block; width: 100%; padding: 0 10px; border: 0; border-radius: 4px;
+/* Every list that drops is a short one: seven lines are seen, the rest is scrolled (customer's
+   decision of 31.12.2026). */
+.list-pick-pop { max-height: 238px; padding: 6px; gap: 0; }
+.popup.select-list { position: fixed; z-index: 1100; width: max-content; max-width: min(420px, calc(100vw - 16px));
+  max-height: 238px; overflow-y: auto; padding: 6px; gap: 0; }
+.list-pick-pop > button, .select-list > button { flex: 0 0 32px; display: block; width: 100%; padding: 0 10px; border: 0; border-radius: 4px;
   background: transparent; color: var(--text); font: inherit; font-weight: 400; text-align: left; line-height: 32px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.list-pick-pop > button:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.list-pick-pop > button[aria-selected="true"] { color: var(--accent); font-weight: 600; }
+.list-pick-pop > button:hover, .select-list > button[data-active="true"] { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.list-pick-pop > button[aria-selected="true"], .select-list > button[aria-selected="true"] { color: var(--accent); font-weight: 600; }
+.select-list > button:disabled { color: var(--muted); opacity: 1; cursor: default; }
+.select-list-group { flex: 0 0 auto; padding: 6px 10px 2px; color: var(--muted); font-size: 0.8rem; font-weight: 600; }
 .row.report-filters .multi-pick-button { font-weight: 400; max-width: 220px; padding-top: 8px; padding-bottom: 8px; }
 /* A phone: the spans and the date stand one under another, inside the screen. */
 @media (max-width: 760px) {

@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 
 import { App } from "./App";
+import { SelectLists } from "./components/SelectLists";
 import "./i18n";
 import "./styles.css";
 
@@ -43,6 +44,7 @@ createRoot(root).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <App />
+        <SelectLists />
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,
