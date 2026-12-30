@@ -14,7 +14,7 @@ import { useServicePosts, useSystemWorks } from "../service/hooks";
 import { useTariffs } from "../tariffs/TariffsPage";
 import { useVehicles } from "../vehicles/VehiclesPage";
 import { toLocalInput, zoneShort } from "../../time";
-import { PeriodControl } from "../../components/PeriodControl";
+import { SpanControl } from "../../components/SpanControl";
 
 export type ReportBlock = {
   code: string;
@@ -191,12 +191,9 @@ function FilterBar({
           </select>
         </Field>
       ) : null}
-      {/* The days in the one control of every list (customer's remark of 30.12.2026): the calendar
-          alone while the period is the usual one, the chosen day or days beside it. */}
-      <div className="field period-field">
-        <span>{t("period.title")}</span>
-        <PeriodControl from={value.start} to={value.end} today={today} onDates={(start, end) => onChange({ ...value, start, end })} />
-      </div>
+      {/* The days are chosen as in the schedule of the rental (customer's decision of
+          30.12.2026): a day, a week or a month with the arrows, or a period of the calendar. */}
+      <SpanControl from={value.start} to={value.end} today={today} onDates={(start, end) => onChange({ ...value, start, end })} />
       {/* One vehicle is not a matter of the overview of the company (customer's remark of
           30.12.2026). */}
       {code !== "overview" ? (

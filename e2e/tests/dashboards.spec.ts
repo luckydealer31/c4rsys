@@ -57,9 +57,6 @@ test("each application has its dashboard with what is there now", async ({ page 
   await expect(filters.locator("select")).toHaveCount(2);
   // No names are written over the choices; the calendar is as high as they are.
   await expect(filters.getByText(t("reports.location"), { exact: true })).not.toBeInViewport();
-  const [placeBox, calendarBox] = [(await filters.getByLabel(t("reports.location")).boundingBox())!, (await filters.locator(".period-control").boundingBox())!];
-  expect(Math.abs(placeBox.height - calendarBox.height)).toBeLessThan(2);
-  expect(Math.abs(placeBox.y - calendarBox.y)).toBeLessThan(2);
   await expect(filters.getByLabel(t("reports.location")).locator("option").first()).toHaveText(t("reports.all_locations"));
   expect((await filters.getByLabel(t("reports.location")).boundingBox())!.width).toBeLessThanOrEqual(221);
   // Another application: the blocks of the rental are not shown; back — they are.
@@ -67,20 +64,42 @@ test("each application has its dashboard with what is there now", async ({ page 
   await app.selectOption("rental");
   await expect(page.getByText(t("reports.metric_rental_active"), { exact: true })).toBeVisible();
   await app.selectOption("");
-  const days = page.getByRole("button", { name: t("period.choose"), exact: true });
-  await expect(days).toHaveCount(1);
-  await expect(page.locator(".date-field")).toHaveCount(0);
+  // The days are chosen as in the schedule of the rental (customer's decision of 30.12.2026):
+  // «Day», «Week», «Month», the date with the arrows, the calendar. Nothing chosen — no span is
+  // pressed, no arrows: the usual period.
+  const days = filters.getByRole("button", { name: t("schedule.go_to"), exact: true });
+  const spanOf = (s: string) => filters.getByRole("button", { name: t(`schedule.span_${s}`), exact: true });
+  const turn = (to: string) => filters.getByRole("button", { name: t(`schedule.${to}`), exact: true });
+  const shiftDay = (value: string, by: number) => new Date(new Date(`${value}T00:00:00Z`).getTime() + by * 86_400_000).toISOString().slice(0, 10);
   await expect(days).toHaveAttribute("data-from", "");
+  await expect(turn("forward")).toHaveCount(0);
+  for (const s of ["day", "week", "month"]) await expect(spanOf(s)).toHaveAttribute("aria-pressed", "false");
+  await spanOf("day").click();
+  const today = (await days.getAttribute("data-from"))!;
+  await expect(days).toHaveAttribute("data-to", today);
+  await turn("forward").click();
+  await expect(days).toHaveAttribute("data-from", shiftDay(today, 1));
+  await turn("back").click();
+  // A week has its day in the middle and is turned by seven days.
+  await spanOf("week").click();
+  await expect(days).toHaveAttribute("data-from", shiftDay(today, -3));
+  await expect(days).toHaveAttribute("data-to", shiftDay(today, 3));
+  await turn("back").click();
+  await expect(days).toHaveAttribute("data-from", shiftDay(today, -10));
+  await expect(page.getByText(t("reports.applied", { start: shiftDay(today, -10), end: shiftDay(today, -4), zone: "" }).split(",")[0])).toBeVisible();
+  // A month is its calendar month, named.
+  await spanOf("month").click();
+  expect((await days.getAttribute("data-from"))!.slice(8)).toBe("01");
+  await expect(days).not.toContainText("–");
+  // The calendar: as high as the choices; «Reset» brings the usual period back.
+  const [placeBox2, daysBox] = [(await filters.getByLabel(t("reports.location")).boundingBox())!, (await filters.locator(".schedule-nav").boundingBox())!];
+  expect(Math.abs(placeBox2.height - daysBox.height)).toBeLessThan(2);
   await days.click();
-  const daysWindow = page.getByRole("dialog", { name: t("period.choose") });
-  const daysBox = (await daysWindow.boundingBox())!;
-  expect(daysBox.x).toBeGreaterThanOrEqual(0);
-  await daysWindow.getByRole("button", { name: t("calendar.ok"), exact: true }).click();
-  await expect(days).not.toHaveAttribute("data-from", "");
-  await expect(page.getByRole("button", { name: t("period.forward"), exact: true })).toBeVisible();
-  await days.click();
+  const daysWindow = page.getByRole("dialog", { name: t("schedule.go_to") });
+  expect((await daysWindow.boundingBox())!.x).toBeGreaterThanOrEqual(0);
   await daysWindow.getByRole("button", { name: t("calendar.reset"), exact: true }).click();
   await expect(days).toHaveAttribute("data-from", "");
+  await expect(spanOf("month")).toHaveAttribute("aria-pressed", "false");
   const dashboards = page.getByTestId("sub-bar").getByRole("group", { name: t("nav.dashboards"), exact: true }).getByRole("button");
   const named = (...codes: string[]) => codes.map((code) => t(`reports.dashboard_${code}`));
   await expect(dashboards).toHaveText(named("overview", "rental", "finance", "personal"));
