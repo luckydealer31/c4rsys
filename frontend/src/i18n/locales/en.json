@@ -3804,10 +3804,6 @@
     "valuation_hint_internal": "The goods come into the stock at this amount. The costs of the vehicle keep the difference."
   },
   "dashboard": {
-    "title": "Dashboard «Warehouse»",
-    "from": "From",
-    "to": "To",
-    "all": "All",
     "scope": "Warehouses: {{warehouses}} · time zone {{zone}}",
     "partial": "calculated over the warehouses available to you only",
     "value": "Value of the stock",
@@ -3831,7 +3827,10 @@
     "issued": "Issued and not returned",
     "in_transit": "In transit",
     "purchases": "Purchases: still expected",
-    "none": "None."
+    "none": "None.",
+    "all_warehouses": "All warehouses",
+    "all_categories": "All categories",
+    "all_suppliers": "All suppliers"
   },
   "categories": {
     "category": "Category",

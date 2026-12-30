@@ -23,8 +23,9 @@ function daysOf(span: Span, day: string): [string, string] {
 /** The days of a dashboard, chosen as in the schedule of the rental (customer's decision of
  * 30.12.2026): «Day», «Week», «Month» and the date with the arrows that turn it — a day, a week
  * of seven days or a calendar month; the calendar gives a day or a period of its own, which the
- * arrows turn by its own length. With nothing chosen — `from` is empty — the dashboard shows
- * its usual period: no span is pressed, and «Reset» of the calendar brings that back. */
+ * arrows turn by its own length. It opens with today — the one who uses it begins with `from`
+ * and `to` of today — and «Reset» of the calendar brings today back (customer's decision of
+ * 31.12.2026). The date stands in a place of one width, so what follows it does not jump. */
 export function SpanControl({
   from,
   to,
@@ -37,8 +38,9 @@ export function SpanControl({
   onDates: (from: string, to: string) => void;
 }) {
   const { t, i18n } = useTranslation();
-  // The span pressed; none — the usual period, or a period of its own.
-  const [span, setSpan] = useState<Span | null>(null);
+  // The span pressed; none — a period of its own. A dashboard opens with today (customer's
+  // decision of 31.12.2026): «Day» is pressed.
+  const [span, setSpan] = useState<Span | null>("day");
   const [day, setDay] = useState(today);
   const [picking, setPicking] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
@@ -83,6 +85,7 @@ export function SpanControl({
           </button>
         ))}
       </div>
+      <div className="schedule-slot">
       <div className="actions schedule-nav">
         {from ? (
           <button type="button" className="secondary" aria-label={t("schedule.back")} onClick={() => shift(-1)}>
@@ -107,10 +110,9 @@ export function SpanControl({
                 from={from || today}
                 to={from && span === null ? last : ""}
                 today={today}
+                // «Reset» brings today back.
                 onReset={() => {
-                  setSpan(null);
-                  setDay(today);
-                  onDates("", "");
+                  show("day", today);
                   close();
                 }}
                 onOk={(a, b) => {
@@ -130,6 +132,7 @@ export function SpanControl({
             →
           </button>
         ) : null}
+      </div>
       </div>
     </div>
   );

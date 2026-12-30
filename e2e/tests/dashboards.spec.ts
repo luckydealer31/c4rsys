@@ -71,12 +71,15 @@ test("each application has its dashboard with what is there now", async ({ page 
   const spanOf = (s: string) => filters.getByRole("button", { name: t(`schedule.span_${s}`), exact: true });
   const turn = (to: string) => filters.getByRole("button", { name: t(`schedule.${to}`), exact: true });
   const shiftDay = (value: string, by: number) => new Date(new Date(`${value}T00:00:00Z`).getTime() + by * 86_400_000).toISOString().slice(0, 10);
-  await expect(days).toHaveAttribute("data-from", "");
-  await expect(turn("forward")).toHaveCount(0);
-  for (const s of ["day", "week", "month"]) await expect(spanOf(s)).toHaveAttribute("aria-pressed", "false");
-  await spanOf("day").click();
+  // A dashboard opens with today: «Day» is pressed (customer's decision of 31.12.2026). The days
+  // stand first in the line, in a place of one width: the choices after them do not jump.
+  await expect(spanOf("day")).toHaveAttribute("aria-pressed", "true");
   const today = (await days.getAttribute("data-from"))!;
+  expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   await expect(days).toHaveAttribute("data-to", today);
+  const placeAt = async () => (await filters.getByLabel(t("reports.location")).boundingBox())!.x;
+  const placeX = await placeAt();
+  expect((await filters.locator(".span-control").boundingBox())!.x).toBeLessThan(placeX);
   await turn("forward").click();
   await expect(days).toHaveAttribute("data-from", shiftDay(today, 1));
   await turn("back").click();
@@ -84,6 +87,7 @@ test("each application has its dashboard with what is there now", async ({ page 
   await spanOf("week").click();
   await expect(days).toHaveAttribute("data-from", shiftDay(today, -3));
   await expect(days).toHaveAttribute("data-to", shiftDay(today, 3));
+  expect(await placeAt()).toBe(placeX);
   await turn("back").click();
   await expect(days).toHaveAttribute("data-from", shiftDay(today, -10));
   await expect(page.getByText(t("reports.applied", { start: shiftDay(today, -10), end: shiftDay(today, -4), zone: "" }).split(",")[0])).toBeVisible();
@@ -98,8 +102,9 @@ test("each application has its dashboard with what is there now", async ({ page 
   const daysWindow = page.getByRole("dialog", { name: t("schedule.go_to") });
   expect((await daysWindow.boundingBox())!.x).toBeGreaterThanOrEqual(0);
   await daysWindow.getByRole("button", { name: t("calendar.reset"), exact: true }).click();
-  await expect(days).toHaveAttribute("data-from", "");
-  await expect(spanOf("month")).toHaveAttribute("aria-pressed", "false");
+  await expect(days).toHaveAttribute("data-from", today);
+  await expect(spanOf("day")).toHaveAttribute("aria-pressed", "true");
+  expect(await placeAt()).toBe(placeX);
   const dashboards = page.getByTestId("sub-bar").getByRole("group", { name: t("nav.dashboards"), exact: true }).getByRole("button");
   const named = (...codes: string[]) => codes.map((code) => t(`reports.dashboard_${code}`));
   await expect(dashboards).toHaveText(named("overview", "rental", "finance", "personal"));
@@ -109,6 +114,8 @@ test("each application has its dashboard with what is there now", async ({ page 
   const column = (state: string) => page.locator(`.board-column[data-state=${state}]`);
   const titles = page.locator(".board-column h3 span:first-child");
   await expect(titles).toHaveText(["issue", "back", "overdue", "free"].map((key) => t(`reports.board_${key}`)));
+  // The days and the choices stand over the board of what is there now (31.12.2026).
+  expect((await page.locator(".report-filters").boundingBox())!.y).toBeLessThan((await page.locator(".board-column").first().boundingBox())!.y);
   await expect(column("issue").locator(".board-card")).toContainText(["Toyota Yaris"]);
   await expect(column("issue")).toContainText("Иван Петров");
   await expect(column("issue")).toContainText(t("reports.board_for", { time: t("service.days", { count: 7 }) }));

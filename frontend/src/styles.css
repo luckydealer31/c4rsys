@@ -1007,6 +1007,13 @@ button.multi-pick-button:hover { border-color: var(--accent); }
 .row.report-filters > .field { position: relative; display: flex; }
 .row.report-filters > .span-control { flex: 0 0 auto; flex-wrap: nowrap; justify-content: flex-start; margin: 0; }
 .span-control .schedule-pop { left: 0; right: auto; }
+.row.report-filters { margin-bottom: 12px; }
+/* A phone: the spans and the date stand one under another, inside the screen. */
+@media (max-width: 760px) {
+  .row.report-filters > .span-control { flex: 1 1 100%; flex-wrap: wrap; }
+  .span-control .schedule-slot { width: auto; max-width: 100%; }
+  .span-control .schedule-pop { max-width: calc(100vw - 32px); }
+}
 .row.report-filters input { width: 160px; }
 .row.report-filters select { width: auto; max-width: 220px; text-overflow: ellipsis; }
 .period-field .period-control { margin-left: 0; width: fit-content; }

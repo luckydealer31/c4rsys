@@ -8,8 +8,8 @@ import { Card, Field, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { useCategoryName, usePartCategories } from "./Categories";
 import { useMoney, useQuantity } from "./Stock";
-import { zoneShort } from "../../time";
-import { DateField } from "../../components/PeriodControl";
+import { toLocalInput, zoneShort } from "../../time";
+import { SpanControl } from "../../components/SpanControl";
 
 type Unit = { id?: string; name: string; unit: string };
 type MoneyValue = { amount: string; incomplete: boolean };
@@ -40,7 +40,9 @@ export function WarehouseDashboard() {
   const can = useCan();
   const quantity = useQuantity();
   const money = useMoney();
-  const [filters, setFilters] = useState({ from: "", to: "", context_id: "", part_category: "", item_id: "", lot_id: "", counterparty_id: "" });
+  // The days are chosen as on every dashboard; it opens with today (customer's remarks of 31.12.2026).
+  const today = toLocalInput(new Date(), company.timezone ?? "UTC").slice(0, 10);
+  const [filters, setFilters] = useState({ from: today, to: today, context_id: "", part_category: "", item_id: "", lot_id: "", counterparty_id: "" });
   const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
   const board = useApi<{ dashboard: Board }>(
     ["warehouse-dashboard", company.public_id, query],
@@ -62,17 +64,11 @@ export function WarehouseDashboard() {
 
   return (
     <>
-      <Card title={t("dashboard.title")}>
-        <div className="row">
-          <Field label={t("dashboard.from")}>
-            <DateField value={filters.from || data?.filters.date_from || ""} onChange={(day) => set("from")({ target: { value: day } })} />
-          </Field>
-          <Field label={t("dashboard.to")}>
-            <DateField value={filters.to || data?.filters.date_to || ""} onChange={(day) => set("to")({ target: { value: day } })} />
-          </Field>
+      <div className="row report-filters no-print">
+        <SpanControl from={filters.from} to={filters.to} today={today} onDates={(from, to) => setFilters({ ...filters, from, to })} />
           <Field label={t("receipts.warehouse")}>
             <select value={filters.context_id} onChange={set("context_id")}>
-              <option value="">{t("dashboard.all")}</option>
+              <option value="">{t("dashboard.all_warehouses")}</option>
               {(storages.data?.storages ?? []).map((s) => (
                 <option key={s.context_id} value={s.context_id}>
                   {s.location_name}
@@ -82,7 +78,7 @@ export function WarehouseDashboard() {
           </Field>
           <Field label={t("categories.category")}>
             <select value={filters.part_category} onChange={set("part_category")}>
-              <option value="">{t("dashboard.all")}</option>
+              <option value="">{t("dashboard.all_categories")}</option>
               {(categories.data?.categories ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
                   {categoryName(c.names)}
@@ -93,7 +89,7 @@ export function WarehouseDashboard() {
           {can("counterparty.view") ? (
             <Field label={t("receipts.supplier")}>
               <select value={filters.counterparty_id} onChange={set("counterparty_id")}>
-                <option value="">{t("dashboard.all")}</option>
+                <option value="">{t("dashboard.all_suppliers")}</option>
                 {(suppliers.data?.counterparties ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -102,14 +98,13 @@ export function WarehouseDashboard() {
               </select>
             </Field>
           ) : null}
-        </div>
-        {data ? (
-          <p className="small muted">
-            {t("dashboard.scope", { warehouses: data.scope.warehouses.join(", ") || "—", zone: zoneShort(data.filters.time_zone) })}
-            {data.scope.partial ? ` · ${t("dashboard.partial")}` : ""}
-          </p>
-        ) : null}
-      </Card>
+      </div>
+      {data ? (
+        <p className="small muted">
+          {t("dashboard.scope", { warehouses: data.scope.warehouses.join(", ") || "—", zone: zoneShort(data.filters.time_zone) })}
+          {data.scope.partial ? ` · ${t("dashboard.partial")}` : ""}
+        </p>
+      ) : null}
       {board.isLoading || !data ? (
         <Loading />
       ) : (

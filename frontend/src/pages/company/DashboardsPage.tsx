@@ -95,20 +95,25 @@ export function DashboardsPage() {
   );
 }
 
-/** What is there now — the board of the vehicles — and under it the figures of a period. */
+/** The days and the choices, what is there now — the board of the vehicles — and under it the
+ * figures of the chosen days. */
 function ApplicationDashboard({ code, q }: { code: keyof typeof NOW; q: string }) {
   const { t } = useTranslation();
   const [right, Now] = NOW[code];
   const board = useCan()(right);
   return (
-    <>
-      {board ? (
-        <>
-          <Now q={q} />
-          <h2 className="dashboard-part">{t("reports.service_figures")}</h2>
-        </>
-      ) : null}
-      <ReportView code={code} title={t(`reports.dashboard_${code}`)} />
-    </>
+    // The days and the choices stand first, over the board (customer's remark of 31.12.2026).
+    <ReportView
+      code={code}
+      title={t(`reports.dashboard_${code}`)}
+      before={
+        board ? (
+          <>
+            <Now q={q} />
+            <h2 className="dashboard-part">{t("reports.service_figures")}</h2>
+          </>
+        ) : null
+      }
+    />
   );
 }

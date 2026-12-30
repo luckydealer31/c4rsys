@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
@@ -167,6 +167,10 @@ function FilterBar({
     // names stay for the screen reader. The time zone is the one of the company and is not
     // chosen here (customer's remarks of 30.12.2026).
     <div className="row report-filters no-print">
+      {/* The days are chosen as in the schedule of the rental (customer's decision of
+          30.12.2026): a day, a week or a month with the arrows, or a period of the calendar. They stand
+          first, in a place of one width: the choices after them do not jump (31.12.2026). */}
+      <SpanControl from={value.start} to={value.end} today={today} onDates={(start, end) => onChange({ ...value, start, end })} />
       <Field label={t("reports.location")}>
         <select value={value.location} onChange={(e) => onChange({ ...value, location: e.target.value })}>
           <option value="">{t("reports.all_locations")}</option>
@@ -191,9 +195,6 @@ function FilterBar({
           </select>
         </Field>
       ) : null}
-      {/* The days are chosen as in the schedule of the rental (customer's decision of
-          30.12.2026): a day, a week or a month with the arrows, or a period of the calendar. */}
-      <SpanControl from={value.start} to={value.end} today={today} onDates={(start, end) => onChange({ ...value, start, end })} />
       {/* One vehicle is not a matter of the overview of the company (customer's remark of
           30.12.2026). */}
       {code !== "overview" ? (
@@ -315,11 +316,15 @@ function areaText(t: (key: string, o?: Record<string, unknown>) => string, block
 
 /** A starter dashboard: blocks the employee may see, export to XLSX and print to PDF (§ 21.2.9,
  * § 21.2.11; decision О-2). */
-export function ReportView({ code, title }: { code: string; title: string }) {
+export function ReportView({ code, title, before }: { code: string; title: string; before?: ReactNode }) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
-  const [filters, setFilters] = useState<ReportFilters>(EMPTY_FILTERS);
+  // A dashboard opens with today (customer's decision of 31.12.2026).
+  const [filters, setFilters] = useState<ReportFilters>(() => {
+    const today = toLocalInput(new Date(), company.timezone ?? "UTC").slice(0, 10);
+    return { ...EMPTY_FILTERS, start: today, end: today };
+  });
   const [exportError, setExportError] = useState<ApiError | null>(null);
   const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]).toString();
   const report = useApi<Report>(["report", company.public_id, code, query], `/c/${company.public_id}/reports/${code}?${query}`);
@@ -351,6 +356,8 @@ export function ReportView({ code, title }: { code: string; title: string }) {
   return (
     <div>
       <FilterBar code={code} value={filters} onChange={setFilters} />
+      {/* What is there now stands under the days and the choices, over the figures of the period. */}
+      {before}
       {data ? (
         <p className="small muted">
           {t("reports.applied", { start: data.filters.start, end: data.filters.end, zone: zoneShort(data.filters.zone) })}
