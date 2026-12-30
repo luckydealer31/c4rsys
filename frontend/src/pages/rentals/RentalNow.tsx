@@ -77,7 +77,9 @@ export function RentalNow({ q }: { q: string }) {
   const free = board?.free?.items.filter((x) => cardFits(q, [x.vehicle_name, x.plate, x.plate.replace(/\s/g, ""), x.location])) ?? [];
   return (
     <section aria-labelledby="rental-now">
-      <h2 id="rental-now" className="dashboard-part">
+      {/* The name is not written (customer's remark of 31.12.2026): the columns say what they
+          are; it stays for the reader of the screen. */}
+      <h2 id="rental-now" className="sr-only">
         {t("reports.rental_now")}
       </h2>
       <ErrorMessage error={query.error} />

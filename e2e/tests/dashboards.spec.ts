@@ -114,8 +114,14 @@ test("each application has its dashboard with what is there now", async ({ page 
   const column = (state: string) => page.locator(`.board-column[data-state=${state}]`);
   const titles = page.locator(".board-column h3 span:first-child");
   await expect(titles).toHaveText(["issue", "back", "overdue", "free"].map((key) => t(`reports.board_${key}`)));
-  // The days and the choices stand over the board of what is there now (31.12.2026).
-  expect((await page.locator(".report-filters").boundingBox())!.y).toBeLessThan((await page.locator(".board-column").first().boundingBox())!.y);
+  // The board of what is there now stands first, with no name written over it; under it — the
+  // name of the figures, then their days and choices (customer's decision of 31.12.2026).
+  await expect(page.getByText(t("reports.rental_now"), { exact: true })).not.toBeInViewport();
+  const boardBox = (await page.locator(".board-column").first().boundingBox())!;
+  const figuresY = (await page.getByRole("heading", { name: t("reports.service_figures"), exact: true }).boundingBox())!.y;
+  const filtersY = (await page.locator(".report-filters").boundingBox())!.y;
+  expect(boardBox.y).toBeLessThan(figuresY);
+  expect(figuresY).toBeLessThan(filtersY);
   await expect(column("issue").locator(".board-card")).toContainText(["Toyota Yaris"]);
   await expect(column("issue")).toContainText("Иван Петров");
   await expect(column("issue")).toContainText(t("reports.board_for", { time: t("service.days", { count: 7 }) }));

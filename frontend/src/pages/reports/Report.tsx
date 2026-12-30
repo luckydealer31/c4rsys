@@ -355,9 +355,10 @@ export function ReportView({ code, title, before }: { code: string; title: strin
 
   return (
     <div>
-      <FilterBar code={code} value={filters} onChange={setFilters} />
-      {/* What is there now stands under the days and the choices, over the figures of the period. */}
+      {/* What is there now stands first; the days and the choices under it belong to the figures
+          of the period (customer's decision of 31.12.2026, in place of the one of the same day). */}
       {before}
+      <FilterBar code={code} value={filters} onChange={setFilters} />
       {data ? (
         <p className="small muted">
           {t("reports.applied", { start: data.filters.start, end: data.filters.end, zone: zoneShort(data.filters.zone) })}

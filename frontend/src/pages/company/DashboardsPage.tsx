@@ -102,7 +102,8 @@ function ApplicationDashboard({ code, q }: { code: keyof typeof NOW; q: string }
   const [right, Now] = NOW[code];
   const board = useCan()(right);
   return (
-    // The days and the choices stand first, over the board (customer's remark of 31.12.2026).
+    // The board of what is there now stands first; under it — the figures of a period with their
+    // days and choices (customer's decision of 31.12.2026).
     <ReportView
       code={code}
       title={t(`reports.dashboard_${code}`)}

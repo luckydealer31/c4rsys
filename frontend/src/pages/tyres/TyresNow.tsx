@@ -55,7 +55,9 @@ export function TyresNow({ q }: { q: string }) {
   const waits = (visit: TyreVisit) => (now ? spell(minutesSince(visit.arrived_at, now.now), t) : "");
   return (
     <section aria-labelledby="tyres-now">
-      <h2 id="tyres-now" className="dashboard-part">
+      {/* The name is not written (customer's remark of 31.12.2026): the columns say what they
+          are; it stays for the reader of the screen. */}
+      <h2 id="tyres-now" className="sr-only">
         {t("reports.tyres_now")}
       </h2>
       <ErrorMessage error={query.error} />

@@ -16,7 +16,9 @@ export function ServiceNow({ q }: { q: string }) {
   const fits = useOperationSearch(q, facts);
   return (
     <section aria-labelledby="service-now">
-      <h2 id="service-now" className="dashboard-part">
+      {/* The name is not written (customer's remark of 31.12.2026): the columns say what they
+          are; it stays for the reader of the screen. */}
+      <h2 id="service-now" className="sr-only">
         {t("reports.service_now")}
       </h2>
       <ErrorMessage error={operations.error instanceof ApiError ? operations.error : null} />
