@@ -55,6 +55,12 @@ test("the screens of the company fit a phone", async ({ page }) => {
 
   await page.goto(`${s.base}/clients`);
   await page.getByRole("link", { name: /Иван Петров/ }).first().click();
+  // The card in a window over the list fits the phone too; then its page.
+  await expect(page.getByTestId("contact-window").getByRole("heading", { level: 1 })).toContainText("Иван");
+  await checkScreen(page, "client-window");
+  await page.getByRole("link", { name: t("cards.open_page"), exact: true }).click();
+  await expect(page.getByTestId("contact-window")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Иван");
   await checkScreen(page, "client");
 

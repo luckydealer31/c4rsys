@@ -605,7 +605,8 @@
     "terminated_note": "The history of the employee's actions stays in the company.",
     "journal_export": "Export the journal (CSV)",
     "directories": "Directories of the employees",
-    "new_button": "New employee"
+    "new_button": "New employee",
+    "access_column": "Access"
   },
   "errors": {
     "import_file_not_table": "This is not an XLSX or CSV table, or the file is damaged.",
@@ -1643,7 +1644,8 @@
     "state_pending": "pending",
     "title": "Invitations",
     "share_photo": "Give my photo",
-    "share_phone": "Give my personal phone"
+    "share_phone": "Give my personal phone",
+    "share_birth_date": "Share my birth date"
   },
   "languages": {
     "en": "English",
@@ -7260,7 +7262,10 @@
     "operation_tyre_visit": "tyre fitting",
     "op_state_waiting": "in the queue",
     "column_email": "Email",
-    "column_license": "Driving licence"
+    "column_license": "Driving licence",
+    "menu_archive": "Archive",
+    "menu_blacklist": "To the blacklist",
+    "open_page": "Open on its page"
   },
   "data_requests": {
     "give_start": "Update the data",

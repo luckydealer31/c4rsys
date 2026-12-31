@@ -58,7 +58,7 @@ export function RowActions({
         <div className="popup row-menu-pop" role="menu">
           {toArchive ? (
             <button type="button" role="menuitem" className="menu-row" onClick={() => run(archive)}>
-              {t("cards.archive")}
+              {t("cards.menu_archive")}
             </button>
           ) : null}
           {fromArchive ? (
@@ -76,7 +76,7 @@ export function RowActions({
                 setBanning(true);
               }}
             >
-              {t("cards.blacklist_add")}
+              {t("cards.menu_blacklist")}
             </button>
           ) : null}
         </div>

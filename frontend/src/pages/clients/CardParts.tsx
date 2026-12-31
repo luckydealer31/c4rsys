@@ -24,6 +24,7 @@ import type {
   ProfileLink,
 } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
+import { useDay } from "./cardColumns";
 import { Card, CopyId, ErrorMessage, FloatField, IconButton, Loading, Modal } from "../../components/ui";
 import { DocumentReader } from "../../components/DocumentReader";
 import { FilePreview } from "../../components/FilePreview";
@@ -204,13 +205,14 @@ export function MainCard({
   useEffect(() => {
     if (window.location.hash === "#profile-link") setEditing(true);
   }, []);
+  const day = useDay();
   const rows: Row[] = [
     // The linked profile first (customer's decision of 03.12.2026): the ID is here while the
     // link is confirmed; a press copies it.
     linked.profile
       ? [t(person ? "cards.field_profile_id" : "cards.field_company_id"), <CopyId key="id" id={linked.profile.public_id} />]
       : ["", ""],
-    person && card.birth_date ? [t("clients.birth_date"), card.birth_date] : ["", ""],
+    person && card.birth_date ? [t("clients.birth_date"), day(card.birth_date)] : ["", ""],
     // Every contact under its own kind: a phone, a messenger, an email (25.11.2026).
     ...card.contacts.map((c): Row => [contactLabel(t, c), <ContactLink key={c.value} contact={c} />]),
     person ? [t("cards.field_registration_address"), card.registration_address] : ["", ""],
@@ -411,6 +413,8 @@ export function DocumentsCard({ cardType, card, onSaved }: { cardType: CardType;
   const [editing, setEditing] = useState(false);
   const person = card.kind === "person";
   const title = t(person ? "cards.documents_title" : "cards.requisites_title");
+  // The days are written as the language writes them, as in the lists.
+  const day = useDay();
   const license = card.driver_license;
   const rows: Row[] = person
     ? [
@@ -420,7 +424,7 @@ export function DocumentsCard({ cardType, card, onSaved }: { cardType: CardType;
             ? [
                 license.number,
                 license.categories.length ? `${t("cards.categories_short")}: ${license.categories.join(", ")}` : "",
-                dates(license.issued_on, license.expires_on, t),
+                dates(day(license.issued_on), day(license.expires_on), t),
                 license.issued_by ? `${t("cards.issued_by")}: ${license.issued_by}` : "",
               ]
                 .filter(Boolean)
@@ -428,10 +432,12 @@ export function DocumentsCard({ cardType, card, onSaved }: { cardType: CardType;
             : "",
         ],
         [t("cards.driving_since"), card.driving_since ? card.driving_since.slice(0, 4) : ""],
+        // A person may have a tax number too (customer's decision of 31.12.2026).
+        [t("cards.field_tax_number"), card.tax_number],
         ...documentRows(card, t).map(
           (d): Row => [
             d.type === "other" ? d.title : t(`cards.document_${d.type}`),
-            [d.number, dates(d.issued_on, d.expires_on, t), d.issued_by ? `${t("cards.issued_by")}: ${d.issued_by}` : ""]
+            [d.number, dates(day(d.issued_on), day(d.expires_on), t), d.issued_by ? `${t("cards.issued_by")}: ${d.issued_by}` : ""]
               .filter(Boolean)
               .join(" · ") || "—",
           ],
@@ -489,6 +495,7 @@ function DocumentsForm({ cardType, card, onDone }: { cardType: CardType; card: A
   // The categories are typed by hand: they differ from country to country.
   const [categories, setCategories] = useState((card.driver_license?.categories ?? []).join(", "));
   // The experience is asked as a year: few remember the day they got the licence.
+  const [taxNumber, setTaxNumber] = useState(card.tax_number ?? "");
   const [since, setSince] = useState(card.driving_since ? card.driving_since.slice(0, 4) : "");
   const [rows, setRows] = useState<DocumentRow[]>(documentRows(card, t));
   const thisYear = new Date().getFullYear();
@@ -534,6 +541,7 @@ function DocumentsForm({ cardType, card, onDone }: { cardType: CardType; card: A
           : `${since}-01-01`
         : null;
       body.other_documents = others;
+      body.tax_number = taxNumber.trim();
     } else {
       Object.assign(body, texts);
     }
@@ -578,6 +586,11 @@ function DocumentsForm({ cardType, card, onDone }: { cardType: CardType; card: A
             </FloatField>
             <FloatField label={t("cards.categories")}>
               <input value={categories} onChange={(e) => setCategories(e.target.value)} />
+            </FloatField>
+          </div>
+          <div className="form-grid">
+            <FloatField label={t("cards.field_tax_number")}>
+              <input value={taxNumber} maxLength={100} onChange={(e) => setTaxNumber(e.target.value)} />
             </FloatField>
           </div>
 

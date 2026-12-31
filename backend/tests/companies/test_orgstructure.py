@@ -2,7 +2,7 @@
 to responsibles, termination of access, profile history and public fields (ТЗ § 3.1.8, § 3.5.2,
 § 3.5.3, § 5.1.4–5.1.7, § 5.2, § 5.3, § 23.3.1, § 23.3.9)."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 import pytest
@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.test import Client
 from django.utils import timezone
 
+from c4rsys.accounts.models import UserAccount
 from c4rsys.companies.models import Company, Employment, Responsibility
 from c4rsys.platform.models import AuditEvent
 from c4rsys.tasks import notices
@@ -448,7 +449,7 @@ def test_acceptance_shares_chosen_data(owner: Client, cmp: str) -> None:
     shown = worker.get("/api/invitations").json()["invitations"][0]["data_given"]
     assert shown == {
         "required": ["first_name", "last_name"],
-        "optional": ["middle_name", "photo", "email", "phone"],
+        "optional": ["middle_name", "photo", "email", "phone", "birth_date"],
     }
     flags = {"share_photo": True, "share_phone": False}
     accepted = post(
@@ -461,6 +462,45 @@ def test_acceptance_shares_chosen_data(owner: Client, cmp: str) -> None:
     # Not given: hidden; the photo is shown only when the profile has one.
     assert card["user"]["phone"] is None and card["user"]["email"] is None
     assert card["user"]["first_name"] == "Anna"
+    # The birth date (customer's decision of 31.12.2026): not given from the profile, the
+    # company writes it down itself; an empty one takes it off; a day ahead is refused.
+    assert card["birth_date"] is None
+    url = f"/api/c/{cmp}/employees/{employment.id}"
+    written = _patch(owner, url, {"birth_date": "1991-02-03", "expected_version": card["version"]})
+    assert written.status_code == 200, written.content
+    card = written.json()["employee"]
+    assert card["birth_date"] == "1991-02-03"
+    ahead = _patch(owner, url, {"birth_date": "2999-01-01", "expected_version": card["version"]})
+    assert _code(ahead) == "DATE_INVALID"
+    cleared = _patch(owner, url, {"birth_date": None, "expected_version": card["version"]})
+    assert cleared.json()["employee"]["birth_date"] is None
+
+
+def test_the_birth_date_of_the_profile_is_given_on_acceptance(owner: Client, cmp: str) -> None:
+    worker = Client()
+    named_user(worker, "born@example.com")
+    me = worker.get("/api/me").json()["user"]
+    UserAccount.objects.filter(public_id=me["public_id"]).update(birth_date=date(1988, 7, 9))
+    body = {"target": me["public_id"], "position_name": "Staff", "rights": []}
+    invitation = post(owner, f"/api/c/{cmp}/employees/invitations", body, key()).json()
+    accepted = post(
+        worker,
+        f"/api/invitations/{invitation['invitation']['id']}/accept",
+        {"share_birth_date": True},
+        key(),
+    )
+    assert accepted.status_code == 200, accepted.content
+    card = _card(owner, cmp, invitation["invitation"]["employment_id"])
+    assert card["birth_date"] == "1988-07-09"
+    listed = owner.get(f"/api/c/{cmp}/employees").json()["employees"]
+    assert "1988-07-09" in [one["birth_date"] for one in listed]
+    # Given, it is still changed by the company: a profile may hold a wrong one.
+    url = f"/api/c/{cmp}/employees/{card['id']}"
+    fixed = _patch(owner, url, {"birth_date": "1988-07-10", "expected_version": card["version"]})
+    assert fixed.status_code == 200, fixed.content
+    assert fixed.json()["employee"]["birth_date"] == "1988-07-10"
+    # The profile itself is not touched.
+    assert UserAccount.objects.get(public_id=me["public_id"]).birth_date == date(1988, 7, 9)
 
 
 # --- Profile history and public fields (§ 3.1.8, § 3.5.2, § 3.5.3) --------------------------

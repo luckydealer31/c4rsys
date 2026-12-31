@@ -41,6 +41,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
   const [shareEmail, setShareEmail] = useState(false);
   const [sharePhoto, setSharePhoto] = useState(false);
   const [sharePhone, setSharePhone] = useState(false);
+  const [shareBirth, setShareBirth] = useState(false);
   const accept = useCommand<Record<string, boolean>, unknown>(
     `/invitations/${invitation.id}/accept`,
   );
@@ -80,6 +81,11 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
         <input type="checkbox" checked={sharePhone} onChange={() => setSharePhone(!sharePhone)} />{" "}
         {t("invitations.share_phone")}
       </label>
+      <br />
+      <label className="small">
+        <input type="checkbox" checked={shareBirth} onChange={() => setShareBirth(!shareBirth)} />{" "}
+        {t("invitations.share_birth_date")}
+      </label>
       <p className="muted small">{t("invitations.consent")}</p>
       <ErrorMessage error={accept.error ?? decline.error} />
       <div className="actions">
@@ -92,6 +98,7 @@ function InvitationCard({ invitation }: { invitation: Invitation }) {
                 share_email: shareEmail,
                 share_photo: sharePhoto,
                 share_phone: sharePhone,
+                share_birth_date: shareBirth,
               })) !== null
             )
               await done();

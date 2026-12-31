@@ -38,9 +38,11 @@ PERSON_FIELDS = (
     "driving_since",
     "other_documents",
     *PERSON_TEXTS,
+    # A person may have a tax number too; it is not required (customer's decision of 31.12.2026).
+    "tax_number",
 )
 COMPANY_FIELDS = ("country", *COMPANY_TEXTS)
-FIELDS = (*PERSON_FIELDS, *COMPANY_FIELDS)
+FIELDS = tuple(dict.fromkeys((*PERSON_FIELDS, *COMPANY_FIELDS)))
 
 # The identity document of a person (§ 6.2.12): a passport or an ID; «other» — PROPOSAL.
 ID_DOCUMENT_TYPES = ("passport", "national_id", "other")

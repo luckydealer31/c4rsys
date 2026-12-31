@@ -474,6 +474,9 @@ export type Employee = {
   /** Work contacts, kept apart from the contacts used to sign in (§ 5.1.7). */
   work_email: string;
   work_phone: string;
+  /** The birth date of the card: taken from the profile on acceptance when its user gives it,
+   * changed by the company afterwards (customer's decisions of 31.12.2026). */
+  birth_date: string | null;
   responsibles: OrgNode[];
   departments: { id: string; name: string }[];
   termination: { at: string; reason: string } | null;

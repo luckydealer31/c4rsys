@@ -2,7 +2,7 @@
 
 import csv
 import io
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -104,6 +104,9 @@ def _employee_payload(employment: Employment, *, masked: bool = False) -> dict[s
         # Work contacts are kept apart from the contacts used to sign in (§ 5.1.7).
         "work_email": employment.work_email,
         "work_phone": employment.work_phone,
+        # The birth date of the card: taken from the profile on acceptance when its user gives
+        # it, and changed by the company afterwards (customer's decisions of 31.12.2026).
+        "birth_date": employment.birth_date.isoformat() if employment.birth_date else None,
         "responsibles": orgstructure.responsibles_payload(employment.id),
         "departments": orgstructure.departments_of(employment.id),
         "termination": {
@@ -171,7 +174,21 @@ def employee_detail(request: HttpRequest, cmp: str, employment_id: UUID) -> Json
     work_phone = (
         get_str(data, "work_phone", max_length=40, required=False) if "work_phone" in data else None
     )
-    changes = staff.CardChanges(position=position, work_email=work_email, work_phone=work_phone)
+    birth_date = None
+    if data.get("birth_date"):
+        try:
+            birth_date = date.fromisoformat(str(data["birth_date"]))
+        except ValueError as exc:
+            raise errors.validation_error("birth_date", code="DATE_INVALID") from exc
+        if birth_date > timezone.localdate():
+            raise errors.validation_error("birth_date", code="DATE_INVALID")
+    changes = staff.CardChanges(
+        position=position,
+        work_email=work_email,
+        work_phone=work_phone,
+        birth_date=birth_date,
+        birth_date_given="birth_date" in data,
+    )
     if changes == staff.CardChanges():
         raise errors.validation_error("body", code="NOTHING_TO_CHANGE")
 
@@ -186,6 +203,8 @@ def employee_detail(request: HttpRequest, cmp: str, employment_id: UUID) -> Json
         "position_name": position.name if position else None,
         "work_email": work_email,
         "work_phone": work_phone,
+        "birth_date": birth_date.isoformat() if birth_date else None,
+        "birth_date_given": "birth_date" in data,
         "expected_version": expected_version,
     }
     return run_and_respond(request, "employee.update_card", actor, payload, handler)
@@ -662,7 +681,7 @@ def _my_invitation_payload(invitation: Invitation) -> dict[str, Any]:
         # Shown before acceptance (§ 5.1.7).
         "data_given": {
             "required": ["first_name", "last_name"],
-            "optional": ["middle_name", "photo", "email", "phone"],
+            "optional": ["middle_name", "photo", "email", "phone", "birth_date"],
         },
     }
 
@@ -695,6 +714,7 @@ def invitation_accept(request: HttpRequest, invitation_id: UUID) -> JsonResponse
         email=_flag(data, "share_email"),
         photo=_flag(data, "share_photo"),
         phone=_flag(data, "share_phone"),
+        birth_date=_flag(data, "share_birth_date"),
     )
 
     def handler(ctx: CommandContext) -> CommandResult:

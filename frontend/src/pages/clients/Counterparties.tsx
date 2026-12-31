@@ -1,13 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { CardSettings } from "./CardSettings";
 import { apiList, cardPath, listPath, type PartyList } from "./cardLists";
 
 import { useApi } from "../../api/queries";
 import type { Counterparty, Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
+import { useCardFrame, useCardId, useCardParams } from "../../components/cardFrame";
 import { useColumns } from "../../components/columns";
 import { CardCells, CardHeads } from "./cardColumns";
 import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components/ui";
@@ -93,7 +94,6 @@ export function CounterpartiesList({
                 <th data-col="name" data-lock="">
                   {t("cards.column_name")}
                 </th>
-                <th data-col="kind">{t("cards.column_kind")}</th>
                 <CardHeads />
                 <th data-col="tags">
                   <TagsHead kind={kind} chosen={tags} onChange={setTags} />
@@ -107,7 +107,6 @@ export function CounterpartiesList({
                   <td>
                     <Link to={companyPath(company, cardPath(of, card.id))}>{card.name}</Link>
                   </td>
-                  <td>{t(`clients.kind_${card.kind}`)}</td>
                   <CardCells card={card} />
                   <td>
                     <RowTags tags={tagsOf(card.id)} />
@@ -327,7 +326,8 @@ function InvestorVehicles({ id }: { id: string }) {
  * decision of 15.11.2026) — text with a window of editing, and the same tabs. */
 export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyList }) {
   const { t } = useTranslation();
-  const { id = "" } = useParams();
+  const id = useCardId();
+  const frame = useCardFrame();
   const company = useCompany();
   const can = useCan();
   const navigate = useNavigate();
@@ -338,7 +338,7 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
   const card = useApi<{ counterparty: Counterparty }>([of, company.public_id, id], base);
   const archive = useCommand<{ expected_version: number }, unknown>(`${base}/archive`);
   const restore = useCommand<{ expected_version: number }, unknown>(`${base}/restore`);
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useCardParams();
   const section = `${of}_card`;
   if (card.isLoading) return <div className="page full"><Loading /></div>;
   const data = card.data?.counterparty;
@@ -365,13 +365,16 @@ export function CounterpartyPage({ list: of = "counterparty" }: { list?: PartyLi
         badges={<CardBadges card={data} cardType={of} />}
         tags={<TagsLine kind={investor ? "investor" : "counterparty"} id={data.id} />}
         back={
-          <IconButton
-            icon="back"
-            label={t("common.back")}
-            onClick={() =>
-              route.key === "default" ? navigate(companyPath(company, listPath(of))) : navigate(-1)
-            }
-          />
+          // A window is closed by its cross.
+          frame ? null : (
+            <IconButton
+              icon="back"
+              label={t("common.back")}
+              onClick={() =>
+                route.key === "default" ? navigate(companyPath(company, listPath(of))) : navigate(-1)
+              }
+            />
+          )
         }
       />
       {/* One row of tabs — those of the chosen role; the role is changed by the switch at their

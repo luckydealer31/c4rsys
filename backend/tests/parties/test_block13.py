@@ -319,11 +319,26 @@ def test_person_card_with_documents_and_addresses(owner: Client, s: Scenario) ->
             "first_name": "A",
             "last_name": "B",
             "contacts": [{"kind": "phone", "value": "+66811111111"}],
-            "tax_number": "123",
+            "legal_form": "Ltd",
         },
         key(),
     )
     assert wrong.json()["error"]["code"] == "FIELD_NOT_APPLICABLE"
+    # A person may have a tax number, though none is required (customer's decision of 31.12.2026).
+    taxed = post(
+        owner,
+        f"/api/c/{s.cmp}/clients",
+        {
+            "kind": "person",
+            "first_name": "Tax",
+            "last_name": "Payer",
+            "contacts": [{"kind": "phone", "value": "+66811111177"}],
+            "tax_number": "1234567890123",
+        },
+        key(),
+    )
+    assert taxed.status_code == 201, taxed.content
+    assert taxed.json()["client"]["tax_number"] == "1234567890123"
     bad = owner.patch(
         f"/api/c/{s.cmp}/clients/{created['id']}",
         data={"expected_version": created["version"], "id_document": {"type": "visa"}},

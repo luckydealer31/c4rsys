@@ -18,6 +18,7 @@ import { AppShell, RailLink } from "./AppShell";
 import { useCompanyTabs, useFinanceTabs, useProductivityTabs, useSectionHome } from "./CompanyTabs";
 import { OrderWindows } from "../pages/orders/OrdersPage";
 import { RentalWindows } from "../pages/rentals/RentalPage";
+import { ContactWindows } from "../pages/clients/ContactWindow";
 import { ServiceLineWindows } from "../pages/rentals/Services";
 import { NewOperationWindows } from "../pages/service/NewOperation";
 import { TripWindows } from "../pages/trips/TripsPage";
@@ -246,6 +247,7 @@ export function CompanyShell({ user }: { user: User }) {
             ) : (
               // Outside the others: a service operation is begun from the window of an order too, and
               // a window hears only the links of what stands inside it.
+              <ContactWindows>
               <NewOperationWindows>
                 <TripWindows>
                   <RentalWindows>
@@ -257,6 +259,7 @@ export function CompanyShell({ user }: { user: User }) {
                   </RentalWindows>
                 </TripWindows>
               </NewOperationWindows>
+              </ContactWindows>
             )}
           </ScopeContext.Provider>
         </CompanyContext.Provider>

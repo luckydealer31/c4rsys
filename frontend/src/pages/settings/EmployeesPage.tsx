@@ -2,9 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { RowTags, TagsHead, TagsLine, useTagsOf } from "../tags/Tags";
 import { EmployeeRoles } from "../clients/PersonRoles";
 import { DiscountLimitCard } from "../orders/Discounts";
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 import { useApi } from "../../api/queries";
 import type { Employee, JournalEntry, OrgNode, PermissionCatalog, RightSpec, RightsRequest } from "../../api/types";
@@ -13,13 +13,17 @@ import { Card, CopyId, ErrorMessage, Field, IconButton, Loading, Modal } from ".
 import { Facts } from "../clients/CardParts";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment, toLocalInput } from "../../time";
-import { PeriodControl } from "../../components/PeriodControl";
+import { DateField, PeriodControl } from "../../components/PeriodControl";
+import { useDay } from "../clients/cardColumns";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { useLocations } from "./LocationsPage";
 import { Avatar } from "../../components/images";
 import { NodeSelect, nodeName, parseNode, positionLabel, useOrg, usePositions } from "./OrgPage";
 import { CodeConfirm } from "../ownership/common";
 import { cleanRights, permissionName, RightsEditor, setName } from "./RightsEditor";
+import { useCardFrame, useCardId, useCardParams } from "../../components/cardFrame";
+import { MotionIcon } from "../../components/motion/MotionIcon";
+import { useDismiss } from "../../components/useDismiss";
 import { useColumns } from "../../components/columns";
 import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
 
@@ -74,6 +78,7 @@ export function EmployeesList({ links = true }: { links?: boolean }) {
   const [states, setStates] = useState<string[]>([]);
   // The columns are the user's own here too (customer's remark of 31.12.2026).
   const cols = useColumns("employees");
+  const day = useDay();
   const everybody = employees.data?.employees ?? [];
   const offered = STATES.filter((state) => everybody.some((employee) => employee.state === state));
   const shown = everybody.filter((employee) => {
@@ -112,10 +117,12 @@ export function EmployeesList({ links = true }: { links?: boolean }) {
               ) : (
                 <th data-col="state">{t("employees.state")}</th>
               )}
-              <th data-col="rights">{t("employees.rights")}</th>
+              <th data-col="birth">{t("clients.birth_date")}</th>
+              <th data-col="rights">{t("employees.access_column")}</th>
               <th data-col="tags">
                 <TagsHead kind="employee" chosen={tags} onChange={setTags} />
               </th>
+              <th aria-label={t("cards.row_actions")} />
             </tr>
           </thead>
           <tbody>
@@ -131,6 +138,7 @@ export function EmployeesList({ links = true }: { links?: boolean }) {
                 <td>{employee.work_phone || employee.user?.phone || null}</td>
                 <td>{employee.work_email || employee.user?.email || null}</td>
                 <td>{t(`employees.state_${employee.state}`)}</td>
+                <td>{day(employee.birth_date) || null}</td>
                 <td className="small">
                   {employee.position.is_top_authority
                     ? t("employees.top_authority")
@@ -140,6 +148,9 @@ export function EmployeesList({ links = true }: { links?: boolean }) {
                 </td>
                 <td>
                   <RowTags tags={tagsOf(employee.id)} />
+                </td>
+                <td className="row-menu-cell">
+                  <EmployeeRowActions employee={employee} />
                 </td>
               </tr>
             ))}
@@ -233,11 +244,13 @@ export function InviteForm({ onClose }: { onClose: () => void }) {
 
 /** Employee card: rights with their sources and scopes, access, journal (§ 5.1.4, § 23.10). */
 export function EmployeePage() {
+  const day = useDay();
   const { t, i18n } = useTranslation();
-  const { id = "" } = useParams();
+  const id = useCardId();
+  const frame = useCardFrame();
   const company = useCompany();
   const can = useCan();
-  const [search, setSearch] = useSearchParams();
+  const [search, setSearch] = useCardParams();
   const [editing, setEditing] = useState(false);
   const navigate = useNavigate();
   const route = useLocation();
@@ -257,11 +270,13 @@ export function EmployeePage() {
     <div className="page">
       <div className="title-head" data-testid="employee-head">
         {/* Back, as in the cards of the other roles (customer's remark of 03.12.2026). */}
-        <IconButton
-          icon="back"
-          label={t("common.back")}
-          onClick={() => (route.key === "default" ? navigate(companyPath(company, "/clients?tab=employees")) : navigate(-1))}
-        />
+        {frame ? null : (
+          <IconButton
+            icon="back"
+            label={t("common.back")}
+            onClick={() => (route.key === "default" ? navigate(companyPath(company, "/clients?tab=employees")) : navigate(-1))}
+          />
+        )}
         <div className="title-block">
           <h1 style={{ margin: 0 }}>
             {data.user?.photo ? <Avatar file={data.user.photo} name={employeeName(data, t)} size={48} /> : null}{" "}
@@ -308,6 +323,7 @@ export function EmployeePage() {
                 [t("employees.started_at"), data.started_at ? formatMoment(data.started_at, company.timezone ?? "UTC", i18n.language) : ""],
                 [t("employees.work_email"), data.work_email],
                 [t("employees.work_phone"), data.work_phone],
+                [t("clients.birth_date"), day(data.birth_date)],
                 [
                   t("employees.login_contacts"),
                   data.user ? [data.user.email, data.user.phone].filter(Boolean).join(" · ") : t("employees.no_profile"),
@@ -357,6 +373,111 @@ export function EmployeePage() {
 }
 
 type EmployeeTab = "main" | "settings" | "journal";
+
+/** What is done with the access of an employee from the row of the list, under the three dots,
+ * as with the cards of the other contacts (customer's decision of 31.12.2026): the access is
+ * blocked, given back, or switched off for good — that one asks its reason in a window. The
+ * same commands as in the card, each for whoever has its right. */
+function EmployeeRowActions({ employee }: { employee: Employee }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const can = useCan();
+  const client = useQueryClient();
+  const base = `/c/${company.public_id}/employees/${employee.id}`;
+  const block = useCommand<Record<string, never>, unknown>(`${base}/block`);
+  const restore = useCommand<Record<string, never>, unknown>(`${base}/restore`);
+  const terminate = useCommand<{ reason: string }, unknown>(`${base}/terminate`);
+  const [open, setOpen] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const [reason, setReason] = useState("");
+  const root = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, close, root);
+  const refresh = async () => {
+    await client.invalidateQueries({ queryKey: ["employee", company.public_id, employee.id] });
+    await client.invalidateQueries({ queryKey: ["employees", company.public_id] });
+    await client.invalidateQueries({ queryKey: ["org", company.public_id] });
+  };
+  const toBlock = employee.state === "active" && can("employee.access.block");
+  const toRestore = employee.state === "blocked" && can("employee.access.restore");
+  const toEnd =
+    (employee.state === "active" || employee.state === "blocked") && can("employee.access.terminate") && !employee.position.is_dedicated;
+  if (!toBlock && !toRestore && !toEnd) return null;
+  const run = async (command: typeof block) => {
+    setOpen(false);
+    if ((await command.run({})) !== null) await refresh();
+  };
+  return (
+    <div className="row-menu" ref={root} data-testid="row-actions">
+      <button
+        type="button"
+        className="row-menu-button"
+        aria-label={t("cards.row_actions")}
+        title={t("cards.row_actions")}
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen(!open)}
+      >
+        <MotionIcon name="more" size={16} />
+      </button>
+      {open ? (
+        <div className="popup row-menu-pop" role="menu">
+          {toBlock ? (
+            <button type="button" role="menuitem" className="menu-row" onClick={() => run(block)}>
+              {t("employees.block")}
+            </button>
+          ) : null}
+          {toRestore ? (
+            <button type="button" role="menuitem" className="menu-row" onClick={() => run(restore)}>
+              {t("employees.restore")}
+            </button>
+          ) : null}
+          {toEnd ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-row"
+              onClick={() => {
+                setOpen(false);
+                setEnding(true);
+              }}
+            >
+              {t("employees.terminate")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <ErrorMessage error={block.error ?? restore.error} />
+      {ending ? (
+        <Modal title={t("employees.terminate")} onClose={() => setEnding(false)}>
+          <div className="stack">
+            <p className="small">{t("employees.terminate_note")}</p>
+            <Field label={t("employees.terminate_reason")}>
+              <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
+            </Field>
+            <ErrorMessage error={terminate.error} />
+            <div className="actions">
+              <button
+                type="button"
+                className="danger"
+                disabled={terminate.pending}
+                onClick={async () => {
+                  if ((await terminate.run({ reason })) !== null) {
+                    setEnding(false);
+                    setReason("");
+                    await refresh();
+                  }
+                }}
+              >
+                {t("employees.terminate_confirm")}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
+    </div>
+  );
+}
 
 function AccessActions({ employee }: { employee: Employee }) {
   const { t } = useTranslation();
@@ -461,6 +582,9 @@ function CardEditor({ employee, onClose }: { employee: Employee; onClose: () => 
     "PATCH",
   );
   const dedicated = Boolean(employee.position.is_dedicated);
+  // The birth date is always changed here, given from the profile or not: a profile may hold a
+  // wrong one (customer's decision of 31.12.2026).
+  const [born, setBorn] = useState(employee.birth_date ?? "");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -469,6 +593,7 @@ function CardEditor({ employee, onClose }: { employee: Employee; onClose: () => 
     else if (!dedicated && position !== employee.position.id) body.position_id = position;
     if (workEmail !== employee.work_email) body.work_email = workEmail;
     if (workPhone !== employee.work_phone) body.work_phone = workPhone;
+    if (born !== (employee.birth_date ?? "")) body.birth_date = born || null;
     if (Object.keys(body).length === 1) return onClose();
     if ((await save.run(body)) !== null) {
       await client.invalidateQueries({ queryKey: ["employee", company.public_id, employee.id] });
@@ -505,6 +630,12 @@ function CardEditor({ employee, onClose }: { employee: Employee; onClose: () => 
           <Field label={t("employees.work_phone")}>
             <input value={workPhone} onChange={(e) => setWorkPhone(e.target.value)} />
           </Field>
+        </div>
+        <div className="row">
+          <Field label={t("clients.birth_date")}>
+            <DateField value={born} onChange={setBorn} />
+          </Field>
+          <div className="field" />
         </div>
         <ErrorMessage error={save.error} />
         <div className="actions">

@@ -605,7 +605,8 @@
     "terminated_note": "История действий сотрудника сохраняется в компании.",
     "journal_export": "Выгрузить журнал (CSV)",
     "directories": "Справочники сотрудников",
-    "new_button": "Новый сотрудник"
+    "new_button": "Новый сотрудник",
+    "access_column": "Доступ"
   },
   "errors": {
     "import_file_not_table": "Это не таблица XLSX или CSV, либо файл повреждён.",
@@ -1643,7 +1644,8 @@
     "state_pending": "ожидает",
     "title": "Приглашения",
     "share_photo": "Предоставить фотографию",
-    "share_phone": "Предоставить личный телефон"
+    "share_phone": "Предоставить личный телефон",
+    "share_birth_date": "Предоставить дату рождения"
   },
   "languages": {
     "en": "English",
@@ -7260,7 +7262,10 @@
     "operation_tyre_visit": "шиномонтаж",
     "op_state_waiting": "в очереди",
     "column_email": "E-mail",
-    "column_license": "ВУ"
+    "column_license": "ВУ",
+    "menu_archive": "Архивировать",
+    "menu_blacklist": "В чёрный список",
+    "open_page": "Открыть на странице"
   },
   "data_requests": {
     "give_start": "Обновить данные",

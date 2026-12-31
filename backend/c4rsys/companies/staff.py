@@ -5,7 +5,7 @@ restoring and terminating access.
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -271,6 +271,7 @@ class SharedData:
     email: bool = False
     photo: bool = False
     phone: bool = False
+    birth_date: bool = False
 
 
 def accept(
@@ -292,6 +293,11 @@ def accept(
     card.shares_email = shared.email
     card.shares_photo = shared.photo
     card.shares_phone = shared.phone
+    card.shares_birth_date = shared.birth_date
+    # Given, the birth date of the profile is written into the card; the company may change it
+    # afterwards — a profile may hold a wrong one (customer's decision of 31.12.2026).
+    if shared.birth_date and user.birth_date:
+        card.birth_date = user.birth_date
     card.version += 1
     card.save(
         update_fields=[
@@ -302,6 +308,8 @@ def accept(
             "shares_email",
             "shares_photo",
             "shares_phone",
+            "shares_birth_date",
+            "birth_date",
             "version",
         ]
     )
@@ -520,6 +528,10 @@ class CardChanges:
     position: PositionChoice | None = None
     work_email: str | None = None
     work_phone: str | None = None
+    # The birth date written down by the company; `birth_date_given` — the body named it, so
+    # an empty one takes it off.
+    birth_date: date | None = None
+    birth_date_given: bool = False
 
 
 def update_card(
@@ -562,10 +574,14 @@ def update_card(
         if value is not None and value != getattr(employment, key):
             before[key], after[key] = getattr(employment, key), value
             setattr(employment, key, value)
+    if changes.birth_date_given and changes.birth_date != employment.birth_date:
+        before["birth_date"] = employment.birth_date.isoformat() if employment.birth_date else None
+        after["birth_date"] = changes.birth_date.isoformat() if changes.birth_date else None
+        employment.birth_date = changes.birth_date
     if not after:
         return employment
     employment.version += 1
-    employment.save(update_fields=["position", "work_email", "work_phone", "version"])
+    employment.save(update_fields=["position", "work_email", "work_phone", "birth_date", "version"])
     ctx.audit(
         "employee.card_changed",
         object_type="employment",

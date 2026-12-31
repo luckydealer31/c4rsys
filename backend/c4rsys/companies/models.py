@@ -294,6 +294,10 @@ class Employment(models.Model):
     shares_email = models.BooleanField(default=False)
     shares_photo = models.BooleanField(default=False)
     shares_phone = models.BooleanField(default=False)
+    shares_birth_date = models.BooleanField(default=False)
+    # The birth date the company itself has written down: shown while the user does not give
+    # the one of the profile (customer's decision of 31.12.2026).
+    birth_date = models.DateField(null=True, blank=True)
     # Termination of access (§ 5.3.1): the account, the history and the operations stay.
     terminated_at = models.DateTimeField(null=True, blank=True)
     terminated_by_user_id = models.UUIDField(null=True, blank=True)

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router";
+import { useCardParams } from "../../components/cardFrame";
 
 import { SectionTabs } from "../../layout/SectionTabs";
 import { useFirstTab } from "../../layout/tabOrder";
@@ -12,7 +12,7 @@ const PARTS = ["access", "other"] as const;
  * profile; «Other» — the rest of the former tab «More». */
 export function CardSettings({ section, access, children }: { section: string; access?: ReactNode; children: ReactNode }) {
   const { t } = useTranslation();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useCardParams();
   const first = useFirstTab(section);
   const part = PARTS.find((key) => key === params.get("part")) ?? first(PARTS) ?? "access";
   // Nothing stands in «Access» for now (customer's decisions of 03.12.2026: the link with the

@@ -836,6 +836,10 @@ test("base example from registration to closing survives a restart", async ({ pa
   // The card of the client shows text; the data are changed in a window opened by the pencil.
   await page.goto(`${base}/clients`);
   await page.getByRole("link", { name: "Иван Петров" }).click();
+  // The name opens the card in a window over the list (customer's decision of 31.12.2026); the
+  // sign beside its title leads to the page of the card.
+  await page.getByRole("link", { name: t("cards.open_page"), exact: true }).click();
+  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
   // From the list of the clients the card opens on «Data» (decision of 02.12.2026).
   await expect(page.getByRole("tab", { name: t("cards.tab_main"), exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("main").locator("input")).toHaveCount(0);

@@ -53,6 +53,7 @@ export const company: Company = {
 };
 
 export const employee: Employee = {
+  "birth_date": null,
   "departments": [],
   "id": "00000000-0000-0000-0000-000000000000",
   "invitation": null,

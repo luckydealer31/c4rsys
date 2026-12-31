@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { api } from "../../api/client";
 import { useApi } from "../../api/queries";
@@ -9,6 +9,7 @@ import { CardSettings } from "./CardSettings";
 import { ClientGroupsCard } from "../orders/Discounts";
 import type { CardDuplicate, Client, ClientContact, Counterparty } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
+import { useCardFrame, useCardId, useCardParams } from "../../components/cardFrame";
 import { useColumns } from "../../components/columns";
 import { CardCells, CardHeads } from "./cardColumns";
 import { Card, ErrorMessage, Field, IconButton, Loading, Modal } from "../../components/ui";
@@ -560,13 +561,14 @@ const CLIENT_TABS = ["main", "finance", "history", "settings"] as const;
  * «History» and «Settings» (the former «More»; customer's decision of 26.11.2026). */
 export function ClientPage() {
   const { t } = useTranslation();
-  const { id = "" } = useParams();
+  const id = useCardId();
+  const frame = useCardFrame();
   const company = useCompany();
   const navigate = useNavigate();
   const route = useLocation();
   const queryClient = useQueryClient();
   const card = useApi<{ client: Client }>(["client", company.public_id, id], `/c/${company.public_id}/clients/${id}`);
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useCardParams();
   if (card.isLoading) return <div className="page full"><Loading /></div>;
   const data = card.data?.client;
   if (!data) return <div className="page full"><ErrorMessage error={null} /></div>;
@@ -586,11 +588,14 @@ export function ClientPage() {
         badges={<CardBadges card={data} cardType="client" />}
         tags={<TagsLine kind="client" id={data.id} />}
         back={
-          <IconButton
-            icon="back"
-            label={t("common.back")}
-            onClick={() => (route.key === "default" ? navigate(companyPath(company, "/clients?tab=clients")) : navigate(-1))}
-          />
+          // A window is closed by its cross.
+          frame ? null : (
+            <IconButton
+              icon="back"
+              label={t("common.back")}
+              onClick={() => (route.key === "default" ? navigate(companyPath(company, "/clients?tab=clients")) : navigate(-1))}
+            />
+          )
         }
       />
       {/* One row of tabs — those of the chosen role; the role is changed by the switch at their

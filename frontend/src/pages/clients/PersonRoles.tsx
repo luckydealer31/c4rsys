@@ -1,3 +1,4 @@
+import { useCardFrame } from "../../components/cardFrame";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -45,6 +46,9 @@ export function RoleSwitch({ cardType, id, tab }: { cardType: CardType; id: stri
   const { t } = useTranslation();
   const company = useCompany();
   const navigate = useNavigate();
+  // In a window the other card is opened in the same window; the address stays that of the list.
+  const frame = useCardFrame();
+  const go = (path: string) => (frame ? frame.open(path) : navigate(path, { replace: true }));
   const found = useRoles(cardType, id);
   const roles = found.data?.roles ?? [];
   const shown = ORDER.flatMap((role) => roles.filter((r) => r.role === role));
@@ -62,7 +66,7 @@ export function RoleSwitch({ cardType, id, tab }: { cardType: CardType; id: stri
           onClick={() => {
             if (r.role === cardType) return;
             const next = SHARED.includes(tab) ? tab : FIRST;
-            navigate(`${companyPath(company, cardPath(r.role, r.id))}?tab=${next}`, { replace: true });
+            go(`${companyPath(company, cardPath(r.role, r.id))}?tab=${next}`);
           }}
         >
           {t(`persons.role_${r.role}`) + (r.state === "archived" ? ` (${t("persons.archived")})` : "")}
@@ -73,9 +77,7 @@ export function RoleSwitch({ cardType, id, tab }: { cardType: CardType; id: stri
           type="button"
           aria-pressed={false}
           onClick={() =>
-            navigate(`${companyPath(company, `/clients/employees/${employee.id}`)}?tab=${SHARED.includes(tab) ? tab : FIRST}`, {
-              replace: true,
-            })
+            go(`${companyPath(company, `/clients/employees/${employee.id}`)}?tab=${SHARED.includes(tab) ? tab : FIRST}`)
           }
         >
           {t("persons.role_employee")}
@@ -196,6 +198,9 @@ export function EmployeeRoles({ employmentId, tab }: { employmentId: string; tab
   const { t } = useTranslation();
   const company = useCompany();
   const navigate = useNavigate();
+  // In a window the other card is opened in the same window; the address stays that of the list.
+  const frame = useCardFrame();
+  const go = (path: string) => (frame ? frame.open(path) : navigate(path, { replace: true }));
   const found = useApi<{ cards: { role: CardType; id: string; name: string }[] }>(
     ["person-of-employee", company.public_id, employmentId],
     `/c/${company.public_id}/persons/of-employee/${employmentId}`,
@@ -210,9 +215,7 @@ export function EmployeeRoles({ employmentId, tab }: { employmentId: string; tab
           type="button"
           aria-pressed={false}
           onClick={() =>
-            navigate(`${companyPath(company, cardPath(c.role, c.id))}?tab=${SHARED.includes(tab) ? tab : FIRST}`, {
-              replace: true,
-            })
+            go(`${companyPath(company, cardPath(c.role, c.id))}?tab=${SHARED.includes(tab) ? tab : FIRST}`)
           }
         >
           {t(`persons.role_${c.role}`)}

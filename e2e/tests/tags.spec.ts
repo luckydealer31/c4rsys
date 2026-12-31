@@ -260,7 +260,7 @@ test("tags of the company and personal tags are put on records and find them tog
   await page.goto(`${s.base}/clients?tab=counterparties`);
   const line = page.locator("table tbody tr").filter({ hasText: "Plain Client" });
   await line.getByTestId("row-actions").getByRole("button").click();
-  await line.getByRole("menuitem", { name: t("cards.archive"), exact: true }).click();
+  await line.getByRole("menuitem", { name: t("cards.menu_archive"), exact: true }).click();
   await expect(line).toHaveCount(0);
   // The archive of the contacts is one list for every card, whoever it is (customer's decision
   // of 13.12.2026): the row says who the card is and whether it is a person or a company.

@@ -605,7 +605,8 @@
     "terminated_note": "ประวัติการทำงานของพนักงานยังอยู่ในบริษัท",
     "journal_export": "ส่งออกบันทึก (CSV)",
     "directories": "ข้อมูลอ้างอิงของพนักงาน",
-    "new_button": "พนักงานใหม่"
+    "new_button": "พนักงานใหม่",
+    "access_column": "สิทธิ์เข้าถึง"
   },
   "errors": {
     "import_file_not_table": "ไม่ใช่ตาราง XLSX หรือ CSV หรือไฟล์เสียหาย",
@@ -1643,7 +1644,8 @@
     "state_pending": "pending",
     "title": "Invitations",
     "share_photo": "ให้รูปถ่ายของฉัน",
-    "share_phone": "ให้เบอร์โทรส่วนตัว"
+    "share_phone": "ให้เบอร์โทรส่วนตัว",
+    "share_birth_date": "ให้วันเกิดของฉัน"
   },
   "languages": {
     "en": "English",
@@ -7260,7 +7262,10 @@
     "operation_tyre_visit": "ร้านยาง",
     "op_state_waiting": "อยู่ในคิว",
     "column_email": "อีเมล",
-    "column_license": "ใบขับขี่"
+    "column_license": "ใบขับขี่",
+    "menu_archive": "เก็บถาวร",
+    "menu_blacklist": "เข้าบัญชีดำ",
+    "open_page": "เปิดในหน้าของตัวเอง"
   },
   "data_requests": {
     "give_start": "อัปเดตข้อมูล",

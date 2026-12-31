@@ -111,7 +111,8 @@ export function LinkWindows({
         if (!inWindow) return;
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const link = (event.target as HTMLElement).closest?.("a[href]");
-        if (!link || link.getAttribute("target")) return;
+        // A link that names the page itself (`data-page`) leads to the page.
+        if (!link || link.getAttribute("target") || link.hasAttribute("data-page")) return;
         const url = new URL((link as HTMLAnchorElement).href);
         const found = pattern.exec(url.pathname);
         if (!found?.[1] || url.hash) return;

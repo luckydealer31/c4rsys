@@ -58,8 +58,31 @@ export function ContactLink({ contact }: { contact: ClientContact }) {
         href={href}
         title={`${t(contact.kind === "phone" ? "clients.contact_call" : "clients.contact_open")}: ${label}`}
         {...(sameTab ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+        onClick={
+          contact.kind === "email"
+            ? () => {
+                // The mail program of the device takes the press — the page loses the keyboard
+                // then. Where no program does, the address is copied, as a phone is, and the
+                // press says so (customer's decision of 31.12.2026).
+                let taken = false;
+                const mark = () => {
+                  taken = true;
+                };
+                window.addEventListener("blur", mark, { once: true });
+                document.addEventListener("visibilitychange", mark, { once: true });
+                window.setTimeout(() => {
+                  window.removeEventListener("blur", mark);
+                  document.removeEventListener("visibilitychange", mark);
+                  if (taken) return;
+                  void navigator.clipboard?.writeText(contact.value);
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 1500);
+                }, 600);
+              }
+            : undefined
+        }
       >
-        {contact.value}
+        {copied ? t("persons.copied") : contact.value}
       </a>
     );
   }

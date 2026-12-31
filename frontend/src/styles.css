@@ -1699,9 +1699,10 @@ a.tag-chip:hover { border-color: var(--tag); }
 .row-menu-button:hover { color: var(--accent); }
 .row-menu-pop { right: 0; top: calc(100% + 4px); width: 220px; text-align: left; }
 /* A contact that opens the chat or the mail. */
-.contact-link { color: inherit; text-decoration: underline dotted; }
+/* Blue, not underlined: it is pressed, as a name is (customer's remark of 31.12.2026). */
+.contact-link { color: var(--accent); text-decoration: none; }
 .contact-link:hover { color: var(--accent); text-decoration: underline; }
-.contact-copy { padding: 0; color: inherit; background: transparent; border: 0; font: inherit; cursor: pointer; text-align: left; }
+.contact-copy { padding: 0; color: var(--accent); background: transparent; border: 0; font: inherit; cursor: pointer; text-align: left; }
 .row-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
 .row-tags .tag-chip { font-size: 0.75rem; padding: 0 8px; }
 .card-head .tags-line { margin-bottom: 0; }
@@ -2663,3 +2664,7 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
 /* In the mode of the order the frames of the tabs of the line under the tabs stay inside the
    line, as those of the tabs above (customer's remark of 28.12.2026). */
 .sub-bar-main > .tabs-bar > .tabs.ordering button, .tabs-bar.second > .tabs.ordering button { margin-top: 8px; margin-bottom: 8px; padding-top: 0; }
+
+/* The page of a card shown in a window over the list (customer's decision of 31.12.2026): the
+   window has its own room around, the page adds none. */
+.card-in-window > .page { padding: 0; }

@@ -94,6 +94,9 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await page.getByRole("tab", { name: t("clients.tab_investors"), exact: true }).click();
   await expect(page.getByRole("link", { name: t("investors.new_button"), exact: true })).toBeVisible();
   await page.getByRole("link", { name: /Щукин/ }).click();
+  // The name opens the card in a window over the list (customer's decision of 31.12.2026); the
+  // sign beside its title leads to the page of the card.
+  await page.getByRole("link", { name: t("cards.open_page"), exact: true }).click();
   await expect(page).toHaveURL(/\/clients\/investors\//);
   const investorUrl = page.url();
   // The card: the data and the documents; the vehicles are a tab of their own, the link with

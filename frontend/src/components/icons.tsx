@@ -177,6 +177,8 @@ const PATHS: Record<string, ReactNode> = {
   // To unfold what stands under a line and to fold it back: two chevrons (customer's remark of
   // 24.11.2026).
   expand: <path d="M6 6l6 6 6-6M6 13l6 6 6-6" />,
+  // Out of the window, to the page of its own.
+  open_page: <path d="M14 5h5v5M19 5l-8 8M11 7H6v11h11v-5" />,
   collapse: <path d="M6 11l6-6 6 6M6 18l6-6 6 6" />,
 };
 
