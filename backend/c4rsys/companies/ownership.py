@@ -134,7 +134,9 @@ def search_card(party: Party) -> dict[str, Any]:
             "public_id": party.company.public_id,
             "display_name": party.company.display_name,
             "logo": str(party.company.logo_id) if party.company.logo_id else None,
-            "country": party.company.country,
+            # The country is shown when the company has put it into its public card (customer's
+            # decision of 31.12.2026); it stands among the public fields too, in their order.
+            "country": party.company.country if "country" in party.company.public_fields else "",
             # Fields the company made public (§ 3.1.8, § 3.5.3).
             "public": services.public_data(party.company),
         }

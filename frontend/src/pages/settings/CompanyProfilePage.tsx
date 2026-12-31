@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Fragment, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/queries";
@@ -7,7 +7,7 @@ import type { Company, JournalEntry } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Avatar, ImagePicker } from "../../components/images";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect";
-import { Card, ErrorMessage, Field, FloatField, IconButton, Info, Loading, Modal } from "../../components/ui";
+import { Card, ErrorMessage, Field, FloatField, IconButton, Loading, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { deviceTimeZone, formatMoment } from "../../time";
 
@@ -36,9 +36,9 @@ function requisitesOf(company: Company): Requisites {
   };
 }
 
-// § 3.1.8: additional profile fields that may be made public. The tick of each stands beside
-// the field itself, in the form of the card of the company (customer's decision of 31.12.2026).
+// § 3.1.8: additional profile fields that may be put into the public card.
 const PUBLIC_FIELDS = [
+  "country",
   "legal_name",
   "legal_form",
   "identifiers",
@@ -48,6 +48,131 @@ const PUBLIC_FIELDS = [
   "website",
   "description",
 ] as const;
+
+type PublicField = (typeof PUBLIC_FIELDS)[number];
+
+/** May set what is public (§ 3.1.8): the top authority or full rights, as the server checks. */
+export function useMayPublish(): boolean {
+  const company = useCompany();
+  return Boolean(company.employment?.is_top_authority || company.employment?.has_full_rights);
+}
+
+/** The public card of the company, put together as from a set of blocks (customer's decision
+ * of 31.12.2026): the logo, the name and the ID stand always; a filled field of
+ * the company is added by its plus, moved up and down and taken out — and the card shows at
+ * once how others find it by the exact ID (§ 3.5.3). Nothing is typed here: the fields are
+ * filled in the card of the company. */
+export function PublicCardWindow({ onClose }: { onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const company = useCompany();
+  const client = useQueryClient();
+  const save = useCommand<{ fields: string[]; expected_version: number }, unknown>(`/c/${company.public_id}/public-fields`, "PUT");
+  const [chosen, setChosen] = useState<PublicField[]>(
+    (company.public_fields ?? []).filter((key): key is PublicField => (PUBLIC_FIELDS as readonly string[]).includes(key)),
+  );
+  // The country is written by its name; it is put into the card by choice, as the other fields
+  // (customer's decision of 31.12.2026).
+  const value = (key: PublicField) =>
+    key === "identifiers"
+      ? company.identifiers.map((x) => `${x.type}: ${x.value}`).join(", ")
+      : key === "country"
+        ? company.country && (countries(i18n.language).find((c) => c.code === company.country)?.name ?? company.country)
+        : company[key];
+  const move = (index: number, by: number) => {
+    const next = [...chosen];
+    const [key] = next.splice(index, 1);
+    if (key) next.splice(index + by, 0, key);
+    setChosen(next);
+  };
+  const rest = PUBLIC_FIELDS.filter((key) => !chosen.includes(key));
+  return (
+    <Modal title={t("company.public_card")} info={t("company.public_hint")} onClose={onClose}>
+      <div className="stack">
+        <div className="search-card" data-testid="search-card">
+          <Avatar file={company.logo ?? null} name={company.display_name} size={160} square />
+          <div className="search-card-facts">
+            <strong>{company.display_name}</strong>
+            <div className="muted small">{company.public_id}</div>
+            {chosen.map((key, index) => (
+              <div key={key} className="search-card-fact" data-testid={`public-${key}`}>
+                <div>
+                  <span className="muted small">{t(`company.${key}`)}</span>
+                  <span>{value(key)}</span>
+                </div>
+                <span className="search-card-tools">
+                  <button
+                    type="button"
+                    className="mini-tool"
+                    disabled={index === 0}
+                    aria-label={`${t("company.public_card_up")}: ${t(`company.${key}`)}`}
+                    title={t("company.public_card_up")}
+                    onClick={() => move(index, -1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-tool"
+                    disabled={index === chosen.length - 1}
+                    aria-label={`${t("company.public_card_down")}: ${t(`company.${key}`)}`}
+                    title={t("company.public_card_down")}
+                    onClick={() => move(index, 1)}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-tool"
+                    aria-label={`${t("company.public_card_remove")}: ${t(`company.${key}`)}`}
+                    title={t("company.public_card_remove")}
+                    onClick={() => setChosen(chosen.filter((x) => x !== key))}
+                  >
+                    ×
+                  </button>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+        {rest.length ? (
+          <div className="public-rest" role="group" aria-label={t("company.public_card_add")}>
+            <span className="muted small">{t("company.public_card_add")}</span>
+            <div className="public-chips">
+              {rest.map((key) => (
+                // A field not filled yet has nothing to show: it is filled in the card first.
+                <button
+                  key={key}
+                  type="button"
+                  className="public-chip"
+                  disabled={!value(key)}
+                  title={value(key) ? undefined : t("company.public_card_not_filled")}
+                  onClick={() => setChosen([...chosen, key])}
+                >
+                  + {t(`company.${key}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        <ErrorMessage error={save.error} />
+        <div className="actions">
+          <button
+            type="button"
+            disabled={save.pending}
+            onClick={async () => {
+              if ((await save.run({ fields: chosen, expected_version: company.version })) !== null) {
+                await client.invalidateQueries({ queryKey: ["company", company.public_id] });
+                onClose();
+              }
+            }}
+          >
+            {t("common.save")}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
 
 /** § 3.5.2: initiator, time, changed fields with the old and new values. */
 export function ProfileHistoryCard() {
@@ -151,12 +276,6 @@ export function CompanyProfileForm({
     `/c/${company.public_id}`,
     "PATCH",
   );
-  // What is public is a command of its own, for whoever may set it (§ 3.1.8): the top authority
-  // or full rights, as the server checks.
-  const publish = useCommand<{ fields: string[]; expected_version: number }, unknown>(`/c/${company.public_id}/public-fields`, "PUT");
-  const mayPublish = Boolean(company.employment?.is_top_authority || company.employment?.has_full_rights);
-  const [shown, setShown] = useState<string[]>(company.public_fields ?? []);
-  const [preview, setPreview] = useState(false);
   // The settings open closed (customer's decision of 15.11.2026): nothing can be changed by a
   // stray key until «Edit»; saving or cancelling closes the form again. The setup wizard, where
   // the form is filled for the first time, stays open.
@@ -209,12 +328,6 @@ export function CompanyProfileForm({
     const done = await save.run(changes);
     if (done !== null) {
       await client.invalidateQueries({ queryKey: ["company", company.public_id] });
-      const before = company.public_fields ?? [];
-      if (mayPublish && onClose && (before.length !== shown.length || shown.some((key) => !before.includes(key)))) {
-        const fields = PUBLIC_FIELDS.filter((key) => shown.includes(key));
-        if ((await publish.run({ fields, expected_version: done.company.version })) === null) return;
-        await client.invalidateQueries({ queryKey: ["company", company.public_id] });
-      }
       setSaved(true);
       if (withRequisites) setEditing(false);
       onSaved?.();
@@ -403,80 +516,17 @@ export function CompanyProfileForm({
       t(`company.${key}`),
       <input value={extra[key]} onChange={(e) => setExtra({ ...extra, [key]: e.target.value })} />,
     );
-  // The tick «public» beside a field that may be shown to others (customer's decision of
-  // 31.12.2026): the field gives it a little of its width.
-  const open = (key: (typeof PUBLIC_FIELDS)[number], field: ReactNode, whole = false) =>
-    mayPublish ? (
-      <div className={whole ? "public-field whole" : "public-field"}>
-        {field}
-        {/* No word by the tick (customer's remark of 31.12.2026): what it does is said on hover
-            and under the «i» of the form. */}
-        <label className="public-tick" title={`${t("company.public_tick")}: ${t("company.public_tick_hint")}`}>
-          <input
-            type="checkbox"
-            aria-label={`${t("company.public_tick")}: ${t(`company.${key}`)}`}
-            checked={shown.includes(key)}
-            onChange={() => setShown(shown.includes(key) ? shown.filter((x) => x !== key) : [...shown, key])}
-          />
-        </label>
-      </div>
-    ) : (
-      field
-    );
-  // The card as others find it by the ID, from what stands in the form now — saved or not.
-  const seen: [string, string][] = PUBLIC_FIELDS.filter((key) => shown.includes(key))
-    .map((key): [string, string] => [
-      t(`company.${key}`),
-      key === "identifiers"
-        ? extra.identifiers
-            .filter((x) => x.type.trim() || x.value.trim())
-            .map((x) => `${x.type}: ${x.value}`)
-            .join(", ")
-        : extra[key],
-    ])
-    .filter(([, value]) => value.trim());
   if (onClose) {
     return (
       <form className="company-card" onSubmit={submit}>
         <div className="company-facts">
           <div className="facts-edit">
-            {mayPublish ? (
-              <div className="whole public-head">
-                <button type="button" className="secondary small-button" onClick={() => setPreview(true)}>
-                  {t("company.search_card")}
-                </button>
-                <Info text={t("company.public_hint")} />
-              </div>
-            ) : null}
-            {preview ? (
-              <Modal title={t("company.search_card")} info={t("company.search_card_hint")} onClose={() => setPreview(false)}>
-                {/* The picture, large, and what is known beside it, not under it (customer's
-                    remark of 31.12.2026). */}
-                <div className="search-card" data-testid="search-card">
-                  <Avatar file={form.logo ?? null} name={form.display_name} size={160} square />
-                  <div className="search-card-facts">
-                    <strong>{form.display_name}</strong>
-                    <div className="muted small">
-                      {company.public_id}
-                      {extra.country ? ` · ${countries(i18n.language).find((c) => c.code === extra.country)?.name ?? extra.country}` : ""}
-                    </div>
-                    {seen.map(([label, value]) => (
-                      <div key={label} className="search-card-fact">
-                        <span className="muted small">{label}</span>
-                        <span>{value}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </Modal>
-            ) : null}
             {line(
               t("company.name"),
               <input value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />,
             )}
-            {open("legal_name", plain("legal_name"))}
-            {open(
-              "description",
+            {plain("legal_name")}
+            {
               <textarea
                 rows={2}
                 className="whole"
@@ -484,9 +534,8 @@ export function CompanyProfileForm({
                 aria-label={t("company.description")}
                 placeholder={t("company.description")}
                 onChange={(e) => setExtra({ ...extra, description: e.target.value })}
-              />,
-              true,
-            )}
+              />
+            }
             {line(
               t("company.country"),
               <select value={extra.country} onChange={(e) => setExtra({ ...extra, country: e.target.value })}>
@@ -498,7 +547,7 @@ export function CompanyProfileForm({
                 ))}
               </select>,
             )}
-            {open("legal_form", plain("legal_form"))}
+            {plain("legal_form")}
             {identifierRows.map((item, index) => {
               const pair = (
               <div className="facts-pair" key={`id${index}`}>
@@ -516,8 +565,7 @@ export function CompanyProfileForm({
                 />
               </div>
               );
-              // One tick for all the identifiers, beside the first of them.
-              return index === 0 ? <Fragment key="id0">{open("identifiers", pair)}</Fragment> : pair;
+              return pair;
             })}
             <button
               type="button"
@@ -526,14 +574,12 @@ export function CompanyProfileForm({
             >
               + {t("company.identifier_add")}
             </button>
-            {open(
-              "legal_address",
+            {
               <label className="whole">
                 <span>{t("company.legal_address")}</span>
                 <input value={extra.legal_address} onChange={(e) => setExtra({ ...extra, legal_address: e.target.value })} />
-              </label>,
-              true,
-            )}
+              </label>
+            }
             {phoneRows.map((item, index) => {
               const pair = (
               <div className="facts-pair" key={`phone${index}`}>
@@ -552,7 +598,7 @@ export function CompanyProfileForm({
                 />
               </div>
               );
-              return index === 0 ? <Fragment key="phone0">{open("phone", pair)}</Fragment> : pair;
+              return pair;
             })}
             <button
               type="button"
@@ -561,17 +607,17 @@ export function CompanyProfileForm({
             >
               + {t("company.phone_add")}
             </button>
-            {open("email", plain("email"))}
-            {open("website", plain("website"))}
+            {plain("email")}
+            {plain("website")}
             {line(
               t("companies.timezone"),
               <TimeZoneSelect value={form.timezone} onChange={(timezone) => setForm({ ...form, timezone })} />,
               company.timezone ? undefined : t("companies.timezone_confirm"),
             )}
           </div>
-          <ErrorMessage error={save.error ?? publish.error} />
+          <ErrorMessage error={save.error} />
           <div className="actions">
-            <button type="submit" disabled={save.pending || publish.pending}>
+            <button type="submit" disabled={save.pending}>
               {t("common.save")}
             </button>
             <button type="button" className="secondary" onClick={cancel}>

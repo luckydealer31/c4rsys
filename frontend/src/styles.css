@@ -2671,21 +2671,21 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
    window has its own room around, the page adds none. */
 .card-in-window > .page { padding: 0; }
 
-/* The tick «public» beside a field of the card of the company (customer's decision of
-   31.12.2026): the field gives it a little of its width. */
-.facts-edit > .public-field { display: flex; gap: 10px; align-items: flex-end; min-width: 0; }
-.public-field > :first-child { flex: 1 1 0; min-width: 0; }
-.public-field > label:first-child { display: flex; flex-direction: column; gap: 4px; }
-.public-field > label:first-child > span:first-child { color: var(--muted, #666); font-size: 13px; }
-.public-field > .facts-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
-.public-tick { flex: none; display: flex; align-items: center; min-height: 38px; cursor: pointer; }
-.facts-edit .public-tick input { width: auto; margin: 0; }
-.facts-edit > .public-head { display: flex; align-items: center; gap: 8px; }
 .search-card { display: flex; align-items: flex-start; gap: 20px; }
 .search-card > .avatar { flex: none; }
 .search-card-facts { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .search-card-facts > strong { font-size: 1.15rem; }
-.search-card-fact { display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+.search-card-fact { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.search-card-fact > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.search-card-tools { flex: none; display: flex; gap: 4px; }
+.mini-tool { min-height: 0; width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 6px;
+  background: transparent; color: var(--text); line-height: 1; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; }
+.mini-tool:disabled { opacity: 0.35; cursor: default; }
+.public-rest { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 12px; }
+.public-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.public-chip { min-height: 0; padding: 4px 10px; border: 1px solid var(--accent); border-radius: 999px; background: transparent;
+  color: var(--accent); font-size: 0.85rem; cursor: pointer; }
+.public-chip:disabled { border-color: var(--border); color: var(--muted); cursor: default; }
 @media (max-width: 520px) { .search-card { flex-direction: column; } }
 
-.public-head .small-button { margin-left: 0; }

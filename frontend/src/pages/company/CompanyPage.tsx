@@ -7,7 +7,7 @@ import { Card, IconButton } from "../../components/ui";
 import { SubBar } from "../../layout/SubBar";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
-import { CompanyProfileForm } from "../settings/CompanyProfilePage";
+import { CompanyProfileForm, PublicCardWindow, useMayPublish } from "../settings/CompanyProfilePage";
 import { zoneShort } from "../../time";
 import { SectionSearch } from "../search/SearchPage";
 import { RowSearch } from "../../components/RowSearch";
@@ -44,6 +44,9 @@ export function CompanyPage() {
   // The search of the section (customer's decision of 13.12.2026): by what a row shows.
   const [q, setQ] = useState("");
   const mayLinks = can("company.link.answer");
+  // The public card is put together in a window of its own (customer's decision of 31.12.2026).
+  const mayPublish = useMayPublish();
+  const [publishing, setPublishing] = useState(false);
   return (
     <div className="page full">
       <CompanyTabs
@@ -71,13 +74,23 @@ export function CompanyPage() {
         }
         end={
           <>
-            {mayLinks ? (
+            {/* The public card is put together only while the card of the company is being
+                changed (customer's remark of 31.12.2026). */}
+            {mayLinks || (mayPublish && editing) ? (
               <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
-                <Link className="button secondary" to={companyPath(company, "/link-requests")}>
-                  {t("links.incoming_title")}
-                </Link>
+                {mayPublish && editing ? (
+                  <button type="button" className="secondary" onClick={() => setPublishing(true)}>
+                    {t("company.public_card")}
+                  </button>
+                ) : null}
+                {mayLinks ? (
+                  <Link className="button secondary" to={companyPath(company, "/link-requests")}>
+                    {t("links.incoming_title")}
+                  </Link>
+                ) : null}
               </div>
             ) : null}
+            {publishing ? <PublicCardWindow key={company.version} onClose={() => setPublishing(false)} /> : null}
             {/* The icon of the exit returns to «My companies» (decision of 24.10.2026); its name,
                 shown on hover, is «Change the company» (customer's remark of 29.12.2026). */}
             <IconButton icon="exit" label={t("company.switch")} tip onClick={() => navigate("/companies")} />

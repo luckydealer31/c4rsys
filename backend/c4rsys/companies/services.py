@@ -294,9 +294,11 @@ REQUISITES = {
 }
 
 
-# Additional fields of the editable profile that may be made public (§ 3.1.8). The minimal search
-# card — display name, logo, country and company ID — is always shown and has no switch.
+# Fields of the editable profile that may be put into the public card (§ 3.1.8). The minimal
+# search card — display name, logo and company ID — is always shown; the country of registration
+# is put into the card by choice, as the other fields (customer's decision of 31.12.2026).
 PUBLIC_FIELDS = (
+    "country",
     "legal_name",
     "legal_form",
     "identifiers",
@@ -328,7 +330,8 @@ def set_public_fields(
     company = Company.objects.select_for_update(no_key=True).get(pk=company_id)
     if company.version != expected_version:
         raise errors.version_conflict()
-    wanted = [key for key in PUBLIC_FIELDS if key in set(fields)]
+    # In the order the card is put together in (customer's decision of 31.12.2026).
+    wanted = list(dict.fromkeys(key for key in fields if key in PUBLIC_FIELDS))
     before = list(company.public_fields)
     if wanted == before:
         return company

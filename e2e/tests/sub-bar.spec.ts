@@ -187,9 +187,7 @@ test("one line of one height stands under the tabs of a section on every tab", a
       await at("company.legal_form"), await at("company.email"), await at("company.website"),
     ];
     expect(Math.abs(legalName.y - fieldNameAt.y)).toBeLessThan(3);
-    // A field that may be made public gives a little of its width to its tick (31.12.2026).
-    expect(legalName.width).toBeLessThan(fieldNameAt.width);
-    expect(legalName.width).toBeGreaterThan(fieldNameAt.width * 0.6);
+    expect(Math.abs(legalName.width - fieldNameAt.width)).toBeLessThan(3);
     expect(description.y).toBeGreaterThan(fieldNameAt.y + fieldNameAt.height);
     expect(description.width).toBeGreaterThan(fieldNameAt.width + legalName.width);
     expect(country.y).toBeGreaterThan(description.y + description.height);
@@ -211,41 +209,52 @@ test("one line of one height stands under the tabs of a section on every tab", a
   expect(fieldNameAt.y).toBeLessThan((await website.boundingBox())!.y);
   await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();
   await expect(page.locator(".company-card")).toBeVisible();
-  // What others see is set beside the fields themselves (customer's decision of 31.12.2026): a
-  // tick «public» by a field, and a button that shows the card as it is found by the ID.
+  // The public card is put together in a window of its own (customer's decision of 31.12.2026):
+  // a filled field is added by its plus, moved and taken out, and the card shows at once how
+  // others find the company. The form of the card has no ticks.
   await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
   await page.getByLabel(t("company.legal_name"), { exact: true }).fill("ООО Тест Аренда");
   await page.getByLabel(t("company.email"), { exact: true }).fill("office@example.com");
-  const tick = (key: string) => page.getByLabel(`${t("company.public_tick")}: ${t(key)}`, { exact: true });
-  await expect(tick("company.legal_name")).not.toBeChecked();
-  await tick("company.legal_name").check();
-  // No word by a tick: what it does is said on hover.
-  await expect(page.locator(".public-tick").first()).toHaveText("");
-  await page.getByLabel(t("company.legal_form"), { exact: true }).fill("ООО");
-  await tick("company.legal_form").check();
-  await page.getByRole("button", { name: t("company.search_card"), exact: true }).click();
-  const found = page.getByRole("dialog", { name: t("company.search_card"), exact: true });
-  await expect(found).toContainText("Тест Аренда");
-  await expect(found).toContainText(/CMP-[A-Z0-9]+/);
-  await expect(found).toContainText("ООО Тест Аренда");
-  await expect(found).not.toContainText("office@example.com");
+  await expect(page.locator(".company-card input[type=checkbox]")).toHaveCount(0);
+  await page.getByRole("button", { name: t("common.save"), exact: true }).click();
+  await expect(page.locator("dl.facts-view")).toContainText("ООО Тест Аренда");
+  // The button stands only while the card is being changed.
+  await expect(bar.getByRole("button", { name: t("company.public_card"), exact: true })).toHaveCount(0);
+  await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
+  await bar.getByRole("button", { name: t("company.public_card"), exact: true }).click();
+  const found = page.getByRole("dialog", { name: t("company.public_card"), exact: true });
+  const shown = found.getByTestId("search-card");
+  await expect(shown).toContainText("Тест Аренда");
+  await expect(shown).toContainText(/CMP-[A-Z0-9]+/);
+  await expect(shown).not.toContainText("office@example.com");
+  // The country of registration is added by choice, as the other fields (31.12.2026).
+  await expect(found.getByRole("button", { name: `+ ${t("company.country")}`, exact: true })).toBeVisible();
+  // What is not filled cannot be added.
+  await expect(found.getByRole("button", { name: `+ ${t("company.website")}`, exact: true })).toBeDisabled();
+  await found.getByRole("button", { name: `+ ${t("company.legal_name")}`, exact: true }).click();
+  await found.getByRole("button", { name: `+ ${t("company.email")}`, exact: true }).click();
+  await expect(shown.locator(".search-card-fact")).toContainText(["ООО Тест Аренда", "office@example.com"]);
+  await found.getByRole("button", { name: `${t("company.public_card_up")}: ${t("company.email")}`, exact: true }).click();
+  await expect(shown.locator(".search-card-fact")).toContainText(["office@example.com", "ООО Тест Аренда"]);
   // The picture stands beside what is known, not above it.
   {
-    const [picture, facts] = [(await found.locator(".search-card .avatar").boundingBox())!, (await found.locator(".search-card-facts").boundingBox())!];
+    const [picture, facts] = [(await shown.locator(".avatar").boundingBox())!, (await shown.locator(".search-card-facts").boundingBox())!];
     expect(facts.x).toBeGreaterThan(picture.x + picture.width);
     expect(picture.width).toBeGreaterThan(120);
   }
-  await page.keyboard.press("Escape");
+  await found.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(found).toHaveCount(0);
-  await page.getByRole("button", { name: t("common.save"), exact: true }).click();
-  await expect(page.locator("dl.facts-view")).toContainText("ООО Тест Аренда");
-  await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
-  await expect(tick("company.legal_name")).toBeChecked();
-  await expect(tick("company.email")).not.toBeChecked();
+  // Opened again, the card stands as it was put together; a field is taken out by its cross.
+  await bar.getByRole("button", { name: t("company.public_card"), exact: true }).click();
+  await expect(shown.locator(".search-card-fact")).toContainText(["office@example.com", "ООО Тест Аренда"]);
+  await found.getByRole("button", { name: `${t("company.public_card_remove")}: ${t("company.email")}`, exact: true }).click();
+  await expect(shown).not.toContainText("office@example.com");
+  await expect(found.getByRole("button", { name: `+ ${t("company.email")}`, exact: true })).toBeEnabled();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();
-  // The settings hold neither of the two any more.
+  // The settings hold nothing of it.
   await page.goto(`${s.base}/settings`);
-  await expect(page.getByRole("main")).not.toContainText(t("company.search_card"));
+  await expect(page.getByRole("main")).not.toContainText(t("company.public_card"));
   await page.goto(`${s.base}/company`);
   await leave.hover();
   // The notifications search themselves too.

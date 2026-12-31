@@ -538,7 +538,8 @@ def test_public_fields_in_the_search_card(owner: Client, cmp: str) -> None:
     named_user(stranger, "s@example.com")
     card = stranger.get(f"/api/companies/lookup?id={cmp}").json()["company"]
     # The minimum only until a field is made public.
-    assert card["display_name"] == "Sunrise Rent" and card["country"] == "TH"
+    # The country is not shown until the company puts it into its public card.
+    assert card["display_name"] == "Sunrise Rent" and card["country"] == ""
     assert card["public"] == {}
 
     version = owner.get(f"/api/c/{cmp}").json()["company"]["version"]
@@ -553,6 +554,28 @@ def test_public_fields_in_the_search_card(owner: Client, cmp: str) -> None:
     assert stranger.get("/api/companies/lookup?id=CMP-0000000").status_code == 404
     history = owner.get(f"/api/c/{cmp}/profile-history").json()["history"]
     assert history[0]["action"] == "company.public_fields_changed"
+
+    # The card keeps the order it is put together in (customer's decision of 31.12.2026); a
+    # field named twice stands once.
+    version = owner.get(f"/api/c/{cmp}").json()["company"]["version"]
+    ordered = _put(
+        owner,
+        f"/api/c/{cmp}/public-fields",
+        {"fields": ["website", "phone", "website"], "expected_version": version},
+    )
+    assert ordered.status_code == 200, ordered.content
+    assert ordered.json()["company"]["public_fields"] == ["website", "phone"]
+    # The country of registration is put into the card by choice, as the other fields.
+    version = ordered.json()["company"]["version"]
+    with_country = _put(
+        owner,
+        f"/api/c/{cmp}/public-fields",
+        {"fields": ["phone", "country"], "expected_version": version},
+    )
+    assert with_country.status_code == 200, with_country.content
+    card = stranger.get(f"/api/companies/lookup?id={cmp}").json()["company"]
+    assert card["country"] == "TH"
+    assert list(card["public"]) == ["phone", "country"]
 
     # Only the top authority or full administrative access (§ 3.1.8).
     settings_only, _ = hire(owner, cmp, "set@example.com", _grant("company.settings"))
