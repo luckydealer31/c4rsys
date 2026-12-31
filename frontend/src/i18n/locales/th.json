@@ -528,7 +528,6 @@
     "settings": "Company settings",
     "setup_not_completed": "The initial setup is not completed yet.",
     "website": "Website",
-    "public_title": "ข้อมูลโปรไฟล์ที่เปิดเผย",
     "public_hint": "ชื่อ โลโก้ ประเทศ และ ID บริษัท แสดงเสมอเมื่อค้นหาด้วย ID ที่ตรงกัน เลือกข้อมูลเพิ่มเติมที่จะแสดงด้วย ไม่มีผลต่อเอกสาร เจ้าของ และประวัติภายใน",
     "search_card": "บัตรในการค้นหา",
     "search_card_hint": "นี่คือสิ่งที่ผู้อื่นเห็นก่อนเชื่อมโยงกับบริษัท",
@@ -551,7 +550,9 @@
     "tab_locations": "สาขา",
     "tab_apps": "แอปพลิเคชัน",
     "switch": "เปลี่ยนบริษัท",
-    "name": "ชื่อ"
+    "name": "ชื่อ",
+    "public_tick": "สาธารณะ",
+    "public_tick_hint": "ผู้อื่นเห็นเมื่อค้นหาบริษัทด้วย ID ที่ตรงกัน"
   },
   "contexts": {
     "module_later": "Work in this section comes with its module; its sections by location are already shown.",

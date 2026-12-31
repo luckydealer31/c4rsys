@@ -528,7 +528,6 @@
     "settings": "Company settings",
     "setup_not_completed": "The initial setup is not completed yet.",
     "website": "Website",
-    "public_title": "Public profile fields",
     "public_hint": "Name, logo, country and company ID are always shown in the search by the exact ID. Mark the additional fields to show with them. Documents, owners and the internal history are not affected.",
     "search_card": "Search card",
     "search_card_hint": "This is how others see the company before a link is set.",
@@ -551,7 +550,9 @@
     "tab_locations": "Locations",
     "tab_apps": "Applications",
     "switch": "Change the company",
-    "name": "Name"
+    "name": "Name",
+    "public_tick": "Public",
+    "public_tick_hint": "Shown to others who find the company by its exact ID"
   },
   "contexts": {
     "module_later": "Work in this section comes with its module; its sections by location are already shown.",

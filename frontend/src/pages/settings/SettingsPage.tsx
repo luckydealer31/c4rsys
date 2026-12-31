@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
-import { ProfileHistoryCard, PublicFieldsCard, SearchCardPreview } from "./CompanyProfilePage";
+import { ProfileHistoryCard } from "./CompanyProfilePage";
 
 import { contextAvailable } from "../../contexts";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -25,7 +25,7 @@ type Row = readonly [key: string, path: string, visible: boolean];
 
 /** Settings of the company — one place, opened from the menu on the left, in tabs (customer's
  * decision of 04.12.2026): there is no tab «Settings» in «Company» any more. The tab «Company»
- * holds what is public, how others see the company and the history of its profile; the data
+ * holds the history of its profile; the data
  * themselves are changed by the card of the company. Employees are a tab of «Contacts»,
  * locations are in «Company», tariffs are in «Rental» (decisions of 24.10.2026). */
 export function SettingsPage() {
@@ -142,11 +142,9 @@ export function SettingsPage() {
       <SubBar />
       {needle && found.length === 0 ? <p className="muted">{t("rentals.none_found")}</p> : null}
       {!needle && current?.key === "company" ? (
-        <>
-          {top || full ? <PublicFieldsCard key={company.version} /> : null}
-          {profile ? <SearchCardPreview /> : null}
-          {profile ? <ProfileHistoryCard /> : null}
-        </>
+        // What is public and how others see the company are set in the card of the company,
+        // beside its fields (customer's decision of 31.12.2026).
+        profile ? <ProfileHistoryCard /> : null
       ) : null}
       {(needle ? found : (current?.rows ?? []))
         .filter(([, , visible]) => visible)

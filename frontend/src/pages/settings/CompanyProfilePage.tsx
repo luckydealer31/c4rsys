@@ -1,13 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/queries";
-import type { Company, JournalEntry, PartyCard } from "../../api/types";
+import type { Company, JournalEntry } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Avatar, ImagePicker } from "../../components/images";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect";
-import { Card, ErrorMessage, Field, FloatField, IconButton, Loading } from "../../components/ui";
+import { Card, ErrorMessage, Field, FloatField, IconButton, Info, Loading, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
 import { deviceTimeZone, formatMoment } from "../../time";
 
@@ -36,7 +36,8 @@ function requisitesOf(company: Company): Requisites {
   };
 }
 
-// § 3.1.8: additional profile fields that may be made public.
+// § 3.1.8: additional profile fields that may be made public. The tick of each stands beside
+// the field itself, in the form of the card of the company (customer's decision of 31.12.2026).
 const PUBLIC_FIELDS = [
   "legal_name",
   "legal_form",
@@ -47,88 +48,6 @@ const PUBLIC_FIELDS = [
   "website",
   "description",
 ] as const;
-
-/** A switch of publicity for each additional field (§ 3.1.8). It does not reach documents,
- * owners or the internal history. */
-export function PublicFieldsCard() {
-  const { t } = useTranslation();
-  const company = useCompany();
-  const client = useQueryClient();
-  const [chosen, setChosen] = useState<string[]>(company.public_fields ?? []);
-  const [saved, setSaved] = useState(false);
-  const save = useCommand<{ fields: string[]; expected_version: number }, unknown>(
-    `/c/${company.public_id}/public-fields`,
-    "PUT",
-  );
-  return (
-    <Card title={t("company.public_title")}>
-      <p className="muted small">{t("company.public_hint")}</p>
-      {PUBLIC_FIELDS.map((key) => (
-        <label key={key} className="small" style={{ display: "block", margin: "6px 0" }}>
-          <input
-            type="checkbox"
-            checked={chosen.includes(key)}
-            onChange={() =>
-              setChosen(chosen.includes(key) ? chosen.filter((x) => x !== key) : [...chosen, key])
-            }
-          />{" "}
-          {t(`company.${key}`)}
-        </label>
-      ))}
-      <ErrorMessage error={save.error} />
-      {saved ? <div className="alert ok">{t("common.saved")}</div> : null}
-      <div className="actions">
-        <button
-          type="button"
-          disabled={save.pending}
-          onClick={async () => {
-            setSaved(false);
-            if ((await save.run({ fields: chosen, expected_version: company.version })) !== null) {
-              setSaved(true);
-              await client.invalidateQueries({ queryKey: ["company", company.public_id] });
-              await client.invalidateQueries({ queryKey: ["company-card", company.public_id] });
-            }
-          }}
-        >
-          {t("common.save")}
-        </button>
-      </div>
-    </Card>
-  );
-}
-
-/** How others see the company when searching by its exact ID (§ 3.5.3). */
-export function SearchCardPreview() {
-  const { t } = useTranslation();
-  const company = useCompany();
-  const card = useApi<{ company: PartyCard }>(
-    ["company-card", company.public_id, company.version],
-    `/companies/lookup?id=${encodeURIComponent(company.public_id)}`,
-  );
-  const data = card.data?.company;
-  if (!data || data.type !== "company") return null;
-  const show = (value: unknown) =>
-    Array.isArray(value)
-      ? value.map((x: { type: string; value: string }) => `${x.type}: ${x.value}`).join(", ")
-      : String(value);
-  return (
-    <Card title={t("company.search_card")}>
-      <p className="muted small">{t("company.search_card_hint")}</p>
-      <p>
-        <Avatar file={data.logo ?? null} name={data.display_name} size={32} square /> <strong>{data.display_name}</strong>
-      </p>
-      <p className="small">
-        {data.public_id}
-        {data.country ? ` · ${data.country}` : ""}
-      </p>
-      {Object.entries(data.public ?? {}).map(([key, value]) => (
-        <p key={key} className="small">
-          {t(`company.${key}`)}: {show(value)}
-        </p>
-      ))}
-    </Card>
-  );
-}
 
 /** § 3.5.2: initiator, time, changed fields with the old and new values. */
 export function ProfileHistoryCard() {
@@ -232,6 +151,12 @@ export function CompanyProfileForm({
     `/c/${company.public_id}`,
     "PATCH",
   );
+  // What is public is a command of its own, for whoever may set it (§ 3.1.8): the top authority
+  // or full rights, as the server checks.
+  const publish = useCommand<{ fields: string[]; expected_version: number }, unknown>(`/c/${company.public_id}/public-fields`, "PUT");
+  const mayPublish = Boolean(company.employment?.is_top_authority || company.employment?.has_full_rights);
+  const [shown, setShown] = useState<string[]>(company.public_fields ?? []);
+  const [preview, setPreview] = useState(false);
   // The settings open closed (customer's decision of 15.11.2026): nothing can be changed by a
   // stray key until «Edit»; saving or cancelling closes the form again. The setup wizard, where
   // the form is filled for the first time, stays open.
@@ -281,8 +206,15 @@ export function CompanyProfileForm({
         if (JSON.stringify(extra[key]) !== JSON.stringify(before[key])) changes[key] = extra[key];
       }
     }
-    if ((await save.run(changes)) !== null) {
+    const done = await save.run(changes);
+    if (done !== null) {
       await client.invalidateQueries({ queryKey: ["company", company.public_id] });
+      const before = company.public_fields ?? [];
+      if (mayPublish && onClose && (before.length !== shown.length || shown.some((key) => !before.includes(key)))) {
+        const fields = PUBLIC_FIELDS.filter((key) => shown.includes(key));
+        if ((await publish.run({ fields, expected_version: done.company.version })) === null) return;
+        await client.invalidateQueries({ queryKey: ["company", company.public_id] });
+      }
       setSaved(true);
       if (withRequisites) setEditing(false);
       onSaved?.();
@@ -471,24 +403,90 @@ export function CompanyProfileForm({
       t(`company.${key}`),
       <input value={extra[key]} onChange={(e) => setExtra({ ...extra, [key]: e.target.value })} />,
     );
+  // The tick «public» beside a field that may be shown to others (customer's decision of
+  // 31.12.2026): the field gives it a little of its width.
+  const open = (key: (typeof PUBLIC_FIELDS)[number], field: ReactNode, whole = false) =>
+    mayPublish ? (
+      <div className={whole ? "public-field whole" : "public-field"}>
+        {field}
+        {/* No word by the tick (customer's remark of 31.12.2026): what it does is said on hover
+            and under the «i» of the form. */}
+        <label className="public-tick" title={`${t("company.public_tick")}: ${t("company.public_tick_hint")}`}>
+          <input
+            type="checkbox"
+            aria-label={`${t("company.public_tick")}: ${t(`company.${key}`)}`}
+            checked={shown.includes(key)}
+            onChange={() => setShown(shown.includes(key) ? shown.filter((x) => x !== key) : [...shown, key])}
+          />
+        </label>
+      </div>
+    ) : (
+      field
+    );
+  // The card as others find it by the ID, from what stands in the form now — saved or not.
+  const seen: [string, string][] = PUBLIC_FIELDS.filter((key) => shown.includes(key))
+    .map((key): [string, string] => [
+      t(`company.${key}`),
+      key === "identifiers"
+        ? extra.identifiers
+            .filter((x) => x.type.trim() || x.value.trim())
+            .map((x) => `${x.type}: ${x.value}`)
+            .join(", ")
+        : extra[key],
+    ])
+    .filter(([, value]) => value.trim());
   if (onClose) {
     return (
       <form className="company-card" onSubmit={submit}>
         <div className="company-facts">
           <div className="facts-edit">
+            {mayPublish ? (
+              <div className="whole public-head">
+                <button type="button" className="secondary small-button" onClick={() => setPreview(true)}>
+                  {t("company.search_card")}
+                </button>
+                <Info text={t("company.public_hint")} />
+              </div>
+            ) : null}
+            {preview ? (
+              <Modal title={t("company.search_card")} info={t("company.search_card_hint")} onClose={() => setPreview(false)}>
+                {/* The picture, large, and what is known beside it, not under it (customer's
+                    remark of 31.12.2026). */}
+                <div className="search-card" data-testid="search-card">
+                  <Avatar file={form.logo ?? null} name={form.display_name} size={160} square />
+                  <div className="search-card-facts">
+                    <strong>{form.display_name}</strong>
+                    <div className="muted small">
+                      {company.public_id}
+                      {extra.country ? ` · ${countries(i18n.language).find((c) => c.code === extra.country)?.name ?? extra.country}` : ""}
+                    </div>
+                    {seen.map(([label, value]) => (
+                      <div key={label} className="search-card-fact">
+                        <span className="muted small">{label}</span>
+                        <span>{value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </Modal>
+            ) : null}
             {line(
               t("company.name"),
               <input value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />,
             )}
-            {plain("legal_name")}
-            <textarea
-              rows={2}
-              className="whole"
-              value={extra.description}
-              aria-label={t("company.description")}
-              placeholder={t("company.description")}
-              onChange={(e) => setExtra({ ...extra, description: e.target.value })}
-            />
+            {open("legal_name", plain("legal_name"))}
+            {open(
+              "description",
+              <textarea
+                rows={2}
+                className="whole"
+                value={extra.description}
+                aria-label={t("company.description")}
+                placeholder={t("company.description")}
+                onChange={(e) => setExtra({ ...extra, description: e.target.value })}
+              />,
+              true,
+            )}
             {line(
               t("company.country"),
               <select value={extra.country} onChange={(e) => setExtra({ ...extra, country: e.target.value })}>
@@ -500,8 +498,9 @@ export function CompanyProfileForm({
                 ))}
               </select>,
             )}
-            {plain("legal_form")}
-            {identifierRows.map((item, index) => (
+            {open("legal_form", plain("legal_form"))}
+            {identifierRows.map((item, index) => {
+              const pair = (
               <div className="facts-pair" key={`id${index}`}>
                 <input
                   value={item.type}
@@ -516,7 +515,10 @@ export function CompanyProfileForm({
                   onChange={(e) => setIdentifier(index, { ...item, value: e.target.value })}
                 />
               </div>
-            ))}
+              );
+              // One tick for all the identifiers, beside the first of them.
+              return index === 0 ? <Fragment key="id0">{open("identifiers", pair)}</Fragment> : pair;
+            })}
             <button
               type="button"
               className="link"
@@ -524,11 +526,16 @@ export function CompanyProfileForm({
             >
               + {t("company.identifier_add")}
             </button>
-            <label className="whole">
-              <span>{t("company.legal_address")}</span>
-              <input value={extra.legal_address} onChange={(e) => setExtra({ ...extra, legal_address: e.target.value })} />
-            </label>
-            {phoneRows.map((item, index) => (
+            {open(
+              "legal_address",
+              <label className="whole">
+                <span>{t("company.legal_address")}</span>
+                <input value={extra.legal_address} onChange={(e) => setExtra({ ...extra, legal_address: e.target.value })} />
+              </label>,
+              true,
+            )}
+            {phoneRows.map((item, index) => {
+              const pair = (
               <div className="facts-pair" key={`phone${index}`}>
                 <input
                   value={item.label}
@@ -544,7 +551,9 @@ export function CompanyProfileForm({
                   onChange={(e) => setPhone(index, { ...item, number: e.target.value })}
                 />
               </div>
-            ))}
+              );
+              return index === 0 ? <Fragment key="phone0">{open("phone", pair)}</Fragment> : pair;
+            })}
             <button
               type="button"
               className="link"
@@ -552,17 +561,17 @@ export function CompanyProfileForm({
             >
               + {t("company.phone_add")}
             </button>
-            {plain("email")}
-            {plain("website")}
+            {open("email", plain("email"))}
+            {open("website", plain("website"))}
             {line(
               t("companies.timezone"),
               <TimeZoneSelect value={form.timezone} onChange={(timezone) => setForm({ ...form, timezone })} />,
               company.timezone ? undefined : t("companies.timezone_confirm"),
             )}
           </div>
-          <ErrorMessage error={save.error} />
+          <ErrorMessage error={save.error ?? publish.error} />
           <div className="actions">
-            <button type="submit" disabled={save.pending}>
+            <button type="submit" disabled={save.pending || publish.pending}>
               {t("common.save")}
             </button>
             <button type="button" className="secondary" onClick={cancel}>

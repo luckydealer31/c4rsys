@@ -169,7 +169,7 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // The main currency is not here: it is set in «Finance», beside the balance (30.12.2026).
   await expect(page.getByLabel(t("companies.main_currency"))).toHaveCount(0);
-  const website = page.getByLabel(t("company.website"));
+  const website = page.getByLabel(t("company.website"), { exact: true });
   await expect(website).toBeVisible();
   const [fieldNameAt, logoAt] = [
     (await page.getByLabel(t("company.name"), { exact: true }).boundingBox())!,
@@ -187,7 +187,9 @@ test("one line of one height stands under the tabs of a section on every tab", a
       await at("company.legal_form"), await at("company.email"), await at("company.website"),
     ];
     expect(Math.abs(legalName.y - fieldNameAt.y)).toBeLessThan(3);
-    expect(Math.abs(legalName.width - fieldNameAt.width)).toBeLessThan(3);
+    // A field that may be made public gives a little of its width to its tick (31.12.2026).
+    expect(legalName.width).toBeLessThan(fieldNameAt.width);
+    expect(legalName.width).toBeGreaterThan(fieldNameAt.width * 0.6);
     expect(description.y).toBeGreaterThan(fieldNameAt.y + fieldNameAt.height);
     expect(description.width).toBeGreaterThan(fieldNameAt.width + legalName.width);
     expect(country.y).toBeGreaterThan(description.y + description.height);
@@ -209,6 +211,42 @@ test("one line of one height stands under the tabs of a section on every tab", a
   expect(fieldNameAt.y).toBeLessThan((await website.boundingBox())!.y);
   await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();
   await expect(page.locator(".company-card")).toBeVisible();
+  // What others see is set beside the fields themselves (customer's decision of 31.12.2026): a
+  // tick «public» by a field, and a button that shows the card as it is found by the ID.
+  await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
+  await page.getByLabel(t("company.legal_name"), { exact: true }).fill("ООО Тест Аренда");
+  await page.getByLabel(t("company.email"), { exact: true }).fill("office@example.com");
+  const tick = (key: string) => page.getByLabel(`${t("company.public_tick")}: ${t(key)}`, { exact: true });
+  await expect(tick("company.legal_name")).not.toBeChecked();
+  await tick("company.legal_name").check();
+  // No word by a tick: what it does is said on hover.
+  await expect(page.locator(".public-tick").first()).toHaveText("");
+  await page.getByLabel(t("company.legal_form"), { exact: true }).fill("ООО");
+  await tick("company.legal_form").check();
+  await page.getByRole("button", { name: t("company.search_card"), exact: true }).click();
+  const found = page.getByRole("dialog", { name: t("company.search_card"), exact: true });
+  await expect(found).toContainText("Тест Аренда");
+  await expect(found).toContainText(/CMP-[A-Z0-9]+/);
+  await expect(found).toContainText("ООО Тест Аренда");
+  await expect(found).not.toContainText("office@example.com");
+  // The picture stands beside what is known, not above it.
+  {
+    const [picture, facts] = [(await found.locator(".search-card .avatar").boundingBox())!, (await found.locator(".search-card-facts").boundingBox())!];
+    expect(facts.x).toBeGreaterThan(picture.x + picture.width);
+    expect(picture.width).toBeGreaterThan(120);
+  }
+  await page.keyboard.press("Escape");
+  await expect(found).toHaveCount(0);
+  await page.getByRole("button", { name: t("common.save"), exact: true }).click();
+  await expect(page.locator("dl.facts-view")).toContainText("ООО Тест Аренда");
+  await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
+  await expect(tick("company.legal_name")).toBeChecked();
+  await expect(tick("company.email")).not.toBeChecked();
+  await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  // The settings hold neither of the two any more.
+  await page.goto(`${s.base}/settings`);
+  await expect(page.getByRole("main")).not.toContainText(t("company.search_card"));
+  await page.goto(`${s.base}/company`);
   await leave.hover();
   // The notifications search themselves too.
   await page.goto(`${s.base}/notifications`);
