@@ -2688,6 +2688,13 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
   background: transparent; color: var(--muted); line-height: 1; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; }
 .mini-tool:hover { color: var(--text); background: var(--border); }
+/* The card is seen as others find it: the cross of a field shows only under the pointer or with
+   the keys on the field (customer's remark of 31.12.2026); a finger has no pointer to bring. */
+@media (hover: hover) {
+  .search-card-fact > .mini-tool { opacity: 0; }
+  .search-card-fact:hover > .mini-tool, .search-card-fact:focus-within > .mini-tool, .search-card-fact:focus > .mini-tool { opacity: 1; }
+}
+.search-card-fact > div > span.muted:not(:first-child) { margin-top: 6px; }
 @media (max-width: 640px) { .search-card { flex-direction: column; } .search-card-facts { min-height: 60px; } }
 .public-rest { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 12px; }
 .public-chips { display: flex; flex-wrap: wrap; gap: 8px; }

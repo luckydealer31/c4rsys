@@ -576,6 +576,16 @@ def test_public_fields_in_the_search_card(owner: Client, cmp: str) -> None:
     card = stranger.get(f"/api/companies/lookup?id={cmp}").json()["company"]
     assert card["country"] == "TH"
     assert list(card["public"]) == ["phone", "country"]
+    # A public number goes with whose it is, when the company has named it.
+    named = _patch(
+        owner,
+        f"/api/c/{cmp}",
+        {"phone_label": "Director", "expected_version": with_country.json()["company"]["version"]},
+    )
+    assert named.status_code == 200, named.content
+    card = stranger.get(f"/api/companies/lookup?id={cmp}").json()["company"]
+    assert card["public"]["phone_label"] == "Director"
+    with_country = named
     # The card stands in two columns: how many fields are in the first one is kept too; a
     # number over the fields is cut to them.
     assert with_country.json()["company"]["public_split"] is None

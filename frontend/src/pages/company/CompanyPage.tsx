@@ -74,26 +74,19 @@ export function CompanyPage() {
         }
         end={
           <>
-            {/* The public card is put together only while the card of the company is being
-                changed (customer's remark of 31.12.2026). */}
-            {mayLinks || (mayPublish && editing) ? (
+            {/* While the card is being changed the line holds nothing else: neither the requests
+                nor the change of the company (customer's remark of 31.12.2026). */}
+            {mayLinks && !editing ? (
               <div className="section-actions" role="group" aria-label={t("vehicles.actions_title")}>
-                {mayPublish && editing ? (
-                  <button type="button" className="secondary" onClick={() => setPublishing(true)}>
-                    {t("company.public_card")}
-                  </button>
-                ) : null}
-                {mayLinks ? (
-                  <Link className="button secondary" to={companyPath(company, "/link-requests")}>
-                    {t("links.incoming_title")}
-                  </Link>
-                ) : null}
+                <Link className="button secondary" to={companyPath(company, "/link-requests")}>
+                  {t("links.incoming_title")}
+                </Link>
               </div>
             ) : null}
             {publishing ? <PublicCardWindow key={company.version} onClose={() => setPublishing(false)} /> : null}
             {/* The icon of the exit returns to «My companies» (decision of 24.10.2026); its name,
                 shown on hover, is «Change the company» (customer's remark of 29.12.2026). */}
-            <IconButton icon="exit" label={t("company.switch")} tip onClick={() => navigate("/companies")} />
+            {editing ? null : <IconButton icon="exit" label={t("company.switch")} tip onClick={() => navigate("/companies")} />}
           </>
         }
       />
@@ -112,7 +105,19 @@ export function CompanyPage() {
               becomes the form of all the fields of the company. */}
           <Card>
             {editing ? (
-              <CompanyProfileForm withRequisites onClose={() => setEditing(false)} />
+              <CompanyProfileForm
+                withRequisites
+                onClose={() => setEditing(false)}
+                // The card others find the company by is put together from here, beside «Save»
+                // and «Cancel» (customer's remark of 31.12.2026).
+                beside={
+                  mayPublish ? (
+                    <button type="button" className="secondary" onClick={() => setPublishing(true)}>
+                      {t("company.public_card")}
+                    </button>
+                  ) : null
+                }
+              />
             ) : (
               <div className="company-card">
                 <div className="company-facts">

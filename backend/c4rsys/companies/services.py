@@ -319,6 +319,10 @@ def public_data(company: Company) -> dict[str, Any]:
             value = getattr(company, key)
             if value:
                 data[key] = value
+                # A public number is shown with whose it is, as the company has named it
+                # (customer's remark of 31.12.2026).
+                if key == "phone" and company.phone_label:
+                    data["phone_label"] = company.phone_label
     return data
 
 

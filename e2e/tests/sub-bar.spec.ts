@@ -218,10 +218,24 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(page.locator(".company-card input[type=checkbox]")).toHaveCount(0);
   await page.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(page.locator("dl.facts-view")).toContainText("ООО Тест Аренда");
-  // The button stands only while the card is being changed.
-  await expect(bar.getByRole("button", { name: t("company.public_card"), exact: true })).toHaveCount(0);
+  // The button stands only while the card is being changed, beside «Save» and «Cancel»; the
+  // line above holds then neither the requests nor the change of the company (31.12.2026).
+  const publicCard = page.getByRole("button", { name: t("company.public_card"), exact: true });
+  await expect(publicCard).toHaveCount(0);
+  await expect(leave).toBeVisible();
   await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
-  await bar.getByRole("button", { name: t("company.public_card"), exact: true }).click();
+  await expect(leave).toHaveCount(0);
+  await expect(bar.getByRole("link", { name: t("links.incoming_title"), exact: true })).toHaveCount(0);
+  await expect(page.locator(".company-facts > .actions").getByRole("button")).toHaveText([t("common.save"), t("common.cancel"), t("company.public_card")]);
+  // A number is named by whose it is, an identifier by its own name.
+  await page.getByLabel(`${t("company.phone")} 1`, { exact: true }).fill("+66 81 000 0000");
+  await page.getByLabel(`${t("company.phone_label")} 1`, { exact: true }).fill("Директор");
+  await page.getByLabel(t("company.identifier_type"), { exact: true }).fill("ИНН");
+  await page.getByLabel(t("company.identifier_value"), { exact: true }).fill("7701234567");
+  await page.getByRole("button", { name: t("common.save"), exact: true }).click();
+  await expect(page.locator("dl.facts-view")).toContainText("7701234567");
+  await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
+  await publicCard.click();
   const found = page.getByRole("dialog", { name: t("company.public_card"), exact: true });
   const shown = found.getByTestId("search-card");
   await expect(shown).toContainText("Тест Аренда");
@@ -258,10 +272,20 @@ test("one line of one height stands under the tabs of a section on every tab", a
   }
   await expect(right.locator(".search-card-fact")).toContainText(["ООО Тест Аренда"]);
   await expect(left.locator(".search-card-fact")).toContainText(["office@example.com"]);
+  await found.getByRole("button", { name: `+ ${t("company.phone")}`, exact: true }).click();
+  await found.getByRole("button", { name: `+ ${t("company.identifiers")}`, exact: true }).click();
+  await expect(shown.getByTestId("public-phone")).toHaveText(/Директор\s*\+66 81 000 0000/);
+  await expect(shown.getByTestId("public-identifiers")).toHaveText(/ИНН\s*7701234567/);
+  await expect(shown.getByTestId("public-identifiers")).not.toContainText(t("company.identifiers"));
+  // At rest the card is seen as others find it: a cross shows under the pointer only.
+  await page.mouse.move(5, 5);
+  await expect(shown.getByTestId("public-phone").getByRole("button")).toHaveCSS("opacity", "0");
+  await shown.getByTestId("public-phone").hover();
+  await expect(shown.getByTestId("public-phone").getByRole("button")).toHaveCSS("opacity", "1");
   await found.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(found).toHaveCount(0);
   // Opened again, the card stands as it was put together; a field is taken out by its cross.
-  await bar.getByRole("button", { name: t("company.public_card"), exact: true }).click();
+  await publicCard.click();
   await expect(left.locator(".search-card-fact")).toContainText(["office@example.com"]);
   await expect(right.locator(".search-card-fact")).toContainText(["ООО Тест Аренда"]);
   await found.getByRole("button", { name: `${t("company.public_card_remove")}: ${t("company.email")}`, exact: true }).click();

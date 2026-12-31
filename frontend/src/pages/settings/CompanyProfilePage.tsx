@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { Fragment, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/queries";
@@ -84,13 +84,18 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
   });
   const [dragged, setDragged] = useState<PublicField | null>(null);
   const chosen = [...columns[0], ...columns[1]];
-  // The country is written by its name; it is put into the card by choice, as the other fields.
-  const value = (key: PublicField) =>
+  // What a field shows, as the company has named it (customer's remark of 31.12.2026): every
+  // identifier under its own name («ИНН»), the number under whose it is («Директор»), the
+  // country by its name. The general name of a field stands only where it has no own one.
+  const rows = (key: PublicField): [string, string][] =>
     key === "identifiers"
-      ? company.identifiers.map((x) => `${x.type}: ${x.value}`).join(", ")
-      : key === "country"
-        ? company.country && (countries(i18n.language).find((c) => c.code === company.country)?.name ?? company.country)
-        : company[key];
+      ? company.identifiers.filter((x) => x.value).map((x): [string, string] => [x.type || t("company.identifiers"), x.value])
+      : key === "phone"
+        ? [[company.phone_label || t("company.phone"), company.phone]]
+        : key === "country"
+          ? [[t("company.country"), company.country && (countries(i18n.language).find((c) => c.code === company.country)?.name ?? company.country)]]
+          : [[t(`company.${key}`), company[key]]];
+  const value = (key: PublicField) => rows(key).some(([, text]) => text);
   /** Puts a field into a column at a place; the same place changes nothing. */
   const put = (key: PublicField, to: 0 | 1, at: number) =>
     setColumns((before) => {
@@ -146,8 +151,12 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
       onPointerCancel={() => setDragged(null)}
     >
       <div>
-        <span className="muted small">{t(`company.${key}`)}</span>
-        <span>{value(key)}</span>
+        {rows(key).map(([label, text], line) => (
+          <Fragment key={line}>
+            <span className="muted small">{label}</span>
+            <span>{text}</span>
+          </Fragment>
+        ))}
       </div>
       <button
         type="button"
@@ -296,7 +305,10 @@ export function CompanyProfileForm({
   onSaved,
   withRequisites = false,
   onClose,
+  beside,
 }: {
+  /** What stands in the line of «Save» and «Cancel», after them. */
+  beside?: ReactNode;
   onSaved?: () => void;
   withRequisites?: boolean;
   /** The form stands in a window: it is open at once, and saving or cancelling closes it. */
@@ -665,6 +677,7 @@ export function CompanyProfileForm({
             <button type="button" className="secondary" onClick={cancel}>
               {t("common.cancel")}
             </button>
+            {beside}
           </div>
         </div>
         <div className="company-logo-edit">
