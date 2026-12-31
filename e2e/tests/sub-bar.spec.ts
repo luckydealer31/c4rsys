@@ -261,19 +261,24 @@ test("one line of one height stands under the tabs of a section on every tab", a
     await drag("public-email", first.x + 40, first.y + 4);
   }
   await expect(shown.locator(".search-card-fact")).toContainText(["office@example.com", "ООО Тест Аренда"]);
-  // Two columns stand beside the picture; a field is dragged into the second one.
-  const [left, right] = [shown.locator('[data-column="0"]'), shown.locator('[data-column="1"]')];
+  // The fields stand beside the picture in a column as high as the picture.
   {
-    const [picture, one, two] = [(await shown.locator(".avatar").boundingBox())!, (await left.boundingBox())!, (await right.boundingBox())!];
-    expect(one.x).toBeGreaterThan(picture.x + picture.width);
-    expect(two.x).toBeGreaterThan(one.x + one.width - 1);
+    const [picture, facts] = [(await shown.locator(".avatar").boundingBox())!, (await shown.locator(".search-card-facts").boundingBox())!];
+    expect(facts.x).toBeGreaterThan(picture.x + picture.width);
     expect(picture.width).toBeGreaterThan(200);
-    await drag("public-legal_name", two.x + two.width / 2, two.y + 40);
+    expect(Math.abs(facts.height - picture.height)).toBeLessThan(3);
   }
-  await expect(right.locator(".search-card-fact")).toContainText(["ООО Тест Аренда"]);
-  await expect(left.locator(".search-card-fact")).toContainText(["office@example.com"]);
   await found.getByRole("button", { name: `+ ${t("company.phone")}`, exact: true }).click();
   await found.getByRole("button", { name: `+ ${t("company.identifiers")}`, exact: true }).click();
+  // What does not fit the height of the picture begins the next column: three fields stand
+  // under the name and the ID, the fourth beside them, not lower than the picture.
+  {
+    const at = async (key: string) => (await shown.getByTestId(`public-${key}`).boundingBox())!;
+    const [picture, first, third, fourth] = [(await shown.locator(".avatar").boundingBox())!, await at("email"), await at("phone"), await at("identifiers")];
+    expect(third.y + third.height).toBeLessThanOrEqual(picture.y + picture.height + 1);
+    expect(fourth.x).toBeGreaterThan(first.x + first.width - 1);
+    expect(fourth.y).toBeLessThan(first.y);
+  }
   await expect(shown.getByTestId("public-phone")).toHaveText(/Директор\s*\+66 81 000 0000/);
   await expect(shown.getByTestId("public-identifiers")).toHaveText(/ИНН\s*7701234567/);
   await expect(shown.getByTestId("public-identifiers")).not.toContainText(t("company.identifiers"));
@@ -286,8 +291,7 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(found).toHaveCount(0);
   // Opened again, the card stands as it was put together; a field is taken out by its cross.
   await publicCard.click();
-  await expect(left.locator(".search-card-fact")).toContainText(["office@example.com"]);
-  await expect(right.locator(".search-card-fact")).toContainText(["ООО Тест Аренда"]);
+  await expect(shown.locator(".search-card-fact")).toContainText(["office@example.com", "ООО Тест Аренда", "+66 81 000 0000", "7701234567"]);
   await found.getByRole("button", { name: `${t("company.public_card_remove")}: ${t("company.email")}`, exact: true }).click();
   await expect(shown).not.toContainText("office@example.com");
   await expect(found.getByRole("button", { name: `+ ${t("company.email")}`, exact: true })).toBeEnabled();

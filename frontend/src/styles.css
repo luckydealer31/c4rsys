@@ -2671,15 +2671,17 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
    window has its own room around, the page adds none. */
 .card-in-window > .page { padding: 0; }
 
-.search-card { display: flex; align-items: stretch; gap: 20px; }
-.search-card > .avatar { flex: none; align-self: flex-start; }
-/* Two columns beside the picture (customer's decision of 31.12.2026): a field is dragged within
-   a column and from one to the other; the empty one shows where a field may be put. */
-.search-card-facts { flex: 1 1 0; min-width: 0; min-height: 220px; display: flex; flex-direction: column; gap: 6px;
-  border-radius: 8px; }
-.search-card-facts > strong { font-size: 1.15rem; }
-.search-card.moving .search-card-facts { outline: 1px dashed var(--border); outline-offset: 4px; }
-.search-card-fact { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; padding: 4px 6px; margin: 0 -6px;
+.search-card { display: flex; align-items: flex-start; gap: 20px; }
+.search-card > .avatar { flex: none; }
+/* Columns beside the picture, as high as the picture (customer's decision of 31.12.2026): what
+   does not fit a column begins the next one — three stand in the width of the window; a field
+   is dragged to its place among the others. */
+.search-card-facts { flex: 1 1 0; min-width: 0; height: 220px; display: flex; flex-flow: column wrap; align-content: flex-start;
+  gap: 2px 16px; overflow-x: auto; }
+.search-card-facts > * { width: calc((100% - 32px) / 3); min-width: 170px; box-sizing: border-box; }
+.search-card-name { display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px; }
+.search-card-name > strong { font-size: 1.15rem; }
+.search-card-fact { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; padding: 3px 6px; margin-left: -6px;
   border-radius: 6px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .search-card-fact:hover, .search-card-fact:focus-visible { background: var(--bg); }
 .search-card-fact.dragging { cursor: grabbing; opacity: 0.55; outline: 1px dashed var(--accent); }
@@ -2695,7 +2697,11 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
   .search-card-fact:hover > .mini-tool, .search-card-fact:focus-within > .mini-tool, .search-card-fact:focus > .mini-tool { opacity: 1; }
 }
 .search-card-fact > div > span.muted:not(:first-child) { margin-top: 6px; }
-@media (max-width: 640px) { .search-card { flex-direction: column; } .search-card-facts { min-height: 60px; } }
+@media (max-width: 640px) {
+  .search-card { flex-direction: column; }
+  .search-card-facts { height: auto; flex-wrap: nowrap; align-self: stretch; }
+  .search-card-facts > * { width: 100%; }
+}
 .public-rest { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 12px; }
 .public-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .public-chip { min-height: 0; padding: 4px 10px; border: 1px solid var(--accent); border-radius: 999px; background: transparent;
