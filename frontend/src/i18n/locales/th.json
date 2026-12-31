@@ -551,10 +551,9 @@
     "name": "ชื่อ",
     "public_card": "บัตรสาธารณะ",
     "public_card_add": "เพิ่มลงในบัตรได้",
-    "public_card_up": "ขึ้น",
-    "public_card_down": "ลง",
     "public_card_remove": "นำออกจากบัตร",
-    "public_card_not_filled": "ยังไม่ได้กรอกในบัตรบริษัท"
+    "public_card_not_filled": "ยังไม่ได้กรอกในบัตรบริษัท",
+    "public_card_drag": "ลากเพื่อย้าย หรือใช้ปุ่มลูกศร"
   },
   "contexts": {
     "module_later": "Work in this section comes with its module; its sections by location are already shown.",

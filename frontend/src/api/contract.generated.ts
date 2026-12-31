@@ -42,6 +42,7 @@ export const company: Company = {
   "phone_label": "",
   "public_fields": [],
   "public_id": "ID-000000",
+  "public_split": null,
   "setup": {
     "finance": true,
     "profile": true

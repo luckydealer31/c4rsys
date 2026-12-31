@@ -74,6 +74,9 @@ class Company(models.Model):
     # § 3.1.8: additional profile fields the company made public; they are shown in the minimal
     # search card next to the name, logo, country and company ID (§ 3.5.3).
     public_fields = ArrayField(models.CharField(max_length=40), default=list, blank=True)
+    # The public card shows its fields in two columns (customer's decision of 31.12.2026): how
+    # many of them stand in the first one. Empty — a card put together before the columns.
+    public_split = models.PositiveSmallIntegerField(null=True, blank=True)
     created_by = models.ForeignKey(UserAccount, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(default=now)
     updated_at = models.DateTimeField(auto_now=True)

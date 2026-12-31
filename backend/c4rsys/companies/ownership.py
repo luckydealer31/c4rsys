@@ -139,6 +139,8 @@ def search_card(party: Party) -> dict[str, Any]:
             "country": party.company.country if "country" in party.company.public_fields else "",
             # Fields the company made public (§ 3.1.8, § 3.5.3).
             "public": services.public_data(party.company),
+            # How many of the public fields the company shows in the first column of its card.
+            "public_split": party.company.public_split,
         }
     if party.user is None:
         raise ValueError("party.user")

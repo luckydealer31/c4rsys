@@ -551,10 +551,9 @@
     "name": "Name",
     "public_card": "Public card",
     "public_card_add": "Can be added to the card",
-    "public_card_up": "Higher",
-    "public_card_down": "Lower",
     "public_card_remove": "Take out of the card",
-    "public_card_not_filled": "Not filled in the card of the company"
+    "public_card_not_filled": "Not filled in the card of the company",
+    "public_card_drag": "Drag to move; the arrow keys move it too"
   },
   "contexts": {
     "module_later": "Work in this section comes with its module; its sections by location are already shown.",

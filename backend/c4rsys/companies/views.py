@@ -143,6 +143,7 @@ def _company_payload(company: Company, context: services.CompanyContext | None) 
         "identifiers": company.identifiers,
         "extra_phones": company.extra_phones,
         "public_fields": list(company.public_fields),
+        "public_split": company.public_split,
     }
     if context is not None:
         body["employment"] = {
@@ -262,16 +263,23 @@ def public_fields(request: HttpRequest, cmp: str) -> JsonResponse:
     fields = data.get("fields")
     if not isinstance(fields, list) or any(f not in services.PUBLIC_FIELDS for f in fields):
         raise errors.validation_error("fields")
+    # How many of the fields stand in the first column of the card; the order of the fields is
+    # theirs in the card (customer's decisions of 31.12.2026).
+    split = data.get("split")
+    if split is not None and (not isinstance(split, int) or isinstance(split, bool) or split < 0):
+        raise errors.validation_error("split")
 
     def handler(ctx: CommandContext) -> CommandResult:
         # Fresh check inside the transaction: the rights may have changed meanwhile (§ 23.3.8).
         employment = services.resolve_company(user, cmp, session.id).employment
         if not access.has_full_rights(employment):
             raise errors.permission_denied("company.full_access")
-        updated = services.set_public_fields(ctx, context.company.id, fields, expected_version)
+        updated = services.set_public_fields(
+            ctx, context.company.id, fields, expected_version, split
+        )
         return CommandResult(200, {"company": _company_payload(updated, context)})
 
-    payload = {"fields": sorted(fields), "expected_version": expected_version}
+    payload = {"fields": list(fields), "split": split, "expected_version": expected_version}
     return run_and_respond(request, "company.public_fields", actor, payload, handler)
 
 

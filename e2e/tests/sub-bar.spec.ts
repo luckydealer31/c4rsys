@@ -234,19 +234,36 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await found.getByRole("button", { name: `+ ${t("company.legal_name")}`, exact: true }).click();
   await found.getByRole("button", { name: `+ ${t("company.email")}`, exact: true }).click();
   await expect(shown.locator(".search-card-fact")).toContainText(["ООО Тест Аренда", "office@example.com"]);
-  await found.getByRole("button", { name: `${t("company.public_card_up")}: ${t("company.email")}`, exact: true }).click();
-  await expect(shown.locator(".search-card-fact")).toContainText(["office@example.com", "ООО Тест Аренда"]);
-  // The picture stands beside what is known, not above it.
+  // A field is dragged over another and takes its place (customer's decision of 31.12.2026).
+  const drag = async (from: string, x: number, y: number) => {
+    const at = (await shown.getByTestId(from).boundingBox())!;
+    await page.mouse.move(at.x + 30, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 8 });
+    await page.mouse.up();
+  };
   {
-    const [picture, facts] = [(await shown.locator(".avatar").boundingBox())!, (await shown.locator(".search-card-facts").boundingBox())!];
-    expect(facts.x).toBeGreaterThan(picture.x + picture.width);
-    expect(picture.width).toBeGreaterThan(120);
+    const first = (await shown.getByTestId("public-legal_name").boundingBox())!;
+    await drag("public-email", first.x + 40, first.y + 4);
   }
+  await expect(shown.locator(".search-card-fact")).toContainText(["office@example.com", "ООО Тест Аренда"]);
+  // Two columns stand beside the picture; a field is dragged into the second one.
+  const [left, right] = [shown.locator('[data-column="0"]'), shown.locator('[data-column="1"]')];
+  {
+    const [picture, one, two] = [(await shown.locator(".avatar").boundingBox())!, (await left.boundingBox())!, (await right.boundingBox())!];
+    expect(one.x).toBeGreaterThan(picture.x + picture.width);
+    expect(two.x).toBeGreaterThan(one.x + one.width - 1);
+    expect(picture.width).toBeGreaterThan(200);
+    await drag("public-legal_name", two.x + two.width / 2, two.y + 40);
+  }
+  await expect(right.locator(".search-card-fact")).toContainText(["ООО Тест Аренда"]);
+  await expect(left.locator(".search-card-fact")).toContainText(["office@example.com"]);
   await found.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(found).toHaveCount(0);
   // Opened again, the card stands as it was put together; a field is taken out by its cross.
   await bar.getByRole("button", { name: t("company.public_card"), exact: true }).click();
-  await expect(shown.locator(".search-card-fact")).toContainText(["office@example.com", "ООО Тест Аренда"]);
+  await expect(left.locator(".search-card-fact")).toContainText(["office@example.com"]);
+  await expect(right.locator(".search-card-fact")).toContainText(["ООО Тест Аренда"]);
   await found.getByRole("button", { name: `${t("company.public_card_remove")}: ${t("company.email")}`, exact: true }).click();
   await expect(shown).not.toContainText("office@example.com");
   await expect(found.getByRole("button", { name: `+ ${t("company.email")}`, exact: true })).toBeEnabled();

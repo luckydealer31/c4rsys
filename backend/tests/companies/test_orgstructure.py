@@ -576,6 +576,28 @@ def test_public_fields_in_the_search_card(owner: Client, cmp: str) -> None:
     card = stranger.get(f"/api/companies/lookup?id={cmp}").json()["company"]
     assert card["country"] == "TH"
     assert list(card["public"]) == ["phone", "country"]
+    # The card stands in two columns: how many fields are in the first one is kept too; a
+    # number over the fields is cut to them.
+    assert with_country.json()["company"]["public_split"] is None
+    version = with_country.json()["company"]["version"]
+    split = _put(
+        owner,
+        f"/api/c/{cmp}/public-fields",
+        {"fields": ["phone", "country"], "split": 1, "expected_version": version},
+    )
+    assert split.status_code == 200, split.content
+    assert split.json()["company"]["public_split"] == 1
+    assert stranger.get(f"/api/companies/lookup?id={cmp}").json()["company"]["public_split"] == 1
+    over = _put(
+        owner,
+        f"/api/c/{cmp}/public-fields",
+        {"fields": ["phone"], "split": 5, "expected_version": split.json()["company"]["version"]},
+    )
+    assert over.json()["company"]["public_split"] == 1
+    wrong = _put(
+        owner, f"/api/c/{cmp}/public-fields", {"fields": [], "split": -1, "expected_version": 1}
+    )
+    assert wrong.status_code == 400
 
     # Only the top authority or full administrative access (§ 3.1.8).
     settings_only, _ = hire(owner, cmp, "set@example.com", _grant("company.settings"))

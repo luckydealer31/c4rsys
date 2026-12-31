@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/queries";
@@ -50,6 +50,11 @@ const PUBLIC_FIELDS = [
 ] as const;
 
 type PublicField = (typeof PUBLIC_FIELDS)[number];
+type Columns = [PublicField[], PublicField[]];
+
+/** How many fields stand beside the picture under the name and the ID before the second column
+ * is begun (the agent's choice: what fits the height of the picture). */
+const FIRST_COLUMN = 3;
 
 /** May set what is public (§ 3.1.8): the top authority or full rights, as the server checks. */
 export function useMayPublish(): boolean {
@@ -57,81 +62,117 @@ export function useMayPublish(): boolean {
   return Boolean(company.employment?.is_top_authority || company.employment?.has_full_rights);
 }
 
-/** The public card of the company, put together as from a set of blocks (customer's decision
- * of 31.12.2026): the logo, the name and the ID stand always; a filled field of
- * the company is added by its plus, moved up and down and taken out — and the card shows at
- * once how others find it by the exact ID (§ 3.5.3). Nothing is typed here: the fields are
- * filled in the card of the company. */
+/** The public card of the company, put together as from a set of blocks (customer's decisions
+ * of 31.12.2026): the logo, the name and the ID stand always; a filled field of the company is
+ * added by its plus and taken out by its cross. The fields stand in two columns beside the
+ * picture and are dragged — within a column and from one to the other; the card shows at once
+ * how others find it by the exact ID (§ 3.5.3). Nothing is typed here: the fields are filled in
+ * the card of the company. */
 export function PublicCardWindow({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const client = useQueryClient();
-  const save = useCommand<{ fields: string[]; expected_version: number }, unknown>(`/c/${company.public_id}/public-fields`, "PUT");
-  const [chosen, setChosen] = useState<PublicField[]>(
-    (company.public_fields ?? []).filter((key): key is PublicField => (PUBLIC_FIELDS as readonly string[]).includes(key)),
+  const save = useCommand<{ fields: string[]; split: number; expected_version: number }, unknown>(
+    `/c/${company.public_id}/public-fields`,
+    "PUT",
   );
-  // The country is written by its name; it is put into the card by choice, as the other fields
-  // (customer's decision of 31.12.2026).
+  const [columns, setColumns] = useState<Columns>(() => {
+    const all = (company.public_fields ?? []).filter((key): key is PublicField => (PUBLIC_FIELDS as readonly string[]).includes(key));
+    // A card put together before the columns: the second one begins where the first is full.
+    const split = company.public_split ?? Math.min(all.length, FIRST_COLUMN);
+    return [all.slice(0, split), all.slice(split)];
+  });
+  const [dragged, setDragged] = useState<PublicField | null>(null);
+  const chosen = [...columns[0], ...columns[1]];
+  // The country is written by its name; it is put into the card by choice, as the other fields.
   const value = (key: PublicField) =>
     key === "identifiers"
       ? company.identifiers.map((x) => `${x.type}: ${x.value}`).join(", ")
       : key === "country"
         ? company.country && (countries(i18n.language).find((c) => c.code === company.country)?.name ?? company.country)
         : company[key];
-  const move = (index: number, by: number) => {
-    const next = [...chosen];
-    const [key] = next.splice(index, 1);
-    if (key) next.splice(index + by, 0, key);
-    setChosen(next);
+  /** Puts a field into a column at a place; the same place changes nothing. */
+  const put = (key: PublicField, to: 0 | 1, at: number) =>
+    setColumns((before) => {
+      const next: Columns = [before[0].filter((x) => x !== key), before[1].filter((x) => x !== key)];
+      next[to].splice(Math.max(0, Math.min(at, next[to].length)), 0, key);
+      return next[0].join() === before[0].join() && next[1].join() === before[1].join() ? before : next;
+    });
+  // A field follows the pointer — a mouse or a finger: over another field it takes the place
+  // before or after it, over the free room of a column it goes to its end.
+  const follow = (event: PointerEvent<HTMLDivElement>) => {
+    if (!dragged) return;
+    const under = document.elementFromPoint(event.clientX, event.clientY);
+    const column = under?.closest<HTMLElement>("[data-column]");
+    if (!column) return;
+    const to = column.dataset.column === "1" ? 1 : 0;
+    const fact = under?.closest<HTMLElement>("[data-fact]");
+    const over = fact?.dataset.fact as PublicField | undefined;
+    if (over === dragged) return;
+    if (!fact || !over) return put(dragged, to, columns[to].filter((x) => x !== dragged).length);
+    const box = fact.getBoundingClientRect();
+    const index = columns[to].filter((x) => x !== dragged).indexOf(over);
+    put(dragged, to, event.clientY < box.top + box.height / 2 ? index : index + 1);
   };
+  // The same by the keys: the arrows move a field up and down and from a column to the other.
+  const byKey = (event: KeyboardEvent<HTMLDivElement>, key: PublicField, column: 0 | 1, index: number) => {
+    const steps: Record<string, [0 | 1, number]> = {
+      ArrowUp: [column, index - 1],
+      ArrowDown: [column, index + 1],
+      ArrowLeft: [0, columns[0].length],
+      ArrowRight: [1, columns[1].length],
+    };
+    const step = steps[event.key];
+    if (!step || (event.key === "ArrowLeft" && column === 0) || (event.key === "ArrowRight" && column === 1)) return;
+    event.preventDefault();
+    put(key, step[0], step[1]);
+  };
+  const fact = (key: PublicField, column: 0 | 1, index: number) => (
+    <div
+      key={key}
+      className={dragged === key ? "search-card-fact dragging" : "search-card-fact"}
+      data-fact={key}
+      data-testid={`public-${key}`}
+      tabIndex={0}
+      title={t("company.public_card_drag")}
+      onKeyDown={(event) => byKey(event, key, column, index)}
+      onPointerDown={(event) => {
+        if ((event.target as HTMLElement).closest("button")) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setDragged(key);
+      }}
+      onPointerMove={follow}
+      onPointerUp={() => setDragged(null)}
+      onPointerCancel={() => setDragged(null)}
+    >
+      <div>
+        <span className="muted small">{t(`company.${key}`)}</span>
+        <span>{value(key)}</span>
+      </div>
+      <button
+        type="button"
+        className="mini-tool"
+        aria-label={`${t("company.public_card_remove")}: ${t(`company.${key}`)}`}
+        title={t("company.public_card_remove")}
+        onClick={() => setColumns([columns[0].filter((x) => x !== key), columns[1].filter((x) => x !== key)])}
+      >
+        ×
+      </button>
+    </div>
+  );
   const rest = PUBLIC_FIELDS.filter((key) => !chosen.includes(key));
   return (
-    <Modal title={t("company.public_card")} info={t("company.public_hint")} onClose={onClose}>
+    <Modal roomy title={t("company.public_card")} info={t("company.public_hint")} onClose={onClose}>
       <div className="stack">
-        <div className="search-card" data-testid="search-card">
-          <Avatar file={company.logo ?? null} name={company.display_name} size={160} square />
-          <div className="search-card-facts">
+        <div className={dragged ? "search-card moving" : "search-card"} data-testid="search-card">
+          <Avatar file={company.logo ?? null} name={company.display_name} size={220} square />
+          <div className="search-card-facts" data-column="0">
             <strong>{company.display_name}</strong>
             <div className="muted small">{company.public_id}</div>
-            {chosen.map((key, index) => (
-              <div key={key} className="search-card-fact" data-testid={`public-${key}`}>
-                <div>
-                  <span className="muted small">{t(`company.${key}`)}</span>
-                  <span>{value(key)}</span>
-                </div>
-                <span className="search-card-tools">
-                  <button
-                    type="button"
-                    className="mini-tool"
-                    disabled={index === 0}
-                    aria-label={`${t("company.public_card_up")}: ${t(`company.${key}`)}`}
-                    title={t("company.public_card_up")}
-                    onClick={() => move(index, -1)}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className="mini-tool"
-                    disabled={index === chosen.length - 1}
-                    aria-label={`${t("company.public_card_down")}: ${t(`company.${key}`)}`}
-                    title={t("company.public_card_down")}
-                    onClick={() => move(index, 1)}
-                  >
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    className="mini-tool"
-                    aria-label={`${t("company.public_card_remove")}: ${t(`company.${key}`)}`}
-                    title={t("company.public_card_remove")}
-                    onClick={() => setChosen(chosen.filter((x) => x !== key))}
-                  >
-                    ×
-                  </button>
-                </span>
-              </div>
-            ))}
+            {columns[0].map((key, index) => fact(key, 0, index))}
+          </div>
+          <div className="search-card-facts" data-column="1">
+            {columns[1].map((key, index) => fact(key, 1, index))}
           </div>
         </div>
         {rest.length ? (
@@ -139,14 +180,15 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
             <span className="muted small">{t("company.public_card_add")}</span>
             <div className="public-chips">
               {rest.map((key) => (
-                // A field not filled yet has nothing to show: it is filled in the card first.
+                // A field not filled yet has nothing to show: it is filled in the card first. A
+                // field added stands in the first column while it has room, then in the second.
                 <button
                   key={key}
                   type="button"
                   className="public-chip"
                   disabled={!value(key)}
                   title={value(key) ? undefined : t("company.public_card_not_filled")}
-                  onClick={() => setChosen([...chosen, key])}
+                  onClick={() => (columns[0].length < FIRST_COLUMN ? put(key, 0, columns[0].length) : put(key, 1, columns[1].length))}
                 >
                   + {t(`company.${key}`)}
                 </button>
@@ -160,7 +202,7 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
             type="button"
             disabled={save.pending}
             onClick={async () => {
-              if ((await save.run({ fields: chosen, expected_version: company.version })) !== null) {
+              if ((await save.run({ fields: chosen, split: columns[0].length, expected_version: company.version })) !== null) {
                 await client.invalidateQueries({ queryKey: ["company", company.public_id] });
                 onClose();
               }

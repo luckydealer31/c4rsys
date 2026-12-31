@@ -2671,17 +2671,24 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
    window has its own room around, the page adds none. */
 .card-in-window > .page { padding: 0; }
 
-.search-card { display: flex; align-items: flex-start; gap: 20px; }
-.search-card > .avatar { flex: none; }
-.search-card-facts { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.search-card { display: flex; align-items: stretch; gap: 20px; }
+.search-card > .avatar { flex: none; align-self: flex-start; }
+/* Two columns beside the picture (customer's decision of 31.12.2026): a field is dragged within
+   a column and from one to the other; the empty one shows where a field may be put. */
+.search-card-facts { flex: 1 1 0; min-width: 0; min-height: 220px; display: flex; flex-direction: column; gap: 6px;
+  border-radius: 8px; }
 .search-card-facts > strong { font-size: 1.15rem; }
-.search-card-fact { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.search-card.moving .search-card-facts { outline: 1px dashed var(--border); outline-offset: 4px; }
+.search-card-fact { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; padding: 4px 6px; margin: 0 -6px;
+  border-radius: 6px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.search-card-fact:hover, .search-card-fact:focus-visible { background: var(--bg); }
+.search-card-fact.dragging { cursor: grabbing; opacity: 0.55; outline: 1px dashed var(--accent); }
 .search-card-fact > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.search-card-tools { flex: none; display: flex; gap: 4px; }
-.mini-tool { min-height: 0; width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 6px;
-  background: transparent; color: var(--text); line-height: 1; cursor: pointer;
+.mini-tool { flex: none; min-height: 0; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--muted); line-height: 1; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; }
-.mini-tool:disabled { opacity: 0.35; cursor: default; }
+.mini-tool:hover { color: var(--text); background: var(--border); }
+@media (max-width: 640px) { .search-card { flex-direction: column; } .search-card-facts { min-height: 60px; } }
 .public-rest { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 12px; }
 .public-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .public-chip { min-height: 0; padding: 4px 10px; border: 1px solid var(--accent); border-radius: 999px; background: transparent;

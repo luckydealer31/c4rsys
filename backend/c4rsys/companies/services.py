@@ -323,7 +323,11 @@ def public_data(company: Company) -> dict[str, Any]:
 
 
 def set_public_fields(
-    ctx: CommandContext, company_id: UUID, fields: list[str], expected_version: int
+    ctx: CommandContext,
+    company_id: UUID,
+    fields: list[str],
+    expected_version: int,
+    split: int | None = None,
 ) -> Company:
     """The caller checks the authority of § 3.1.8. The switch does not reach documents, owners or
     the internal history."""
@@ -333,17 +337,21 @@ def set_public_fields(
     # In the order the card is put together in (customer's decision of 31.12.2026).
     wanted = list(dict.fromkeys(key for key in fields if key in PUBLIC_FIELDS))
     before = list(company.public_fields)
-    if wanted == before:
+    # Where the second column of the card begins; not given — it stays as it was.
+    split_before = company.public_split
+    split_wanted = split_before if split is None else min(split, len(wanted))
+    if wanted == before and split_wanted == split_before:
         return company
     company.public_fields = wanted
+    company.public_split = split_wanted
     company.version += 1
-    company.save(update_fields=["public_fields", "version", "updated_at"])
+    company.save(update_fields=["public_fields", "public_split", "version", "updated_at"])
     ctx.audit(
         "company.public_fields_changed",
         object_type="company",
         object_id=company.public_id,
-        before={"public_fields": before},
-        after={"public_fields": wanted},
+        before={"public_fields": before, "public_split": split_before},
+        after={"public_fields": wanted, "public_split": split_wanted},
     )
     return company
 

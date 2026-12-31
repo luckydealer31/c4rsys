@@ -118,6 +118,9 @@ export type Company = CompanySummary & {
   description: string;
   /** § 3.1.8: additional profile fields made public. */
   public_fields: string[];
+  /** How many of the public fields stand in the first column of the public card; null — a card
+   * put together before the columns (customer's decision of 31.12.2026). */
+  public_split: number | null;
   /** § 3.6.1: set while the company is deactivated. */
   deactivated_at: string | null;
   employment?: {
