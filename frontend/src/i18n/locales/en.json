@@ -7258,7 +7258,9 @@
     "kind_tyre_visit": "Tyre fitting",
     "vehicle_source_tyres": "tyre fitting",
     "operation_tyre_visit": "tyre fitting",
-    "op_state_waiting": "in the queue"
+    "op_state_waiting": "in the queue",
+    "column_email": "Email",
+    "column_license": "Driving licence"
   },
   "data_requests": {
     "give_start": "Update the data",

@@ -10,6 +10,7 @@ import { ClientGroupsCard } from "../orders/Discounts";
 import type { CardDuplicate, Client, ClientContact, Counterparty } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { useColumns } from "../../components/columns";
+import { CardCells, CardHeads } from "./cardColumns";
 import { Card, ErrorMessage, Field, IconButton, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
@@ -351,7 +352,7 @@ function ClientsList({ q: query, archived = false }: { q: string; archived?: boo
                 <th data-col="name" data-lock="">
                   {t("cards.column_name")}
                 </th>
-                <th data-col="contacts">{t("cards.column_contacts")}</th>
+                <CardHeads />
                 <th data-col="tags">
                   <TagsHead kind="client" chosen={tags} onChange={setTags} />
                 </th>
@@ -365,9 +366,7 @@ function ClientsList({ q: query, archived = false }: { q: string; archived?: boo
                     <Link to={companyPath(company, `/clients/${client.id}`)}>{client.name || clientName(client)}</Link>{" "}
                     <CardBadges card={client} />
                   </td>
-                  <td className="small muted">
-                    <ContactsCell contacts={client.contacts} />
-                  </td>
+                  <CardCells card={client} />
                   <td>
                     <RowTags tags={tagsOf(client.id)} />
                   </td>

@@ -20,6 +20,7 @@ import { Avatar } from "../../components/images";
 import { NodeSelect, nodeName, parseNode, positionLabel, useOrg, usePositions } from "./OrgPage";
 import { CodeConfirm } from "../ownership/common";
 import { cleanRights, permissionName, RightsEditor, setName } from "./RightsEditor";
+import { useColumns } from "../../components/columns";
 import { HeadMenu, Ticks } from "../vehicles/fleetColumns";
 
 // The one-time code of the director granting especially broad rights (§ 2.1.1, § 23.3.5).
@@ -71,6 +72,8 @@ export function EmployeesList({ links = true }: { links?: boolean }) {
   // (customer's decision of 13.12.2026): the dismissed are seen in the list itself, so the
   // employees need no archive. None chosen — everybody is shown.
   const [states, setStates] = useState<string[]>([]);
+  // The columns are the user's own here too (customer's remark of 31.12.2026).
+  const cols = useColumns("employees");
   const everybody = employees.data?.employees ?? [];
   const offered = STATES.filter((state) => everybody.some((employee) => employee.state === state));
   const shown = everybody.filter((employee) => {
@@ -89,21 +92,28 @@ export function EmployeesList({ links = true }: { links?: boolean }) {
         </p>
       ) : null}
       <Card>
+        {cols.button}
         {employees.isLoading ? <Loading /> : null}
-        <table>
+        <table ref={cols.ref}>
           <thead>
             <tr>
-              <th>{t("employees.name")}</th>
-              <th>{t("employees.position")}</th>
+              <th data-col="name" data-lock="">
+                {t("employees.name")}
+              </th>
+              <th data-col="position">{t("employees.position")}</th>
+              {/* The work contacts; where there are none — those of the account, as far as
+                  this viewer may see them. */}
+              <th data-col="phone">{t("clients.phone")}</th>
+              <th data-col="email">{t("cards.column_email")}</th>
               {offered.length > 1 ? (
-                <HeadMenu label={t("employees.state")} sorted={null} narrowed={states.length > 0}>
+                <HeadMenu label={t("employees.state")} col="state" sorted={null} narrowed={states.length > 0}>
                   <Ticks values={offered} chosen={states} onChange={setStates} labelOf={(state) => t(`employees.state_${state}`)} />
                 </HeadMenu>
               ) : (
-                <th>{t("employees.state")}</th>
+                <th data-col="state">{t("employees.state")}</th>
               )}
-              <th>{t("employees.rights")}</th>
-              <th>
+              <th data-col="rights">{t("employees.rights")}</th>
+              <th data-col="tags">
                 <TagsHead kind="employee" chosen={tags} onChange={setTags} />
               </th>
             </tr>
@@ -118,6 +128,8 @@ export function EmployeesList({ links = true }: { links?: boolean }) {
                   <div className="muted small">{employee.user?.public_id ?? ""}</div>
                 </td>
                 <td>{positionName(employee.position, t)}</td>
+                <td>{employee.work_phone || employee.user?.phone || null}</td>
+                <td>{employee.work_email || employee.user?.email || null}</td>
                 <td>{t(`employees.state_${employee.state}`)}</td>
                 <td className="small">
                   {employee.position.is_top_authority

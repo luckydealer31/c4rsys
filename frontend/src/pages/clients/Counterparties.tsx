@@ -9,11 +9,11 @@ import { useApi } from "../../api/queries";
 import type { Counterparty, Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { useColumns } from "../../components/columns";
+import { CardCells, CardHeads } from "./cardColumns";
 import { Card, ErrorMessage, Field, IconButton, Loading } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { SectionTabs } from "../../layout/SectionTabs";
 import { RowTags, TagsHead, TagsLine, useTagsOf } from "../tags/Tags";
-import { ContactsCell } from "./ContactLink";
 import { RowActions } from "./RowActions";
 import { CardBadges } from "./ClientsPage";
 import { PersonRoles, RoleSwitch } from "./PersonRoles";
@@ -94,7 +94,7 @@ export function CounterpartiesList({
                   {t("cards.column_name")}
                 </th>
                 <th data-col="kind">{t("cards.column_kind")}</th>
-                <th data-col="contacts">{t("cards.column_contacts")}</th>
+                <CardHeads />
                 <th data-col="tags">
                   <TagsHead kind={kind} chosen={tags} onChange={setTags} />
                 </th>
@@ -108,9 +108,7 @@ export function CounterpartiesList({
                     <Link to={companyPath(company, cardPath(of, card.id))}>{card.name}</Link>
                   </td>
                   <td>{t(`clients.kind_${card.kind}`)}</td>
-                  <td className="small muted">
-                    <ContactsCell contacts={card.contacts} />
-                  </td>
+                  <CardCells card={card} />
                   <td>
                     <RowTags tags={tagsOf(card.id)} />
                   </td>

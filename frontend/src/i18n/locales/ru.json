@@ -7258,7 +7258,9 @@
     "kind_tyre_visit": "Шиномонтаж",
     "vehicle_source_tyres": "шиномонтаж",
     "operation_tyre_visit": "шиномонтаж",
-    "op_state_waiting": "в очереди"
+    "op_state_waiting": "в очереди",
+    "column_email": "E-mail",
+    "column_license": "ВУ"
   },
   "data_requests": {
     "give_start": "Обновить данные",

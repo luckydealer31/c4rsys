@@ -7258,7 +7258,9 @@
     "kind_tyre_visit": "งานยาง",
     "vehicle_source_tyres": "ร้านยาง",
     "operation_tyre_visit": "ร้านยาง",
-    "op_state_waiting": "อยู่ในคิว"
+    "op_state_waiting": "อยู่ในคิว",
+    "column_email": "อีเมล",
+    "column_license": "ใบขับขี่"
   },
   "data_requests": {
     "give_start": "อัปเดตข้อมูล",
