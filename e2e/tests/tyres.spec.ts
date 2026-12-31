@@ -424,6 +424,22 @@ test("the applications are switched on for the company, then marked in the locat
   await mark("tyres", "Чалонг").click();
   await expect(mark("tyres", "Чалонг")).toBeChecked();
   await expect(mark("tyres", "Патонг")).not.toBeChecked();
+  // The cards have one look (customer's remark of 31.12.2026): an application that is off has
+  // no description, its second line is empty, so the rows and the cards are of one height.
+  await expect(card("Патонг")).not.toContainText(t("apps.about_tyres"));
+  const heights = async (place: string) => {
+    const rows = await card(place).locator(".app-row").evaluateAll((all) => all.map((row) => row.getBoundingClientRect().height));
+    return { rows, whole: (await card(place).boundingBox())!.height };
+  };
+  const [off, on] = [await heights("Патонг"), await heights("Чалонг")];
+  expect(Math.abs(off.rows[0] - on.rows[0])).toBeLessThan(1);
+  expect(Math.abs(off.whole - on.whole)).toBeLessThan(1);
+  // The icon stands by the name; the second line goes under both of them.
+  const row = card("Чалонг").locator(".app-row").first();
+  const [iconAt, nameAt, noteAt] = [(await row.locator("svg, img").first().boundingBox())!, (await row.locator("label").boundingBox())!, (await row.locator(".app-note").boundingBox())!];
+  expect(Math.abs(iconAt.y + iconAt.height / 2 - (nameAt.y + nameAt.height / 2))).toBeLessThan(3);
+  expect(Math.abs(noteAt.x - iconAt.x)).toBeLessThan(2);
+  expect(noteAt.y).toBeGreaterThanOrEqual(iconAt.y + iconAt.height - 9);
   await expect(menu).toBeVisible();
   await mark("tyres", "Патонг").click();
   await expect(mark("tyres", "Патонг")).toBeChecked();

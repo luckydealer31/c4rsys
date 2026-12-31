@@ -1482,3 +1482,42 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // The cards of one vehicle in the company: no doubles, the archive, the merge.
   await ownershipScenario(page, s, email);
 });
+
+// Customer's remark of 31.12.2026: the colour, the fuel, the year, the drive, the gearbox and the
+// VIN are columns of the garage, put on among the columns; the first five are narrowed by ticks,
+// as the make with the model.
+test("the characteristics of a vehicle are columns of the garage, narrowed by ticks", async ({ page }) => {
+  await waitForServer(page);
+  await registerUser(page, uniqueEmail("specs"), "Анна", "Петрова");
+  const s = await createCompany(page);
+  const add = (name: string, more: Record<string, unknown>) =>
+    ok(page, "POST", `/c/${s.cmp}/vehicles`, { name, location_id: s.location, odometer_unit: "km", vehicle_type: "passenger_car", ...more });
+  await add("Spec Yaris", { color: "Белый", fuel_type: "petrol", year: 2022, drive: "fwd", transmission: "automatic", vin: "MR2K29F30N1234567" });
+  await add("Spec Hilux", { color: "Чёрный", fuel_type: "diesel", year: 2019, drive: "awd", transmission: "manual" });
+  await page.goto(`${s.base}/vehicles`);
+  const rows = page.locator("table tbody tr");
+  const names = ["vehicles.color", "vehicles.fuel_type", "vehicles.year", "vehicles.drive", "vehicles.transmission", "vehicles.vin"].map((key) => t(key));
+  const heads = page.locator("table thead th");
+  // Not shown until they are put on.
+  for (const name of names) await expect(heads.filter({ hasText: name })).toBeHidden();
+  await page.getByRole("button", { name: t("columns.title"), exact: true }).click();
+  const menu = page.getByRole("group", { name: t("columns.title") });
+  for (const name of names) await menu.getByLabel(name, { exact: true }).check();
+  await page.keyboard.press("Escape");
+  const yaris = rows.filter({ hasText: "Spec Yaris" });
+  for (const text of ["Белый", t("vehicles.fuel.petrol"), "2022", t("vehicles.drives.fwd"), t("vehicles.gearbox.automatic"), "MR2K29F30N1234567"])
+    await expect(yaris).toContainText(text);
+  // The fuel is narrowed by ticks, with «Show all» first; the VIN is a column only.
+  await page.locator("thead").getByRole("button", { name: t("vehicles.fuel_type"), exact: true }).click();
+  const pop = page.locator(".head-pop");
+  await pop.getByRole("checkbox", { name: t("vehicles.fuel.diesel"), exact: true }).check();
+  await expect(rows.filter({ hasText: "Spec Hilux" })).toHaveCount(1);
+  await expect(yaris).toHaveCount(0);
+  await pop.getByRole("button", { name: t("vehicles.filter_reset"), exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(yaris).toHaveCount(1);
+  await page.locator("thead").getByRole("button", { name: t("vehicles.year"), exact: true }).click();
+  await pop.getByRole("checkbox", { name: "2022", exact: true }).check();
+  await expect(rows.filter({ hasText: "Spec Hilux" })).toHaveCount(0);
+  await expect(page.locator("thead").getByRole("button", { name: t("vehicles.vin"), exact: true })).toHaveCount(0);
+});

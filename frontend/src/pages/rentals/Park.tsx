@@ -15,7 +15,7 @@ import { dueByVehicle } from "../service/groups";
 import { HOLDING_STATES, useMaintenanceDue, useServiceOperations } from "../service/hooks";
 import { useLocations } from "../settings/LocationsPage";
 import { RowTags, TagsHead, useTagsOf } from "../tags/Tags";
-import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, rentalLimited, StateDot, type FleetLook, type StateTone } from "../vehicles/fleetColumns";
+import { FleetHeads, fleetRows, SpecCells, SpecCols, specsOf, isNarrowed, modelOf, NO_LOOK, rentalLimited, StateDot, type FleetLook, type StateTone } from "../vehicles/fleetColumns";
 import { RestrictionModal } from "../vehicles/VehicleLifecycle";
 import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 
@@ -57,7 +57,7 @@ export function Park({ q = "" }: { q?: string }) {
     status: "",
     due: false,
   });
-  const look = { ...NO_LOOK, ...kept.look };
+  const look = { ...NO_LOOK, ...kept.look, specs: kept.look.specs ?? {} };
   const setLook = (next: FleetLook) => keep({ look: next });
   const status: "" | "free" = kept.status === "free" ? "free" : "";
   const setStatus = (next: "" | "free") => keep({ status: next });
@@ -168,12 +168,13 @@ export function Park({ q = "" }: { q?: string }) {
               <colgroup>
                 <col className="col-dot" />
                 <col className="col-body" />
-                <col />
+                <col className="col-name" />
                 <col className="col-model" />
                 <col className="col-plate" />
                 <col className="col-odometer" />
                 <col className="col-tags" />
                 <col className="col-owner" />
+                <SpecCols />
                 <col className="col-location" />
               </colgroup>
               <FleetHeads
@@ -183,6 +184,7 @@ export function Park({ q = "" }: { q?: string }) {
                 models={distinct(scoped.map(modelOf))}
                 plates={distinct(scoped.map((v) => v.characteristics.plate ?? ""))}
                 bodies={distinct(scoped.map((v) => v.characteristics.body_type ?? ""))}
+                specs={specsOf(scoped)}
                 locations={distinct(scoped.map(placeOf))}
                 odometer={t("vehicles.odometer")}
                 tags={<TagsHead kind="vehicle" chosen={tagIds} onChange={setTagIds} only={carried} />}
@@ -283,6 +285,7 @@ export function Park({ q = "" }: { q?: string }) {
                           <RowTags tags={tagsOf(vehicle.id)} />
                         </td>
                         <td data-label={t("ownership.owner")}>{vehicle.owner?.name || null}</td>
+                        <SpecCells vehicle={vehicle} />
                         <td className="last-place" data-label={t("vehicles.location")}>
                           <span>{placeOf(vehicle)}</span>
                         </td>

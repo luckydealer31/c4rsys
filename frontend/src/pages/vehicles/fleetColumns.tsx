@@ -1,4 +1,5 @@
 import { SortArrow } from "../../components/ui";
+import type { TFunction } from "i18next";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -10,6 +11,72 @@ import type { Tag } from "../tags/Tags";
 /** The make and the model of a vehicle, as its column shows them. */
 export const modelOf = (vehicle: Vehicle) =>
   [vehicle.characteristics.make_name, vehicle.characteristics.model_name].filter(Boolean).join(" ");
+
+/** The characteristics that are columns of the list (customer's remark of 31.12.2026): the colour,
+ * the fuel, the year, the drive and the gearbox are narrowed by ticks, as the make with the
+ * model; the VIN is a column only. Not shown until their user puts them on. */
+export const SPECS = ["color", "fuel", "year", "drive", "gearbox"] as const;
+export type Spec = (typeof SPECS)[number];
+const SPEC_LABEL: Record<Spec, string> = {
+  color: "vehicles.color",
+  fuel: "vehicles.fuel_type",
+  year: "vehicles.year",
+  drive: "vehicles.drive",
+  gearbox: "vehicles.transmission",
+};
+/** What a vehicle has in such a column: the code where the value is one of a list. */
+export const specOf = (vehicle: Vehicle, spec: Spec) => {
+  const c = vehicle.characteristics;
+  return spec === "color"
+    ? (c.color ?? "").trim()
+    : spec === "fuel"
+      ? (c.fuel_type ?? "")
+      : spec === "year"
+        ? c.year === null || c.year === undefined ? "" : String(c.year)
+        : spec === "drive"
+          ? (c.drive ?? "")
+          : (c.transmission ?? "");
+};
+/** The words of such a value: a code is translated, what was typed stays as typed. */
+export const specWords = (t: TFunction, spec: Spec, value: string) =>
+  !value || spec === "color" || spec === "year"
+    ? value
+    : t(`vehicles.${spec === "drive" ? "drives" : spec}.${value}`, { defaultValue: value });
+/** The values of the list, to tick from. */
+export const specsOf = (vehicles: Vehicle[]) =>
+  Object.fromEntries(
+    SPECS.map((spec) => [
+      spec,
+      [...new Set(vehicles.map((vehicle) => specOf(vehicle, spec)))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+    ]),
+  ) as Record<Spec, string[]>;
+
+/** The widths of these columns and of the VIN in the list, after the owner's. */
+export function SpecCols() {
+  return (
+    <>
+      {SPECS.map((spec) => (
+        <col key={spec} className="col-spec" />
+      ))}
+      <col className="col-spec col-vin" />
+    </>
+  );
+}
+
+/** The cells of these columns and of the VIN, after the owner. */
+export function SpecCells({ vehicle }: { vehicle: Vehicle }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {SPECS.map((spec) => (
+        <td key={spec} data-label={t(SPEC_LABEL[spec])}>
+          {specWords(t, spec, specOf(vehicle, spec)) || null}
+        </td>
+      ))}
+      <td data-label={t("vehicles.vin")}>{vehicle.characteristics.vin || null}</td>
+    </>
+  );
+}
 
 const has = (text: string | null | undefined, part: string) => (text ?? "").toLowerCase().includes(part.trim().toLowerCase());
 
@@ -90,13 +157,16 @@ export type FleetLook = {
   locations: string[];
   /** The types of the body ticked over the pictures (customer's decision of 11.12.2026). */
   bodies: string[];
+  /** The characteristics ticked, by their column (customer's remark of 31.12.2026). */
+  specs: Partial<Record<Spec, string[]>>;
   sort: { by: FleetColumn; down: boolean } | null;
 };
-export const NO_LOOK: FleetLook = { name: "", plate: "", plates: [], models: [], locations: [], bodies: [], sort: null };
+export const NO_LOOK: FleetLook = { name: "", plate: "", plates: [], models: [], locations: [], bodies: [], specs: {}, sort: null };
 
 export const isNarrowed = (look: FleetLook) =>
   Boolean(
-    look.name.trim() || look.plate.trim() || look.plates.length || look.models.length || look.locations.length || look.bodies.length,
+    look.name.trim() || look.plate.trim() || look.plates.length || look.models.length || look.locations.length || look.bodies.length ||
+      SPECS.some((spec) => look.specs[spec]?.length),
   );
 
 /** The vehicles the list shows, in its order. Not ordered by a column, they stand by their
@@ -128,6 +198,7 @@ export function fleetRows(
           : !look.plate.trim() || has(vehicle.characteristics.plate, look.plate)) &&
         (!look.models.length || look.models.includes(modelOf(vehicle))) &&
         (!look.bodies.length || look.bodies.includes(vehicle.characteristics.body_type ?? "")) &&
+        SPECS.every((spec) => !look.specs[spec]?.length || look.specs[spec].includes(specOf(vehicle, spec))) &&
         (!look.locations.length || look.locations.includes(placeOf(vehicle))),
     )
     .sort((a, b) =>
@@ -150,9 +221,12 @@ export function HeadMenu({
   className = "",
   col,
   lock = false,
+  off = false,
   width,
   children,
 }: {
+  /** Not shown until its user puts it on among the columns. */
+  off?: boolean;
   /** The width the column begins with, where the list sets one. */
   width?: string;
   /** The name of the column for the columns its user chooses (`useColumns`); `lock` — it is
@@ -179,6 +253,7 @@ export function HeadMenu({
       data-col={col}
       data-label={col ? label : undefined}
       data-lock={col && lock ? "" : undefined}
+      data-off={col && off ? "" : undefined}
       aria-sort={sorted === "up" ? "ascending" : sorted === "down" ? "descending" : undefined}
     >
       <span className="row-menu" ref={root}>
@@ -303,8 +378,11 @@ export function FleetHeads({
   locations,
   odometer,
   tags,
+  specs,
   rest,
 }: {
+  /** The values of the characteristics of the list, to tick from. */
+  specs: Record<Spec, string[]>;
   /** The rows begin with the dot of the state. */
   dot?: boolean;
   look: FleetLook;
@@ -400,6 +478,19 @@ export function FleetHeads({
             until its user puts it on among the columns. */}
         <th data-col="owner" data-off="">
           {t("ownership.owner")}
+        </th>
+        {SPECS.map((spec) => (
+          <HeadMenu key={spec} label={t(SPEC_LABEL[spec])} col={spec} off sorted={null} narrowed={Boolean(look.specs[spec]?.length)}>
+            <Ticks
+              values={specs[spec]}
+              chosen={look.specs[spec] ?? []}
+              onChange={(chosen) => onChange({ ...look, specs: { ...look.specs, [spec]: chosen } })}
+              labelOf={(value) => specWords(t, spec, value)}
+            />
+          </HeadMenu>
+        ))}
+        <th data-col="vin" data-off="">
+          {t("vehicles.vin")}
         </th>
         {locations ? (
           <HeadMenu label={place} col="location" className="last-place" sorted={null} narrowed={look.locations.length > 0}>

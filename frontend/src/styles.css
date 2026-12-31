@@ -334,7 +334,7 @@ dl.facts dd { margin: 0; }
 .tile-head h3 { margin: 0; }
 /* The locations with their applications (customer's decision of 28.12.2026). */
 .location-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-  gap: var(--gap); align-items: start; margin-bottom: var(--gap); }
+  gap: var(--gap); align-items: stretch; margin-bottom: var(--gap); }
 .location-card { margin-bottom: 0; }
 .location-card > p { margin: 2px 0 10px; }
 .app-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center;
@@ -343,6 +343,12 @@ dl.facts dd { margin: 0; }
 .app-row > :first-child { color: var(--accent); }
 .app-row.off > :first-child { color: var(--muted); }
 .app-row input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
+/* Every row has two lines, the second may be empty; the icon stands by the name, and the second
+   line goes under both of them (customer's remarks of 31.12.2026). */
+.app-row > div { display: contents; }
+.app-row label { grid-column: 2; grid-row: 1; }
+.app-row > input { grid-column: 3; grid-row: 1 / span 2; }
+.app-note { grid-column: 1 / span 2; grid-row: 2; min-height: 1lh; margin-top: -8px; }
 /* The catalog of applications (customer's decision of 28.12.2026): cards of one form and one size
    in a grid, whatever is written in them; the whole card opens the window of the application. */
 .app-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
@@ -1289,6 +1295,13 @@ th.num, td.num { text-align: right; white-space: nowrap; }
 .fleet-table.flat .col-tags { width: 24%; }
 .fleet-table.flat .col-location { width: 10%; }
 .fleet-table .col-owner { width: 14%; }
+/* With a characteristic put on (customer's remark of 31.12.2026) the set widths would not fit the
+   list: the name, the tags and the VIN keep a share, the other columns divide the rest equally —
+   until their user sets the widths himself. The shares are the agent's choice. */
+.fleet-table:has(col.col-spec:not(.cols-off)) col:not(.col-body, .col-dot) { width: auto; }
+.fleet-table:has(col.col-spec:not(.cols-off)) col.col-name { width: 17%; }
+.fleet-table:has(col.col-spec:not(.cols-off)) col.col-tags { width: 13%; }
+.fleet-table:has(col.col-spec:not(.cols-off)) col.col-vin { width: 14%; }
 .tags-head-part { display: flex; flex-direction: column; gap: 6px; }
 /* The heading of a column opens its order and its choice. */
 .head-search.active { color: var(--accent); }

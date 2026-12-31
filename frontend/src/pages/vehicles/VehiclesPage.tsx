@@ -17,7 +17,7 @@ import { useFirstTab } from "../../layout/tabOrder";
 import { useLocations } from "../settings/LocationsPage";
 import { useColumns } from "../../components/columns";
 import { useKept } from "../../components/kept";
-import { FleetHeads, fleetRows, isNarrowed, modelOf, NO_LOOK, type FleetLook } from "./fleetColumns";
+import { FleetHeads, fleetRows, SpecCells, SpecCols, specsOf, isNarrowed, modelOf, NO_LOOK, type FleetLook } from "./fleetColumns";
 import { VehicleFinance } from "./VehicleFinance";
 import { VehicleJournal } from "./VehicleJournal";
 import { DueMark, DueSwitch } from "../service/DueMark";
@@ -120,7 +120,7 @@ export function VehiclesPage() {
     kinds: [...FLEET],
     due: false,
   });
-  const look = { ...NO_LOOK, ...kept.look };
+  const look = { ...NO_LOOK, ...kept.look, specs: kept.look.specs ?? {} };
   const setLook = (next: FleetLook) => keep({ look: next });
   const tagIds = kept.tags;
   const setTagIds = (next: string[]) => keep({ tags: next });
@@ -309,12 +309,13 @@ export function VehiclesPage() {
             <table className="fleet-table flat" ref={cols.ref}>
               <colgroup>
                 <col className="col-body" />
-                <col />
+                <col className="col-name" />
                 <col className="col-model" />
                 <col className="col-plate" />
                 <col className="col-odometer" />
                 <col className="col-tags" />
                 <col className="col-owner" />
+                <SpecCols />
                 {view === "client" ? null : <col className="col-location" />}
                 {archive ? <col className="col-archive" /> : null}
               </colgroup>
@@ -324,6 +325,7 @@ export function VehiclesPage() {
                 models={models}
                 plates={distinct(scoped.map((v) => v.characteristics.plate ?? ""))}
                 bodies={distinct(scoped.map((v) => v.characteristics.body_type ?? ""))}
+                specs={specsOf(scoped)}
                 locations={placeNames}
                 odometer={t("vehicles.odometer")}
                 tags={<TagsHead kind="vehicle" chosen={tagIds} onChange={setTagIds} only={carried} />}
@@ -363,6 +365,7 @@ export function VehiclesPage() {
                       <RowTags tags={tagsOf(vehicle.id)} />
                     </td>
                     <td data-label={t("ownership.owner")}>{vehicle.owner?.name || null}</td>
+                    <SpecCells vehicle={vehicle} />
                     {/* The archive: what the card was, since when it is there and why. */}
                     {archive ? <td data-label={t("vehicles.relation")}>{t(`vehicles.relation_${vehicle.relation}`)}</td> : null}
                     {archive ? (

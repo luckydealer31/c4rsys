@@ -337,10 +337,10 @@ function LocationCard({ location }: { location: Location }) {
             <Icon name={CONTEXT_ICONS[type]} size={22} />
             <div>
               <label htmlFor={manages ? id : undefined}>{t(`contexts.${type}`)}</label>
-              <div className="muted small">
-                {!on ? (
-                  t(`apps.about_${type}`)
-                ) : context?.ready ? (
+              {/* What an application does is told on the tab «Applications»; the line stays, empty,
+                  so that every row of every card is of one height (customer's remark of 31.12.2026). */}
+              <div className="muted small app-note">
+                {!on ? null : context?.ready ? (
                   t("locations.app_ready")
                 ) : setup ? (
                   <>
