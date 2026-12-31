@@ -1697,7 +1697,9 @@ a.tag-chip:hover { border-color: var(--tag); }
 .row-menu { position: relative; display: inline-block; }
 .row-menu-button { display: inline-flex; align-items: center; padding: 4px 8px; background: transparent; border: 0; color: var(--muted); line-height: 1; cursor: pointer; }
 .row-menu-button:hover { color: var(--accent); }
-.row-menu-pop { right: 0; top: calc(100% + 4px); width: 220px; text-align: left; }
+/* As wide as its longest line (customer's remark of 31.12.2026): a line is not broken. */
+.row-menu-pop { right: 0; top: calc(100% + 4px); width: max-content; min-width: 0; max-width: calc(100vw - 16px); text-align: left; }
+.row-menu-pop .menu-row { white-space: nowrap; }
 /* A contact that opens the chat or the mail. */
 /* Blue, not underlined: it is pressed, as a name is (customer's remark of 31.12.2026). */
 .contact-link { color: var(--accent); text-decoration: none; }

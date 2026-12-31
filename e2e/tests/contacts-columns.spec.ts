@@ -88,6 +88,9 @@ test("the lists of the contacts show the data of a card in columns of their own"
   // The three dots of a row: short words (customer's remark of 31.12.2026).
   await person.getByRole("button", { name: t("cards.row_actions"), exact: true }).click();
   await expect(person.getByRole("menuitem")).toHaveText([t("cards.menu_archive"), t("cards.menu_blacklist")]);
+  // The menu is as wide as its words (customer's remark of 31.12.2026).
+  const wide = await person.locator(".row-menu-pop").evaluate((el) => el.getBoundingClientRect().width);
+  expect(wide).toBeLessThan(190);
   await page.keyboard.press("Escape");
   // The window leads to the page of the card by the sign beside its title.
   await person.getByRole("link", { name: "Иван Сидоров" }).click();
