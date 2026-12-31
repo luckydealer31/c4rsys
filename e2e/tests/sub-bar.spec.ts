@@ -81,6 +81,19 @@ test("one line of one height stands under the tabs of a section on every tab", a
   const productivity = ["/dashboards", "/tasks"];
   const own = ["/company", "/company/locations", "/company/apps", "/company/tags"];
   const settings = ["/settings"];
+  // The line of the tabs of a section has the same room over the search as under it (customer's
+  // remark of 31.12.2026): it begins right under the top bar and is as high as the line under it.
+  for (const path of ["/company", "/finance?tab=money", "/dashboards"]) {
+    await page.goto(`${s.base}${path}`);
+    const first = page.locator(".tabs-bar:not(.second)").first();
+    const search = first.locator(".section-search input");
+    await expect(search).toBeVisible();
+    const [barBox, searchBox, topBox] = [(await first.boundingBox())!, (await search.boundingBox())!, (await page.locator("header").first().boundingBox())!];
+    const over = searchBox.y - (topBox.y + topBox.height);
+    const under = barBox.y + barBox.height - (searchBox.y + searchBox.height);
+    expect(Math.abs(over - under)).toBeLessThan(2.5);
+    expect(Math.abs(barBox.height - (await page.getByTestId("sub-bar").boundingBox())!.height)).toBeLessThan(2.5);
+  }
   for (const section of [finance, rentals, service, tyres, productivity, own, settings]) {
     const lines = [];
     for (const path of section) lines.push(await lineOf(page, `${s.base}${path}`));

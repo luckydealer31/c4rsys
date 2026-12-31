@@ -2178,6 +2178,20 @@ table.fit { width: auto; }
    height itself is the agent's choice. */
 :root { --sub-bar: 57px; }
 .tabs-bar:has(+ .sub-bar), .tabs-bar:has(+ .tabs-bar.second) { margin-bottom: 0; }
+/* The line of the tabs of a section is the same line as the one under it (customer's remark of
+   31.12.2026: the room over the search was four times the room under it): of one height, from
+   the top bar to its rule, the search and the buttons in the middle, the tabs on the rule. */
+.page:has(.tabs-bar:not(.second) + :is(.sub-bar, .tabs-bar.second)) { padding-top: 0; }
+.tabs-bar:has(+ .sub-bar), .tabs-bar:has(+ .tabs-bar.second) { min-height: var(--sub-bar); align-items: stretch; }
+:is(.tabs-bar:has(+ .sub-bar), .tabs-bar:has(+ .tabs-bar.second)) > .tabs { align-items: stretch; }
+:is(.tabs-bar:has(+ .sub-bar), .tabs-bar:has(+ .tabs-bar.second)) > .tabs button { padding-top: 2px; padding-bottom: 0; }
+/* The search and the button of the order stand in the middle of the first line and stay in it
+   when the tabs take a second one (customer's remark of 29.12.2026): they are held at the top by
+   the room a line of one height leaves over them. */
+:is(.tabs-bar:has(+ .sub-bar), .tabs-bar:has(+ .tabs-bar.second)) > .tabs > button { min-height: calc(var(--sub-bar) - 1px); }
+:is(.tabs-bar:has(+ .sub-bar), .tabs-bar:has(+ .tabs-bar.second)) > .tabs-end { align-self: flex-start; height: calc(var(--sub-bar) - 1px); align-items: center; }
+:is(.tabs-bar:has(+ .sub-bar), .tabs-bar:has(+ .tabs-bar.second)) > .tabs-end .section-end { padding-bottom: 0; }
+:is(.tabs-bar:has(+ .sub-bar), .tabs-bar:has(+ .tabs-bar.second)) > .tabs-order { align-self: flex-start; margin: calc((var(--sub-bar) - 1px - 32px) / 2) 0 0 4px; }
 .sub-bar { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 16px; min-height: var(--sub-bar);
   margin-bottom: var(--gap); border-bottom: 1px solid var(--border); }
 .sub-bar-main { flex: 1 1 0; min-width: 0; display: flex; align-items: stretch; }

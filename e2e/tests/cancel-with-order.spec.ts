@@ -205,7 +205,7 @@ test("an order is cancelled with its only booking, or stays when the offer is sw
   // (The page itself is some pixels higher than any screen; the list adds nothing to that.)
   const over = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
   const usual = await over();
-  await page.setViewportSize({ width: 1280, height: 470 });
+  await page.setViewportSize({ width: 1280, height: 440 });
   await page.waitForTimeout(300);
   const sizes = await page.evaluate(() => {
     const w = document.querySelector('[data-testid="orders-window"]')!;
