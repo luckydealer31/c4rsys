@@ -95,9 +95,55 @@ export const location: Location = {
       "id": "00000000-0000-0000-0000-000000000000",
       "ready": true,
       "schedule": {
-        "own": null,
-        "source": "location",
-        "version": 0
+        "own": {
+          "exceptions": [],
+          "weekly": {
+            "fri": [
+              {
+                "from": "00:00",
+                "to": "24:00"
+              }
+            ],
+            "mon": [
+              {
+                "from": "00:00",
+                "to": "24:00"
+              }
+            ],
+            "sat": [
+              {
+                "from": "00:00",
+                "to": "24:00"
+              }
+            ],
+            "sun": [
+              {
+                "from": "00:00",
+                "to": "24:00"
+              }
+            ],
+            "thu": [
+              {
+                "from": "00:00",
+                "to": "24:00"
+              }
+            ],
+            "tue": [
+              {
+                "from": "00:00",
+                "to": "24:00"
+              }
+            ],
+            "wed": [
+              {
+                "from": "00:00",
+                "to": "24:00"
+              }
+            ]
+          }
+        },
+        "source": "own",
+        "version": 1
       },
       "state": "enabled",
       "type": "rental"

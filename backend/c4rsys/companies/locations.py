@@ -10,7 +10,14 @@ from django.db.models import ProtectedError, QuerySet, RestrictedError
 from django.utils import timezone
 
 from c4rsys.companies import readiness
-from c4rsys.companies.models import ActivityContext, Company, Location, LocationSchedule
+from c4rsys.companies.models import (
+    ActivityContext,
+    Company,
+    ContextSchedule,
+    Location,
+    LocationSchedule,
+    schedule_24_7,
+)
 from c4rsys.platform import errors
 from c4rsys.platform.commands import CommandContext
 
@@ -137,7 +144,9 @@ def add_context(
     ctx: CommandContext, company_id: UUID, location_id: UUID, context_type: str
 ) -> ActivityContext:
     """At most one context of each type per location (§ 4.1.7). The context gets its own
-    immutable ID (§ 4.1.8) and inherits the location schedule (§ 4.2.3)."""
+    immutable ID (§ 4.1.8) and its own week: that of the applications already in the location
+    when they all have the same one, 24/7 when they differ or there is none (customer's decision
+    of 01.01.2027)."""
     location = _lock(company_id, location_id)
     if location.deactivated_at is not None:
         raise errors.business_rule("LOCATION_DEACTIVATED")
@@ -146,20 +155,43 @@ def add_context(
         raise errors.business_rule("MODULE_NOT_CONNECTED", field="type")
     if ActivityContext.objects.filter(location=location, type=context_type).exists():
         raise errors.business_rule("CONTEXT_ALREADY_EXISTS", field="type")
+    weekly = week_for_new_context(location)
     try:
         with transaction.atomic():
             context = ActivityContext.objects.create(
                 company_id=company_id, location=location, type=context_type
             )
+            ContextSchedule.objects.create(context=context, company_id=company_id, weekly=weekly)
     except IntegrityError as exc:
         raise errors.business_rule("CONTEXT_ALREADY_EXISTS", field="type") from exc
     ctx.audit(
         "location.context_added",
         object_type="activity_context",
         object_id=context.id,
-        after={"location": str(location.id), "type": context.type, "state": context.state},
+        after={
+            "location": str(location.id),
+            "type": context.type,
+            "state": context.state,
+            "weekly": weekly,
+        },
     )
     return context
+
+
+def week_for_new_context(location: Location) -> dict[str, list[dict[str, str]]]:
+    """The week an application connected now begins with: that of the applications already in
+    the location when they all have the same one; 24/7 when they differ or there is none."""
+    stored = {
+        row.context_id: row.weekly
+        for row in ContextSchedule.objects.filter(context__location=location)
+    }
+    weeks = [
+        stored.get(context.id, schedule_24_7())
+        for context in ActivityContext.objects.filter(location=location)
+    ]
+    if weeks and all(week == weeks[0] for week in weeks):
+        return dict(weeks[0])
+    return schedule_24_7()
 
 
 def _lock(company_id: UUID, location_id: UUID) -> Location:
@@ -230,6 +262,7 @@ def has_history(company_id: UUID, location_id: UUID) -> bool:
     try:
         with transaction.atomic():
             LocationSchedule.objects.filter(location=location).delete()
+            ContextSchedule.objects.filter(context__location=location).delete()
             ActivityContext.objects.filter(location=location).delete()
             location.delete()
             raise _Undo
@@ -249,6 +282,7 @@ def delete_location(ctx: CommandContext, company_id: UUID, location_id: UUID) ->
     try:
         with transaction.atomic():
             LocationSchedule.objects.filter(location=location).delete()
+            ContextSchedule.objects.filter(context__location=location).delete()
             ActivityContext.objects.filter(location=location).delete()
             location.delete()
     except (ProtectedError, RestrictedError, IntegrityError) as exc:

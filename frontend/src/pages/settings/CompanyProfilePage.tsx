@@ -799,16 +799,6 @@ export function CompanyProfileForm({
               {t("company.contact_add")}
             </button>
           </div>
-          <ErrorMessage error={save.error} />
-          <div className="actions">
-            <button type="submit" disabled={save.pending}>
-              {t("common.save")}
-            </button>
-            <button type="button" className="secondary" onClick={cancel}>
-              {t("common.cancel")}
-            </button>
-            {beside}
-          </div>
         </div>
         <div className="company-logo-edit">
           <ImagePicker
@@ -819,6 +809,21 @@ export function CompanyProfileForm({
             size={320}
             onChange={(logo) => setForm({ ...form, logo })}
           />
+        </div>
+        {/* The buttons stand under the fields and the picture, as wide as the form: «Save» and
+            «Cancel» at its left edge, what stands beside them — at its right one (customer's
+            remark of 01.01.2027). */}
+        <div className="company-card-end">
+          <ErrorMessage error={save.error} />
+          <div className="actions">
+            <button type="submit" disabled={save.pending}>
+              {t("common.save")}
+            </button>
+            <button type="button" className="secondary" onClick={cancel}>
+              {t("common.cancel")}
+            </button>
+            {beside}
+          </div>
         </div>
       </form>
     );

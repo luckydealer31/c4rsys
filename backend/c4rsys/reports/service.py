@@ -23,10 +23,12 @@ OPEN = ("planned", "accepted", "in_progress")
 
 
 def _working(location_id: UUID, start: datetime, end: datetime, zone: str) -> timedelta:
-    """Working time of a location by its weekly schedule inside [start, end)."""
-    from c4rsys.companies.models import LocationSchedule, schedule_24_7
+    """Working time of the service in a location by its week inside [start, end)."""
+    from c4rsys.companies.models import ContextSchedule, schedule_24_7
 
-    found = LocationSchedule.objects.filter(location_id=location_id).first()
+    found = ContextSchedule.objects.filter(
+        context__location_id=location_id, context__type="service"
+    ).first()
     weekly = found.weekly if found else schedule_24_7()
     tz = ZoneInfo(zone)
     total = timedelta(0)

@@ -2738,7 +2738,51 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
 /* The form of the company in a window: the logo beside it is smaller than on the page. */
 .modal .company-logo-edit { max-width: 240px; }
 
-/* Under the form of the company «Save» and «Cancel» stand at the left, and the card in the
-   search — at the right end of the fields (customer's remark of 01.01.2027). */
-.company-facts > .actions { max-width: 620px; }
-.company-facts > .actions > .to-end { margin-left: auto; }
+/* Under the form of the company «Save» and «Cancel» stand at its left edge, and the card in
+   the search — at its right one, under the picture (customer's remarks of 01.01.2027). */
+form.company-card { flex-wrap: wrap; }
+.company-card-end { flex: 0 0 100%; min-width: 0; }
+.company-card-end > .actions { margin-top: 0; }
+.company-card-end > .actions > .to-end { margin-left: auto; }
+
+/* The window of a location (customer's remarks of 01.01.2027): its name is a field at the top,
+   the address takes the rest of the line; then the time zone and the hours of its applications,
+   each a line that opens in its place into the days of the week. */
+.page-head.head-quiet { position: absolute; top: 32px; right: 32px; margin: 0; z-index: 1; }
+.modal-body:has(> .page-head.head-quiet) { position: relative; }
+.card-in-window .location-head { padding-right: 36px; }
+.location-head { display: flex; gap: 12px; align-items: center; }
+.location-head > input { width: auto; min-width: 0; }
+.location-head > .location-name { flex: 0 1 260px; font-size: 1.1rem; font-weight: 600; }
+.location-head > .location-address { flex: 1 1 0; }
+.location-zone { display: flex; gap: 16px; align-items: flex-end; margin-top: 12px; }
+.location-zone > .field { flex: 0 1 360px; margin: 0; }
+.location-zone > .badge { margin-bottom: 10px; }
+.location-end { margin-top: 16px; }
+.hours-title { display: flex; align-items: center; gap: 6px; margin: 20px 0 6px; font-size: 1rem; }
+.hours-app { border-top: 1px solid var(--border); }
+.hours-app:last-of-type { border-bottom: 1px solid var(--border); }
+button.hours-row { display: flex; gap: 12px; align-items: baseline; width: 100%; min-height: 0; padding: 10px 4px; border: 0; border-radius: 0;
+  background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+button.hours-row:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.hours-row > .hours-mark { flex: none; width: 12px; color: var(--muted); }
+.hours-row > .hours-name { flex: 0 0 130px; font-weight: 600; }
+.hours-row > .hours-summary { flex: 1 1 0; min-width: 0; color: var(--muted); }
+.hours-days { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px 12px 28px; }
+.hours-day { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 36px; }
+.hours-day > .hours-day-name { flex: 0 0 32px; color: var(--muted); }
+.hours-dates .hours-day > .hours-day-name { flex-basis: 88px; }
+.hours-day input.hours-time { width: 5.2em; padding: 6px 8px; text-align: center; }
+.hours-day .small-button { margin-left: 0; }
+.hours-day > .hours-off { font-size: 0.85rem; }
+.hours-break { display: inline-flex; gap: 6px; align-items: center; margin-left: 8px; color: var(--muted); font-size: 0.9rem; }
+.hours-days > select.hours-like { align-self: flex-start; width: auto; margin-top: 4px; }
+.hours-add-date { display: flex; gap: 8px; align-items: flex-end; margin-top: 8px; }
+.hours-add-date > :first-child { flex: 0 0 200px; min-width: 0; }
+.hours-add-date .small-button { margin-left: 0; margin-bottom: 6px; white-space: nowrap; }
+@media (max-width: 760px) {
+  .location-head { flex-wrap: wrap; }
+  .location-head > .location-name, .location-head > .location-address { flex: 1 1 100%; }
+  .hours-row > .hours-name { flex-basis: 96px; }
+  .hours-days { padding-left: 8px; }
+}

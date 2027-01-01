@@ -8,7 +8,7 @@ import { LinkWindows } from "../../components/CardWindow";
 
 import type { ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
-import type { ContextType, Location } from "../../api/types";
+import type { ContextType, Location, ScheduleConflict, ScheduleInterval } from "../../api/types";
 import { MotionIcon } from "../../components/motion/MotionIcon";
 import { useCommand } from "../../api/useCommand";
 import { Card, ErrorMessage, Field, Loading, Modal } from "../../components/ui";
@@ -19,7 +19,7 @@ import { Icon } from "../../components/icons";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect";
 import { AVAILABLE_CONTEXTS, CONTEXT_ICONS } from "../../contexts";
 import { SectionSearch } from "../search/SearchPage";
-import { ScheduleEditor, hoursOf } from "./ScheduleEditor";
+import { Conflicts, HoursEditor, hoursDraft, intervalsOf, weekDraft, weekOf } from "./ScheduleEditor";
 import { SubTabs } from "../../layout/SectionTabs";
 
 // Only types whose modules work are offered (§ 4.1.9).
@@ -290,7 +290,6 @@ function LocationCard({ location }: { location: Location }) {
     return { type, context, on: context?.state === "enabled" };
   }).filter((row) => row.on || (!deactivated && manages && connected(company, row.type)));
   const pending = add.pending || state.pending;
-  const hours = hoursOf(location.schedule);
 
   async function toggle({ type, context, on }: (typeof rows)[number]) {
     for (const command of [add, state]) command.clearError();
@@ -321,14 +320,9 @@ function LocationCard({ location }: { location: Location }) {
           </Link>
         </span>
       </div>
-      <p className="muted small">
-        {[
-          location.address,
-          hours === "24_7" ? t("locations.schedule_24_7") : (hours ?? t("locations.hours_own")),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
+      {/* The location has no hours of its own — they are those of its applications (customer's
+          decision of 01.01.2027), so the card names only the address. */}
+      {location.address ? <p className="muted small">{location.address}</p> : null}
       <Refusal error={add.error ?? state.error} />
       {rows.length ? null : manages && !deactivated ? (
         <NoApps />
@@ -418,12 +412,24 @@ function LocationForm({ location, editable }: { location: Location; editable: bo
     address: location.address,
   });
   const [asking, setAsking] = useState(false);
+  const [draft, setDraft] = useState(() => hoursDraft(location));
+  const [conflicts, setConflicts] = useState<ScheduleConflict[]>([]);
   const update = useCommand<Record<string, unknown>, unknown>(base, "PATCH");
+  type Saved = { location: Location; conflicts?: ScheduleConflict[] };
+  const setWeek = useCommand<{ id: string; weekly: Record<string, ScheduleInterval[]>; expected_version: number }, Saved>(
+    (body) => `${base}/contexts/${body.id}/schedule`,
+    "PUT",
+  );
+  const setDates = useCommand<{ exceptions: Location["schedule"]["exceptions"]; expected_version: number }, Saved>(
+    `${base}/schedule`,
+    "PUT",
+  );
   const state = useCommand<{ action: string; expected_version: number }, unknown>(
     (body) => `${base}/${body.action}`,
   );
   const remove = useCommand<Record<string, never>, unknown>(base, "DELETE");
   const deactivated = location.state === "deactivated";
+  const hoursEditable = editable && !deactivated;
   // Whether the location has history is asked when «Delete» is pressed: with history it is
   // only deactivated (§ 4.4.1).
   const check = useApi<{ location: Location; has_history: boolean }>(
@@ -433,51 +439,98 @@ function LocationForm({ location, editable }: { location: Location; editable: bo
   );
   const withHistory = Boolean(check.data?.has_history) || remove.error?.code === "LOCATION_HAS_HISTORY";
   const error =
-    update.error ?? state.error ?? (remove.error?.code === "LOCATION_HAS_HISTORY" ? null : remove.error);
+    update.error ??
+    setWeek.error ??
+    setDates.error ??
+    state.error ??
+    (remove.error?.code === "LOCATION_HAS_HISTORY" ? null : remove.error);
 
+  /** One button saves it all (customer's decision of 01.01.2027): the name, the time zone and
+   * the address, then the week of every application that is changed, then the special days.
+   * What is not changed is not sent. The future operations that fall outside the new hours are
+   * shown after it (§ 22.1.6). */
   async function save(event: FormEvent) {
     event.preventDefault();
+    setConflicts([]);
     const changes: Record<string, unknown> = { expected_version: location.version };
     if (form.name !== location.name) changes.name = form.name;
     if (form.timezone && form.timezone !== location.timezone) changes.timezone = form.timezone;
     if (form.address !== location.address) changes.address = form.address;
-    if ((await update.run(changes)) !== null) await refresh();
+    if (Object.keys(changes).length > 1 && (await update.run(changes)) === null) return;
+    let found: ScheduleConflict[] = [];
+    if (hoursEditable) {
+      for (const app of location.contexts) {
+        const weekly = weekOf(draft.weeks[app.id] ?? weekDraft(app.schedule.own?.weekly));
+        if (JSON.stringify(weekly) === JSON.stringify(weekOf(weekDraft(app.schedule.own?.weekly)))) continue;
+        const done = await setWeek.run({ id: app.id, weekly, expected_version: app.schedule.version });
+        if (done === null) return void (await refresh());
+        found = [...found.filter((x) => x.context_type !== app.type), ...(done.conflicts ?? [])];
+      }
+      const exceptions = draft.dates.map((x) => ({ date: x.date, intervals: intervalsOf(x.day) }));
+      if (JSON.stringify(exceptions) !== JSON.stringify(location.schedule.exceptions)) {
+        const done = await setDates.run({ exceptions, expected_version: location.schedule.version });
+        if (done === null) return void (await refresh());
+        // The special days are common: the answer names the conflicts of every application.
+        found = done.conflicts ?? found;
+      }
+    }
+    setConflicts(found);
+    await refresh();
   }
 
   async function run<T>(command: { run: (body: T) => Promise<unknown> }, body: T) {
     if ((await command.run(body)) !== null) await refresh();
   }
 
+  const badge = (
+    <span className={`badge ${location.state === "active" ? "ok" : "warn"}`}>{t(`locations.state_${location.state}`)}</span>
+  );
+  const hours = (
+    // § 4.2.3, § 22.1.6 (block 16 B), customer's decisions of 01.01.2027: the week of every
+    // application, the special days of the location.
+    <HoursEditor location={location} draft={draft} onChange={setDraft} editable={hoursEditable} />
+  );
+  if (!editable)
+    return (
+      <Card>
+        <h2>
+          {location.name} {badge}
+        </h2>
+        {location.address ? <p className="muted">{location.address}</p> : null}
+        {hours}
+      </Card>
+    );
   return (
     <Card>
-      <h2>
-        {location.name}{" "}
-        <span className={`badge ${location.state === "active" ? "ok" : "warn"}`}>
-          {t(`locations.state_${location.state}`)}
-        </span>
-      </h2>
-      {/* § 4.2.3, § 22.1.6 (block 16 B): weekly schedule, date exceptions, contexts' own ones. */}
-      <ScheduleEditor location={location} editable={editable && !deactivated} />
-      {editable ? (
-        <form className="stack" style={{ marginTop: "var(--gap)" }} onSubmit={save}>
-          <div className="row">
-            <Field label={t("locations.name")}>
-              <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </Field>
-            <Field label={t("companies.timezone")}>
-              <TimeZoneSelect
-                value={form.timezone}
-                onChange={(timezone) => setForm({ ...form, timezone })}
-                emptyLabel="—"
-              />
-            </Field>
-            <Field label={t("locations.address")}>
-              <input
-                value={form.address}
-                onChange={(e) => setForm({ ...form, address: e.target.value })}
-              />
-            </Field>
-          </div>
+      {/* The window is named by the location itself: its name is changed where it stands, the
+          address takes the rest of the line; then the time zone, then the hours (customer's
+          remarks of 01.01.2027). */}
+      <form className="location-form" onSubmit={save}>
+        <div className="location-head">
+          <input
+            className="location-name"
+            aria-label={t("locations.name")}
+            placeholder={t("locations.name")}
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+          />
+          <input
+            className="location-address"
+            aria-label={t("locations.address")}
+            placeholder={t("locations.address")}
+            value={form.address}
+            onChange={(e) => setForm({ ...form, address: e.target.value })}
+          />
+        </div>
+        <div className="location-zone">
+          <Field label={t("companies.timezone")}>
+            <TimeZoneSelect value={form.timezone} onChange={(timezone) => setForm({ ...form, timezone })} emptyLabel="—" />
+          </Field>
+          {badge}
+        </div>
+        {hours}
+        <Conflicts conflicts={conflicts} timeZone={location.timezone ?? company.timezone ?? "UTC"} />
+        <div className="location-end">
           <Refusal error={error} />
           {/* «Save» and «Delete the location» by default. «Delete» puts a warning with its own
               two buttons in their place: «Delete» and «Cancel» for a location without history,
@@ -529,7 +582,7 @@ function LocationForm({ location, editable }: { location: Location; editable: bo
             )
           ) : (
             <div className="actions">
-              <button type="submit" disabled={update.pending}>
+              <button type="submit" disabled={update.pending || setWeek.pending || setDates.pending}>
                 {t("common.save")}
               </button>
               {deactivated ? (
@@ -547,8 +600,8 @@ function LocationForm({ location, editable }: { location: Location; editable: bo
               </button>
             </div>
           )}
-        </form>
-      ) : null}
+        </div>
+      </form>
     </Card>
   );
 }
@@ -588,10 +641,14 @@ function LocationWindow({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation();
   const company = useCompany();
   const open = useCallback(() => undefined, []);
+  // The window is named by its location, and the name is changed in the window itself
+  // (customer's remark of 01.01.2027), so the title is not drawn twice.
+  const name = useLocations().data?.locations.find((l) => l.id === id)?.name;
   return (
     <Modal
       wide
-      title={t("locations.window_title")}
+      quietTitle
+      title={name || t("locations.window_title")}
       onClose={onClose}
       beside={
         // `data-page`: this link is not heard by the windows — it leads to the page.

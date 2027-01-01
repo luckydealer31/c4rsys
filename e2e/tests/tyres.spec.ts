@@ -496,12 +496,50 @@ test("the applications are switched on for the company, then marked in the locat
   await expect(locationWindow.getByRole("link", { name: `← ${t("company.tab_locations")}` })).toHaveCount(0);
   // Saved with nothing changed is saved all the same: no error is shown, in any form
   // (customer's decision of 01.01.2027).
+  await locationWindow.getByRole("button", { name: t("common.save"), exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  // The window is named by the location: its name is a field at the top with the address
+  // beside it, then the time zone, then the hours — the word stands once, and the location has
+  // no hours of its own: every application is a line that opens in its place into the days
+  // (customer's remarks and decisions of 01.01.2027).
   {
-    const answered = page.waitForResponse((r) => r.request().method() === "PATCH" && /\/locations\//.test(r.url()));
-    await locationWindow.getByRole("button", { name: t("common.save"), exact: true }).first().click();
-    // The server has written nothing and says so; the screen shows no error.
-    expect((await answered).status()).toBe(400);
+    const place = async (label: string) => (await locationWindow.getByLabel(label, { exact: true }).boundingBox())!;
+    const [name, address, zone] = [
+      await place(t("locations.name")), await place(t("locations.address")), (await locationWindow.locator(".location-zone").boundingBox())!,
+    ];
+    expect(Math.abs(name.y - address.y)).toBeLessThan(8);
+    expect(address.x).toBeGreaterThan(name.x + name.width);
+    expect(zone.y).toBeGreaterThan(name.y + name.height);
+    await expect(locationWindow.locator("h2, h3, button, label").filter({ hasText: t("locations.schedule_title") })).toHaveCount(1);
+    await expect(locationWindow.getByRole("button", { name: t("locations.schedule_title") })).toHaveCount(0);
+    const app = locationWindow.getByTestId("hours-tyres");
+    const row = app.getByRole("button", { expanded: false });
+    await expect(row).toContainText(t("locations.hours_always"));
+    const below = locationWindow.locator(".hours-app").last();
+    const before = (await below.boundingBox())!.y;
+    await row.click();
+    // What stands under the opened application moves down.
+    if ((await locationWindow.locator(".hours-app").count()) > 1 && (await below.getAttribute("data-testid")) !== "hours-tyres")
+      expect((await below.boundingBox())!.y).toBeGreaterThan(before + 100);
+    const mon = t("tasks.weekday_1");
+    await app.getByLabel(`${mon} ${t("locations.hours_from")}`, { exact: true }).fill("09:00");
+    await app.getByLabel(`${mon} ${t("locations.hours_to")}`, { exact: true }).fill("18:00");
+    await app.locator(".hours-day").first().getByRole("button", { name: t("locations.hours_add_break"), exact: true }).click();
+    await expect(app.getByLabel(`${mon} ${t("locations.hours_break")} ${t("locations.hours_from")}`, { exact: true })).toHaveValue("13:00");
+    await app.locator(".hours-day").last().getByRole("button", { name: t("locations.hours_make_closed"), exact: true }).click();
+    const summary = `${mon} 09:00–18:00, ${t("locations.hours_break")} 13:00–14:00`;
+    await expect(app.locator(".hours-summary")).toContainText(summary);
+    await expect(app.locator(".hours-summary")).toContainText(`${t("tasks.weekday_7")} ${t("locations.hours_closed")}`);
+    // One button saves it all: there is no button of the hours alone.
+    await expect(locationWindow.getByRole("button", { name: t("common.save"), exact: true })).toHaveCount(1);
+    const saved = page.waitForResponse((r) => r.request().method() === "PUT" && /\/contexts\/[0-9a-f-]+\/schedule$/.test(r.url()));
+    await locationWindow.getByRole("button", { name: t("common.save"), exact: true }).click();
+    expect((await saved).status()).toBe(200);
     await expect(page.getByRole("alert")).toHaveCount(0);
+    await page.reload();
+    await card("Чалонг").getByRole("link", { name: t("common.edit"), exact: true }).click();
+    await expect(locationWindow.getByTestId("hours-tyres").locator(".hours-summary")).toContainText(summary);
+    await locationWindow.getByTestId("hours-tyres").getByRole("button", { expanded: false }).click();
   }
   if (await locationWindow.count()) await page.keyboard.press("Escape");
   await expect(locationWindow).toHaveCount(0);

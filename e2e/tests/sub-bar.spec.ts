@@ -218,7 +218,7 @@ test("one line of one height stands under the tabs of a section on every tab", a
   }
   expect(logoAt.x).toBeGreaterThan(fieldNameAt.x + fieldNameAt.width);
   expect(fieldNameAt.y).toBeLessThan((await website.boundingBox())!.y);
-  await page.locator(".company-facts > .actions").getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  await page.locator(".company-card-end > .actions").getByRole("button", { name: t("common.cancel"), exact: true }).click();
   // Nothing is filled yet, so the card is empty: the time zone is not a line of it any more.
   await expect(page.locator(".company-card")).toHaveCount(1);
   await expect(page.locator(".company-logo-edit")).toHaveCount(0);
@@ -253,16 +253,22 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(changing).toHaveCount(0);
   await expect(leave).toHaveCount(0);
   await expect(bar.getByRole("link", { name: t("links.incoming_title"), exact: true })).toHaveCount(0);
-  await expect(page.locator(".company-facts > .actions").getByRole("button")).toHaveText([t("common.save"), t("common.cancel"), t("company.public_card")]);
-  // «Save» and «Cancel» stand at the left, the card in the search — at the right end of the
-  // fields, in the same line (customer's remark of 01.01.2027).
+  await expect(page.locator(".company-card-end > .actions").getByRole("button")).toHaveText([t("common.save"), t("common.cancel"), t("company.public_card")]);
+  // «Save» and «Cancel» stand at the left, the card in the search — at the right edge of the
+  // form, in the same line (customer's remarks of 01.01.2027).
   {
-    const at = async (name: string) => (await page.locator(".company-facts > .actions").getByRole("button", { name, exact: true }).boundingBox())!;
-    const [cancel, card, fields] = [await at(t("common.cancel")), await at(t("company.public_card")), (await page.locator(".facts-edit").boundingBox())!];
+    const at = async (name: string) => (await page.locator(".company-card-end > .actions").getByRole("button", { name, exact: true }).boundingBox())!;
+    const [save, cancel, card, form, picture] = [
+      await at(t("common.save")), await at(t("common.cancel")), await at(t("company.public_card")),
+      (await page.locator("form.company-card").boundingBox())!, (await page.locator(".company-logo-edit").boundingBox())!,
+    ];
     expect(Math.abs(card.y - cancel.y)).toBeLessThan(3);
-    expect(card.x).toBeGreaterThan(cancel.x + cancel.width + 100);
-    expect(Math.abs(card.x + card.width - (fields.x + fields.width))).toBeLessThan(3);
-    await page.locator(".company-facts > .actions").scrollIntoViewIfNeeded();
+    // At the very right edge of the form, under the picture, as far from it as «Save» from
+    // the left one; lower than the picture.
+    expect(Math.abs(form.x + form.width - (card.x + card.width) - (save.x - form.x))).toBeLessThan(3);
+    expect(card.x).toBeGreaterThan(picture.x);
+    expect(card.y).toBeGreaterThan(picture.y + picture.height - 1);
+    await page.locator(".company-card-end > .actions").scrollIntoViewIfNeeded();
   }
   // A contact is named by whose it is, details by their own name.
   const addDetails = page.getByRole("button", { name: t("company.identifier_add"), exact: true });
@@ -416,15 +422,15 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await found.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(found).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await page.locator(".company-facts > .actions").getByRole("button", { name: t("common.save"), exact: true }).click();
-  await expect(page.locator(".company-facts > .actions")).toHaveCount(0);
+  await page.locator(".company-card-end > .actions").getByRole("button", { name: t("common.save"), exact: true }).click();
+  await expect(page.locator(".company-card-end > .actions")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   // The settings hold nothing of it — but the time zone of the company: it is a setting, not
   // a fact of the card (customer's decision of 01.01.2027).
   await expect(page.locator(".company-card")).not.toContainText(t("companies.timezone"));
   await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
   await expect(page.locator(".company-card").getByLabel(t("companies.timezone"))).toHaveCount(0);
-  await page.locator(".company-facts > .actions").getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  await page.locator(".company-card-end > .actions").getByRole("button", { name: t("common.cancel"), exact: true }).click();
   await page.goto(`${s.base}/settings`);
   await expect(page.getByRole("main")).not.toContainText(t("company.public_card"));
   // The history names an identifier as it is written, not as it is stored.

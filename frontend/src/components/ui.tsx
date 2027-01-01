@@ -313,9 +313,14 @@ export function Modal({
   centered = false,
   info,
   beside,
+  quietTitle = false,
 }: {
   /** What stands in the line of the title, at its right: the state of what the window shows. */
   beside?: ReactNode;
+  /** The title is not drawn — the window begins with its contents, which name it themselves
+   * (a field with the name of what is changed); what stands beside the title stays in the
+   * corner. The title still names the window for a screen reader. */
+  quietTitle?: boolean;
   title: string;
   /** An explanation under the «i» beside the title. */
   info?: string;
@@ -367,8 +372,8 @@ export function Modal({
         </span>
       ) : null}
       <div className="modal-body">
-        <div className={beside ? "page-head with-beside" : "page-head"}>
-          <h2 style={{ margin: 0 }}>
+        <div className={`${beside ? "page-head with-beside" : "page-head"}${quietTitle ? " head-quiet" : ""}`}>
+          <h2 style={{ margin: 0 }} className={quietTitle ? "sr-only" : undefined}>
             {title}
             {info ? <Info text={info} /> : null}
           </h2>

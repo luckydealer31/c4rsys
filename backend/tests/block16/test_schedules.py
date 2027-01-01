@@ -1,4 +1,5 @@
-"""Block 16 B: schedules of locations and contexts (ТЗ § 4.2.3, § 4.2.4, § 22.1.6)."""
+"""Block 16 B: the hours of the applications of a location and its special days (ТЗ § 4.2.3,
+§ 22.1.6; customer's decisions of 01.01.2027)."""
 
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -52,22 +53,31 @@ def _put(client: Client, path: str, body: dict[str, Any]) -> Any:
     return client.put(path, data=body, content_type="application/json", headers=key())
 
 
-def _set(client: Client, s: Scenario, weekly: Any, exceptions: Any = (), version: int = 1) -> Any:
-    body = {"weekly": weekly, "exceptions": list(exceptions), "expected_version": version}
-    return _put(client, f"/api/c/{s.cmp}/locations/{s.location}/schedule", body)
-
-
 def _context(location: dict[str, Any], kind: str) -> dict[str, Any]:
     found: dict[str, Any] = next(c for c in location["contexts"] if c["type"] == kind)
     return found
 
 
-def test_location_schedule_is_changed_with_conflicts_and_journal(
+def _set(client: Client, s: Scenario, weekly: Any, version: int = 1, kind: str = "rental") -> Any:
+    """The week of an application of the location."""
+    context = _context(_location(client, s), kind)
+    path = f"/api/c/{s.cmp}/locations/{s.location}/contexts/{context['id']}/schedule"
+    return _put(client, path, {"weekly": weekly, "expected_version": version})
+
+
+def _days(client: Client, s: Scenario, exceptions: Any, version: int = 1) -> Any:
+    """The special days of the location."""
+    body = {"exceptions": list(exceptions), "expected_version": version}
+    return _put(client, f"/api/c/{s.cmp}/locations/{s.location}/schedule", body)
+
+
+def test_the_week_of_an_application_is_changed_with_conflicts_and_journal(
     owner: Client, s: Scenario
 ) -> None:
     location = _location(owner, s)
-    assert location["schedule"]["version"] == 1
-    assert location["schedule"]["weekly"]["mon"] == [{"from": "00:00", "to": "24:00"}]
+    rental_hours = _context(location, "rental")["schedule"]
+    assert rental_hours["version"] == 1 and rental_hours["source"] == "own"
+    assert rental_hours["own"]["weekly"]["mon"] == [{"from": "00:00", "to": "24:00"}]
     # A booking issued at night and returned in the day.
     booked = post(
         owner,
@@ -86,7 +96,10 @@ def test_location_schedule_is_changed_with_conflicts_and_journal(
     response = _set(owner, s, _week([{"from": "09:00", "to": "18:00"}]))
     assert response.status_code == 200, response.content
     body = response.json()
-    assert body["location"]["schedule"]["version"] == 2
+    assert _context(body["location"], "rental")["schedule"]["version"] == 2
+    # The other application of the location keeps its week.
+    service = _context(body["location"], "service")["schedule"]["own"]
+    assert service["weekly"]["mon"] == [{"from": "00:00", "to": "24:00"}]
     conflicts = body["conflicts"]
     assert [(c["object_id"], c["role"]) for c in conflicts] == [(rental["id"], "issue")]
     assert conflicts[0]["context_type"] == "rental"
@@ -94,7 +107,7 @@ def test_location_schedule_is_changed_with_conflicts_and_journal(
     again = Rental.objects.get(pk=rental["id"])
     assert again.planned_start == datetime.fromisoformat(_local(3))
     assert again.version == rental["version"]
-    entry = AuditEvent.objects.get(action="location.schedule_changed")
+    entry = AuditEvent.objects.get(action="location.context_schedule_changed")
     assert entry.before is not None and entry.after is not None
     assert entry.before["weekly"]["mon"] == [{"from": "00:00", "to": "24:00"}]
     assert entry.after["conflicts"] == 1
@@ -102,98 +115,158 @@ def test_location_schedule_is_changed_with_conflicts_and_journal(
     read = owner.get(f"/api/c/{s.cmp}/locations/{s.location}/schedule").json()
     assert len(read["conflicts"]) == 1
 
-    # A stale version is refused.
+    # A stale version is refused; the same week changes nothing.
     stale = _set(owner, s, _week([]), version=1)
     assert stale.status_code == 409, stale.content
-    # A date exception opens the night of the issue: no conflict.
-    opened = _set(
+    same = _set(owner, s, _week([{"from": "09:00", "to": "18:00"}]), version=2)
+    assert same.status_code == 422 and same.json()["error"]["code"] == "NOTHING_CHANGED"
+    # A special day of the location opens the night of the issue: no conflict; the day stands
+    # in the hours of every application.
+    opened = _days(
         owner,
         s,
-        _week([{"from": "09:00", "to": "18:00"}]),
         [{"date": _day().isoformat(), "intervals": [{"from": "00:00", "to": "24:00"}]}],
-        version=2,
     )
     assert opened.status_code == 200, opened.content
     assert opened.json()["conflicts"] == []
+    location = opened.json()["location"]
+    assert location["schedule"]["version"] == 2
+    for kind in ("rental", "service"):
+        assert [e["date"] for e in _context(location, kind)["schedule"]["own"]["exceptions"]] == [
+            _day().isoformat()
+        ]
+    assert AuditEvent.objects.filter(action="location.schedule_changed").count() == 1
+    # The location has no week of its own, and an application cannot follow it any more.
+    path = f"/api/c/{s.cmp}/locations/{s.location}/contexts/{_context(location, 'rental')['id']}"
+    gone = owner.delete(
+        f"{path}/schedule",
+        data={"expected_version": 2},
+        content_type="application/json",
+        headers=key(),
+    )
+    assert gone.status_code == 405
 
 
-@pytest.mark.parametrize(
-    ("weekly", "exceptions", "code"),
-    [
-        ({"mon": []}, [], "SCHEDULE_WEEK_INVALID"),
-        (_week([{"from": "10:00", "to": "09:00"}]), [], "SCHEDULE_INTERVAL_EMPTY"),
-        (
-            _week([{"from": "09:00", "to": "12:00"}, {"from": "11:00", "to": "13:00"}]),
-            [],
-            "SCHEDULE_INTERVALS_OVERLAP",
-        ),
-        (_week([{"from": "9", "to": "12:00"}]), [], "SCHEDULE_TIME_INVALID"),
-        (
-            _week([]),
-            [{"date": "2026-12-01", "intervals": []}, {"date": "2026-12-01", "intervals": []}],
-            "SCHEDULE_DATE_REPEATED",
-        ),
-        (_week([]), [{"date": "nope", "intervals": []}], "DATE_INVALID"),
-    ],
-)
-def test_schedule_format_is_validated(
-    owner: Client, s: Scenario, weekly: Any, exceptions: Any, code: str
-) -> None:
-    response = _set(owner, s, weekly, exceptions)
-    assert response.status_code == 400, response.content
-    assert code in response.content.decode()
-
-
-def test_context_schedule_overrides_and_restores_inheritance(owner: Client, s: Scenario) -> None:
+def test_a_special_day_closes_every_application(owner: Client, s: Scenario) -> None:
     from tests.service.test_service import _op, _work
 
     work = _work(owner, s, name="Oil")
     op = _op(owner, s, [work["id"]], planned_start=_local(10), planned_end=_local(12))
-    service = _context(_location(owner, s), "service")
-    assert service["schedule"] == {"source": "location", "version": 0, "own": None}
-    path = f"/api/c/{s.cmp}/locations/{s.location}/contexts/{service['id']}/schedule"
+    closed = _days(owner, s, [{"date": _day().isoformat(), "intervals": []}])
+    assert closed.status_code == 200, closed.content
+    assert sorted(c["role"] for c in closed.json()["conflicts"]) == ["end", "start"]
+    assert {c["object_id"] for c in closed.json()["conflicts"]} == {op["id"]}
 
-    response = _put(
-        owner,
-        path,
-        {
-            "weekly": _week([{"from": "13:00", "to": "18:00"}]),
-            "exceptions": [],
-            "expected_version": 0,
-        },
-    )
-    assert response.status_code == 200, response.content
-    body = response.json()
-    assert _context(body["location"], "service")["schedule"]["source"] == "own"
-    assert sorted(c["role"] for c in body["conflicts"]) == ["end", "start"]
-    assert {c["object_id"] for c in body["conflicts"]} == {op["id"]}
-    # The rental context still inherits 24/7; a change of the location does not touch the
-    # service context with its own schedule.
-    assert _context(body["location"], "rental")["schedule"]["source"] == "location"
-    changed = _set(owner, s, _week([{"from": "00:00", "to": "09:00"}]), version=1)
-    assert changed.status_code == 200, changed.content
-    assert changed.json()["conflicts"] == []
 
-    # «Restore inheritance»: the location's schedule (00:00–09:00) applies again (§ 4.2.4).
-    restored = owner.delete(
-        path, data={"expected_version": 1}, content_type="application/json", headers=key()
+def test_a_new_application_takes_the_week_of_those_in_the_location(
+    owner: Client, s: Scenario
+) -> None:
+    """Customer's decision of 01.01.2027: the week of the applications already in the location
+    when they all have the same one; 24/7 when they differ."""
+    from c4rsys.companies.models import Company
+
+    company = Company.objects.get(public_id=s.cmp)
+    company.modules = sorted({*company.modules, "warehouse", "tyres"})
+    company.save(update_fields=["modules"])
+    day = [{"from": "09:00", "to": "18:00"}]
+    path = f"/api/c/{s.cmp}/locations/{s.location}/contexts"
+    # Both have the same week: the third takes it.
+    assert _set(owner, s, _week(day)).status_code == 200
+    assert _set(owner, s, _week(day), kind="service").status_code == 200
+    added = post(owner, path, {"type": "warehouse"}, key())
+    assert added.status_code == 201, added.content
+    location = _location(owner, s)
+    assert _context(location, "warehouse")["schedule"]["own"]["weekly"] == _week(day)
+    # They differ: the fourth begins round the clock.
+    assert _set(owner, s, _week([]), version=2, kind="service").status_code == 200
+    added = post(owner, path, {"type": "tyres"}, key())
+    assert added.status_code == 201, added.content
+    always = [{"from": "00:00", "to": "24:00"}]
+    assert _context(_location(owner, s), "tyres")["schedule"]["own"]["weekly"] == _week(always)
+
+
+def test_the_former_hours_of_a_location_become_those_of_its_applications(
+    owner: Client, s: Scenario
+) -> None:
+    """The migration of 01.01.2027."""
+    from importlib import import_module
+
+    from django.apps import apps
+
+    from c4rsys.companies.models import ActivityContext, ContextSchedule, LocationSchedule
+
+    day = [{"from": "09:00", "to": "18:00"}]
+    LocationSchedule.objects.filter(location_id=s.location).update(
+        weekly=_week(day), exceptions=[{"date": "2027-01-01", "intervals": []}]
     )
-    assert restored.status_code == 200, restored.content
-    assert _context(restored.json()["location"], "service")["schedule"]["source"] == "location"
-    assert len(restored.json()["conflicts"]) == 2
-    assert AuditEvent.objects.filter(action="location.context_schedule_inherited").exists()
-    twice = owner.delete(
-        path, data={"expected_version": 0}, content_type="application/json", headers=key()
+    rental = ActivityContext.objects.get(location_id=s.location, type="rental")
+    service = ActivityContext.objects.get(location_id=s.location, type="service")
+    ContextSchedule.objects.filter(context=rental).delete()
+    ContextSchedule.objects.filter(context=service).update(
+        weekly=_week([]),
+        exceptions=[
+            {"date": "2027-01-01", "intervals": day},
+            {"date": "2027-05-01", "intervals": []},
+        ],
     )
-    assert twice.status_code == 422, twice.content
-    assert twice.json()["error"]["code"] == "SCHEDULE_ALREADY_INHERITED"
+    import_module("c4rsys.companies.migrations.0055_hours_of_applications").weeks_of_applications(
+        apps, None
+    )
+    # The one that followed the location has its week; the one with its own keeps it.
+    assert ContextSchedule.objects.get(context=rental).weekly == _week(day)
+    assert ContextSchedule.objects.get(context=service).weekly == _week([])
+    assert ContextSchedule.objects.get(context=service).exceptions == []
+    # The dates are common: the date of the location stays, the other one joins them.
+    assert LocationSchedule.objects.get(location_id=s.location).exceptions == [
+        {"date": "2027-01-01", "intervals": []},
+        {"date": "2027-05-01", "intervals": []},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("weekly", "code"),
+    [
+        ({"mon": []}, "SCHEDULE_WEEK_INVALID"),
+        (_week([{"from": "10:00", "to": "09:00"}]), "SCHEDULE_INTERVAL_EMPTY"),
+        (
+            _week([{"from": "09:00", "to": "12:00"}, {"from": "11:00", "to": "13:00"}]),
+            "SCHEDULE_INTERVALS_OVERLAP",
+        ),
+        (_week([{"from": "9", "to": "12:00"}]), "SCHEDULE_TIME_INVALID"),
+    ],
+)
+def test_the_week_is_validated(owner: Client, s: Scenario, weekly: Any, code: str) -> None:
+    response = _set(owner, s, weekly)
+    assert response.status_code == 400, response.content
+    assert code in response.content.decode()
+
+
+@pytest.mark.parametrize(
+    ("exceptions", "code"),
+    [
+        (
+            [{"date": "2026-12-01", "intervals": []}, {"date": "2026-12-01", "intervals": []}],
+            "SCHEDULE_DATE_REPEATED",
+        ),
+        ([{"date": "nope", "intervals": []}], "DATE_INVALID"),
+    ],
+)
+def test_the_special_days_are_validated(
+    owner: Client, s: Scenario, exceptions: Any, code: str
+) -> None:
+    response = _days(owner, s, exceptions)
+    assert response.status_code == 400, response.content
+    assert code in response.content.decode()
 
 
 def test_schedule_needs_the_right_to_edit_the_location(owner: Client, s: Scenario) -> None:
     rights = [{"type": "grant", "permission": "vehicle.view"}]
     viewer, _ = hire(owner, s.cmp, "viewer@example.com", rights)
-    response = _set(viewer, s, _week([]))
+    context = _context(_location(owner, s), "rental")
+    path = f"/api/c/{s.cmp}/locations/{s.location}/contexts/{context['id']}/schedule"
+    response = _put(viewer, path, {"weekly": _week([]), "expected_version": 1})
     assert response.status_code == 403, response.content
+    assert _days(viewer, s, []).status_code == 403
     assert viewer.get(f"/api/c/{s.cmp}/locations/{s.location}/schedule").status_code == 403
 
 

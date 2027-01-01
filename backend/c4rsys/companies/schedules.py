@@ -1,11 +1,15 @@
-"""Schedules of locations and contexts (ТЗ § 4.2.3, § 4.2.4, § 22.1.6; block 16 B).
+"""Working hours in a location (ТЗ § 4.2.3, § 22.1.6; block 16 B; customer's decisions of
+01.01.2027).
 
-* A location has a weekly schedule (24/7 by default) and exceptions on given dates; a context
-  inherits it until it has its own schedule; «restore inheritance» removes the own one and the
-  current schedule of the location applies again (§ 4.2.3–4.2.4).
-* The schedule of a direction, not of an employee (§ 4.2.3).
+* A location by itself has no hours: every application in it (a context) has its own week,
+  24/7 by default. An application connected later takes the week of those already in the
+  location when they all have the same one, and 24/7 when they differ
+  (`companies.locations.add_context`).
+* The special days (holidays) are common to the location: on such a date every application
+  works by the hours of the date, or is closed.
+* The hours of a direction, not of an employee (§ 4.2.3).
 * A change does not rewrite operations already made; the future operations that fall outside
-  the new schedule are shown as conflicts (§ 22.1.6). Each module reports its planned moments
+  the new hours are shown as conflicts (§ 22.1.6). Each module reports its planned moments
   through `register_points`, so this module does not read their tables.
 
 Format. `weekly`: every day of the week (`mon` … `sun`) with a list of intervals
@@ -128,36 +132,46 @@ class Schedule:
         return False
 
 
-def location_schedule(location: Location) -> Schedule:
+def special_days(location: Location) -> list[dict[str, Any]]:
+    """The dates with hours of their own, common to every application of the location."""
     found = LocationSchedule.objects.filter(location=location).first()
-    if found is None:
-        return Schedule(schedule_24_7(), [])
-    return Schedule(found.weekly, found.exceptions)
+    return list(found.exceptions) if found else []
+
+
+def location_schedule(location: Location) -> Schedule:
+    """For an operation of a direction the location has no application of: round the clock but
+    on the special days."""
+    return Schedule(schedule_24_7(), special_days(location))
 
 
 def context_schedule(context: ActivityContext) -> tuple[Schedule, str]:
-    """The schedule in force for the context and its source: `own` or `location` (§ 4.2.4)."""
+    """The hours in force for the application: its own week and the special days of its
+    location. The second value is kept for the callers of the former inheritance."""
     own = ContextSchedule.objects.filter(context=context).first()
-    if own is not None:
-        return Schedule(own.weekly, own.exceptions), "own"
-    return location_schedule(context.location), "location"
+    weekly = own.weekly if own is not None else schedule_24_7()
+    return Schedule(weekly, special_days(context.location)), "own"
 
 
 def payload_of_location(location: Location) -> dict[str, Any]:
+    """The special days of the location with their version. `weekly` is kept in the answer for
+    its readers and is always 24/7: the location has no week of its own."""
     found = LocationSchedule.objects.filter(location=location).first()
     return {
-        "weekly": found.weekly if found else schedule_24_7(),
+        "weekly": schedule_24_7(),
         "exceptions": found.exceptions if found else [],
         "version": found.version if found else 0,
     }
 
 
 def payload_of_context(context: ActivityContext) -> dict[str, Any]:
+    """The week of the application with the special days of its location — the hours in force,
+    as the screens read them. `version` is 0 for an application without a stored week."""
     own = ContextSchedule.objects.filter(context=context).first()
+    schedule, _ = context_schedule(context)
     return {
-        "source": "own" if own else "location",
+        "source": "own",
         "version": own.version if own else 0,
-        "own": {"weekly": own.weekly, "exceptions": own.exceptions} if own else None,
+        "own": {"weekly": schedule.weekly, "exceptions": schedule.exceptions},
     }
 
 
@@ -189,10 +203,9 @@ def register_points(provider: Points) -> None:
 def conflicts(
     location: Location,
     context_types: set[str] | None = None,
-    exclude: frozenset[str] = frozenset(),
 ) -> list[dict[str, Any]]:
-    """Future operations of the location whose planned moments fall outside the schedule in
-    force for their context. Nothing is changed (§ 22.1.6)."""
+    """Future operations of the location whose planned moments fall outside the hours in
+    force for their application. Nothing is changed (§ 22.1.6)."""
     now = timezone.now()
     contexts = {c.type: c for c in ActivityContext.objects.filter(location=location)}
     zone = location.timezone
@@ -201,8 +214,6 @@ def conflicts(
     for provider in _points:
         for p in provider(location.company_id, location.id, now):
             if context_types is not None and p.context_type not in context_types:
-                continue
-            if p.context_type in exclude:
                 continue
             if p.context_type not in cache:
                 context = contexts.get(p.context_type)
@@ -241,43 +252,35 @@ def _location(company_id: UUID, location_id: UUID) -> Location:
     return location
 
 
-def set_location_schedule(
+def set_special_days(
     ctx: CommandContext,
     company_id: UUID,
     location_id: UUID,
-    weekly: dict[str, list[dict[str, str]]],
     exceptions: list[dict[str, Any]],
     expected_version: int,
 ) -> list[dict[str, Any]]:
-    """Changes the weekly schedule and the date exceptions of the location; contexts without an
-    own schedule follow it (§ 4.2.3). Returns the conflicts of future operations (§ 22.1.6)."""
+    """Changes the special days of the location, common to its applications. Returns the
+    conflicts of future operations (§ 22.1.6)."""
     location = _location(company_id, location_id)
     found = LocationSchedule.objects.select_for_update().filter(location=location).first()
     if found is None:
-        # A location of the first days without the row: it had the default 24/7.
+        # A location of the first days without the row.
         found = LocationSchedule(location=location, company_id=company_id, version=0)
     if found.version != expected_version:
         raise errors.version_conflict()
-    before = {"weekly": found.weekly, "exceptions": found.exceptions}
-    if before == {"weekly": weekly, "exceptions": exceptions} and found.pk is not None:
+    before = {"exceptions": found.exceptions}
+    if found.exceptions == exceptions and found.pk is not None:
         raise errors.business_rule("NOTHING_CHANGED")
-    found.weekly = weekly
     found.exceptions = exceptions
     found.version += 1
     found.save()
-    # Contexts with an own schedule do not follow the location (§ 4.2.3).
-    owned = frozenset(
-        ContextSchedule.objects.filter(context__location=location).values_list(
-            "context__type", flat=True
-        )
-    )
-    found_conflicts = conflicts(location, exclude=owned)
+    found_conflicts = conflicts(location)
     ctx.audit(
         "location.schedule_changed",
         object_type="location",
         object_id=location.id,
         before=before,
-        after={"weekly": weekly, "exceptions": exceptions, "conflicts": len(found_conflicts)},
+        after={"exceptions": exceptions, "conflicts": len(found_conflicts)},
     )
     return found_conflicts
 
@@ -298,41 +301,30 @@ def set_context_schedule(
     company_id: UUID,
     location_id: UUID,
     context_id: UUID,
-    schedule: tuple[dict[str, list[dict[str, str]]], list[dict[str, Any]]] | None,
+    weekly: dict[str, list[dict[str, str]]],
     expected_version: int,
 ) -> list[dict[str, Any]]:
-    """An own schedule of the context, or `None` — «restore inheritance» (§ 4.2.4): the current
-    schedule of the location applies again. `expected_version` is 0 while the context
-    inherits."""
+    """The week of an application of the location. `expected_version` is 0 for an application
+    without a stored week."""
     location = _location(company_id, location_id)
     context = _context(company_id, location, context_id)
     own = ContextSchedule.objects.select_for_update().filter(context=context).first()
     if (own.version if own else 0) != expected_version:
         raise errors.version_conflict()
-    before = {"weekly": own.weekly, "exceptions": own.exceptions} if own else None
-    if schedule is None:
-        if own is None:
-            raise errors.business_rule("SCHEDULE_ALREADY_INHERITED")
-        own.delete()
-        action = "location.context_schedule_inherited"
-        after: dict[str, Any] | None = None
-    else:
-        weekly, exceptions = schedule
-        if own is not None and before == {"weekly": weekly, "exceptions": exceptions}:
-            raise errors.business_rule("NOTHING_CHANGED")
-        own = own or ContextSchedule(context=context, company_id=company_id, version=0)
-        own.weekly = weekly
-        own.exceptions = exceptions
-        own.version += 1
-        own.save()
-        action = "location.context_schedule_changed"
-        after = {"weekly": weekly, "exceptions": exceptions}
+    before = own.weekly if own else schedule_24_7()
+    if own is not None and before == weekly:
+        raise errors.business_rule("NOTHING_CHANGED")
+    own = own or ContextSchedule(context=context, company_id=company_id, version=0)
+    own.weekly = weekly
+    own.exceptions = []
+    own.version += 1
+    own.save()
     found_conflicts = conflicts(location, {context.type})
     ctx.audit(
-        action,
+        "location.context_schedule_changed",
         object_type="activity_context",
         object_id=context.id,
-        before=before,
-        after={"schedule": after, "conflicts": len(found_conflicts)},
+        before={"weekly": before},
+        after={"weekly": weekly, "conflicts": len(found_conflicts)},
     )
     return found_conflicts
