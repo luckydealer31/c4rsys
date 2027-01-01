@@ -208,7 +208,9 @@ test("one line of one height stands under the tabs of a section on every tab", a
   expect(logoAt.x).toBeGreaterThan(fieldNameAt.x + fieldNameAt.width);
   expect(fieldNameAt.y).toBeLessThan((await website.boundingBox())!.y);
   await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();
-  await expect(page.locator(".company-card")).toBeVisible();
+  // Nothing is filled yet, so the card is empty: the time zone is not a line of it any more.
+  await expect(page.locator(".company-card")).toHaveCount(1);
+  await expect(page.locator(".company-logo-edit")).toHaveCount(0);
   // The public card is put together in a window of its own (customer's decision of 31.12.2026):
   // a filled field is added by its plus, moved and taken out, and the card shows at once how
   // others find the company. The form of the card has no ticks.
@@ -297,9 +299,24 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(found.getByRole("button", { name: `+ ${t("company.email")}`, exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();
-  // The settings hold nothing of it.
+  // The settings hold nothing of it — but the time zone of the company: it is a setting, not
+  // a fact of the card (customer's decision of 01.01.2027).
+  await expect(page.locator(".company-card")).not.toContainText(t("companies.timezone"));
+  await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
+  await expect(page.locator(".company-card").getByLabel(t("companies.timezone"))).toHaveCount(0);
+  await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();
   await page.goto(`${s.base}/settings`);
   await expect(page.getByRole("main")).not.toContainText(t("company.public_card"));
+  // The history names an identifier as it is written, not as it is stored.
+  await expect(page.getByRole("main")).toContainText("ИНН: 7701234567");
+  await expect(page.getByRole("main")).not.toContainText('"type"');
+  const zone = page.getByTestId("company-timezone");
+  await expect(zone.getByRole("button", { name: t("common.save"), exact: true })).toHaveCount(0);
+  await zone.getByLabel(t("companies.timezone")).selectOption("Asia/Tokyo");
+  await zone.getByRole("button", { name: t("common.save"), exact: true }).click();
+  await expect(zone.getByRole("button", { name: t("common.save"), exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("company-timezone").getByLabel(t("companies.timezone"))).toHaveValue("Asia/Tokyo");
   await page.goto(`${s.base}/company`);
   await leave.hover();
   // The notifications search themselves too.

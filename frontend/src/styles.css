@@ -2709,3 +2709,8 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
 .public-chip:disabled { border-color: var(--border); color: var(--muted); cursor: default; }
 @media (max-width: 520px) { .search-card { flex-direction: column; } }
 
+
+/* The time zone of the company in its settings: the choice and, when it is changed, «Save». */
+.zone-setting { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.zone-setting > .field { flex: 0 1 420px; margin: 0; }
+.zone-setting > button { flex: none; }

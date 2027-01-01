@@ -553,7 +553,8 @@
     "public_card_add": "เพิ่มลงในบัตรได้",
     "public_card_remove": "นำออกจากบัตร",
     "public_card_not_filled": "ยังไม่ได้กรอกในบัตรบริษัท",
-    "public_card_drag": "ลากเพื่อย้าย หรือใช้ปุ่มลูกศร"
+    "public_card_drag": "ลากเพื่อย้าย หรือใช้ปุ่มลูกศร",
+    "timezone_info": "ใช้คำนวณรายงานและงานของบริษัท และเสนอให้สถานที่ใหม่ ซึ่งอาจมีเขตเวลาของตัวเอง"
   },
   "contexts": {
     "module_later": "Work in this section comes with its module; its sections by location are already shown.",

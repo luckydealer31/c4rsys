@@ -8,7 +8,6 @@ import { SubBar } from "../../layout/SubBar";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
 import { CompanyProfileForm, PublicCardWindow, useMayPublish } from "../settings/CompanyProfilePage";
-import { zoneShort } from "../../time";
 import { SectionSearch } from "../search/SearchPage";
 import { RowSearch } from "../../components/RowSearch";
 
@@ -36,8 +35,6 @@ export function CompanyPage() {
     ...company.extra_phones.map((item): [string, string] => [item.label || t("company.phone"), item.number]),
     [t("company.email"), company.email],
     [t("company.website"), company.website],
-    // Shortly — «UTC+7»: the cities are for the choice of a zone, not for reading it.
-    [t("companies.timezone"), zoneShort(company.timezone)],
   ];
   // Only what is filled: no dashes for empty fields (decision of 14.11.2026).
   const filled = facts.filter(([, value]) => value);

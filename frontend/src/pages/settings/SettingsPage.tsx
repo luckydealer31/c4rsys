@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
-import { ProfileHistoryCard } from "./CompanyProfilePage";
+import { CompanyTimeZoneCard, ProfileHistoryCard } from "./CompanyProfilePage";
 
 import { contextAvailable } from "../../contexts";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -144,7 +144,14 @@ export function SettingsPage() {
       {!needle && current?.key === "company" ? (
         // What is public and how others see the company are set in the card of the company,
         // beside its fields (customer's decision of 31.12.2026).
-        profile ? <ProfileHistoryCard /> : null
+        profile ? (
+          <>
+            {/* The time zone is a setting, not a fact of the card of the company (customer's
+                decision of 01.01.2027). */}
+            <CompanyTimeZoneCard key={company.version} />
+            <ProfileHistoryCard />
+          </>
+        ) : null
       ) : null}
       {(needle ? found : (current?.rows ?? []))
         .filter(([, , visible]) => visible)

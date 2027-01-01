@@ -199,6 +199,40 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** The time zone of the company, in its settings (customer's decision of 01.01.2027; § 3.1.6):
+ * it is not a fact about the company but a setting — the reports and the tasks of the company
+ * are counted by it, and it is offered to a new location. */
+export function CompanyTimeZoneCard() {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const client = useQueryClient();
+  const [zone, setZone] = useState(company.timezone ?? deviceTimeZone());
+  const save = useCommand<{ timezone: string; expected_version: number }, { company: Company }>(`/c/${company.public_id}`, "PATCH");
+  return (
+    <Card>
+      <div className="zone-setting" data-testid="company-timezone">
+        <Field label={t("companies.timezone")} info={t("company.timezone_info")}>
+          <TimeZoneSelect value={zone} onChange={setZone} />
+        </Field>
+        {zone !== company.timezone ? (
+          <button
+            type="button"
+            disabled={save.pending}
+            onClick={async () => {
+              if ((await save.run({ timezone: zone, expected_version: company.version })) !== null)
+                await client.invalidateQueries({ queryKey: ["company", company.public_id] });
+            }}
+          >
+            {t("common.save")}
+          </button>
+        ) : null}
+      </div>
+      {company.timezone ? null : <p className="muted small">{t("companies.timezone_confirm")}</p>}
+      <ErrorMessage error={save.error} />
+    </Card>
+  );
+}
+
 /** § 3.5.2: initiator, time, changed fields with the old and new values. */
 export function ProfileHistoryCard() {
   const { t, i18n } = useTranslation();
@@ -211,6 +245,11 @@ export function ProfileHistoryCard() {
   const value = (v: unknown, field: string) => {
     if (field === "public_fields" && Array.isArray(v))
       return v.length ? v.map((x) => t(`company.${String(x)}`)).join(", ") : "—";
+    // Identifiers: «ИНН: 7701234567», not the stored structure (customer's remark of 01.01.2027).
+    if (field === "identifiers" && Array.isArray(v))
+      return v.length
+        ? (v as { type?: string; value?: string }[]).map((x) => (x.type ? `${x.type}: ${x.value ?? ""}` : (x.value ?? ""))).join(", ")
+        : "—";
     // Further phones: «number (whose)», not the stored structure.
     if (field === "extra_phones" && Array.isArray(v))
       return v.length
@@ -237,7 +276,11 @@ export function ProfileHistoryCard() {
               <td className="small">
                 {entry.action === "company.created" ? t("company.history_created") : null}
                 {entry.action !== "company.created"
-                  ? Object.keys(entry.after ?? {}).map((key) => (
+                  ? Object.keys(entry.after ?? {})
+                      // The split of the columns of the public card is not set by hand any more
+                      // (01.01.2027): a number of the layout says nothing to a reader.
+                      .filter((key) => key !== "public_split")
+                      .map((key) => (
                       <div key={key}>
                         {t(`company.${key}`, { defaultValue: key })}: {value(entry.before?.[key], key)} →{" "}
                         {value(entry.after?.[key], key)}
@@ -346,7 +389,9 @@ export function CompanyProfileForm({
     const changes: Record<string, unknown> = { expected_version: company.version };
     if (form.display_name !== company.display_name) changes.display_name = form.display_name;
     if (form.logo !== company.logo) changes.logo = form.logo ?? "";
-    if (form.timezone !== company.timezone) changes.timezone = form.timezone;
+    // The card of the company has no time zone: it is set in the settings (customer's decision
+    // of 01.01.2027), so the card does not send it — only the form of the first setup does.
+    if (!onClose && form.timezone !== company.timezone) changes.timezone = form.timezone;
     if (withRequisites) {
       const before = requisitesOf(company);
       for (const key of Object.keys(extra) as (keyof Requisites)[]) {
@@ -637,11 +682,6 @@ export function CompanyProfileForm({
             </button>
             {plain("email")}
             {plain("website")}
-            {line(
-              t("companies.timezone"),
-              <TimeZoneSelect value={form.timezone} onChange={(timezone) => setForm({ ...form, timezone })} />,
-              company.timezone ? undefined : t("companies.timezone_confirm"),
-            )}
           </div>
           <ErrorMessage error={save.error} />
           <div className="actions">

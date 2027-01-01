@@ -553,7 +553,8 @@
     "public_card_add": "Can be added to the card",
     "public_card_remove": "Take out of the card",
     "public_card_not_filled": "Not filled in the card of the company",
-    "public_card_drag": "Drag to move; the arrow keys move it too"
+    "public_card_drag": "Drag to move; the arrow keys move it too",
+    "timezone_info": "The reports and the tasks of the company are counted by it; it is offered to a new location, which may have its own."
   },
   "contexts": {
     "module_later": "Work in this section comes with its module; its sections by location are already shown.",
