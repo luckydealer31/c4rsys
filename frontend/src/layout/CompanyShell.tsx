@@ -19,6 +19,7 @@ import { useCompanyTabs, useFinanceTabs, useProductivityTabs, useSectionHome } f
 import { OrderWindows } from "../pages/orders/OrdersPage";
 import { RentalWindows } from "../pages/rentals/RentalPage";
 import { ContactWindows } from "../pages/clients/ContactWindow";
+import { LocationWindows } from "../pages/settings/LocationsPage";
 import { ServiceLineWindows } from "../pages/rentals/Services";
 import { NewOperationWindows } from "../pages/service/NewOperation";
 import { TripWindows } from "../pages/trips/TripsPage";
@@ -248,6 +249,7 @@ export function CompanyShell({ user }: { user: User }) {
               // Outside the others: a service operation is begun from the window of an order too, and
               // a window hears only the links of what stands inside it.
               <ContactWindows>
+              <LocationWindows>
               <NewOperationWindows>
                 <TripWindows>
                   <RentalWindows>
@@ -259,6 +261,7 @@ export function CompanyShell({ user }: { user: User }) {
                   </RentalWindows>
                 </TripWindows>
               </NewOperationWindows>
+              </LocationWindows>
               </ContactWindows>
             )}
           </ScopeContext.Provider>

@@ -1,3 +1,4 @@
+import { contactName } from "../settings/CompanyProfilePage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -53,7 +54,7 @@ export function OwnerRequests({ base, title, hideEmpty }: { base: string; title:
 }
 
 type Question = (typeof QUESTIONS)[number];
-const PUBLIC = ["legal_name", "legal_form", "identifiers", "legal_address", "phone", "email", "website"] as const;
+const PUBLIC = ["legal_name", "legal_form", "identifiers", "legal_address", "website"] as const;
 
 function vehicleName(request: IncomingOwnerRequest) {
   const v = request.vehicle;
@@ -251,6 +252,10 @@ function OwnerRequestSteps({
     if (Array.isArray(raw)) return raw.map((item) => [item.type, item.value].filter(Boolean).join(": ")).join("; ");
     return String(raw);
   };
+  // The contacts the company has put into its public card, each under whose it is or its kind.
+  const shownContacts = Object.entries(facts).flatMap(([key, raw]) =>
+    key.startsWith("contact:") && raw && typeof raw === "object" && !Array.isArray(raw) ? [{ key, ...raw }] : [],
+  );
   const buttons = (q: Question) => (
     <div className="row-actions" style={{ justifyContent: "flex-start", marginTop: 12 }}>
       <button type="button" className="small-button" disabled={reply.pending} onClick={() => choose(q, true)}>
@@ -270,12 +275,18 @@ function OwnerRequestSteps({
     <Modal title={next === "link" ? company : vehicle} onClose={onClose}>
       {next === "link" ? (
         <>
-          {PUBLIC.some((key) => value(key)) ? (
+          {PUBLIC.some((key) => value(key)) || shownContacts.length ? (
             <dl className="facts small">
               {PUBLIC.filter((key) => value(key)).map((key) => (
                 <div key={key} style={{ display: "contents" }}>
                   <dt>{t(`company.${key}`)}</dt>
                   <dd>{value(key)}</dd>
+                </div>
+              ))}
+              {shownContacts.map((contact) => (
+                <div key={contact.key} style={{ display: "contents" }}>
+                  <dt>{contactName(t, contact)}</dt>
+                  <dd>{contact.value}</dd>
                 </div>
               ))}
             </dl>

@@ -113,6 +113,10 @@ export type Company = CompanySummary & {
   /** Whose number it is; further numbers with such captions (decision of 14.11.2026). */
   phone_label: string;
   extra_phones: { number: string; label: string }[];
+  /** The contacts of the company, each of a kind chosen from a list, with an optional caption
+   * of whose it is (customer's decisions of 01.01.2027). The first phone and the first email
+   * among them stand in `phone` and `email` too. */
+  contacts: CompanyContact[];
   email: string;
   website: string;
   description: string;
@@ -359,7 +363,7 @@ export type IncomingOwnerRequest = {
     public_id: string;
     display_name: string;
     /** What the company made public (§ 3.5.3); the empty fields are left out. */
-    public?: Record<string, string | { type: string; value: string }[]>;
+    public?: Record<string, string | { type: string; value: string }[] | { kind: string; value: string; label: string }>;
   };
   vehicle: { vehicle_id: string; make: string; model: string; year: number | null; plate: string; vin: string };
   created_at: string;
@@ -3198,3 +3202,6 @@ export type TyreIntakeVehicle = {
     works: string[];
   } | null;
 };
+
+/** A contact of a company; `id` names it in the public card of the company. */
+export type CompanyContact = { id: string; kind: string; value: string; label: string };

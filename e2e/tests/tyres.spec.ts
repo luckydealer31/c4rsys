@@ -484,11 +484,23 @@ test("the applications are switched on for the company, then marked in the locat
   await search.fill("");
   await expect(card("Патонг")).toBeVisible();
 
-  // The pencil opens the page of the location: its data and hours, without the applications.
-  await card("Чалонг").getByRole("button", { name: t("common.edit"), exact: true }).click();
+  // The pencil opens the location in a window over the list (customer's decision of
+  // 01.01.2027): its data and hours, without the applications; the sign beside the title of
+  // the window leads to its page.
+  const listOfLocations = page.url();
+  await card("Чалонг").getByRole("link", { name: t("common.edit"), exact: true }).click();
+  const locationWindow = page.getByRole("dialog");
+  await expect(locationWindow.getByTestId("location-window").getByLabel(t("locations.name"))).toHaveValue("Чалонг");
+  expect(page.url()).toBe(listOfLocations);
+  await expect(locationWindow.getByRole("checkbox")).toHaveCount(0);
+  await expect(locationWindow.getByRole("link", { name: `← ${t("company.tab_locations")}` })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(locationWindow).toHaveCount(0);
+  await card("Чалонг").getByRole("link", { name: t("common.edit"), exact: true }).click();
+  await locationWindow.getByRole("link", { name: t("cards.open_page"), exact: true }).click();
   await expect(page).toHaveURL(/\/company\/locations\/[0-9a-f-]+$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByLabel(t("locations.name"))).toHaveValue("Чалонг");
-  await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.getByRole("link", { name: `← ${t("company.tab_locations")}` }).click();
   await expect(card("Чалонг")).toBeVisible();
 

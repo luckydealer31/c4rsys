@@ -1,3 +1,4 @@
+import { useNarrow } from "../layout/useNarrow";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
@@ -69,14 +70,10 @@ export function useKept<T extends object>(list: string, initial: T): [T, (change
   return [value, keep];
 }
 
-/** Under this name the profile keeps how the card of a record is opened. */
-export const CARDS_LOOK = "cards";
-export type CardsLook = { open: "window" | "page" };
-
-/** Whether a link to a rental, a booking or a trip opens its card in a window over the page it
- * is pressed on, or leads to the page of the card — as the user has set it in the profile
- * (customer's decision of 18.12.2026). */
+/** Whether a link to a card opens it in a window over the page it is pressed on, or leads to
+ * the page of the card (customer's decision of 01.01.2027, instead of the setting of the profile
+ * of 18.12.2026): in a window on a computer, on the page on a phone. The window has a sign that
+ * leads to the page of the card. */
 export function useCardsInWindow(): boolean {
-  const me = useMe();
-  return (me.data?.list_looks?.[CARDS_LOOK] as Partial<CardsLook> | undefined)?.open !== "page";
+  return !useNarrow();
 }

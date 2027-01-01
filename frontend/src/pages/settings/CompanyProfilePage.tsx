@@ -3,7 +3,7 @@ import { Fragment, useState, type FormEvent, type KeyboardEvent, type PointerEve
 import { useTranslation } from "react-i18next";
 
 import { useApi } from "../../api/queries";
-import type { Company, JournalEntry } from "../../api/types";
+import type { Company, CompanyContact, JournalEntry } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { Avatar, ImagePicker } from "../../components/images";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect";
@@ -17,8 +17,42 @@ type RequisiteField = "legal_name" | "legal_form" | "legal_address" | "email" | 
 
 type Requisites = Pick<
   Company,
-  RequisiteField | "country" | "description" | "identifiers" | "phone" | "phone_label" | "extra_phones"
+  RequisiteField | "country" | "description" | "identifiers" | "phone" | "phone_label" | "extra_phones" | "contacts"
 >;
+
+/** The kinds of a contact of the company: those of a contact of a client and a fax (customer's
+ * decision of 01.01.2027). */
+export const COMPANY_CONTACT_KINDS = [
+  "phone",
+  "email",
+  "fax",
+  "whatsapp",
+  "telegram",
+  "line",
+  "viber",
+  "wechat",
+  "signal",
+  "kakaotalk",
+  "zalo",
+  "facebook_messenger",
+  "other",
+] as const;
+
+/** The name of a kind of contact. */
+export function contactKind(t: (key: string) => string, kind: string): string {
+  return kind === "phone" || kind === "email" || kind === "fax" ? t(`company.${kind}`) : t(`clients.messenger_${kind}`);
+}
+
+/** What a contact is shown under: whose it is, as the company has named it, or its kind. */
+export const contactName = (t: (key: string) => string, contact: { kind: string; label: string }) =>
+  contact.label || contactKind(t, contact.kind);
+
+/** The contacts as they are sent and compared: the rows left empty are dropped; a row added in
+ * the form has no ID of the server yet. */
+const sentContacts = (rows: CompanyContact[]) =>
+  rows
+    .filter((row) => row.value.trim())
+    .map((row) => ({ ...(row.id.startsWith("new") ? {} : { id: row.id }), kind: row.kind, value: row.value.trim(), label: row.label.trim() }));
 
 function requisitesOf(company: Company): Requisites {
   return {
@@ -33,23 +67,17 @@ function requisitesOf(company: Company): Requisites {
     country: company.country,
     description: company.description,
     identifiers: company.identifiers,
+    contacts: company.contacts ?? [],
   };
 }
 
-// § 3.1.8: additional profile fields that may be put into the public card.
-const PUBLIC_FIELDS = [
-  "country",
-  "legal_name",
-  "legal_form",
-  "identifiers",
-  "legal_address",
-  "phone",
-  "email",
-  "website",
-  "description",
-] as const;
+// § 3.1.8: additional profile fields that may be put into the public card; every contact of the
+// company is put into it by itself, under the name «contact:<its ID>» (customer's decision of
+// 01.01.2027).
+const PUBLIC_FIELDS = ["country", "legal_name", "legal_form", "identifiers", "legal_address", "website", "description"] as const;
 
-type PublicField = (typeof PUBLIC_FIELDS)[number];
+type PublicField = string;
+const isContact = (key: string) => key.startsWith("contact:");
 
 /** May set what is public (§ 3.1.8): the top authority or full rights, as the server checks. */
 export function useMayPublish(): boolean {
@@ -68,9 +96,22 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
   const company = useCompany();
   const client = useQueryClient();
   const save = useCommand<{ fields: string[]; expected_version: number }, unknown>(`/c/${company.public_id}/public-fields`, "PUT");
-  const [chosen, setChosen] = useState<PublicField[]>(
-    (company.public_fields ?? []).filter((key): key is PublicField => (PUBLIC_FIELDS as readonly string[]).includes(key)),
-  );
+  const contacts = company.contacts ?? [];
+  const contactOf = (key: PublicField) => contacts.find((c) => `contact:${c.id}` === key);
+  // Everything that may stand in the card: the contacts after the addresses, as in the card of
+  // the company.
+  const all: PublicField[] = [
+    ...PUBLIC_FIELDS.filter((key) => key !== "website" && key !== "description"),
+    ...contacts.map((c) => `contact:${c.id}`),
+    "website",
+    "description",
+  ];
+  const [chosen, setChosen] = useState<PublicField[]>((company.public_fields ?? []).filter((key) => all.includes(key)));
+  /** The name of a field in the list of what may be added: a contact — with its value. */
+  const name = (key: PublicField) => {
+    const contact = contactOf(key);
+    return contact ? `${contactName(t, contact)}: ${contact.value}` : t(`company.${key}`);
+  };
   const [dragged, setDragged] = useState<PublicField | null>(null);
   // What a field shows, as the company has named it (customer's remark of 31.12.2026): every
   // identifier under its own name («ИНН»), the number under whose it is («Директор»), the
@@ -78,11 +119,11 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
   const rows = (key: PublicField): [string, string][] =>
     key === "identifiers"
       ? company.identifiers.filter((x) => x.value).map((x): [string, string] => [x.type || t("company.identifiers"), x.value])
-      : key === "phone"
-        ? [[company.phone_label || t("company.phone"), company.phone]]
+      : isContact(key)
+        ? contacts.filter((c) => `contact:${c.id}` === key).map((c): [string, string] => [contactName(t, c), c.value])
         : key === "country"
           ? [[t("company.country"), company.country && (countries(i18n.language).find((c) => c.code === company.country)?.name ?? company.country)]]
-          : [[t(`company.${key}`), company[key]]];
+          : [[t(`company.${key}`), String(company[key as (typeof PUBLIC_FIELDS)[number]] ?? "")]];
   const value = (key: PublicField) => rows(key).some(([, text]) => text);
   /** Puts a field at a place among the others; the same place changes nothing. */
   const put = (key: PublicField, at: number) =>
@@ -109,7 +150,7 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
     event.preventDefault();
     put(key, index + by);
   };
-  const rest = PUBLIC_FIELDS.filter((key) => !chosen.includes(key));
+  const rest = all.filter((key) => !chosen.includes(key));
   return (
     <Modal wide title={t("company.public_card")} info={t("company.public_hint")} onClose={onClose}>
       <div className="stack">
@@ -149,7 +190,7 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   className="mini-tool"
-                  aria-label={`${t("company.public_card_remove")}: ${t(`company.${key}`)}`}
+                  aria-label={`${t("company.public_card_remove")}: ${name(key)}`}
                   title={t("company.public_card_remove")}
                   onClick={() => setChosen(chosen.filter((x) => x !== key))}
                 >
@@ -173,7 +214,7 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
                   title={value(key) ? undefined : t("company.public_card_not_filled")}
                   onClick={() => put(key, chosen.length)}
                 >
-                  + {t(`company.${key}`)}
+                  + {name(key)}
                 </button>
               ))}
             </div>
@@ -244,7 +285,21 @@ export function ProfileHistoryCard() {
   const zone = company.timezone ?? deviceTimeZone();
   const value = (v: unknown, field: string) => {
     if (field === "public_fields" && Array.isArray(v))
-      return v.length ? v.map((x) => t(`company.${String(x)}`)).join(", ") : "—";
+      return v.length
+        ? v
+            .map((x) => {
+              const contact = isContact(String(x)) ? (company.contacts ?? []).find((c) => `contact:${c.id}` === x) : undefined;
+              return contact ? `${contactName(t, contact)}: ${contact.value}` : isContact(String(x)) ? t("company.contact") : t(`company.${String(x)}`);
+            })
+            .join(", ")
+        : "—";
+    // The contacts: «kind: value (whose)», not the stored structure.
+    if (field === "contacts" && Array.isArray(v))
+      return v.length
+        ? (v as Partial<CompanyContact>[])
+            .map((x) => `${contactKind(t, x.kind ?? "other")}: ${x.value ?? ""}${x.label ? ` (${x.label})` : ""}`)
+            .join(", ")
+        : "—";
     // Identifiers: «ИНН: 7701234567», not the stored structure (customer's remark of 01.01.2027).
     if (field === "identifiers" && Array.isArray(v))
       return v.length
@@ -280,6 +335,9 @@ export function ProfileHistoryCard() {
                       // The split of the columns of the public card is not set by hand any more
                       // (01.01.2027): a number of the layout says nothing to a reader.
                       .filter((key) => key !== "public_split")
+                      // The first phone and the first email of the contacts are kept in fields of
+                      // their own too: where the contacts are named, those say nothing new.
+                      .filter((key) => !("contacts" in (entry.after ?? {})) || !["phone", "phone_label", "extra_phones", "email"].includes(key))
                       .map((key) => (
                       <div key={key}>
                         {t(`company.${key}`, { defaultValue: key })}: {value(entry.before?.[key], key)} →{" "}
@@ -387,10 +445,15 @@ export function CompanyProfileForm({
   // not taken out; after the main number the next one becomes the main. Nothing is stored
   // until «Save», so «Cancel» brings it all back.
   const dropIdentifier = (index: number) => setExtra({ ...extra, identifiers: identifierRows.filter((_, i) => i !== index) });
-  const dropPhone = (index: number) => {
-    const [main, ...rest] = phoneRows.filter((_, i) => i !== index);
-    setExtra({ ...extra, phone: main?.number ?? "", phone_label: main?.label ?? "", extra_phones: rest });
-  };
+  // In the card of the company a row stands only when it is added (customer's decision of
+  // 01.01.2027): with no contact and no details there is only the button that adds one.
+  const setContact = (index: number, change: Partial<CompanyContact>) =>
+    setExtra({ ...extra, contacts: extra.contacts.map((row, i) => (i === index ? { ...row, ...change } : row)) });
+  const addContact = () =>
+    setExtra({ ...extra, contacts: [...extra.contacts, { id: `new${Date.now()}`, kind: "phone", value: "", label: "" }] });
+  const dropContact = (index: number) => setExtra({ ...extra, contacts: extra.contacts.filter((_, i) => i !== index) });
+  const cardIdentifiers = extra.identifiers;
+  const addIdentifier = () => setExtra({ ...extra, identifiers: [...extra.identifiers, { type: "", value: "" }] });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -403,8 +466,16 @@ export function CompanyProfileForm({
     if (!onClose && form.timezone !== company.timezone) changes.timezone = form.timezone;
     if (withRequisites) {
       const before = requisitesOf(company);
+      // The card of the company names the contacts; the form of the first setup — the phones
+      // and the email by their former fields, which the server keeps in step with the contacts.
+      const inCard = Boolean(onClose);
       for (const key of Object.keys(extra) as (keyof Requisites)[]) {
-        if (JSON.stringify(extra[key]) !== JSON.stringify(before[key])) changes[key] = extra[key];
+        if (key === "contacts") {
+          const rows = sentContacts(extra.contacts);
+          if (inCard && JSON.stringify(rows) !== JSON.stringify(sentContacts(before.contacts))) changes.contacts = rows;
+        } else if (inCard && ["phone", "phone_label", "extra_phones", "email"].includes(key)) {
+          continue;
+        } else if (JSON.stringify(extra[key]) !== JSON.stringify(before[key])) changes[key] = extra[key];
       }
     }
     const done = await save.run(changes);
@@ -502,7 +573,7 @@ export function CompanyProfileForm({
               {editable ? (
                 <button
                   type="button"
-                  className="link"
+                  className="secondary small-button row-add"
                   onClick={() => setExtra({ ...extra, identifiers: [...identifierRows, { type: "", value: "" }] })}
                 >
                   {t("company.identifier_add")}
@@ -538,7 +609,7 @@ export function CompanyProfileForm({
               {editable ? (
                 <button
                   type="button"
-                  className="link"
+                  className="secondary small-button row-add"
                   onClick={() => setExtra({ ...extra, extra_phones: [...extra.extra_phones, { number: "", label: "" }] })}
                 >
                   {t("company.phone_add")}
@@ -630,7 +701,7 @@ export function CompanyProfileForm({
               </select>,
             )}
             {plain("legal_form")}
-            {identifierRows.map((item, index) => {
+            {cardIdentifiers.map((item, index) => {
               const pair = (
               <div className="facts-pair" key={`id${index}`}>
                 <input
@@ -654,11 +725,7 @@ export function CompanyProfileForm({
               );
               return pair;
             })}
-            <button
-              type="button"
-              className="link"
-              onClick={() => setExtra({ ...extra, identifiers: [...identifierRows, { type: "", value: "" }] })}
-            >
+            <button type="button" className={cardIdentifiers.length % 2 ? "secondary small-button row-add pair-add" : "secondary small-button row-add"} onClick={addIdentifier}>
               {t("company.identifier_add")}
             </button>
             {
@@ -667,40 +734,40 @@ export function CompanyProfileForm({
                 <input value={extra.legal_address} onChange={(e) => setExtra({ ...extra, legal_address: e.target.value })} />
               </label>
             }
-            {phoneRows.map((item, index) => {
-              const pair = (
-              <div className="facts-pair" key={`phone${index}`}>
+            <label className="whole">
+              <span>{t("company.website")}</span>
+              <input value={extra.website} onChange={(e) => setExtra({ ...extra, website: e.target.value })} />
+            </label>
+            {/* The contacts of the company (customer's decisions of 01.01.2027): the kind is
+                chosen from a list, then the contact itself; whose it is may be left empty. */}
+            {extra.contacts.map((row, index) => (
+              <div className="facts-contact whole" key={row.id} data-testid="company-contact">
+                <select value={row.kind} aria-label={`${t("company.contact_kind")} ${index + 1}`} onChange={(e) => setContact(index, { kind: e.target.value })}>
+                  {COMPANY_CONTACT_KINDS.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {contactKind(t, kind)}
+                    </option>
+                  ))}
+                </select>
                 <input
-                  value={item.label}
-                  aria-label={`${t("company.phone_label")} ${index + 1}`}
-                  placeholder={t("company.phone_label")}
-                  onChange={(e) => setPhone(index, { ...item, label: e.target.value })}
+                  type={row.kind === "email" ? "email" : row.kind === "phone" || row.kind === "fax" ? "tel" : "text"}
+                  value={row.value}
+                  aria-label={`${t("company.contact_value")} ${index + 1}`}
+                  placeholder={contactKind(t, row.kind)}
+                  onChange={(e) => setContact(index, { value: e.target.value })}
                 />
                 <input
-                  type="tel"
-                  value={item.number}
-                  aria-label={`${t("company.phone")} ${index + 1}`}
-                  placeholder={t("company.phone")}
-                  onChange={(e) => setPhone(index, { ...item, number: e.target.value })}
+                  value={row.label}
+                  aria-label={`${t("company.contact_label")} ${index + 1}`}
+                  placeholder={t("company.contact_label")}
+                  onChange={(e) => setContact(index, { label: e.target.value })}
                 />
-                <IconButton
-                  icon="trash"
-                  label={`${t("company.row_remove")}: ${t("company.phone")} ${index + 1}`}
-                  onClick={() => dropPhone(index)}
-                />
+                <IconButton icon="trash" label={`${t("company.row_remove")}: ${t("company.contact")} ${index + 1}`} onClick={() => dropContact(index)} />
               </div>
-              );
-              return pair;
-            })}
-            <button
-              type="button"
-              className="link"
-              onClick={() => setExtra({ ...extra, extra_phones: [...extra.extra_phones, { number: "", label: "" }] })}
-            >
-              {t("company.phone_add")}
+            ))}
+            <button type="button" className="secondary small-button row-add" onClick={addContact}>
+              {t("company.contact_add")}
             </button>
-            {plain("email")}
-            {plain("website")}
           </div>
           <ErrorMessage error={save.error} />
           <div className="actions">

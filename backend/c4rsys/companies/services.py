@@ -3,6 +3,8 @@
 ТЗ § 3.1, § 3.3.4–3.3.5, § 3.3.8, § 22.1.4, § 22.1.7.
 """
 
+import re
+import secrets
 import zoneinfo
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -304,25 +306,85 @@ PUBLIC_FIELDS = (
     "identifiers",
     "legal_address",
     "actual_address",
-    "phone",
-    "email",
     "website",
     "description",
 )
 
+# The kinds of a contact of the company: those of a contact of a client and a fax (customer's
+# decision of 01.01.2027).
+COMPANY_CONTACT_KINDS = (
+    "phone",
+    "email",
+    "fax",
+    "whatsapp",
+    "telegram",
+    "line",
+    "viber",
+    "wechat",
+    "signal",
+    "kakaotalk",
+    "zalo",
+    "facebook_messenger",
+    "other",
+)
+MAX_COMPANY_CONTACTS = 20
+# A contact in the public card: every contact is put into it or left out by itself (customer's
+# decision of 01.01.2027), so the card names it by its ID.
+PUBLIC_CONTACT = re.compile(r"^contact:([0-9a-f]{8})$")
+
+
+def new_contact_id() -> str:
+    return secrets.token_hex(4)
+
+
+def _keep_contact_fields(company: Company) -> None:
+    """The first phone with its caption, the further phones and the first email of the contacts
+    — into the fields that the documents and the back office read."""
+    phones = [c for c in company.contacts if c["kind"] == "phone"]
+    emails = [c for c in company.contacts if c["kind"] == "email"]
+    company.phone = phones[0]["value"][:40] if phones else ""
+    company.phone_label = phones[0]["label"] if phones else ""
+    company.extra_phones = [{"number": c["value"], "label": c["label"]} for c in phones[1:]]
+    company.email = emails[0]["value"] if emails else ""
+
+
+def _contacts_of_fields(company: Company) -> None:
+    """The reverse, for a change that names the phones and the email by their former fields (the
+    first setup): the phones and the email among the contacts follow the fields; a contact that
+    stays keeps its ID, so it stays in the public card; the other kinds are not touched."""
+    former = list(company.contacts)
+
+    def contact(kind: str, value: str, label: str | None) -> dict[str, str]:
+        for item in former:
+            if item["kind"] == kind and item["value"] == value:
+                former.remove(item)
+                return {**item, "label": item["label"] if label is None else label}
+        return {"id": new_contact_id(), "kind": kind, "value": value, "label": label or ""}
+
+    phones = [(company.phone, company.phone_label)] if company.phone else []
+    phones += [(item["number"], item["label"]) for item in company.extra_phones]
+    fresh = [contact("phone", number, label) for number, label in phones]
+    if company.email:
+        fresh.append(contact("email", company.email, None))
+    others = [c for c in company.contacts if c["kind"] not in ("phone", "email")]
+    company.contacts = fresh + others
+
 
 def public_data(company: Company) -> dict[str, Any]:
-    """Values of the fields the company made public, the empty ones left out (§ 3.5.3)."""
-    data = {}
+    """Values of the fields the company made public, the empty ones left out (§ 3.5.3). A public
+    contact goes with its kind and with whose it is, as the company has named it."""
+    data: dict[str, Any] = {}
+    contacts = {c["id"]: c for c in company.contacts}
     for key in company.public_fields:
-        if key in PUBLIC_FIELDS:
+        found = PUBLIC_CONTACT.match(key)
+        if found:
+            contact = contacts.get(found.group(1))
+            if contact:
+                data[key] = {k: contact[k] for k in ("kind", "value", "label")}
+        elif key in PUBLIC_FIELDS:
             value = getattr(company, key)
             if value:
                 data[key] = value
-                # A public number is shown with whose it is, as the company has named it
-                # (customer's remark of 31.12.2026).
-                if key == "phone" and company.phone_label:
-                    data["phone_label"] = company.phone_label
     return data
 
 
@@ -339,7 +401,8 @@ def set_public_fields(
     if company.version != expected_version:
         raise errors.version_conflict()
     # In the order the card is put together in (customer's decision of 31.12.2026).
-    wanted = list(dict.fromkeys(key for key in fields if key in PUBLIC_FIELDS))
+    contacts = {f"contact:{c['id']}" for c in company.contacts}
+    wanted = list(dict.fromkeys(key for key in fields if key in PUBLIC_FIELDS or key in contacts))
     before = list(company.public_fields)
     # Where the second column of the card begins; not given — it stays as it was.
     split_before = company.public_split
@@ -387,6 +450,7 @@ def profile_snapshot(company: Company) -> dict[str, Any]:
         **{key: getattr(company, key) for key in REQUISITES},
         "identifiers": company.identifiers,
         "extra_phones": company.extra_phones,
+        "contacts": company.contacts,
     }
 
 
@@ -535,6 +599,19 @@ def update_profile(
     for key in [*REQUISITES, "identifiers", "extra_phones"]:
         if key in changes:
             setattr(company, key, changes[key])
+    if "contacts" in changes:
+        company.contacts = changes["contacts"]
+        _keep_contact_fields(company)
+    elif any(key in changes for key in ("phone", "phone_label", "extra_phones", "email")):
+        _contacts_of_fields(company)
+    # A contact taken out of the company leaves its public card too.
+    known = {c["id"] for c in company.contacts}
+    public_before = list(company.public_fields)
+    company.public_fields = [
+        key
+        for key in company.public_fields
+        if not (found := PUBLIC_CONTACT.match(key)) or found.group(1) in known
+    ]
     after = profile_snapshot(company)
     company.version += 1
     company.save(
@@ -546,15 +623,28 @@ def update_profile(
             *REQUISITES,
             "identifiers",
             "extra_phones",
+            "contacts",
+            "public_fields",
             "version",
             "updated_at",
         ]
     )
+    changed = {k for k in before if before[k] != after[k]}
     ctx.audit(
         "company.profile_changed",
         object_type="company",
         object_id=company.public_id,
-        before={k: v for k, v in before.items() if before[k] != after[k]},
-        after={k: v for k, v in after.items() if before[k] != after[k]},
+        before={
+            **{k: before[k] for k in before if k in changed},
+            **({"public_fields": public_before} if public_before != company.public_fields else {}),
+        },
+        after={
+            **{k: after[k] for k in after if k in changed},
+            **(
+                {"public_fields": list(company.public_fields)}
+                if public_before != company.public_fields
+                else {}
+            ),
+        },
     )
     return company

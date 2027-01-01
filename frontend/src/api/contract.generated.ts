@@ -7,6 +7,7 @@ import type { Booking, CashAccount, Client, Company, Employee, Location, Order, 
 
 export const company: Company = {
   "actual_address": "",
+  "contacts": [],
   "context_types": [
     "rental"
   ],

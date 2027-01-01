@@ -7,7 +7,7 @@ import { Card, IconButton } from "../../components/ui";
 import { SubBar } from "../../layout/SubBar";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
-import { CompanyProfileForm, PublicCardWindow, useMayPublish } from "../settings/CompanyProfilePage";
+import { CompanyProfileForm, PublicCardWindow, contactName, useMayPublish } from "../settings/CompanyProfilePage";
 import { SectionSearch } from "../search/SearchPage";
 import { RowSearch } from "../../components/RowSearch";
 
@@ -30,11 +30,10 @@ export function CompanyPage() {
     [t("company.legal_form"), company.legal_form],
     ...company.identifiers.map((item): [string, string] => [item.type, item.value]),
     [t("company.legal_address"), company.legal_address],
-    // Each number with whose it is; without a caption — «Phone» (decision of 14.11.2026).
-    [company.phone_label || t("company.phone"), company.phone],
-    ...company.extra_phones.map((item): [string, string] => [item.label || t("company.phone"), item.number]),
-    [t("company.email"), company.email],
     [t("company.website"), company.website],
+    // Each contact with whose it is; without a caption — its kind (customer's decisions of
+    // 14.11.2026 and 01.01.2027).
+    ...(company.contacts ?? []).map((item): [string, string] => [contactName(t, item), item.value]),
   ];
   // Only what is filled: no dashes for empty fields (decision of 14.11.2026).
   const filled = facts.filter(([, value]) => value);

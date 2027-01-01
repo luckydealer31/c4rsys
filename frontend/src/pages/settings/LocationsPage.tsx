@@ -1,14 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate } from "react-router";
+
+import { CardFrame, useCardFrame, useCardId } from "../../components/cardFrame";
+import { LinkWindows } from "../../components/CardWindow";
 
 import type { ApiError } from "../../api/client";
 import { useApi } from "../../api/queries";
 import type { ContextType, Location } from "../../api/types";
 import { MotionIcon } from "../../components/motion/MotionIcon";
 import { useCommand } from "../../api/useCommand";
-import { Card, ErrorMessage, Field, IconButton, Loading, Modal } from "../../components/ui";
+import { Card, ErrorMessage, Field, Loading, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
 import { SubBar } from "../../layout/SubBar";
@@ -270,7 +273,6 @@ const SETUP: Partial<Record<ContextType, { text: string; path: string }>> = {
  * location (customer's decision of 04.12.2026). Whoever may not switch them sees only what works
  * here. */
 function LocationCard({ location }: { location: Location }) {
-  const navigate = useNavigate();
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -307,11 +309,16 @@ function LocationCard({ location }: { location: Location }) {
           <span className="badge warn">{t(`locations.state_${location.state}`)}</span>
         ) : null}
         <span className="block-edit">
-          <IconButton
-            icon="edit"
-            label={t("common.edit")}
-            onClick={() => navigate(companyPath(company, `/company/locations/${location.id}`))}
-          />
+          {/* A link: the windows of the locations hear it — a window on a computer, the page
+              on a phone (customer's decision of 01.01.2027). */}
+          <Link
+            className="icon-button"
+            to={companyPath(company, `/company/locations/${location.id}`)}
+            title={t("common.edit")}
+            aria-label={t("common.edit")}
+          >
+            <Icon name="edit" size={18} />
+          </Link>
         </span>
       </div>
       <p className="muted small">
@@ -379,14 +386,18 @@ export function LocationPage() {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
-  const { id = "" } = useParams();
+  const id = useCardId();
+  const frame = useCardFrame();
   const locations = useLocations();
   const location = locations.data?.locations.find((l) => l.id === id);
   return (
     <div className="page">
-      <p>
-        <Link to={companyPath(company, "/company/locations")}>← {t("company.tab_locations")}</Link>
-      </p>
+      {/* In a window the way back is its cross. */}
+      {frame ? null : (
+        <p>
+          <Link to={companyPath(company, "/company/locations")}>← {t("company.tab_locations")}</Link>
+        </p>
+      )}
       {locations.isLoading ? <Loading /> : null}
       {locations.data && !location ? <p className="muted">{t("locations.not_found")}</p> : null}
       {location ? <LocationForm location={location} editable={can("location.edit")} /> : null}
@@ -398,6 +409,7 @@ function LocationForm({ location, editable }: { location: Location; editable: bo
   const { t } = useTranslation();
   const company = useCompany();
   const navigate = useNavigate();
+  const frame = useCardFrame();
   const refresh = useRefresh();
   const base = `/c/${company.public_id}/locations/${location.id}`;
   const [form, setForm] = useState({
@@ -498,7 +510,8 @@ function LocationForm({ location, editable }: { location: Location; editable: bo
                         onClick={async () => {
                           if ((await remove.run({})) !== null) {
                             await refresh();
-                            navigate(companyPath(company, "/company/locations"));
+                            if (frame) frame.close();
+                            else navigate(companyPath(company, "/company/locations"));
                           }
                         }}
                       >
@@ -554,5 +567,50 @@ function Refusal({ error }: { error: ApiError | null }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** The page of a location in the path of a link. */
+const LOCATION_CARD = /\/company\/locations\/([0-9a-f]{8}-[0-9a-f-]{27})$/;
+
+/** A link to a location — the pencil of its card, its name in the settings of an application —
+ * opens it in a window over the page it is pressed on; on a phone it leads to the page
+ * (customer's decision of 01.01.2027). The sign beside the title leads to the page. */
+export function LocationWindows({ children }: { children: ReactNode }) {
+  return (
+    <LinkWindows pattern={LOCATION_CARD} render={(id, onClose) => <LocationWindow key={id} id={id} onClose={onClose} />}>
+      {children}
+    </LinkWindows>
+  );
+}
+
+function LocationWindow({ id, onClose }: { id: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const open = useCallback(() => undefined, []);
+  return (
+    <Modal
+      wide
+      title={t("locations.window_title")}
+      onClose={onClose}
+      beside={
+        // `data-page`: this link is not heard by the windows — it leads to the page.
+        <Link
+          className="icon-button head-icon"
+          data-page=""
+          to={companyPath(company, `/company/locations/${id}`)}
+          title={t("cards.open_page")}
+          aria-label={t("cards.open_page")}
+        >
+          <Icon name="open_page" size={16} />
+        </Link>
+      }
+    >
+      <div className="card-in-window" data-testid="location-window">
+        <CardFrame id={id} asked="" open={open} close={onClose}>
+          <LocationPage />
+        </CardFrame>
+      </div>
+    </Modal>
   );
 }

@@ -180,11 +180,11 @@ test("one line of one height stands under the tabs of a section on every tab", a
   // whose it is take a half, the number the longer (customer's remark of 30.12.2026).
   {
     const at = async (key: string) => (await page.getByLabel(t(key), { exact: true }).boundingBox())!;
-    const [legalName, description, country, legalForm, email, site] = [
+    const [legalName, description, country, legalForm, site] = [
       await at("company.legal_name"), await at("company.description"),
       // The name of a choice carries what is chosen, so it is not looked for word for word.
       (await page.getByLabel(t("company.country")).boundingBox())!,
-      await at("company.legal_form"), await at("company.email"), await at("company.website"),
+      await at("company.legal_form"), await at("company.website"),
     ];
     expect(Math.abs(legalName.y - fieldNameAt.y)).toBeLessThan(3);
     expect(Math.abs(legalName.width - fieldNameAt.width)).toBeLessThan(3);
@@ -192,7 +192,14 @@ test("one line of one height stands under the tabs of a section on every tab", a
     expect(description.width).toBeGreaterThan(fieldNameAt.width + legalName.width);
     expect(country.y).toBeGreaterThan(description.y + description.height);
     expect(Math.abs(country.y - legalForm.y)).toBeLessThan(3);
-    expect(Math.abs(email.y - site.y)).toBeLessThan(3);
+    // The site takes the whole line; the e-mail is a contact now (customer's decision of 01.01.2027).
+    expect(site.width).toBeGreaterThan(description.width - 3);
+    await expect(page.getByLabel(t("company.email"), { exact: true })).toHaveCount(0);
+    // With no details and no number there is no row — only the button that adds one
+    // (customer's decision of 01.01.2027).
+    await expect(page.getByLabel(t("company.identifier_type"), { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("company-contact")).toHaveCount(0);
+    await page.getByRole("button", { name: t("company.identifier_add"), exact: true }).click();
     const [whose, number] = [await at("company.identifier_type"), await at("company.identifier_value")];
     expect(Math.abs(whose.y - number.y)).toBeLessThan(3);
     expect(number.width).toBeGreaterThan(whose.width * 1.5);
@@ -216,7 +223,17 @@ test("one line of one height stands under the tabs of a section on every tab", a
   // others find the company. The form of the card has no ticks.
   await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
   await page.getByLabel(t("company.legal_name"), { exact: true }).fill("ООО Тест Аренда");
-  await page.getByLabel(t("company.email"), { exact: true }).fill("office@example.com");
+  // A contact of the company: its kind is chosen from a list, then the contact itself; whose it
+  // is may be left empty (customer's decisions of 01.01.2027).
+  const addContact = page.getByRole("button", { name: t("company.contact_add"), exact: true });
+  const kind = (n: number) => page.getByLabel(`${t("company.contact_kind")} ${n}`, { exact: true });
+  const contact = (n: number) => page.getByLabel(`${t("company.contact_value")} ${n}`, { exact: true });
+  const whose = (n: number) => page.getByLabel(`${t("company.contact_label")} ${n}`, { exact: true });
+  await expect(addContact).toHaveClass(/small-button/);
+  await addContact.click();
+  await expect(kind(1).locator("option")).toContainText([t("company.phone"), t("company.email"), t("company.fax"), "WhatsApp", "Telegram", "LINE"]);
+  await kind(1).selectOption("email");
+  await contact(1).fill("office@example.com");
   await expect(page.locator(".company-card input[type=checkbox]")).toHaveCount(0);
   await page.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(page.locator("dl.facts-view")).toContainText("ООО Тест Аренда");
@@ -229,28 +246,49 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(leave).toHaveCount(0);
   await expect(bar.getByRole("link", { name: t("links.incoming_title"), exact: true })).toHaveCount(0);
   await expect(page.locator(".company-facts > .actions").getByRole("button")).toHaveText([t("common.save"), t("common.cancel"), t("company.public_card")]);
-  // A number is named by whose it is, an identifier by its own name.
-  await page.getByLabel(`${t("company.phone")} 1`, { exact: true }).fill("+66 81 000 0000");
-  await page.getByLabel(`${t("company.phone_label")} 1`, { exact: true }).fill("Директор");
+  // A contact is named by whose it is, details by their own name.
+  const addDetails = page.getByRole("button", { name: t("company.identifier_add"), exact: true });
+  await expect(contact(1)).toHaveValue("office@example.com");
+  await addContact.click();
+  await contact(2).fill("+66 81 000 0000");
+  await whose(2).fill("Директор");
+  await addContact.click();
+  await kind(3).selectOption("whatsapp");
+  await contact(3).fill("+66 82 000 0000");
+  await addContact.click();
+  await kind(4).selectOption("fax");
+  await contact(4).fill("+66 2 000 0002");
+  await addDetails.click();
   await page.getByLabel(t("company.identifier_type"), { exact: true }).fill("ИНН");
   await page.getByLabel(t("company.identifier_value"), { exact: true }).fill("7701234567");
-  // A row of a number or of an identifier is taken out by its bin (customer's decision of
-  // 01.01.2027): the only row is emptied; after the main number the next one becomes the main.
-  await page.getByRole("button", { name: t("company.phone_add"), exact: true }).click();
-  await page.getByLabel(`${t("company.phone")} 2`, { exact: true }).fill("+66 82 000 0000");
-  await page.getByRole("button", { name: t("company.identifier_add"), exact: true }).click();
+  // «Add details» stands beside an odd row, in the free half of its line.
+  {
+    const [field, button] = [(await page.getByLabel(t("company.identifier_value"), { exact: true }).boundingBox())!, (await addDetails.boundingBox())!];
+    expect(button.x).toBeGreaterThan(field.x + field.width);
+    expect(button.y).toBeLessThan(field.y + field.height);
+  }
+  // A contact takes a line: its kind, the contact, whose it is, the bin; «Add a contact» under.
+  {
+    const [a, b, c, button] = [(await kind(2).boundingBox())!, (await contact(2).boundingBox())!, (await whose(2).boundingBox())!, (await addContact.boundingBox())!];
+    expect(Math.abs(a.y - b.y)).toBeLessThan(3);
+    expect(b.x).toBeGreaterThan(a.x + a.width);
+    expect(c.x).toBeGreaterThan(b.x + b.width);
+    expect(button.y).toBeGreaterThan((await contact(4).boundingBox())!.y);
+  }
+  // A row of a contact or of details is taken out by its bin; the last row goes too.
+  await addDetails.click();
   await page.getByLabel(`${t("company.identifier_value")} 2`, { exact: true }).fill("999");
   await page.getByRole("button", { name: new RegExp(`^${t("company.row_remove")}: .* 2$`) }).first().click();
   await expect(page.getByLabel(`${t("company.identifier_value")} 2`, { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: `${t("company.row_remove")}: ${t("company.phone")} 1`, exact: true }).click();
-  await expect(page.getByLabel(`${t("company.phone")} 2`, { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel(`${t("company.phone")} 1`, { exact: true })).toHaveValue("+66 82 000 0000");
-  await page.getByRole("button", { name: `${t("company.row_remove")}: ${t("company.phone")} 1`, exact: true }).click();
-  await expect(page.getByLabel(`${t("company.phone")} 1`, { exact: true })).toHaveValue("");
-  await page.getByLabel(`${t("company.phone")} 1`, { exact: true }).fill("+66 81 000 0000");
-  await page.getByLabel(`${t("company.phone_label")} 1`, { exact: true }).fill("Директор");
+  await page.getByRole("button", { name: `${t("company.row_remove")}: ${t("company.contact")} 4`, exact: true }).click();
+  await expect(contact(4)).toHaveCount(0);
+  await expect(contact(3)).toHaveValue("+66 82 000 0000");
   await page.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(page.locator("dl.facts-view")).toContainText("7701234567");
+  // The card names a contact by whose it is, or by its kind.
+  await expect(page.locator("dl.facts-view")).toContainText(/Директор\s*\+66 81 000 0000/);
+  await expect(page.locator("dl.facts-view")).toContainText(/WhatsApp\s*\+66 82 000 0000/);
+  await expect(page.locator("dl.facts-view")).not.toContainText("+66 2 000 0002");
   await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
   await publicCard.click();
   const found = page.getByRole("dialog", { name: t("company.public_card"), exact: true });
@@ -263,7 +301,10 @@ test("one line of one height stands under the tabs of a section on every tab", a
   // What is not filled cannot be added.
   await expect(found.getByRole("button", { name: `+ ${t("company.website")}`, exact: true })).toBeDisabled();
   await found.getByRole("button", { name: `+ ${t("company.legal_name")}`, exact: true }).click();
-  await found.getByRole("button", { name: `+ ${t("company.email")}`, exact: true }).click();
+  // Every contact is put into the card by itself (customer's decision of 01.01.2027).
+  const fact = (text: string) => shown.locator(".search-card-fact", { hasText: text });
+  await expect(found.getByRole("button", { name: "+ WhatsApp: +66 82 000 0000", exact: true })).toBeVisible();
+  await found.getByRole("button", { name: `+ ${t("company.email")}: office@example.com`, exact: true }).click();
   await expect(shown.locator(".search-card-fact")).toContainText(["ООО Тест Аренда", "office@example.com"]);
   // A field is dragged over another and takes its place (customer's decision of 31.12.2026).
   const drag = async (from: string, x: number, y: number) => {
@@ -275,7 +316,7 @@ test("one line of one height stands under the tabs of a section on every tab", a
   };
   {
     const first = (await shown.getByTestId("public-legal_name").boundingBox())!;
-    await drag("public-email", first.x + 40, first.y + 4);
+    await drag((await fact("office@example.com").getAttribute("data-testid"))!, first.x + 40, first.y + 4);
   }
   await expect(shown.locator(".search-card-fact")).toContainText(["office@example.com", "ООО Тест Аренда"]);
   // The fields stand beside the picture in a column as high as the picture.
@@ -285,33 +326,33 @@ test("one line of one height stands under the tabs of a section on every tab", a
     expect(picture.width).toBeGreaterThan(200);
     expect(Math.abs(facts.height - picture.height)).toBeLessThan(3);
   }
-  await found.getByRole("button", { name: `+ ${t("company.phone")}`, exact: true }).click();
+  await found.getByRole("button", { name: "+ Директор: +66 81 000 0000", exact: true }).click();
   await found.getByRole("button", { name: `+ ${t("company.identifiers")}`, exact: true }).click();
   // What does not fit the height of the picture begins the next column: three fields stand
   // under the name and the ID, the fourth beside them, not lower than the picture.
   {
-    const at = async (key: string) => (await shown.getByTestId(`public-${key}`).boundingBox())!;
-    const [picture, first, third, fourth] = [(await shown.locator(".avatar").boundingBox())!, await at("email"), await at("phone"), await at("identifiers")];
+    const at = async (text: string) => (await fact(text).boundingBox())!;
+    const [picture, first, third, fourth] = [(await shown.locator(".avatar").boundingBox())!, await at("office@example.com"), await at("+66 81 000 0000"), await at("7701234567")];
     expect(third.y + third.height).toBeLessThanOrEqual(picture.y + picture.height + 1);
     expect(fourth.x).toBeGreaterThan(first.x + first.width - 1);
     expect(fourth.y).toBeLessThan(first.y);
   }
-  await expect(shown.getByTestId("public-phone")).toHaveText(/Директор\s*\+66 81 000 0000/);
+  await expect(fact("+66 81 000 0000")).toHaveText(/Директор\s*\+66 81 000 0000/);
   await expect(shown.getByTestId("public-identifiers")).toHaveText(/ИНН\s*7701234567/);
   await expect(shown.getByTestId("public-identifiers")).not.toContainText(t("company.identifiers"));
   // At rest the card is seen as others find it: a cross shows under the pointer only.
   await page.mouse.move(5, 5);
-  await expect(shown.getByTestId("public-phone").getByRole("button")).toHaveCSS("opacity", "0");
-  await shown.getByTestId("public-phone").hover();
-  await expect(shown.getByTestId("public-phone").getByRole("button")).toHaveCSS("opacity", "1");
+  await expect(fact("+66 81 000 0000").getByRole("button")).toHaveCSS("opacity", "0");
+  await fact("+66 81 000 0000").hover();
+  await expect(fact("+66 81 000 0000").getByRole("button")).toHaveCSS("opacity", "1");
   await found.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(found).toHaveCount(0);
   // Opened again, the card stands as it was put together; a field is taken out by its cross.
   await publicCard.click();
   await expect(shown.locator(".search-card-fact")).toContainText(["office@example.com", "ООО Тест Аренда", "+66 81 000 0000", "7701234567"]);
-  await found.getByRole("button", { name: `${t("company.public_card_remove")}: ${t("company.email")}`, exact: true }).click();
+  await found.getByRole("button", { name: `${t("company.public_card_remove")}: ${t("company.email")}: office@example.com`, exact: true }).click();
   await expect(shown).not.toContainText("office@example.com");
-  await expect(found.getByRole("button", { name: `+ ${t("company.email")}`, exact: true })).toBeEnabled();
+  await expect(found.getByRole("button", { name: `+ ${t("company.email")}: office@example.com`, exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();
   // The settings hold nothing of it — but the time zone of the company: it is a setting, not

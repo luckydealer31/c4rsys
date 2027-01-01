@@ -542,14 +542,19 @@ def test_public_fields_in_the_search_card(owner: Client, cmp: str) -> None:
     assert card["display_name"] == "Sunrise Rent" and card["country"] == ""
     assert card["public"] == {}
 
-    version = owner.get(f"/api/c/{cmp}").json()["company"]["version"]
+    # The phone of the company is a contact of it; every contact is put into the public card by
+    # itself (customer's decisions of 01.01.2027).
+    company = owner.get(f"/api/c/{cmp}").json()["company"]
+    version = company["version"]
+    assert [(c["kind"], c["value"]) for c in company["contacts"]] == [("phone", "+66 2 000 0000")]
+    phone = f"contact:{company['contacts'][0]['id']}"
     set_public = _put(
-        owner, f"/api/c/{cmp}/public-fields", {"fields": ["phone"], "expected_version": version}
+        owner, f"/api/c/{cmp}/public-fields", {"fields": [phone], "expected_version": version}
     )
     assert set_public.status_code == 200, set_public.content
-    assert set_public.json()["company"]["public_fields"] == ["phone"]
+    assert set_public.json()["company"]["public_fields"] == [phone]
     card = stranger.get(f"/api/companies/lookup?id={cmp}").json()["company"]
-    assert card["public"] == {"phone": "+66 2 000 0000"}
+    assert card["public"] == {phone: {"kind": "phone", "value": "+66 2 000 0000", "label": ""}}
     assert "legal_name" not in card["public"]
     assert stranger.get("/api/companies/lookup?id=CMP-0000000").status_code == 404
     history = owner.get(f"/api/c/{cmp}/profile-history").json()["history"]
@@ -561,21 +566,21 @@ def test_public_fields_in_the_search_card(owner: Client, cmp: str) -> None:
     ordered = _put(
         owner,
         f"/api/c/{cmp}/public-fields",
-        {"fields": ["website", "phone", "website"], "expected_version": version},
+        {"fields": ["website", phone, "website"], "expected_version": version},
     )
     assert ordered.status_code == 200, ordered.content
-    assert ordered.json()["company"]["public_fields"] == ["website", "phone"]
+    assert ordered.json()["company"]["public_fields"] == ["website", phone]
     # The country of registration is put into the card by choice, as the other fields.
     version = ordered.json()["company"]["version"]
     with_country = _put(
         owner,
         f"/api/c/{cmp}/public-fields",
-        {"fields": ["phone", "country"], "expected_version": version},
+        {"fields": [phone, "country"], "expected_version": version},
     )
     assert with_country.status_code == 200, with_country.content
     card = stranger.get(f"/api/companies/lookup?id={cmp}").json()["company"]
     assert card["country"] == "TH"
-    assert list(card["public"]) == ["phone", "country"]
+    assert list(card["public"]) == [phone, "country"]
     # A public number goes with whose it is, when the company has named it.
     named = _patch(
         owner,
@@ -584,7 +589,7 @@ def test_public_fields_in_the_search_card(owner: Client, cmp: str) -> None:
     )
     assert named.status_code == 200, named.content
     card = stranger.get(f"/api/companies/lookup?id={cmp}").json()["company"]
-    assert card["public"]["phone_label"] == "Director"
+    assert card["public"][phone]["label"] == "Director"
     with_country = named
     # The card stands in two columns: how many fields are in the first one is kept too; a
     # number over the fields is cut to them.
@@ -593,7 +598,7 @@ def test_public_fields_in_the_search_card(owner: Client, cmp: str) -> None:
     split = _put(
         owner,
         f"/api/c/{cmp}/public-fields",
-        {"fields": ["phone", "country"], "split": 1, "expected_version": version},
+        {"fields": [phone, "country"], "split": 1, "expected_version": version},
     )
     assert split.status_code == 200, split.content
     assert split.json()["company"]["public_split"] == 1
@@ -601,7 +606,7 @@ def test_public_fields_in_the_search_card(owner: Client, cmp: str) -> None:
     over = _put(
         owner,
         f"/api/c/{cmp}/public-fields",
-        {"fields": ["phone"], "split": 5, "expected_version": split.json()["company"]["version"]},
+        {"fields": [phone], "split": 5, "expected_version": split.json()["company"]["version"]},
     )
     assert over.json()["company"]["public_split"] == 1
     wrong = _put(
@@ -623,3 +628,106 @@ def test_public_fields_in_the_search_card(owner: Client, cmp: str) -> None:
     assert allowed.status_code == 200, allowed.content
     bad = _put(owner, f"/api/c/{cmp}/public-fields", {"fields": ["owners"], "expected_version": 1})
     assert bad.status_code == 400
+
+
+def test_the_contacts_of_the_company(owner: Client, cmp: str) -> None:
+    """Customer's decisions of 01.01.2027: a contact of a kind from the list with an optional
+    caption; every contact is put into the public card by itself."""
+    version = owner.get(f"/api/c/{cmp}").json()["company"]["version"]
+    rows = [
+        {"kind": "phone", "value": "+66 2 000 0000", "label": "Director"},
+        {"kind": "whatsapp", "value": "+66 81 000 0000", "label": ""},
+        {"kind": "email", "value": "Office@Example.com", "label": "Booking"},
+        {"kind": "phone", "value": "+66 2 000 0001", "label": ""},
+        {"kind": "fax", "value": "+66 2 000 0002", "label": ""},
+        {"kind": "telegram", "value": "", "label": "left empty"},
+    ]
+    saved = patch_company(owner, cmp, {"contacts": rows, "expected_version": version}, "c-1")
+    assert saved.status_code == 200, saved.content
+    company = saved.json()["company"]
+    assert [(c["kind"], c["value"], c["label"]) for c in company["contacts"]] == [
+        ("phone", "+66 2 000 0000", "Director"),
+        ("whatsapp", "+66 81 000 0000", ""),
+        ("email", "office@example.com", "Booking"),
+        ("phone", "+66 2 000 0001", ""),
+        ("fax", "+66 2 000 0002", ""),
+    ]
+    # What the documents and the back office read: the first phone, the first email.
+    assert (company["phone"], company["phone_label"]) == ("+66 2 000 0000", "Director")
+    assert company["extra_phones"] == [{"number": "+66 2 000 0001", "label": ""}]
+    assert company["email"] == "office@example.com"
+
+    ids = [c["id"] for c in company["contacts"]]
+    assert len(set(ids)) == 5
+    whatsapp, fax = f"contact:{ids[1]}", f"contact:{ids[4]}"
+    public = _put(
+        owner,
+        f"/api/c/{cmp}/public-fields",
+        {"fields": [fax, whatsapp, "contact:00000000"], "expected_version": company["version"]},
+    )
+    assert public.status_code == 200, public.content
+    assert public.json()["company"]["public_fields"] == [fax, whatsapp]
+    stranger = Client()
+    named_user(stranger, "c@example.com")
+    card = stranger.get(f"/api/companies/lookup?id={cmp}").json()["company"]
+    assert card["public"] == {
+        fax: {"kind": "fax", "value": "+66 2 000 0002", "label": ""},
+        whatsapp: {"kind": "whatsapp", "value": "+66 81 000 0000", "label": ""},
+    }
+
+    # A contact that stays keeps its ID; one taken out leaves the public card too.
+    kept = [c for c in company["contacts"] if c["kind"] != "fax"]
+    version = public.json()["company"]["version"]
+    saved = patch_company(owner, cmp, {"contacts": kept, "expected_version": version}, "c-2")
+    assert saved.status_code == 200, saved.content
+    company = saved.json()["company"]
+    assert [c["id"] for c in company["contacts"]] == ids[:4]
+    assert company["public_fields"] == [whatsapp]
+
+    wrong = [{"kind": "pager", "value": "1", "label": ""}]
+    refused = patch_company(
+        owner, cmp, {"contacts": wrong, "expected_version": company["version"]}, "c-3"
+    )
+    assert refused.status_code == 400
+    wrong = [{"kind": "email", "value": "not an email", "label": ""}]
+    refused = patch_company(
+        owner, cmp, {"contacts": wrong, "expected_version": company["version"]}, "c-4"
+    )
+    assert refused.status_code == 400
+
+
+def test_the_former_phones_and_email_become_contacts(owner: Client, cmp: str) -> None:
+    """The migration of 01.01.2027: what stood in the fields of the company stands among its
+    contacts, and in the public card where the phone or the email stood."""
+    from importlib import import_module
+
+    from django.apps import apps
+
+    Company.objects.filter(public_id=cmp).update(
+        phone="+66 2 000 0000",
+        phone_label="Director",
+        extra_phones=[{"number": "+66 2 000 0001", "label": "Accounts"}],
+        email="office@example.com",
+        contacts=[],
+        public_fields=["website", "phone", "email", "country"],
+    )
+    import_module("c4rsys.companies.migrations.0053_company_contacts").contacts_of_fields(
+        apps, None
+    )
+    company = Company.objects.get(public_id=cmp)
+    assert [(c["kind"], c["value"], c["label"]) for c in company.contacts] == [
+        ("phone", "+66 2 000 0000", "Director"),
+        ("phone", "+66 2 000 0001", "Accounts"),
+        ("email", "office@example.com", ""),
+    ]
+    ids = [c["id"] for c in company.contacts]
+    assert company.public_fields == ["website", f"contact:{ids[0]}", f"contact:{ids[2]}", "country"]
+    # A company with neither: its public card only loses what it had nothing to show for.
+    Company.objects.filter(public_id=cmp).update(
+        phone="", phone_label="", extra_phones=[], email="", contacts=[], public_fields=["phone"]
+    )
+    import_module("c4rsys.companies.migrations.0053_company_contacts").contacts_of_fields(
+        apps, None
+    )
+    company = Company.objects.get(public_id=cmp)
+    assert company.contacts == [] and company.public_fields == []

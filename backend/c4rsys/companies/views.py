@@ -53,6 +53,7 @@ def run_and_respond(
 
 COUNTRY_RE = re.compile(r"^[A-Z]{2}$")
 MAX_IDENTIFIERS = 10
+CONTACT_ID_RE = re.compile(r"^[0-9a-f]{8}$")
 MAX_PHONES = 10
 
 
@@ -104,6 +105,39 @@ def _requisites(data: dict[str, Any]) -> dict[str, Any]:
                     raise errors.validation_error("extra_phones", code="PHONE_INCOMPLETE")
                 phones.append({"number": number, "label": label})
         changes["extra_phones"] = phones
+    if "contacts" in data:
+        # The contacts of the company, each of a kind from the list, with an optional caption
+        # (customer's decisions of 01.01.2027). A row left empty is dropped; a contact that
+        # stays is named by its ID, so it stays in the public card.
+        items = data["contacts"]
+        if not isinstance(items, list) or len(items) > services.MAX_COMPANY_CONTACTS:
+            raise errors.validation_error("contacts")
+        contacts: list[dict[str, str]] = []
+        for item in items:
+            if not isinstance(item, dict):
+                raise errors.validation_error("contacts")
+            kind = get_str(item, "kind", max_length=40, required=False)
+            value = get_str(item, "value", max_length=254, required=False)
+            label = get_str(item, "label", max_length=100, required=False)
+            if not value:
+                continue
+            if kind not in services.COMPANY_CONTACT_KINDS:
+                raise errors.validation_error("contacts", code="CONTACT_KIND_INVALID")
+            if kind == "email":
+                try:
+                    validate_email(value)
+                except ValidationError as exc:
+                    raise errors.validation_error("contacts", code="EMAIL_INVALID") from exc
+                value = value.lower()
+            given = item.get("id")
+            taken = {c["id"] for c in contacts}
+            contact_id = (
+                given
+                if isinstance(given, str) and CONTACT_ID_RE.match(given) and given not in taken
+                else services.new_contact_id()
+            )
+            contacts.append({"id": contact_id, "kind": kind, "value": value, "label": label})
+        changes["contacts"] = contacts
     return changes
 
 
@@ -142,6 +176,7 @@ def _company_payload(company: Company, context: services.CompanyContext | None) 
         **{key: getattr(company, key) for key in services.REQUISITES},
         "identifiers": company.identifiers,
         "extra_phones": company.extra_phones,
+        "contacts": company.contacts,
         "public_fields": list(company.public_fields),
         "public_split": company.public_split,
     }
@@ -261,7 +296,11 @@ def public_fields(request: HttpRequest, cmp: str) -> JsonResponse:
     data = parse_json(request)
     expected_version = get_int(data, "expected_version")
     fields = data.get("fields")
-    if not isinstance(fields, list) or any(f not in services.PUBLIC_FIELDS for f in fields):
+    if not isinstance(fields, list) or any(
+        f not in services.PUBLIC_FIELDS
+        and not (isinstance(f, str) and services.PUBLIC_CONTACT.match(f))
+        for f in fields
+    ):
         raise errors.validation_error("fields")
     # How many of the fields stand in the first column of the card; the order of the fields is
     # theirs in the card (customer's decisions of 31.12.2026).

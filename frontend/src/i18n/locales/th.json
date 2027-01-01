@@ -516,9 +516,9 @@
     "country": "Country of registration",
     "description": "คำอธิบาย",
     "email": "Email",
-    "identifier_type": "Type, e.g. Tax ID",
-    "identifier_value": "Number",
-    "identifiers": "Registration and tax identifiers",
+    "identifier_type": "ชื่อ",
+    "identifier_value": "หมายเลข",
+    "identifiers": "ข้อมูล",
     "leave": "Leave the company",
     "legal_address": "Legal address",
     "legal_form": "Legal form",
@@ -541,7 +541,7 @@
     "tab_garage": "โรงรถ",
     "tab_contacts": "รายชื่อติดต่อ",
     "phone_label": "หมายเลขของใคร",
-    "identifier_add": "เพิ่มหมายเลขประจำตัว",
+    "identifier_add": "เพิ่มข้อมูล",
     "phone_add": "เพิ่มหมายเลขโทรศัพท์",
     "extra_phones": "เบอร์โทรเพิ่มเติม",
     "tab_tags": "แท็ก",
@@ -555,7 +555,14 @@
     "public_card_not_filled": "ยังไม่ได้กรอกในบัตรบริษัท",
     "public_card_drag": "ลากเพื่อย้าย หรือใช้ปุ่มลูกศร",
     "timezone_info": "ใช้คำนวณรายงานและงานของบริษัท และเสนอให้สถานที่ใหม่ ซึ่งอาจมีเขตเวลาของตัวเอง",
-    "row_remove": "ลบออก"
+    "row_remove": "ลบออก",
+    "contact_add": "เพิ่มช่องทางติดต่อ",
+    "contact_kind": "ประเภทช่องทางติดต่อ",
+    "contact_value": "ช่องทางติดต่อ",
+    "contact_label": "คำกำกับ",
+    "fax": "แฟกซ์",
+    "contact": "ช่องทางติดต่อ",
+    "contacts": "ช่องทางติดต่อ"
   },
   "contexts": {
     "module_later": "Work in this section comes with its module; its sections by location are already shown.",
@@ -1715,7 +1722,8 @@
     "app_set_up": "ตั้งค่า",
     "hours_own": "ตารางเวลาของสาขา",
     "company_no_apps": "บริษัทยังไม่มีแอป",
-    "choose_apps": "เลือกแอป"
+    "choose_apps": "เลือกแอป",
+    "window_title": "สถานที่"
   },
   "money": {
     "account": "เงินสดหรือบัญชี",
@@ -2215,11 +2223,7 @@
     "username": "Username",
     "username_hint": "3–30 Latin letters, digits, dot or underscore. Can be changed once in 30 days.",
     "username_none": "Not set. It is optional: c4rsys ID is enough for invitations.",
-    "username_set": "Set username",
-    "cards_open": "เปิดการ์ด",
-    "cards_open_hint": "การเช่า การจอง คำสั่งซื้อ บริการ การเดินทาง งานบริการใหม่ และรายการเคลื่อนไหวของบัญชี: ในหน้าต่างเหนือหน้า หรือในหน้าของตัวเอง",
-    "cards_window": "ในหน้าต่าง",
-    "cards_page": "ในหน้า"
+    "username_set": "Set username"
   },
   "rentals": {
     "number_column": "№",

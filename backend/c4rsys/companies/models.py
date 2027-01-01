@@ -69,6 +69,12 @@ class Company(models.Model):
     phone_label = models.CharField(max_length=100, blank=True, default="")
     extra_phones = models.JSONField(default=list, blank=True)
     email = models.CharField(max_length=254, blank=True, default="")
+    # The contacts of the company, each of a kind chosen from a list — a phone, an email, a fax,
+    # a messenger — with a caption of whose it is, which may be empty (customer's decisions of
+    # 01.01.2027): [{"id": …, "kind": …, "value": …, "label": …}]. The first phone with its
+    # caption, the further phones and the first email are kept in the fields above as well, for
+    # what reads them — the documents, the back office.
+    contacts = models.JSONField(default=list, blank=True)
     website = models.CharField(max_length=300, blank=True, default="")
     description = models.TextField(blank=True, default="")
     # § 3.1.8: additional profile fields the company made public; they are shown in the minimal

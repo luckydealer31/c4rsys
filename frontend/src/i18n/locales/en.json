@@ -516,9 +516,9 @@
     "country": "Country of registration",
     "description": "Description",
     "email": "Email",
-    "identifier_type": "Type, e.g. Tax ID",
+    "identifier_type": "Name",
     "identifier_value": "Number",
-    "identifiers": "Registration and tax identifiers",
+    "identifiers": "Details",
     "leave": "Leave the company",
     "legal_address": "Legal address",
     "legal_form": "Legal form",
@@ -541,7 +541,7 @@
     "tab_garage": "Garage",
     "tab_contacts": "Contacts",
     "phone_label": "Whose number",
-    "identifier_add": "Add an identifier",
+    "identifier_add": "Add details",
     "phone_add": "Add a phone",
     "extra_phones": "Further phones",
     "tab_tags": "Tags",
@@ -555,7 +555,14 @@
     "public_card_not_filled": "Not filled in the card of the company",
     "public_card_drag": "Drag to move; the arrow keys move it too",
     "timezone_info": "The reports and the tasks of the company are counted by it; it is offered to a new location, which may have its own.",
-    "row_remove": "Remove"
+    "row_remove": "Remove",
+    "contact_add": "Add a contact",
+    "contact_kind": "Kind of contact",
+    "contact_value": "Contact",
+    "contact_label": "Whose it is",
+    "fax": "Fax",
+    "contact": "Contact",
+    "contacts": "Contacts"
   },
   "contexts": {
     "module_later": "Work in this section comes with its module; its sections by location are already shown.",
@@ -1715,7 +1722,8 @@
     "app_set_up": "Set up",
     "hours_own": "own schedule",
     "company_no_apps": "The company has no applications yet.",
-    "choose_apps": "Choose applications"
+    "choose_apps": "Choose applications",
+    "window_title": "Location"
   },
   "money": {
     "account": "Cash desk or account",
@@ -2215,11 +2223,7 @@
     "username": "Username",
     "username_hint": "3–30 Latin letters, digits, dot or underscore. Can be changed once in 30 days.",
     "username_none": "Not set. It is optional: c4rsys ID is enough for invitations.",
-    "username_set": "Set username",
-    "cards_open": "Cards open",
-    "cards_open_hint": "A rental, a booking, an order, a service, a trip, a new service operation and the records of an account: in a window over the page or on a page of their own.",
-    "cards_window": "In a window",
-    "cards_page": "On a page"
+    "username_set": "Set username"
   },
   "rentals": {
     "number_column": "№",

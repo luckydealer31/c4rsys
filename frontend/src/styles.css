@@ -2291,6 +2291,15 @@ table.fit { width: auto; }
 .facts-edit input, .facts-edit select, .facts-edit textarea { width: 100%; min-width: 0; }
 .facts-edit > .whole, .facts-edit > button.link { grid-column: 1 / -1; }
 .facts-edit > button.link { justify-self: start; }
+/* «Add» beside an odd row: in the free half of its line (customer's decision of 01.01.2027). */
+/* «Add a phone», «Add details»: a small button, not a line of text (customer's remark of
+   01.01.2027). */
+.small-button.row-add { margin-left: 0; white-space: nowrap; }
+.facts-edit > button.row-add { grid-column: 1 / -1; justify-self: start; }
+/* A contact of the company: its kind, the contact, whose it is, the bin (01.01.2027). */
+.facts-edit > .facts-contact { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 2fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+@media (max-width: 640px) { .facts-edit > .facts-contact { grid-template-columns: 1fr auto; } .facts-edit > .facts-contact > .icon-button { grid-row: 1; grid-column: 2; } }
+.facts-edit > button.row-add.pair-add { grid-column: auto; align-self: center; }
 /* The card to read is laid as its form: two facts in a line, a caption above each. */
 dl.facts.facts-view { grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: start; }
 dl.facts.facts-view > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

@@ -1435,18 +1435,11 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(rentalWindow.locator(".rental-window")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(rentalWindow).toHaveCount(0);
-  // Where the user has set so in the profile, the number leads to the page of the rental
-  // instead of the window (customer's decision of 18.12.2026).
+  // The profile has no choice between a window and a page any more (customer's decision of
+  // 01.01.2027): a window on a computer, a page on a phone.
   await page.goto("/profile");
-  await page.getByTestId("cards-open").selectOption("page");
-  await page.waitForResponse((r) => r.url().endsWith("/me") && r.request().method() === "PATCH");
-  await page.goto(listUrl);
-  await listed.first().locator(".number-cell > a").click();
-  await expect(page).toHaveURL(/\/rentals\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.goto("/profile");
-  await page.getByTestId("cards-open").selectOption("window");
-  await page.waitForResponse((r) => r.url().endsWith("/me") && r.request().method() === "PATCH");
+  await expect(page.getByRole("main")).toBeVisible();
+  await expect(page.getByTestId("cards-open")).toHaveCount(0);
   await page.goto(listUrl);
   await expect(listed.first()).toBeVisible();
   // The order is a plain column: its word begins where its numbers begin.
