@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 
 import { Avatar } from "../../components/images";
-import { Card, IconButton } from "../../components/ui";
+import { Card, IconButton, Modal } from "../../components/ui";
+import { Icon } from "../../components/icons";
+import { useCardsInWindow } from "../../components/kept";
 import { SubBar } from "../../layout/SubBar";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs } from "../../layout/CompanyTabs";
@@ -20,7 +22,12 @@ export function CompanyPage() {
   const company = useCompany();
   const can = useCan();
   const navigate = useNavigate();
-  const [editing, setEditing] = useState(false);
+  // The card is changed in a window over the page — on a phone, on the page itself; the window
+  // has a sign that turns it into the page (customer's decisions of 01.01.2027).
+  const inWindow = useCardsInWindow();
+  const [changing, setChanging] = useState<"window" | "page" | null>(null);
+  const editing = changing === "page";
+  const setEditing = (on: boolean) => setChanging(on ? (inWindow ? "window" : "page") : null);
   const country = company.country
     ? new Intl.DisplayNames([i18n.language], { type: "region" }).of(company.country)
     : "";
@@ -43,6 +50,13 @@ export function CompanyPage() {
   // The public card is put together in a window of its own (customer's decision of 31.12.2026).
   const mayPublish = useMayPublish();
   const [publishing, setPublishing] = useState(false);
+  // The card others find the company by is put together from the form, beside «Save» and
+  // «Cancel» (customer's remark of 31.12.2026).
+  const publicCardButton = mayPublish ? (
+    <button type="button" className="secondary" onClick={() => setPublishing(true)}>
+      {t("company.public_card")}
+    </button>
+  ) : null;
   return (
     <div className="page full">
       <CompanyTabs
@@ -63,7 +77,7 @@ export function CompanyPage() {
             <span className="muted">{company.public_id}</span>
             {/* The pencil by the name opens the fields of the card to change, in the card itself
                 (customer's remark of 29.12.2026). */}
-            {can("company.settings") && !editing ? (
+            {can("company.settings") && !changing ? (
               <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(true)} />
             ) : null}
           </div>
@@ -78,6 +92,22 @@ export function CompanyPage() {
                   {t("links.incoming_title")}
                 </Link>
               </div>
+            ) : null}
+            {changing === "window" ? (
+              <Modal
+                wide
+                title={t("company.tab_about")}
+                onClose={() => setChanging(null)}
+                beside={
+                  <button type="button" className="icon-button head-icon" title={t("cards.open_page")} aria-label={t("cards.open_page")} onClick={() => setChanging("page")}>
+                    <Icon name="open_page" size={16} />
+                  </button>
+                }
+              >
+                <div className="card-in-window" data-testid="company-window">
+                  <CompanyProfileForm withRequisites onClose={() => setChanging(null)} beside={publicCardButton} />
+                </div>
+              </Modal>
             ) : null}
             {publishing ? <PublicCardWindow key={company.version} onClose={() => setPublishing(false)} /> : null}
             {/* The icon of the exit returns to «My companies» (decision of 24.10.2026); its name,
@@ -101,19 +131,7 @@ export function CompanyPage() {
               becomes the form of all the fields of the company. */}
           <Card>
             {editing ? (
-              <CompanyProfileForm
-                withRequisites
-                onClose={() => setEditing(false)}
-                // The card others find the company by is put together from here, beside «Save»
-                // and «Cancel» (customer's remark of 31.12.2026).
-                beside={
-                  mayPublish ? (
-                    <button type="button" className="secondary" onClick={() => setPublishing(true)}>
-                      {t("company.public_card")}
-                    </button>
-                  ) : null
-                }
-              />
+              <CompanyProfileForm withRequisites onClose={() => setEditing(false)} beside={publicCardButton} />
             ) : (
               <div className="company-card">
                 <div className="company-facts">

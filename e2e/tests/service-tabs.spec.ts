@@ -105,15 +105,15 @@ test("the catalogs, the settings and a new operation of the service", async ({ p
   await expect(over.getByRole("combobox", { name: t("service.vehicle"), exact: true })).toHaveValue(s.vehicle);
   await page.keyboard.press("Escape");
 
-  // On a page, where the profile says so.
-  await ok(page, "PATCH", "/me", { list_looks: { cards: { open: "page" } } });
+  // On a page on a phone: the profile has no choice between a window and a page any more
+  // (customer's decision of 01.01.2027).
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${s.base}/service`);
   await begin.click();
   await expect(page).toHaveURL(/\/service\/operations\/new$/);
   await expect(window).toHaveCount(0);
 
   // On a phone the tabs are read without moving the page sideways.
-  await page.setViewportSize({ width: 390, height: 844 });
   for (const path of ["tab=zones", "tab=catalog", "tab=catalog&list=rates", "tab=settings", "tab=settings&list=act"]) {
     await page.goto(`${s.base}/service?${path}`);
     await expect(bar).toBeVisible();

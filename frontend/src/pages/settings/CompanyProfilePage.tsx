@@ -657,38 +657,33 @@ export function CompanyProfileForm({
   // In the card of the company the fields are changed where they are read; two of them stand in
   // a line, a caption above each, the description takes the whole width, the logo is at the
   // right of the card (customer's remarks of 29 and 30.12.2026).
-  const line = (label: string, control: ReactNode, hint?: string) => (
-    <label>
+  const line = (label: string, control: ReactNode, hint?: string, width?: "long-field" | "short-field") => (
+    <label className={width}>
       <span>{label}</span>
       {control}
       {hint ? <small className="muted">{hint}</small> : null}
     </label>
   );
-  const plain = (key: RequisiteField) =>
+  const plain = (key: RequisiteField, width?: "long-field" | "short-field") =>
     line(
       t(`company.${key}`),
       <input value={extra[key]} onChange={(e) => setExtra({ ...extra, [key]: e.target.value })} />,
+      undefined,
+      width,
     );
   if (onClose) {
     return (
       <form className="company-card" onSubmit={submit}>
         <div className="company-facts">
           <div className="facts-edit">
+            {/* A long field and a short one in a line: the name with the country, the legal name
+                with the legal form; then the description (customer's remark of 01.01.2027). */}
             {line(
               t("company.name"),
               <input value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />,
+              undefined,
+              "long-field",
             )}
-            {plain("legal_name")}
-            {
-              <textarea
-                rows={2}
-                className="whole"
-                value={extra.description}
-                aria-label={t("company.description")}
-                placeholder={t("company.description")}
-                onChange={(e) => setExtra({ ...extra, description: e.target.value })}
-              />
-            }
             {line(
               t("company.country"),
               <select value={extra.country} onChange={(e) => setExtra({ ...extra, country: e.target.value })}>
@@ -699,8 +694,21 @@ export function CompanyProfileForm({
                   </option>
                 ))}
               </select>,
+              undefined,
+              "short-field",
             )}
-            {plain("legal_form")}
+            {plain("legal_name", "long-field")}
+            {plain("legal_form", "short-field")}
+            {
+              <textarea
+                rows={2}
+                className="whole"
+                value={extra.description}
+                aria-label={t("company.description")}
+                placeholder={t("company.description")}
+                onChange={(e) => setExtra({ ...extra, description: e.target.value })}
+              />
+            }
             {cardIdentifiers.map((item, index) => {
               const pair = (
               <div className="facts-pair" key={`id${index}`}>
@@ -734,7 +742,9 @@ export function CompanyProfileForm({
                 <input value={extra.legal_address} onChange={(e) => setExtra({ ...extra, legal_address: e.target.value })} />
               </label>
             }
-            <label className="whole">
+            {/* A site is a short link: its field does not take the whole line; nothing stands
+                beside it. */}
+            <label className="long-field alone">
               <span>{t("company.website")}</span>
               <input value={extra.website} onChange={(e) => setExtra({ ...extra, website: e.target.value })} />
             </label>
@@ -742,7 +752,12 @@ export function CompanyProfileForm({
                 chosen from a list, then the contact itself; whose it is may be left empty. */}
             {extra.contacts.map((row, index) => (
               <div className="facts-contact whole" key={row.id} data-testid="company-contact">
-                <select value={row.kind} aria-label={`${t("company.contact_kind")} ${index + 1}`} onChange={(e) => setContact(index, { kind: e.target.value })}>
+                <select
+                  value={row.kind}
+                  aria-label={`${t("company.contact_kind")} ${index + 1}`}
+                  title={contactKind(t, row.kind)}
+                  onChange={(e) => setContact(index, { kind: e.target.value })}
+                >
                   {COMPANY_CONTACT_KINDS.map((kind) => (
                     <option key={kind} value={kind}>
                       {contactKind(t, kind)}

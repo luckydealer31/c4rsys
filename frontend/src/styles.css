@@ -2282,7 +2282,14 @@ table.fit { width: auto; }
    at the left and its field at the right; the logo with its buttons at the right of the card. */
 /* Two fields in a line, a caption above each; a pair — whose number and the number — takes a
    half of the line, its first part the shorter (customer's remark of 30.12.2026). */
-.facts-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: end; }
+/* The form of the company is narrow (customer's remark of 01.01.2027): six parts in a line — a
+   long field takes four and a short one two (the name with the country, the legal name with the
+   legal form); a field beside another one takes three. */
+.facts-edit { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 16px; align-items: end; max-width: 620px; }
+.facts-edit > * { grid-column: span 3; }
+.facts-edit > .long-field { grid-column: span 4; }
+.facts-edit > .short-field { grid-column: span 2; }
+.facts-edit > .alone { grid-column: 1 / span 4; }
 .facts-edit > label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .facts-edit > label > span:first-child { color: var(--muted, #666); font-size: 13px; }
 .facts-edit > .facts-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
@@ -2297,9 +2304,10 @@ table.fit { width: auto; }
 .small-button.row-add { margin-left: 0; white-space: nowrap; }
 .facts-edit > button.row-add { grid-column: 1 / -1; justify-self: start; }
 /* A contact of the company: its kind, the contact, whose it is, the bin (01.01.2027). */
-.facts-edit > .facts-contact { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 2fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.facts-edit > .facts-contact { display: grid; grid-template-columns: 130px minmax(0, 1fr) 150px auto; gap: 8px; align-items: center; }
+.facts-edit > .facts-contact > select { text-overflow: ellipsis; }
 @media (max-width: 640px) { .facts-edit > .facts-contact { grid-template-columns: 1fr auto; } .facts-edit > .facts-contact > .icon-button { grid-row: 1; grid-column: 2; } }
-.facts-edit > button.row-add.pair-add { grid-column: auto; align-self: center; }
+.facts-edit > button.row-add.pair-add { grid-column: span 3; align-self: center; }
 /* The card to read is laid as its form: two facts in a line, a caption above each. */
 dl.facts.facts-view { grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: start; }
 dl.facts.facts-view > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -2315,6 +2323,7 @@ dl.facts.facts-view dd { overflow-wrap: anywhere; }
   .company-card > .avatar { order: 2; max-width: 100%; }
   .company-logo-edit { max-width: 100%; }
   .facts-edit, dl.facts.facts-view { grid-template-columns: 1fr; }
+  .facts-edit > * { grid-column: 1 / -1 !important; }
 }
 /* A button beside a choice of the line is of the size of the buttons at its right end. */
 .sub-bar .list-bar > .button { padding: 6px 12px; font-size: 0.9rem; white-space: nowrap; }
@@ -2725,3 +2734,6 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
 .zone-setting { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .zone-setting > .field { flex: 0 1 420px; margin: 0; }
 .zone-setting > button { flex: none; }
+
+/* The form of the company in a window: the logo beside it is smaller than on the page. */
+.modal .company-logo-edit { max-width: 240px; }

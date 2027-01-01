@@ -166,7 +166,9 @@ test("one line of one height stands under the tabs of a section on every tab", a
   // The pencil turns the card into its fields, two in a line with a caption above each, the
   // logo at the right of the card; cancelling returns the card.
   await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The card is changed in a window over the page (customer's decision of 01.01.2027).
+  const changing = page.getByRole("dialog", { name: t("company.tab_about"), exact: true });
+  await expect(changing.getByTestId("company-window")).toBeVisible();
   // The main currency is not here: it is set in «Finance», beside the balance (30.12.2026).
   await expect(page.getByLabel(t("companies.main_currency"))).toHaveCount(0);
   const website = page.getByLabel(t("company.website"), { exact: true });
@@ -175,9 +177,9 @@ test("one line of one height stands under the tabs of a section on every tab", a
     (await page.getByLabel(t("company.name"), { exact: true }).boundingBox())!,
     (await page.locator(".company-logo-edit").boundingBox())!,
   ];
-  // Two fields share a line: the name and the legal name, the country and the legal form, the
-  // e-mail and the site; the description under the names takes the whole width; a number and
-  // whose it is take a half, the number the longer (customer's remark of 30.12.2026).
+  // A long field and a short one share a line: the name with the country, the legal name with
+  // the legal form; the description under them takes the whole width of the form; the site is
+  // shorter (customer's remark of 01.01.2027).
   {
     const at = async (key: string) => (await page.getByLabel(t(key), { exact: true }).boundingBox())!;
     const [legalName, description, country, legalForm, site] = [
@@ -186,14 +188,16 @@ test("one line of one height stands under the tabs of a section on every tab", a
       (await page.getByLabel(t("company.country")).boundingBox())!,
       await at("company.legal_form"), await at("company.website"),
     ];
-    expect(Math.abs(legalName.y - fieldNameAt.y)).toBeLessThan(3);
+    expect(Math.abs(country.y - fieldNameAt.y)).toBeLessThan(3);
+    expect(country.x).toBeGreaterThan(fieldNameAt.x + fieldNameAt.width);
+    expect(fieldNameAt.width).toBeGreaterThan(country.width * 1.5);
+    expect(Math.abs(legalName.y - legalForm.y)).toBeLessThan(3);
     expect(Math.abs(legalName.width - fieldNameAt.width)).toBeLessThan(3);
-    expect(description.y).toBeGreaterThan(fieldNameAt.y + fieldNameAt.height);
-    expect(description.width).toBeGreaterThan(fieldNameAt.width + legalName.width);
-    expect(country.y).toBeGreaterThan(description.y + description.height);
-    expect(Math.abs(country.y - legalForm.y)).toBeLessThan(3);
-    // The site takes the whole line; the e-mail is a contact now (customer's decision of 01.01.2027).
-    expect(site.width).toBeGreaterThan(description.width - 3);
+    expect(Math.abs(legalForm.width - country.width)).toBeLessThan(3);
+    expect(description.y).toBeGreaterThan(legalName.y + legalName.height);
+    expect(description.width).toBeGreaterThan(fieldNameAt.width + country.width);
+    expect(description.width).toBeLessThan(640);
+    expect(site.width).toBeLessThan(description.width - 100);
     await expect(page.getByLabel(t("company.email"), { exact: true })).toHaveCount(0);
     // With no details and no number there is no row — only the button that adds one
     // (customer's decision of 01.01.2027).
@@ -214,7 +218,7 @@ test("one line of one height stands under the tabs of a section on every tab", a
   }
   expect(logoAt.x).toBeGreaterThan(fieldNameAt.x + fieldNameAt.width);
   expect(fieldNameAt.y).toBeLessThan((await website.boundingBox())!.y);
-  await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  await page.locator(".company-facts > .actions").getByRole("button", { name: t("common.cancel"), exact: true }).click();
   // Nothing is filled yet, so the card is empty: the time zone is not a line of it any more.
   await expect(page.locator(".company-card")).toHaveCount(1);
   await expect(page.locator(".company-logo-edit")).toHaveCount(0);
@@ -243,6 +247,10 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(publicCard).toHaveCount(0);
   await expect(leave).toBeVisible();
   await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
+  // The sign beside the title of the window turns it into the page: the card itself becomes
+  // the form, as on a phone.
+  await changing.getByRole("button", { name: t("cards.open_page"), exact: true }).click();
+  await expect(changing).toHaveCount(0);
   await expect(leave).toHaveCount(0);
   await expect(bar.getByRole("link", { name: t("links.incoming_title"), exact: true })).toHaveCount(0);
   await expect(page.locator(".company-facts > .actions").getByRole("button")).toHaveText([t("common.save"), t("common.cancel"), t("company.public_card")]);
@@ -290,6 +298,9 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(page.locator("dl.facts-view")).toContainText(/WhatsApp\s*\+66 82 000 0000/);
   await expect(page.locator("dl.facts-view")).not.toContainText("+66 2 000 0002");
   await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
+  await expect(changing.getByTestId("company-window")).toBeVisible();
+  // Where the field is too short for the name of a kind, the name shows under the pointer.
+  await expect(page.getByLabel(`${t("company.contact_kind")} 3`, { exact: true })).toHaveAttribute("title", "WhatsApp");
   await publicCard.click();
   const found = page.getByRole("dialog", { name: t("company.public_card"), exact: true });
   const shown = found.getByTestId("search-card");
@@ -354,13 +365,13 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(shown).not.toContainText("office@example.com");
   await expect(found.getByRole("button", { name: `+ ${t("company.email")}: office@example.com`, exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  await page.locator(".company-facts > .actions").getByRole("button", { name: t("common.cancel"), exact: true }).click();
   // The settings hold nothing of it — but the time zone of the company: it is a setting, not
   // a fact of the card (customer's decision of 01.01.2027).
   await expect(page.locator(".company-card")).not.toContainText(t("companies.timezone"));
   await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
   await expect(page.locator(".company-card").getByLabel(t("companies.timezone"))).toHaveCount(0);
-  await page.getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  await page.locator(".company-facts > .actions").getByRole("button", { name: t("common.cancel"), exact: true }).click();
   await page.goto(`${s.base}/settings`);
   await expect(page.getByRole("main")).not.toContainText(t("company.public_card"));
   // The history names an identifier as it is written, not as it is stored.

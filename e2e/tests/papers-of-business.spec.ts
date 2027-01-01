@@ -119,13 +119,17 @@ test("a slip of a bank transfer waits until the money is recorded", async ({ pag
   await expect(card).toHaveCount(1);
   expect(await violations(page)).toEqual([]);
 
+  // The waiting slip fits a phone. The width is brought back before the form is opened: on a
+  // phone a form is a page, in a browser a window (customer's decision of 01.01.2027).
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(card).toHaveCount(1);
+  expect(await sideScroll(page)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await card.getByRole("button", { name: t("bank_transfers.other"), exact: true }).click();
   await expect(card.getByLabel(t("payments.amount", { currency: "THB" }))).toHaveValue("2000");
   await expect(card.getByLabel(t("money.note"))).toHaveValue(/20260506ABC123/);
   await card.getByLabel(t("money.article")).selectOption({ index: 1 });
   expect(await violations(page)).toEqual([]);
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(await sideScroll(page)).toBeLessThanOrEqual(0);
   await card.getByRole("button", { name: t("money.submit_in"), exact: true }).click();
   await expect(card).toHaveCount(0);
   expect(await money()).toEqual([2000]);
