@@ -2286,6 +2286,8 @@ table.fit { width: auto; }
 .facts-edit > label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .facts-edit > label > span:first-child { color: var(--muted, #666); font-size: 13px; }
 .facts-edit > .facts-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+/* A row of a number or of an identifier is taken out by its bin (01.01.2027). */
+.facts-edit > .facts-pair:has(> .icon-button) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: center; }
 .facts-edit input, .facts-edit select, .facts-edit textarea { width: 100%; min-width: 0; }
 .facts-edit > .whole, .facts-edit > button.link { grid-column: 1 / -1; }
 .facts-edit > button.link { justify-self: start; }

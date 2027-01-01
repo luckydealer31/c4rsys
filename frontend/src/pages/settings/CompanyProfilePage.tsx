@@ -383,6 +383,15 @@ export function CompanyProfileForm({
     else setExtra({ ...extra, extra_phones: extra.extra_phones.map((x, i) => (i === index - 1 ? item : x)) });
   };
 
+  // A row is taken out by its bin (customer's decision of 01.01.2027): the only row is emptied,
+  // not taken out; after the main number the next one becomes the main. Nothing is stored
+  // until «Save», so «Cancel» brings it all back.
+  const dropIdentifier = (index: number) => setExtra({ ...extra, identifiers: identifierRows.filter((_, i) => i !== index) });
+  const dropPhone = (index: number) => {
+    const [main, ...rest] = phoneRows.filter((_, i) => i !== index);
+    setExtra({ ...extra, phone: main?.number ?? "", phone_label: main?.label ?? "", extra_phones: rest });
+  };
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     setSaved(false);
@@ -636,6 +645,11 @@ export function CompanyProfileForm({
                   placeholder={t("company.identifier_value")}
                   onChange={(e) => setIdentifier(index, { ...item, value: e.target.value })}
                 />
+                <IconButton
+                  icon="trash"
+                  label={`${t("company.row_remove")}: ${item.type || t("company.identifier_type")}${index ? ` ${index + 1}` : ""}`}
+                  onClick={() => dropIdentifier(index)}
+                />
               </div>
               );
               return pair;
@@ -668,6 +682,11 @@ export function CompanyProfileForm({
                   aria-label={`${t("company.phone")} ${index + 1}`}
                   placeholder={t("company.phone")}
                   onChange={(e) => setPhone(index, { ...item, number: e.target.value })}
+                />
+                <IconButton
+                  icon="trash"
+                  label={`${t("company.row_remove")}: ${t("company.phone")} ${index + 1}`}
+                  onClick={() => dropPhone(index)}
                 />
               </div>
               );

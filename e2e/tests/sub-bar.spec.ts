@@ -234,6 +234,21 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await page.getByLabel(`${t("company.phone_label")} 1`, { exact: true }).fill("Директор");
   await page.getByLabel(t("company.identifier_type"), { exact: true }).fill("ИНН");
   await page.getByLabel(t("company.identifier_value"), { exact: true }).fill("7701234567");
+  // A row of a number or of an identifier is taken out by its bin (customer's decision of
+  // 01.01.2027): the only row is emptied; after the main number the next one becomes the main.
+  await page.getByRole("button", { name: `+ ${t("company.phone_add")}`, exact: true }).click();
+  await page.getByLabel(`${t("company.phone")} 2`, { exact: true }).fill("+66 82 000 0000");
+  await page.getByRole("button", { name: `+ ${t("company.identifier_add")}`, exact: true }).click();
+  await page.getByLabel(`${t("company.identifier_value")} 2`, { exact: true }).fill("999");
+  await page.getByRole("button", { name: new RegExp(`^${t("company.row_remove")}: .* 2$`) }).first().click();
+  await expect(page.getByLabel(`${t("company.identifier_value")} 2`, { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: `${t("company.row_remove")}: ${t("company.phone")} 1`, exact: true }).click();
+  await expect(page.getByLabel(`${t("company.phone")} 2`, { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel(`${t("company.phone")} 1`, { exact: true })).toHaveValue("+66 82 000 0000");
+  await page.getByRole("button", { name: `${t("company.row_remove")}: ${t("company.phone")} 1`, exact: true }).click();
+  await expect(page.getByLabel(`${t("company.phone")} 1`, { exact: true })).toHaveValue("");
+  await page.getByLabel(`${t("company.phone")} 1`, { exact: true }).fill("+66 81 000 0000");
+  await page.getByLabel(`${t("company.phone_label")} 1`, { exact: true }).fill("Директор");
   await page.getByRole("button", { name: t("common.save"), exact: true }).click();
   await expect(page.locator("dl.facts-view")).toContainText("7701234567");
   await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
