@@ -53,7 +53,7 @@ export function CompanyPage() {
   // The card others find the company by is put together from the form, beside «Save» and
   // «Cancel» (customer's remark of 31.12.2026).
   const publicCardButton = mayPublish ? (
-    <button type="button" className="secondary" onClick={() => setPublishing(true)}>
+    <button type="button" className="secondary to-end" onClick={() => setPublishing(true)}>
       {t("company.public_card")}
     </button>
   ) : null;

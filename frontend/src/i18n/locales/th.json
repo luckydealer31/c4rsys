@@ -549,7 +549,7 @@
     "tab_apps": "แอปพลิเคชัน",
     "switch": "เปลี่ยนบริษัท",
     "name": "ชื่อ",
-    "public_card": "บัตรบริษัท",
+    "public_card": "บัตรในการค้นหา",
     "public_card_add": "เพิ่มลงในบัตรได้",
     "public_card_remove": "นำออกจากบัตร",
     "public_card_not_filled": "ยังไม่ได้กรอกในบัตรบริษัท",

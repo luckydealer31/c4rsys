@@ -2737,3 +2737,8 @@ fieldset:has(> .finding-urgency) > legend { padding: 0; }
 
 /* The form of the company in a window: the logo beside it is smaller than on the page. */
 .modal .company-logo-edit { max-width: 240px; }
+
+/* Under the form of the company «Save» and «Cancel» stand at the left, and the card in the
+   search — at the right end of the fields (customer's remark of 01.01.2027). */
+.company-facts > .actions { max-width: 620px; }
+.company-facts > .actions > .to-end { margin-left: auto; }

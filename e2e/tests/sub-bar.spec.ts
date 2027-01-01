@@ -254,6 +254,16 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(leave).toHaveCount(0);
   await expect(bar.getByRole("link", { name: t("links.incoming_title"), exact: true })).toHaveCount(0);
   await expect(page.locator(".company-facts > .actions").getByRole("button")).toHaveText([t("common.save"), t("common.cancel"), t("company.public_card")]);
+  // «Save» and «Cancel» stand at the left, the card in the search — at the right end of the
+  // fields, in the same line (customer's remark of 01.01.2027).
+  {
+    const at = async (name: string) => (await page.locator(".company-facts > .actions").getByRole("button", { name, exact: true }).boundingBox())!;
+    const [cancel, card, fields] = [await at(t("common.cancel")), await at(t("company.public_card")), (await page.locator(".facts-edit").boundingBox())!];
+    expect(Math.abs(card.y - cancel.y)).toBeLessThan(3);
+    expect(card.x).toBeGreaterThan(cancel.x + cancel.width + 100);
+    expect(Math.abs(card.x + card.width - (fields.x + fields.width))).toBeLessThan(3);
+    await page.locator(".company-facts > .actions").scrollIntoViewIfNeeded();
+  }
   // A contact is named by whose it is, details by their own name.
   const addDetails = page.getByRole("button", { name: t("company.identifier_add"), exact: true });
   await expect(contact(1)).toHaveValue("office@example.com");
