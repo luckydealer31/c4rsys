@@ -12,6 +12,9 @@ import { reread } from "./queries";
  * After a success the command stays `pending`, and its key is kept, until the screen has read again
  * what was changed: till then it shows the old, and one more press would do the same twice or be
  * refused for its old version (customer's request of 28.12.2026).
+ *
+ * A request that changes nothing ends as a success with an empty answer: who reads the answer
+ * of a change reads it as one that may hold nothing.
  */
 export function useCommand<TBody, TResult>(
   path: string | ((body: TBody) => string),
@@ -44,6 +47,16 @@ export function useCommand<TBody, TResult>(
         });
         return result;
       } catch (caught) {
+        // Saved with nothing changed is saved all the same (customer's decision of 01.01.2027):
+        // the server has written nothing and says so, and the screen goes on as after a
+        // success — with no error and with nothing in the answer.
+        if (caught instanceof ApiError && caught.code === "NOTHING_TO_CHANGE") {
+          if (key.current === mine) {
+            key.current = null;
+            setPending(false);
+          }
+          return {} as TResult;
+        }
         // The key is kept: if the request did reach the server, a retry returns that result.
         setError(caught instanceof ApiError ? caught : new ApiError(0, null));
         if (key.current === mine) setPending(false);

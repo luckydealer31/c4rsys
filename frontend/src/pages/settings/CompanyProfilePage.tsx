@@ -233,6 +233,9 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
             type="button"
             disabled={save.pending}
             onClick={async () => {
+              // Saved with nothing changed is saved all the same: nothing is sent, and no
+              // error is shown (customer's remark of 01.01.2027).
+              if (chosen.join() === (company.public_fields ?? []).join()) return onClose();
               if ((await save.run({ fields: chosen, expected_version: company.version })) !== null) {
                 await client.invalidateQueries({ queryKey: ["company", company.public_id] });
                 onClose();
@@ -489,7 +492,9 @@ export function CompanyProfileForm({
         } else if (JSON.stringify(extra[key]) !== JSON.stringify(before[key])) changes[key] = extra[key];
       }
     }
-    const done = await save.run(changes);
+    // Saved with nothing changed is saved all the same: nothing is sent, and no error is shown
+    // (customer's remark of 01.01.2027).
+    const done = Object.keys(changes).length > 1 ? await save.run(changes) : {};
     if (done !== null) {
       await client.invalidateQueries({ queryKey: ["company", company.public_id] });
       setSaved(true);

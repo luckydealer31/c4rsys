@@ -400,7 +400,15 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(shown).not.toContainText("office@example.com");
   await expect(found.getByRole("button", { name: `+ ${t("company.email")}: office@example.com`, exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");
-  await page.locator(".company-facts > .actions").getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  // Saved with nothing changed is saved all the same — the card and the form close, and no
+  // error is shown (customer's remark of 01.01.2027).
+  await publicCard.click();
+  await found.getByRole("button", { name: t("common.save"), exact: true }).click();
+  await expect(found).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.locator(".company-facts > .actions").getByRole("button", { name: t("common.save"), exact: true }).click();
+  await expect(page.locator(".company-facts > .actions")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
   // The settings hold nothing of it — but the time zone of the company: it is a setting, not
   // a fact of the card (customer's decision of 01.01.2027).
   await expect(page.locator(".company-card")).not.toContainText(t("companies.timezone"));

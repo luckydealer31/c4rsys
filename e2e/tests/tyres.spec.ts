@@ -494,7 +494,16 @@ test("the applications are switched on for the company, then marked in the locat
   expect(page.url()).toBe(listOfLocations);
   await expect(locationWindow.getByRole("checkbox")).toHaveCount(0);
   await expect(locationWindow.getByRole("link", { name: `← ${t("company.tab_locations")}` })).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  // Saved with nothing changed is saved all the same: no error is shown, in any form
+  // (customer's decision of 01.01.2027).
+  {
+    const answered = page.waitForResponse((r) => r.request().method() === "PATCH" && /\/locations\//.test(r.url()));
+    await locationWindow.getByRole("button", { name: t("common.save"), exact: true }).first().click();
+    // The server has written nothing and says so; the screen shows no error.
+    expect((await answered).status()).toBe(400);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  }
+  if (await locationWindow.count()) await page.keyboard.press("Escape");
   await expect(locationWindow).toHaveCount(0);
   await card("Чалонг").getByRole("link", { name: t("common.edit"), exact: true }).click();
   await locationWindow.getByRole("link", { name: t("cards.open_page"), exact: true }).click();
