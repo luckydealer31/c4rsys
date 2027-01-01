@@ -169,12 +169,12 @@ test("base example from registration to closing survives a restart", async ({ pa
   await page.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
   await expect(page.getByLabel(t("companies.main_currency"))).toHaveCount(0);
   // Several phones of the company, each with whose it is; a new row appears by itself.
-  await page.getByLabel(`${t("company.phone")} 1`).fill("+66 80 000 0001");
+  await page.getByLabel(`${t("company.phone")} 1`, { exact: true }).fill("+66 80 000 0001");
   await page.getByLabel(`${t("company.phone_label")} 1`).fill("Директор");
   // One row at first; a further number is added by the button.
-  await expect(page.getByLabel(`${t("company.phone")} 2`)).toHaveCount(0);
-  await page.getByRole("button", { name: `+ ${t("company.phone_add")}` }).click();
-  await page.getByLabel(`${t("company.phone")} 2`).fill("+66 80 000 0002");
+  await expect(page.getByLabel(`${t("company.phone")} 2`, { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: t("company.phone_add") }).click();
+  await page.getByLabel(`${t("company.phone")} 2`, { exact: true }).fill("+66 80 000 0002");
   await page.getByLabel(`${t("company.phone_label")} 2`).fill("Бухгалтер");
   await page.locator("form").getByRole("button", { name: t("common.save") }).click();
   await expect(page.locator("dl.facts")).toContainText("+66 80 000 0002");

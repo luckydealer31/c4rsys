@@ -505,7 +505,7 @@ export function CompanyProfileForm({
                   className="link"
                   onClick={() => setExtra({ ...extra, identifiers: [...identifierRows, { type: "", value: "" }] })}
                 >
-                  + {t("company.identifier_add")}
+                  {t("company.identifier_add")}
                 </button>
               ) : null}
             </div>
@@ -541,7 +541,7 @@ export function CompanyProfileForm({
                   className="link"
                   onClick={() => setExtra({ ...extra, extra_phones: [...extra.extra_phones, { number: "", label: "" }] })}
                 >
-                  + {t("company.phone_add")}
+                  {t("company.phone_add")}
                 </button>
               ) : null}
             </div>
@@ -659,7 +659,7 @@ export function CompanyProfileForm({
               className="link"
               onClick={() => setExtra({ ...extra, identifiers: [...identifierRows, { type: "", value: "" }] })}
             >
-              + {t("company.identifier_add")}
+              {t("company.identifier_add")}
             </button>
             {
               <label className="whole">
@@ -697,7 +697,7 @@ export function CompanyProfileForm({
               className="link"
               onClick={() => setExtra({ ...extra, extra_phones: [...extra.extra_phones, { number: "", label: "" }] })}
             >
-              + {t("company.phone_add")}
+              {t("company.phone_add")}
             </button>
             {plain("email")}
             {plain("website")}
