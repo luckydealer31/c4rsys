@@ -696,6 +696,73 @@ def test_the_contacts_of_the_company(owner: Client, cmp: str) -> None:
     assert refused.status_code == 400
 
 
+def test_the_details_of_the_company_go_into_its_card_one_by_one(owner: Client, cmp: str) -> None:
+    """Every detail of the company («ИНН» with its number) is put into the public card or left
+    out by itself, as a contact (customer's decision of 01.01.2027)."""
+    company = owner.get(f"/api/c/{cmp}").json()["company"]
+    details = [{"type": "ИНН", "value": "7701234567"}, {"type": "Лицензия", "value": "L-15"}]
+    saved = patch_company(
+        owner, cmp, {"identifiers": details, "expected_version": company["version"]}, "d-1"
+    )
+    assert saved.status_code == 200, saved.content
+    company = saved.json()["company"]
+    ids = [x["id"] for x in company["identifiers"]]
+    assert len(set(ids)) == 2
+    licence = f"identifier:{ids[1]}"
+    # All of them together are not a field of the card any more.
+    refused = _put(
+        owner,
+        f"/api/c/{cmp}/public-fields",
+        {"fields": ["identifiers"], "expected_version": company["version"]},
+    )
+    assert refused.status_code == 400
+    public = _put(
+        owner,
+        f"/api/c/{cmp}/public-fields",
+        {"fields": [licence, "identifier:00000000"], "expected_version": company["version"]},
+    )
+    assert public.status_code == 200, public.content
+    assert public.json()["company"]["public_fields"] == [licence]
+    stranger = Client()
+    named_user(stranger, "d@example.com")
+    card = stranger.get(f"/api/companies/lookup?id={cmp}").json()["company"]
+    assert card["public"] == {licence: {"type": "Лицензия", "value": "L-15"}}
+
+    # A detail that stays keeps its ID, with another number too; one taken out leaves the card.
+    version = public.json()["company"]["version"]
+    changed = [{**company["identifiers"][1], "value": "L-16"}]
+    saved = patch_company(owner, cmp, {"identifiers": changed, "expected_version": version}, "d-2")
+    company = saved.json()["company"]
+    assert [x["id"] for x in company["identifiers"]] == [ids[1]]
+    assert company["public_fields"] == [licence]
+    saved = patch_company(
+        owner, cmp, {"identifiers": [], "expected_version": company["version"]}, "d-3"
+    )
+    assert saved.json()["company"]["public_fields"] == []
+
+    # The migration: the details get their IDs, and each stands where all of them stood.
+    from importlib import import_module
+
+    from django.apps import apps
+
+    Company.objects.filter(public_id=cmp).update(
+        identifiers=[{"type": "ИНН", "value": "1"}, {"type": "КПП", "value": "2"}],
+        public_fields=["website", "identifiers", "country"],
+    )
+    import_module("c4rsys.companies.migrations.0054_company_identifier_ids").ids_of_identifiers(
+        apps, None
+    )
+    row = Company.objects.get(public_id=cmp)
+    ids = [x["id"] for x in row.identifiers]
+    assert [(x["type"], x["value"]) for x in row.identifiers] == [("ИНН", "1"), ("КПП", "2")]
+    assert row.public_fields == [
+        "website",
+        f"identifier:{ids[0]}",
+        f"identifier:{ids[1]}",
+        "country",
+    ]
+
+
 def test_the_former_phones_and_email_become_contacts(owner: Client, cmp: str) -> None:
     """The migration of 01.01.2027: what stood in the fields of the company stands among its
     contacts, and in the public card where the phone or the email stood."""

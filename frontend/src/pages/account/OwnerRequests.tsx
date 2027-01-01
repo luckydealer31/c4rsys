@@ -54,7 +54,7 @@ export function OwnerRequests({ base, title, hideEmpty }: { base: string; title:
 }
 
 type Question = (typeof QUESTIONS)[number];
-const PUBLIC = ["legal_name", "legal_form", "identifiers", "legal_address", "website"] as const;
+const PUBLIC = ["legal_name", "legal_form", "legal_address", "website"] as const;
 
 function vehicleName(request: IncomingOwnerRequest) {
   const v = request.vehicle;
@@ -249,12 +249,17 @@ function OwnerRequestSteps({
   const value = (key: (typeof PUBLIC)[number]) => {
     const raw = facts[key];
     if (!raw) return "";
-    if (Array.isArray(raw)) return raw.map((item) => [item.type, item.value].filter(Boolean).join(": ")).join("; ");
     return String(raw);
   };
   // The contacts the company has put into its public card, each under whose it is or its kind.
   const shownContacts = Object.entries(facts).flatMap(([key, raw]) =>
     key.startsWith("contact:") && raw && typeof raw === "object" && !Array.isArray(raw) ? [{ key, ...raw }] : [],
+  );
+  // The details of the company («ИНН» with its number), each put into the card by itself.
+  const shownDetails = Object.entries(facts).flatMap(([key, raw]) =>
+    key.startsWith("identifier:") && raw && typeof raw === "object" && !Array.isArray(raw)
+      ? [{ key, type: String((raw as { type?: unknown }).type ?? ""), value: String((raw as { value?: unknown }).value ?? "") }]
+      : [],
   );
   const buttons = (q: Question) => (
     <div className="row-actions" style={{ justifyContent: "flex-start", marginTop: 12 }}>
@@ -275,12 +280,18 @@ function OwnerRequestSteps({
     <Modal title={next === "link" ? company : vehicle} onClose={onClose}>
       {next === "link" ? (
         <>
-          {PUBLIC.some((key) => value(key)) || shownContacts.length ? (
+          {PUBLIC.some((key) => value(key)) || shownContacts.length || shownDetails.length ? (
             <dl className="facts small">
               {PUBLIC.filter((key) => value(key)).map((key) => (
                 <div key={key} style={{ display: "contents" }}>
                   <dt>{t(`company.${key}`)}</dt>
                   <dd>{value(key)}</dd>
+                </div>
+              ))}
+              {shownDetails.map((detail) => (
+                <div key={detail.key} style={{ display: "contents" }}>
+                  <dt>{detail.type}</dt>
+                  <dd>{detail.value}</dd>
                 </div>
               ))}
               {shownContacts.map((contact) => (

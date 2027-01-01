@@ -78,6 +78,8 @@ def _requisites(data: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(items, list) or len(items) > MAX_IDENTIFIERS:
             raise errors.validation_error("identifiers")
         identifiers = []
+        # A detail that stays keeps its ID: by it the detail stands in the public card.
+        known: set[str] = set()
         for item in items:
             if not isinstance(item, dict):
                 raise errors.validation_error("identifiers")
@@ -86,7 +88,14 @@ def _requisites(data: dict[str, Any]) -> dict[str, Any]:
             if kind or value:
                 if not (kind and value):
                     raise errors.validation_error("identifiers", code="IDENTIFIER_INCOMPLETE")
-                identifiers.append({"type": kind, "value": value})
+                given = item.get("id")
+                ident = (
+                    given
+                    if isinstance(given, str) and CONTACT_ID_RE.match(given) and given not in known
+                    else services.new_contact_id()
+                )
+                known.add(ident)
+                identifiers.append({"id": ident, "type": kind, "value": value})
         changes["identifiers"] = identifiers
     if "extra_phones" in data:
         # Further numbers of the company, each with a caption of whose it is (decision of
@@ -298,7 +307,10 @@ def public_fields(request: HttpRequest, cmp: str) -> JsonResponse:
     fields = data.get("fields")
     if not isinstance(fields, list) or any(
         f not in services.PUBLIC_FIELDS
-        and not (isinstance(f, str) and services.PUBLIC_CONTACT.match(f))
+        and not (
+            isinstance(f, str)
+            and (services.PUBLIC_CONTACT.match(f) or services.PUBLIC_IDENTIFIER.match(f))
+        )
         for f in fields
     ):
         raise errors.validation_error("fields")

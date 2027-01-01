@@ -105,17 +105,40 @@ export function SelectLists() {
       } else return;
       event.preventDefault();
     };
+    // Where what is chosen does not fit its field, its full name shows under the pointer
+    // (customer's remark of 01.01.2027). A name the page has given itself is not touched.
+    const onOver = (event: MouseEvent) => {
+      const target = event.target instanceof HTMLSelectElement ? event.target : null;
+      if (!target || target.multiple) return;
+      const own = target.dataset.fullName !== undefined;
+      if (target.title && !own) return;
+      const text = (target.selectedOptions[0]?.label ?? "").trim();
+      const style = getComputedStyle(target);
+      const pen = document.createElement("canvas").getContext("2d");
+      if (!pen) return;
+      pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const room = target.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      if (text && pen.measureText(text).width > room) {
+        target.title = text;
+        target.dataset.fullName = "";
+      } else if (own) {
+        target.removeAttribute("title");
+        delete target.dataset.fullName;
+      }
+    };
     const onScroll = (event: Event) => {
       if (!(event.target instanceof Node && pop.current?.contains(event.target))) close();
     };
     document.addEventListener("mousedown", onDown, true);
     document.addEventListener("keydown", onKey, true);
+    document.addEventListener("mouseover", onOver, true);
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", close);
     window.addEventListener("blur", close);
     return () => {
       document.removeEventListener("mousedown", onDown, true);
       document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("mouseover", onOver, true);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", close);
       window.removeEventListener("blur", close);
@@ -123,19 +146,44 @@ export function SelectLists() {
   }, []);
 
   // Under the list, as wide as it at least; above it where there is no room below; never
-  // beyond the edge of the screen.
+  // beyond the edge of what is seen of the page — where neither side has the room, the list is
+  // as high as the larger one (customer's remark of 01.01.2027: a list went under the edge of
+  // the browser). What is seen is the least of the measures of the browser: a page made larger
+  // with two fingers shows less than its window holds. The place is looked at once more when
+  // the list is drawn, and put right if the list has turned out higher than it was measured.
   useLayoutEffect(() => {
     if (!list || !pop.current) return;
     if (!list.isConnected) return setList(null);
-    const at = list.getBoundingClientRect();
-    const size = pop.current.getBoundingClientRect();
     const edge = 8;
-    const width = Math.max(size.width, at.width);
-    const left = Math.max(edge, Math.min(at.left, window.innerWidth - width - edge));
-    const below = at.bottom + 4;
-    const top = below + size.height > window.innerHeight - edge ? Math.max(edge, at.top - size.height - 4) : below;
-    setPlace({ left, top, minWidth: at.width, visibility: "visible" });
+    const put = () => {
+      const box = pop.current;
+      if (!box || !list.isConnected) return;
+      const at = list.getBoundingClientRect();
+      const size = box.getBoundingClientRect();
+      const view = window.visualViewport;
+      const seenTop = view ? view.offsetTop : 0;
+      const seenBottom = Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight, view ? view.offsetTop + view.height : window.innerHeight);
+      // As high as its lines ask for, up to the height of the styles.
+      const full = Math.min(box.scrollHeight + 2, parseFloat(getComputedStyle(box).maxHeight) || box.scrollHeight + 2);
+      const height = Math.max(size.height, full);
+      const width = Math.max(size.width, at.width);
+      const left = Math.max(edge, Math.min(at.left, window.innerWidth - width - edge));
+      const below = seenBottom - edge - (at.bottom + 4);
+      const above = at.top - 4 - (seenTop + edge);
+      const down = height <= below || below >= above;
+      const room = Math.max(64, Math.floor(down ? below : above));
+      const shown = Math.min(height, room);
+      const top = down ? at.bottom + 4 : at.top - 4 - shown;
+      setPlace((before) =>
+        before.left === left && before.top === top && before.visibility === "visible"
+          ? before
+          : { left, top, minWidth: at.width, visibility: "visible", ...(shown < height ? { maxHeight: shown } : {}) },
+      );
+    };
+    put();
     pop.current.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
+    const again = requestAnimationFrame(put);
+    return () => cancelAnimationFrame(again);
   }, [list]);
   useLayoutEffect(() => {
     pop.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });

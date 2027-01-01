@@ -72,12 +72,13 @@ function requisitesOf(company: Company): Requisites {
 }
 
 // § 3.1.8: additional profile fields that may be put into the public card; every contact of the
-// company is put into it by itself, under the name «contact:<its ID>» (customer's decision of
-// 01.01.2027).
-const PUBLIC_FIELDS = ["country", "legal_name", "legal_form", "identifiers", "legal_address", "website", "description"] as const;
+// company is put into it by itself, under the name «contact:<its ID>», and so is every detail
+// of it — «identifier:<its ID>» (customer's decisions of 01.01.2027).
+const PUBLIC_FIELDS = ["country", "legal_name", "legal_form", "legal_address", "website", "description"] as const;
 
 type PublicField = string;
 const isContact = (key: string) => key.startsWith("contact:");
+const isDetail = (key: string) => key.startsWith("identifier:");
 
 /** May set what is public (§ 3.1.8): the top authority or full rights, as the server checks. */
 export function useMayPublish(): boolean {
@@ -98,10 +99,14 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
   const save = useCommand<{ fields: string[]; expected_version: number }, unknown>(`/c/${company.public_id}/public-fields`, "PUT");
   const contacts = company.contacts ?? [];
   const contactOf = (key: PublicField) => contacts.find((c) => `contact:${c.id}` === key);
-  // Everything that may stand in the card: the contacts after the addresses, as in the card of
-  // the company.
+  const details = company.identifiers.filter((x) => x.id && x.value);
+  const detailOf = (key: PublicField) => details.find((x) => `identifier:${x.id}` === key);
+  // Everything that may stand in the card, in the order of the card of the company: the
+  // details after the legal form, the contacts after the addresses.
   const all: PublicField[] = [
-    ...PUBLIC_FIELDS.filter((key) => key !== "website" && key !== "description"),
+    ...PUBLIC_FIELDS.filter((key) => key !== "website" && key !== "description" && key !== "legal_address"),
+    ...details.map((x) => `identifier:${x.id}`),
+    "legal_address",
     ...contacts.map((c) => `contact:${c.id}`),
     "website",
     "description",
@@ -110,6 +115,8 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
   /** The name of a field in the list of what may be added: a contact — with its value. */
   const name = (key: PublicField) => {
     const contact = contactOf(key);
+    const detail = detailOf(key);
+    if (detail) return `${detail.type}: ${detail.value}`;
     return contact ? `${contactName(t, contact)}: ${contact.value}` : t(`company.${key}`);
   };
   const [dragged, setDragged] = useState<PublicField | null>(null);
@@ -117,8 +124,8 @@ export function PublicCardWindow({ onClose }: { onClose: () => void }) {
   // identifier under its own name («ИНН»), the number under whose it is («Директор»), the
   // country by its name. The general name of a field stands only where it has no own one.
   const rows = (key: PublicField): [string, string][] =>
-    key === "identifiers"
-      ? company.identifiers.filter((x) => x.value).map((x): [string, string] => [x.type || t("company.identifiers"), x.value])
+    isDetail(key)
+      ? details.filter((x) => `identifier:${x.id}` === key).map((x): [string, string] => [x.type || t("company.identifiers"), x.value])
       : isContact(key)
         ? contacts.filter((c) => `contact:${c.id}` === key).map((c): [string, string] => [contactName(t, c), c.value])
         : key === "country"
@@ -289,6 +296,10 @@ export function ProfileHistoryCard() {
         ? v
             .map((x) => {
               const contact = isContact(String(x)) ? (company.contacts ?? []).find((c) => `contact:${c.id}` === x) : undefined;
+              if (isDetail(String(x))) {
+                const detail = company.identifiers.find((d) => `identifier:${d.id}` === x);
+                return detail ? `${detail.type}: ${detail.value}` : t("company.identifiers");
+              }
               return contact ? `${contactName(t, contact)}: ${contact.value}` : isContact(String(x)) ? t("company.contact") : t(`company.${String(x)}`);
             })
             .join(", ")
@@ -430,7 +441,7 @@ export function CompanyProfileForm({
   );
   // Empty rows are dropped by the server, so a row added and left empty changes nothing.
   const identifierRows = extra.identifiers.length ? extra.identifiers : [{ type: "", value: "" }];
-  const setIdentifier = (index: number, item: { type: string; value: string }) => {
+  const setIdentifier = (index: number, item: { id?: string; type: string; value: string }) => {
     const items = [...identifierRows];
     items[index] = item;
     setExtra({ ...extra, identifiers: items });
@@ -755,7 +766,6 @@ export function CompanyProfileForm({
                 <select
                   value={row.kind}
                   aria-label={`${t("company.contact_kind")} ${index + 1}`}
-                  title={contactKind(t, row.kind)}
                   onChange={(e) => setContact(index, { kind: e.target.value })}
                 >
                   {COMPANY_CONTACT_KINDS.map((kind) => (

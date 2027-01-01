@@ -241,7 +241,8 @@ def test_optional_profile_data_of_3_1_5(owner: Client) -> None:
 
     assert body["country"] == "RU"
     assert body["email"] == "office@example.com"
-    assert body["identifiers"] == [{"type": "ИНН", "value": "6670000000"}]
+    assert [(x["type"], x["value"]) for x in body["identifiers"]] == [("ИНН", "6670000000")]
+    assert len(body["identifiers"][0]["id"]) == 8
     assert body["actual_address"] == ""
 
 

@@ -60,7 +60,7 @@ class Company(models.Model):
     legal_name = models.CharField(max_length=300, blank=True, default="")
     country = models.CharField(max_length=2, blank=True, default="")  # ISO 3166-1 alpha-2
     legal_form = models.CharField(max_length=100, blank=True, default="")
-    identifiers = models.JSONField(default=list, blank=True)  # [{"type": …, "value": …}]
+    identifiers = models.JSONField(default=list, blank=True)  # [{"id", "type", "value"}]
     legal_address = models.CharField(max_length=500, blank=True, default="")
     actual_address = models.CharField(max_length=500, blank=True, default="")
     phone = models.CharField(max_length=40, blank=True, default="")

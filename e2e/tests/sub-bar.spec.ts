@@ -300,7 +300,39 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await bar.locator(".bar-title").getByRole("button", { name: t("common.edit"), exact: true }).click();
   await expect(changing.getByTestId("company-window")).toBeVisible();
   // Where the field is too short for the name of a kind, the name shows under the pointer.
-  await expect(page.getByLabel(`${t("company.contact_kind")} 3`, { exact: true })).toHaveAttribute("title", "WhatsApp");
+  // Where what is chosen does not fit its field, its full name shows under the pointer; where
+  // it fits, there is none.
+  {
+    const kind = page.locator(`select[aria-label="${t("company.contact_kind")} 3"]`);
+    await kind.hover();
+    await expect(kind).not.toHaveAttribute("title");
+    await kind.selectOption("facebook_messenger");
+    await page.mouse.move(5, 5);
+    await kind.hover();
+    await expect(kind).toHaveAttribute("title", "Facebook Messenger");
+    // The list opens above its field where there is no room below: it is all on the screen.
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await kind.scrollIntoViewIfNeeded();
+    await kind.click();
+    const list = page.getByRole("listbox");
+    await expect(list).toBeVisible();
+    const [box, field] = [(await list.boundingBox())!, (await kind.boundingBox())!];
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(600);
+    expect(box.y + box.height).toBeLessThanOrEqual(field.y + 1);
+    await page.keyboard.press("Escape");
+    // Where neither side has the room for the whole list, it is as high as the larger one.
+    await page.setViewportSize({ width: 1280, height: 300 });
+    await kind.scrollIntoViewIfNeeded();
+    await kind.click();
+    await expect(list).toBeVisible();
+    const low = (await list.boundingBox())!;
+    expect(low.y).toBeGreaterThanOrEqual(0);
+    expect(low.y + low.height).toBeLessThanOrEqual(300);
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await kind.selectOption("whatsapp");
+  }
   await publicCard.click();
   const found = page.getByRole("dialog", { name: t("company.public_card"), exact: true });
   const shown = found.getByTestId("search-card");
@@ -338,7 +370,10 @@ test("one line of one height stands under the tabs of a section on every tab", a
     expect(Math.abs(facts.height - picture.height)).toBeLessThan(3);
   }
   await found.getByRole("button", { name: "+ Директор: +66 81 000 0000", exact: true }).click();
-  await found.getByRole("button", { name: `+ ${t("company.identifiers")}`, exact: true }).click();
+  // Every detail is put into the card by itself, as a contact (customer's decision of
+  // 01.01.2027): all of them together are not offered.
+  await expect(found.getByRole("button", { name: `+ ${t("company.identifiers")}`, exact: true })).toHaveCount(0);
+  await found.getByRole("button", { name: "+ ИНН: 7701234567", exact: true }).click();
   // What does not fit the height of the picture begins the next column: three fields stand
   // under the name and the ID, the fourth beside them, not lower than the picture.
   {
@@ -349,8 +384,8 @@ test("one line of one height stands under the tabs of a section on every tab", a
     expect(fourth.y).toBeLessThan(first.y);
   }
   await expect(fact("+66 81 000 0000")).toHaveText(/Директор\s*\+66 81 000 0000/);
-  await expect(shown.getByTestId("public-identifiers")).toHaveText(/ИНН\s*7701234567/);
-  await expect(shown.getByTestId("public-identifiers")).not.toContainText(t("company.identifiers"));
+  await expect(fact("7701234567")).toHaveText(/ИНН\s*7701234567/);
+  await expect(fact("7701234567")).not.toContainText(t("company.identifiers"));
   // At rest the card is seen as others find it: a cross shows under the pointer only.
   await page.mouse.move(5, 5);
   await expect(fact("+66 81 000 0000").getByRole("button")).toHaveCSS("opacity", "0");

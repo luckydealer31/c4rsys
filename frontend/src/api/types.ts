@@ -106,7 +106,9 @@ export type Company = CompanySummary & {
   legal_name: string;
   country: string;
   legal_form: string;
-  identifiers: { type: string; value: string }[];
+  /** A detail of the company: its name («ИНН») and its number; by the ID it stands in the
+   * public card. */
+  identifiers: { id?: string; type: string; value: string }[];
   legal_address: string;
   actual_address: string;
   phone: string;

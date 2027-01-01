@@ -303,7 +303,6 @@ PUBLIC_FIELDS = (
     "country",
     "legal_name",
     "legal_form",
-    "identifiers",
     "legal_address",
     "actual_address",
     "website",
@@ -333,8 +332,20 @@ MAX_COMPANY_CONTACTS = 20
 PUBLIC_CONTACT = re.compile(r"^contact:([0-9a-f]{8})$")
 
 
+# A detail of the company («ИНН» with its number) in the public card: as a contact, every one
+# is put into it or left out by itself (customer's decision of 01.01.2027).
+PUBLIC_IDENTIFIER = re.compile(r"^identifier:([0-9a-f]{8})$")
+
+
 def new_contact_id() -> str:
     return secrets.token_hex(4)
+
+
+def public_rows(company: Company) -> set[str]:
+    """The names under which the contacts and the details of the company stand in its card."""
+    return {f"contact:{c['id']}" for c in company.contacts} | {
+        f"identifier:{x['id']}" for x in company.identifiers if x.get("id")
+    }
 
 
 def _keep_contact_fields(company: Company) -> None:
@@ -375,12 +386,18 @@ def public_data(company: Company) -> dict[str, Any]:
     contact goes with its kind and with whose it is, as the company has named it."""
     data: dict[str, Any] = {}
     contacts = {c["id"]: c for c in company.contacts}
+    details = {x.get("id"): x for x in company.identifiers}
     for key in company.public_fields:
         found = PUBLIC_CONTACT.match(key)
+        detail = PUBLIC_IDENTIFIER.match(key)
         if found:
             contact = contacts.get(found.group(1))
             if contact:
                 data[key] = {k: contact[k] for k in ("kind", "value", "label")}
+        elif detail:
+            item = details.get(detail.group(1))
+            if item:
+                data[key] = {"type": item["type"], "value": item["value"]}
         elif key in PUBLIC_FIELDS:
             value = getattr(company, key)
             if value:
@@ -401,8 +418,8 @@ def set_public_fields(
     if company.version != expected_version:
         raise errors.version_conflict()
     # In the order the card is put together in (customer's decision of 31.12.2026).
-    contacts = {f"contact:{c['id']}" for c in company.contacts}
-    wanted = list(dict.fromkeys(key for key in fields if key in PUBLIC_FIELDS or key in contacts))
+    rows = public_rows(company)
+    wanted = list(dict.fromkeys(key for key in fields if key in PUBLIC_FIELDS or key in rows))
     before = list(company.public_fields)
     # Where the second column of the card begins; not given — it stays as it was.
     split_before = company.public_split
@@ -604,13 +621,13 @@ def update_profile(
         _keep_contact_fields(company)
     elif any(key in changes for key in ("phone", "phone_label", "extra_phones", "email")):
         _contacts_of_fields(company)
-    # A contact taken out of the company leaves its public card too.
-    known = {c["id"] for c in company.contacts}
+    # A contact or a detail taken out of the company leaves its public card too.
+    rows = public_rows(company)
     public_before = list(company.public_fields)
     company.public_fields = [
         key
         for key in company.public_fields
-        if not (found := PUBLIC_CONTACT.match(key)) or found.group(1) in known
+        if not (PUBLIC_CONTACT.match(key) or PUBLIC_IDENTIFIER.match(key)) or key in rows
     ]
     after = profile_snapshot(company)
     company.version += 1
