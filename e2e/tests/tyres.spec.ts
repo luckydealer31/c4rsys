@@ -541,6 +541,18 @@ test("the applications are switched on for the company, then marked in the locat
     await expect(locationWindow.getByTestId("hours-tyres").locator(".hours-summary")).toContainText(summary);
     await locationWindow.getByTestId("hours-tyres").getByRole("button", { expanded: false }).click();
   }
+  // «To the archive» stands beside «Save» and is undone by «Restore»; the state is named
+  // «In the archive» (customer's decision of 02.01.2027).
+  {
+    const state = locationWindow.locator(".location-zone .badge");
+    await expect(state).toHaveText(t("locations.state_active"));
+    await locationWindow.getByRole("button", { name: t("locations.deactivate"), exact: true }).click();
+    await expect(state).toHaveText(t("locations.state_deactivated"));
+    await expect(locationWindow.getByRole("button", { name: t("locations.deactivate"), exact: true })).toHaveCount(0);
+    await locationWindow.getByRole("button", { name: t("locations.restore"), exact: true }).click();
+    await expect(state).toHaveText(t("locations.state_active"));
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  }
   if (await locationWindow.count()) await page.keyboard.press("Escape");
   await expect(locationWindow).toHaveCount(0);
   await card("Чалонг").getByRole("link", { name: t("common.edit"), exact: true }).click();

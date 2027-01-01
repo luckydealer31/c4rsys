@@ -430,12 +430,13 @@ function LocationForm({ location, editable }: { location: Location; editable: bo
   const remove = useCommand<Record<string, never>, unknown>(base, "DELETE");
   const deactivated = location.state === "deactivated";
   const hoursEditable = editable && !deactivated;
-  // Whether the location has history is asked when «Delete» is pressed: with history it is
-  // only deactivated (§ 4.4.1).
+  // Whether the location has history is known when it is opened: with history it goes only to
+  // the archive (§ 4.4.1), so «Delete» is offered only for one that can be deleted (customer's
+  // decision of 02.01.2027).
   const check = useApi<{ location: Location; has_history: boolean }>(
     ["location-history", company.public_id, location.id, location.version],
     base,
-    asking,
+    editable,
   );
   const withHistory = Boolean(check.data?.has_history) || remove.error?.code === "LOCATION_HAS_HISTORY";
   const error =
@@ -507,20 +508,13 @@ function LocationForm({ location, editable }: { location: Location; editable: bo
           remarks of 01.01.2027). */}
       <form className="location-form" onSubmit={save}>
         <div className="location-head">
-          <input
-            className="location-name"
-            aria-label={t("locations.name")}
-            placeholder={t("locations.name")}
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
-          <input
-            className="location-address"
-            aria-label={t("locations.address")}
-            placeholder={t("locations.address")}
-            value={form.address}
-            onChange={(e) => setForm({ ...form, address: e.target.value })}
-          />
+          {/* Signed like the time zone under them (customer's remark of 02.01.2027). */}
+          <Field label={t("locations.name")}>
+            <input className="location-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </Field>
+          <Field label={t("locations.address")}>
+            <input className="location-address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+          </Field>
         </div>
         <div className="location-zone">
           <Field label={t("companies.timezone")}>
@@ -585,19 +579,21 @@ function LocationForm({ location, editable }: { location: Location; editable: bo
               <button type="submit" disabled={update.pending || setWeek.pending || setDates.pending}>
                 {t("common.save")}
               </button>
-              {deactivated ? (
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={state.pending}
-                  onClick={() => void run(state, { action: "restore", expected_version: location.version })}
-                >
-                  {t("locations.restore")}
+              {/* «To the archive» stands beside «Save»; a location in the archive is brought
+                  back by «Restore». Both can be undone, so nothing is asked. */}
+              <button
+                type="button"
+                className="secondary"
+                disabled={state.pending}
+                onClick={() => void run(state, { action: deactivated ? "restore" : "deactivate", expected_version: location.version })}
+              >
+                {t(deactivated ? "locations.restore" : "locations.deactivate")}
+              </button>
+              {check.data && !withHistory ? (
+                <button type="button" className="secondary" onClick={() => setAsking(true)}>
+                  {t("locations.delete_button")}
                 </button>
               ) : null}
-              <button type="button" className="secondary" onClick={() => setAsking(true)}>
-                {t("locations.delete_button")}
-              </button>
             </div>
           )}
         </div>
