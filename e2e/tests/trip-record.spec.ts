@@ -54,6 +54,13 @@ test("a trip that already happened is entered in the window of a new trip", asyn
   await expect(rows.first()).toContainText("Пхукет → Чалонг");
   await expect(rows.first()).toContainText(t("trips.state_completed"));
   await expect(rows.first()).toContainText("Петрова");
+  // A click anywhere in the line opens the window of the trip, and the line shows its end too
+  // (customer's remark of 02.01.2027).
+  await expect(page.locator("table thead th")).toContainText([t("trips.start_column"), t("trips.end_column")]);
+  await rows.first().locator("td").nth(1).click();
+  await expect(page.getByRole("dialog")).toContainText("Пхукет");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const card = (await ok(page, "GET", `/c/${s.cmp}/vehicles/${s.vehicle}`)).vehicle as { location_id: string };
   expect(card.location_id).toBe(chalong);
 

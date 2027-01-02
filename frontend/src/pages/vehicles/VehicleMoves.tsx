@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
@@ -8,7 +9,7 @@ import { Card, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
-import { NewTripForm, routeText, tripStart } from "../trips/TripsPage";
+import { NewTripForm, routeText, tripEnd, tripStart } from "../trips/TripsPage";
 
 /** The trips of the vehicle, in the same look as in the section of trips (customer's decision of
  * 15.12.2026): the same table, the same window of a trip, and the same window of a new one — a
@@ -35,6 +36,12 @@ export function VehicleMoves({ vehicle, adding, onAdded }: { vehicle: Vehicle; a
     can("delivery.view") || can("vehicle.move"),
   );
   const items = moves.data?.moves ?? [];
+  // A click anywhere in a line opens what its link opens — the window of the trip (customer's
+  // remark of 02.01.2027).
+  const openLine = (event: MouseEvent<HTMLTableRowElement>) => {
+    if ((event.target as HTMLElement).closest("a, button")) return;
+    event.currentTarget.querySelector<HTMLAnchorElement>("a")?.click();
+  };
   const trip = trips.data?.deliveries ?? [];
   return (
     <Card>
@@ -47,19 +54,21 @@ export function VehicleMoves({ vehicle, adding, onAdded }: { vehicle: Vehicle; a
                 <th>{t("rentals.number_column")}</th>
                 <th>{t("trips.route")}</th>
                 <th>{t("trips.start_column")}</th>
+                <th>{t("trips.end_column")}</th>
                 <th>{t("trips.driver")}</th>
                 <th>{t("orders.state")}</th>
               </tr>
             </thead>
             <tbody>
               {trip.map((d) => (
-                <tr key={d.id}>
+                <tr key={d.id} className="opens" onClick={openLine}>
                   <td>
                     {/* Opens in the window of the trip: `TripWindows` catches the link. */}
                     <Link to={companyPath(company, `/trips/${d.id}`)}>№ {d.number}</Link>
                   </td>
                   <td className="small">{routeText(d, all, t)}</td>
-                  <td className="small">{tripStart(d) ? formatMoment(tripStart(d), zones.get(d.from.location) ?? zone, i18n.language) : "—"}</td>
+                  <td className="small">{tripStart(d) ? formatMoment(tripStart(d), zones.get(d.from.location) ?? zone, i18n.language) : null}</td>
+                  <td className="small">{tripEnd(d) ? formatMoment(tripEnd(d), zones.get(d.from.location) ?? zone, i18n.language) : null}</td>
                   <td>{d.driver_name ?? t("trips.no_driver")}</td>
                   <td>
                     <span className={`badge ${["completed", "cancelled", "annulled"].includes(d.state) ? "" : "warn"}`}>{t(`trips.state_${d.state}`)}</span>
@@ -67,12 +76,13 @@ export function VehicleMoves({ vehicle, adding, onAdded }: { vehicle: Vehicle; a
                 </tr>
               ))}
               {items.map((m) => (
-                <tr key={m.id}>
+                <tr key={m.id} className={can("order.view") ? "opens" : undefined} onClick={openLine}>
                   <td>{can("order.view") ? <Link to={companyPath(company, `/orders/${m.order_id}`)}>{t("rentals.open_order")}</Link> : "—"}</td>
                   <td className="small">
                     {names.get(m.from_location_id) ?? "—"} → {names.get(m.to_location_id) ?? "—"}
                   </td>
                   <td className="small">{formatMoment(m.actual_start, zones.get(m.from_location_id) ?? zone, i18n.language)}</td>
+                  <td className="small">{formatMoment(m.actual_end, zones.get(m.from_location_id) ?? zone, i18n.language)}</td>
                   <td>{m.driver.name || "—"}</td>
                   <td>
                     <span className="badge">{t("trips.state_completed")}</span>
