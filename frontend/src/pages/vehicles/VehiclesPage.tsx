@@ -34,6 +34,8 @@ import { VehiclePhotos } from "./VehiclePhotos";
 import { RowTags, TagsHead, TagsLine, useTagsOf } from "../tags/Tags";
 import { useScope } from "../../offline/hooks";
 import { VehicleMoves } from "./VehicleMoves";
+import { newPath } from "../inspections/paths";
+import { useMayRecord } from "../trips/TripsPage";
 import { VehicleDamagesCard } from "../inspections/Blocks";
 import {
   ConflictsCard,
@@ -632,6 +634,8 @@ export function VehiclePage() {
   const firstTab = useFirstTab("vehicle_card");
   const firstSettings = useFirstTab("vehicle_settings");
   const firstHistory = useFirstTab("vehicle_history");
+  const mayRecord = useMayRecord();
+  const [addingTrip, setAddingTrip] = useState(false);
   const navigate = useNavigate();
   const route = useLocation();
   const draftScope = useScope();
@@ -692,7 +696,7 @@ export function VehiclePage() {
   const historyParts = HISTORY_PARTS.filter(
     (key) =>
       (key !== "rentals" || (!isClient && can("rental.view"))) &&
-      (key !== "moves" || !isClient || (stored && data.state === "active")) &&
+      (key !== "moves" || !isClient) &&
       (key !== "inspections" || !stored),
   );
   // Old addresses: damages are shown with the inspections, documents on the main tab; the
@@ -725,6 +729,32 @@ export function VehiclePage() {
   const openTab = (key: CardTab) => setSearch({ tab: key }, { replace: true });
   const openSettings = (key: SettingsPart) => setSearch({ tab: "settings", part: key }, { replace: true });
   const openHistory = (key: HistoryPart) => setSearch({ tab: "history", part: key }, { replace: true });
+  // What is begun from a part of the history — a rental, a trip, an inspection — is one small
+  // button at the right end of the line of its tabs (customer's remark of 02.01.2027). A
+  // rental is not offered for a vehicle that is rented now or may not be given out.
+  const historyAction =
+    historyPart === "rentals" ? (
+      data.state === "active" &&
+      data.restriction?.state !== "active" &&
+      !own.some((r) => r.state === "active") &&
+      can("rental.issue") ? (
+        <Link className="button secondary small-button" to={companyPath(company, `/rentals/new?vehicle=${data.id}`)}>
+          {t("rentals.side_rental")}
+        </Link>
+      ) : null
+    ) : historyPart === "moves" ? (
+      !isClient && (can("delivery.create") || mayRecord) && data.location_id !== null ? (
+        <button type="button" className="secondary small-button" onClick={() => setAddingTrip(true)}>
+          {t("trips.new")}
+        </button>
+      ) : null
+    ) : historyPart === "inspections" ? (
+      can("inspection.create") && data.state === "active" ? (
+        <Link className="button secondary small-button" to={companyPath(company, newPath({ vehicle: data.id }))}>
+          {t("inspections.new")}
+        </Link>
+      ) : null
+    ) : null;
 
   return (
     <div className="page wide vehicle-card">
@@ -894,6 +924,11 @@ export function VehiclePage() {
             <>
               <RelationCard vehicle={data} />
               <MistakeCard vehicle={data} />
+              {/* To a warehouse and back to the garage the vehicle goes only in the records, not
+                  on the road: these are actions with the card, not moves (customer's remark of
+                  02.01.2027). */}
+              {data.relation === "own" && !stored && data.state === "active" ? <TransferToWarehouse vehicle={data} /> : null}
+              {stored && data.state === "active" ? <ReturnToGarage vehicle={data} /> : null}
               <DisposeCard vehicle={data} />
               <SaleOfferCard vehicle={data} />
               <ReversalCard vehicle={data} />
@@ -926,6 +961,7 @@ export function VehiclePage() {
             text: t(key === "ownership" && data.relation !== "own" ? "vehicles.history_relation" : `vehicles.history_${key}`),
           }))}
           onSelect={openHistory}
+          end={historyAction}
         />
       ) : null}
       {part === "inspections" ? (
@@ -938,9 +974,7 @@ export function VehiclePage() {
       {part === "rentals" ? <VehicleRentalsSplit rentals={own} zone={timeZone} /> : null}
       {part === "moves" ? (
         <>
-          {isClient ? null : <VehicleMoves vehicle={data} />}
-          {data.relation === "own" && !stored && data.state === "active" ? <TransferToWarehouse vehicle={data} /> : null}
-          {stored && data.state === "active" ? <ReturnToGarage vehicle={data} /> : null}
+          {isClient ? null : <VehicleMoves vehicle={data} adding={addingTrip} onAdded={() => setAddingTrip(false)} />}
         </>
       ) : null}
       {part === "ownership" ? (

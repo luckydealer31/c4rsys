@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
@@ -9,13 +8,15 @@ import { Card, Modal } from "../../components/ui";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { formatMoment } from "../../time";
 import { useLocations } from "../settings/LocationsPage";
-import { NewTripForm, routeText, tripStart, useMayRecord } from "../trips/TripsPage";
+import { NewTripForm, routeText, tripStart } from "../trips/TripsPage";
 
 /** The trips of the vehicle, in the same look as in the section of trips (customer's decision of
  * 15.12.2026): the same table, the same window of a trip, and the same window of a new one — a
  * planned trip or one that already happened (§ 8.5.2, § 15.1.3–15.1.5; decision Д-1). The moves
- * of stage 1 have no trip of their own: they stand in the same table by their order. */
-export function VehicleMoves({ vehicle }: { vehicle: Vehicle }) {
+ * of stage 1 have no trip of their own: they stand in the same table by their order. The button
+ * of a new trip stands in the line of the tabs of the card (customer's remark of 02.01.2027):
+ * the card says when its window is open. */
+export function VehicleMoves({ vehicle, adding, onAdded }: { vehicle: Vehicle; adding: boolean; onAdded: () => void }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -33,20 +34,10 @@ export function VehicleMoves({ vehicle }: { vehicle: Vehicle }) {
     `/c/${company.public_id}/deliveries?vehicle_card_id=${vehicle.id}`,
     can("delivery.view") || can("vehicle.move"),
   );
-  const mayRecord = useMayRecord();
-  const mayAdd = (can("delivery.create") || mayRecord) && vehicle.location_id !== null;
-  const [adding, setAdding] = useState(false);
   const items = moves.data?.moves ?? [];
   const trip = trips.data?.deliveries ?? [];
   return (
     <Card>
-      {mayAdd ? (
-        <div className="actions trip-add">
-          <button type="button" className="secondary small" onClick={() => setAdding(true)}>
-            {t("trips.new")}
-          </button>
-        </div>
-      ) : null}
       {items.length === 0 && trip.length === 0 ? <p className="muted">{t("moves.none")}</p> : null}
       {items.length || trip.length ? (
         <div className="table-scroll">
@@ -93,12 +84,12 @@ export function VehicleMoves({ vehicle }: { vehicle: Vehicle }) {
         </div>
       ) : null}
       {adding ? (
-        <Modal wide title={t("trips.new")} onClose={() => setAdding(false)}>
+        <Modal wide title={t("trips.new")} onClose={onAdded}>
           <NewTripForm
             orderId={null}
             vehicle={vehicle.id}
             onCreated={async () => {
-              setAdding(false);
+              onAdded();
               for (const k of [key, ["locations", company.public_id]]) await client.invalidateQueries({ queryKey: k });
             }}
           />

@@ -679,7 +679,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // From the warehouse it is moved to the garage in its card, straight into a usage: the
   // contexts connected in its location are offered, the only one stands marked (customer's
   // decision of 07.12.2026).
-  await page.goto(`${s.base}/vehicles/${kept.id}?tab=moves`);
+  await page.goto(`${s.base}/vehicles/${kept.id}?tab=settings&part=card`);
   await page.getByRole("button", { name: t("vehicles.garage_button"), exact: true }).click();
   const moving = page.getByRole("dialog");
   await expect(moving.getByTestId("garage-use")).toContainText(t("vehicles.garage_use"));
@@ -697,7 +697,7 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // The button of the move to a warehouse is always in the card, so that it is found; the move
   // switches the rental off by itself, and the window says so (customer's decisions of
   // 07.12.2026).
-  await page.goto(`${s.base}/vehicles/${kept.id}?tab=moves`);
+  await page.goto(`${s.base}/vehicles/${kept.id}?tab=settings&part=card`);
   await page.getByRole("button", { name: t("vehicles.transfer_button"), exact: true }).click();
   await expect(moving.getByTestId("transfer-used")).toContainText(t("contexts.rental"));
   // «Cancel» stands beside the action and closes the window with nothing done.
@@ -1221,7 +1221,28 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await page.goto(`${s.base}/vehicles/${s.vehicle}?tab=rentals`);
   await expect(tabOf("vehicles.history_rentals")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".pick-list .pick-row").first()).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".pick-peek").getByRole("link", { name: t("vehicles.peek_open_rental"), exact: true })).toBeVisible();
+  // The small window of the chosen rental is itself the way to the rental: no link «Open» in
+  // it, the list is the wider part, and a click opens the window of the rental (customer's
+  // remark of 02.01.2027).
+  const peek = page.locator(".pick-peek").getByRole("link", { name: t("vehicles.peek_open_rental"), exact: true });
+  await expect(peek).toBeVisible();
+  await expect(peek).not.toContainText(t("vehicles.peek_open_rental"));
+  const listWide = await boxOf(page.locator(".pick-list"));
+  const peekWide = await boxOf(page.locator(".pick-peek"));
+  expect(listWide.width).toBeGreaterThan(peekWide.width + 100);
+  // What is begun from a part of the history is a button at the right end of the line of its
+  // tabs: here the vehicle is rented, so no new rental is offered; an inspection is.
+  const subEnd = page.locator(".tabs-bar").nth(1).locator(".tabs-end");
+  await expect(subEnd).toHaveCount(0);
+  await peek.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await tabOf("vehicles.history_inspections").click();
+  await expect(subEnd.getByRole("link", { name: t("inspections.new"), exact: true })).toBeVisible();
+  await expect(page.locator(".pick-list").getByRole("link", { name: t("inspections.new"), exact: true })).toHaveCount(0);
+  await tabOf("vehicles.history_moves").click();
+  await expect(subEnd.getByRole("button", { name: t("trips.new"), exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: t("vehicles.rentals"), exact: true })).toHaveCount(0);
   // The general settings: what the vehicle is used in with the readiness beside it, the
   // restriction and the odometer; the name is not repeated, the notes stand under the «i», and

@@ -14,12 +14,11 @@ import { formatMoment } from "../../time";
 import { clientName } from "../clients/ClientsPage";
 import { stateBadge, useInspections, useVehicleDamages } from "../inspections/data";
 import { DamageList } from "../inspections/DamagesEditor";
-import { newPath } from "../inspections/paths";
 import { useLocations } from "../settings/LocationsPage";
 
-function Split({ list, peek }: { list: ReactNode; peek: ReactNode }) {
+function Split({ list, peek, narrow }: { list: ReactNode; peek: ReactNode; narrow?: boolean }) {
   return (
-    <div className="pick-split">
+    <div className={`pick-split${narrow ? " peek-narrow" : ""}`}>
       <div className="pick-list">{list}</div>
       <div className="pick-peek">{peek}</div>
     </div>
@@ -38,7 +37,6 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 export function VehicleInspectionsSplit({ vehicle, zone }: { vehicle: Vehicle; zone: string }) {
   const { t, i18n } = useTranslation();
   const company = useCompany();
-  const can = useCan();
   const list = useInspections(`vehicle_card_id=${vehicle.id}`);
   const damages = useVehicleDamages(vehicle.id);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -51,13 +49,6 @@ export function VehicleInspectionsSplit({ vehicle, zone }: { vehicle: Vehicle; z
     <Split
       list={
         <Card>
-          {can("inspection.create") && vehicle.state === "active" ? (
-            <div className="row-actions" style={{ justifyContent: "flex-start", marginBottom: 12 }}>
-              <Link className="button secondary small-button" to={companyPath(company, newPath({ vehicle: vehicle.id }))}>
-                {t("inspections.new")}
-              </Link>
-            </div>
-          ) : null}
           {list.isLoading ? <Loading /> : null}
           {!list.isLoading && items.length === 0 ? <p className="muted">{t("inspections.none")}</p> : null}
           <div className="inspection-list">
@@ -137,6 +128,7 @@ export function VehicleRentalsSplit({ rentals, zone }: { rentals: RentalSummary[
   const client = clients.data?.clients.find((c) => c.id === shown?.client_id);
   return (
     <Split
+      narrow
       list={
         <Card>
           {rentals.length === 0 ? <p className="muted">{t("vehicles.no_rentals")}</p> : null}
@@ -162,10 +154,17 @@ export function VehicleRentalsSplit({ rentals, zone }: { rentals: RentalSummary[
       }
       peek={
         shown ? (
+          // The small window is the way to the rental itself: a click on it opens the rental,
+          // and there is no link «Open» (customer's remark of 02.01.2027).
+          <Link
+            className="peek-link"
+            to={companyPath(company, `/rentals/${shown.id}`)}
+            title={t("vehicles.peek_open_rental")}
+            aria-label={t("vehicles.peek_open_rental")}
+          >
           <Card>
             <div className="list-link-head" style={{ marginBottom: 8 }}>
               <strong>{t(`rentals.state_${shown.state}`)}</strong>
-              <Link to={companyPath(company, `/rentals/${shown.id}`)}>{t("vehicles.peek_open_rental")}</Link>
             </div>
             <dl className="facts">
               <Fact label={t("vehicles.peek_start")}>{formatMoment(start(shown), zone, i18n.language)}</Fact>
@@ -179,6 +178,7 @@ export function VehicleRentalsSplit({ rentals, zone }: { rentals: RentalSummary[
               ) : null}
             </dl>
           </Card>
+          </Link>
         ) : null
       }
     />
