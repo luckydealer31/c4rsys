@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 
@@ -105,15 +105,33 @@ const FLEET: ("own" | "managed")[] = ["own", "managed"];
 /** The card of a vehicle in the path of a link. */
 const VEHICLE_CARD = /\/vehicles\/([0-9a-f]{8}-[0-9a-f-]{27})$/;
 
-/** In the garage the name of a vehicle opens its card in a window over the list; the sign in the
- * corner of the window leads to the page of the card. On a phone the name leads to the page
- * (customer's remark of 02.01.2027, as the windows of the locations and of the contacts). */
-export function VehiclesPage() {
+const WindowPlace = createContext<ReactNode>(null);
+
+/** A link to a vehicle, wherever it stands — the garage, the park of the rental, the schedule,
+ * an order, a trip, a service operation, the window of another card — opens the card of the
+ * vehicle in a window over what it is pressed on; the sign in the corner of the window leads to
+ * the page of the card. On a phone the link leads to the page (customer's remarks of
+ * 02.01.2027). It stands around the whole company; its window is drawn at `VehicleWindowPlace`. */
+export function VehicleWindows({ children }: { children: ReactNode }) {
   return (
-    <LinkWindows pattern={VEHICLE_CARD} render={(id, onClose, _start, asked) => <VehicleWindow key={id} id={id} asked={asked} onClose={onClose} />}>
-      <VehiclesList />
+    <LinkWindows
+      place={WindowPlace}
+      pattern={VEHICLE_CARD}
+      render={(id, onClose, _start, asked) => <VehicleWindow key={id} id={id} asked={asked} onClose={onClose} />}
+    >
+      {children}
     </LinkWindows>
   );
+}
+
+/** Where the window of a vehicle is drawn: inside the listeners of the other windows, so that a
+ * rental, a trip or an order named in the card opens its own window. */
+export function VehicleWindowPlace() {
+  return useContext(WindowPlace);
+}
+
+export function VehiclesPage() {
+  return <VehiclesList />;
 }
 
 function VehicleWindow({ id, asked, onClose }: { id: string; asked: string; onClose: () => void }) {
@@ -731,16 +749,26 @@ export function VehiclePage() {
   const openHistory = (key: HistoryPart) => setSearch({ tab: "history", part: key }, { replace: true });
   // What is begun from a part of the history — a rental, a trip, an inspection — is one small
   // button at the right end of the line of its tabs (customer's remark of 02.01.2027). A
-  // rental is not offered for a vehicle that is rented now or may not be given out.
+  // vehicle that is rented now is only booked; one that is not is rented or booked (customer's
+  // decision of 02.01.2027); neither is offered for a vehicle that may not be given out.
+  const given = data.state === "active" && data.restriction?.state !== "active";
+  const mayRent = given && !own.some((r) => r.state === "active") && can("rental.issue");
+  const mayBook = given && can("rental.book");
   const historyAction =
     historyPart === "rentals" ? (
-      data.state === "active" &&
-      data.restriction?.state !== "active" &&
-      !own.some((r) => r.state === "active") &&
-      can("rental.issue") ? (
-        <Link className="button secondary small-button" to={companyPath(company, `/rentals/new?vehicle=${data.id}`)}>
-          {t("rentals.side_rental")}
-        </Link>
+      mayRent || mayBook ? (
+        <div className="row-actions">
+          {mayRent ? (
+            <Link className="button secondary small-button" to={companyPath(company, `/rentals/new?vehicle=${data.id}`)}>
+              {t("rentals.side_rental")}
+            </Link>
+          ) : null}
+          {mayBook ? (
+            <Link className="button secondary small-button" to={companyPath(company, `/rentals/book?vehicle=${data.id}`)}>
+              {t("rentals.side_booking")}
+            </Link>
+          ) : null}
+        </div>
       ) : null
     ) : historyPart === "moves" ? (
       !isClient && (can("delivery.create") || mayRecord) && data.location_id !== null ? (
@@ -798,7 +826,10 @@ export function VehiclePage() {
           {can("warehouse.view") ? (
             <>
               {" "}
-              <Link to={companyPath(company, `/warehouse/stock/vehicle/${data.id}`)}>{t("vehicles.in_warehouse_open")}</Link>
+              {/* Opened in a window over that very page, the card steps aside. */}
+              <Link to={companyPath(company, `/warehouse/stock/vehicle/${data.id}`)} onClick={() => frame?.close()}>
+                {t("vehicles.in_warehouse_open")}
+              </Link>
             </>
           ) : null}
         </div>

@@ -98,8 +98,11 @@ test("the park and the garage mark the vehicles that need maintenance", async ({
 
   // The mark opens the maintenance of the vehicle.
   await mark("Скутер Просрочен").click();
-  await expect(page).toHaveURL(new RegExp(`/vehicles/${overdue}\\?tab=service`));
-  await expect(page.getByText("Ремень вариатора", { exact: true })).toBeVisible();
+  // In a window over the park, on the tab of the maintenance (customer's remark of 02.01.2027).
+  const over = page.getByTestId("vehicle-window");
+  await expect(over.getByRole("tab", { name: t("vehicles.card_service"), exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(over.getByText("Ремень вариатора", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/rentals\?tab=park/);
 
   // The garage: the same mark and the same switch over the fleet.
   await vehicle("Скутер Клиента", { relation: "client", location_id: null });

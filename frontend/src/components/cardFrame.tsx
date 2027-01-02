@@ -68,8 +68,11 @@ export function OpenPageLink() {
   const frame = useContext(Context);
   const { t } = useTranslation();
   if (!frame?.page) return null;
+  // The page opens at the tab the window shows now.
+  const asked = frame.params.toString();
+  const where = asked ? `${frame.page}?${asked}` : frame.page;
   return (
-    <Link className="icon-button head-icon open-page" data-page="" to={frame.page} title={t("cards.open_page")} aria-label={t("cards.open_page")}>
+    <Link className="icon-button head-icon open-page" data-page="" to={where} title={t("cards.open_page")} aria-label={t("cards.open_page")}>
       <Icon name="open_page" size={16} />
     </Link>
   );

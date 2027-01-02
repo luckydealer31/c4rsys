@@ -127,7 +127,7 @@ function InspectionView({ inspection }: { inspection: Inspection }) {
   return (
     <div className="page inspection-page">
       <p>
-        <Link to={companyPath(company, `/vehicles/${inspection.vehicle_card_id}?tab=inspections`)}>
+        <Link data-page="" to={companyPath(company, `/vehicles/${inspection.vehicle_card_id}?tab=inspections`)}>
           ← {vehicle?.name ?? t("inspections.title")}
         </Link>
       </p>

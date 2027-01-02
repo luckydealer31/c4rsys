@@ -331,7 +331,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
       await expect(card.locator(".status-pill")).toHaveCount(0);
     }
     await page.getByRole("dialog").getByRole("link", { name: t("cards.open_page"), exact: true }).click();
-    await expect(page).toHaveURL(/\/vehicles\/[0-9a-f-]{36}$/);
+    // The page opens at the tab the window showed.
+    await expect(page).toHaveURL(/\/vehicles\/[0-9a-f-]{36}\?tab=main$/);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: called, exact: true })).toBeVisible();
     await page.goto(garage);
@@ -552,9 +553,13 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
 
   // A restricted vehicle is greyed, but its card is still opened from its name.
   await row("Mazda 3").getByRole("link", { name: "Mazda 3", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/vehicles/${closed.id}$`));
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Mazda 3");
-  await page.goBack();
+  // The card opens in a window over the park, as in the garage (customer's remark of
+  // 02.01.2027).
+  const overPark = page.getByRole("dialog").getByTestId("vehicle-window");
+  await expect(overPark.getByRole("heading", { level: 1 })).toContainText("Mazda 3");
+  await expect(page).toHaveURL(/\/rentals\?tab=park/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(rows).toHaveCount(3);
 
   // A booking begun from the row has its vehicle chosen.
@@ -819,13 +824,16 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(page.getByTestId("stock-vehicle-unit").locator("td.cost-col")).toContainText("400000 THB");
   await expect(page.getByTestId("stock-vehicle-unit").locator(".price-shown")).toHaveText("450000.00 THB");
   await expect(page.getByTestId("stock-vehicle-place")).toHaveText("Yard 1");
+  // The card opens in a window over the page of the stock (customer's remark of 02.01.2027);
+  // its way back to that page closes the window.
   await page.getByRole("link", { name: t("stock.to_card"), exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/vehicles/${kept.id}`));
+  await expect(page.getByTestId("vehicle-window").getByRole("heading", { level: 1 })).toContainText("Stored Vios");
   // And back: the card of a vehicle that lies on a warehouse leads to its page of the stock
   // (customer's remark of 08.12.2026).
   await page.getByRole("link", { name: t("vehicles.in_warehouse_open"), exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/warehouse/stock/vehicle/${kept.id}`));
   await expect(page.getByTestId("stock-vehicle-unit")).toHaveCount(1);
+  await expect(page.getByTestId("vehicle-window")).toHaveCount(0);
   await page.goto(`${s.base}/rentals?tab=park`);
   // The park has no period (customer's decision of 20.11.2026): the occupancy is of now.
   await expect(page.getByRole("button", { name: t("period.choose"), exact: true })).toHaveCount(0);
@@ -940,6 +948,13 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   // shows the date whole, a week has it in the middle, a month is its calendar month; the arrows
   // turn a day, a week or a month; the chosen span pressed again brings today back.
   await page.goto(`${s.base}/rentals?tab=schedule`);
+  // The name of a vehicle opens its card in a window over the schedule (customer's remark of
+  // 02.01.2027).
+  await page.getByRole("link", { name: "Toyota Yaris", exact: true }).first().click();
+  await expect(page.getByRole("dialog").getByTestId("vehicle-window").getByRole("heading", { level: 1 })).toContainText("Toyota Yaris");
+  await expect(page).toHaveURL(/\/rentals\?tab=schedule/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const go = page.getByRole("button", { name: t("schedule.go_to"), exact: true });
   // The colours are explained in the line of the calendar, at its right, in two lines; the span
   // and the date stand at the left (customer's decisions of 11.12.2026); the bar does not
@@ -1232,8 +1247,9 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   expect(listWide.width).toBeGreaterThan(peekWide.width + 100);
   // What is begun from a part of the history is a button at the right end of the line of its
   // tabs: here the vehicle is rented, so no new rental is offered; an inspection is.
+  // A vehicle that is rented now is only booked (customer's decision of 02.01.2027).
   const subEnd = page.locator(".tabs-bar").nth(1).locator(".tabs-end");
-  await expect(subEnd).toHaveCount(0);
+  await expect(subEnd.getByRole("link")).toHaveText([t("rentals.side_booking")]);
   await peek.click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");

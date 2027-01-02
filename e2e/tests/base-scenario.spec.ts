@@ -509,7 +509,11 @@ test("base example from registration to closing survives a restart", async ({ pa
   await paper.getByLabel(t("vehicles.location")).selectOption({ label: "Пхукет" });
   await page.getByRole("button", { name: t("vehicles.create") }).click();
   await expect(page.getByTestId("already-here")).toContainText("Toyota Yaris");
+  // The link opens the card in a window, as every link to a vehicle does (customer's remark
+  // of 02.01.2027); the page of the card is behind the sign of the window.
   await page.getByTestId("already-here").getByRole("link").click();
+  await expect(page.getByTestId("vehicle-window").getByRole("heading", { level: 1 })).toContainText("Toyota Yaris");
+  await page.getByTestId("vehicle-window").getByRole("link", { name: t("cards.open_page"), exact: true }).click();
   await expect(page).toHaveURL(yaris);
 
   // A tariff is created step by step: name, currency, unit (a day from the issue), the ranges

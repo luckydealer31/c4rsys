@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type Context, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 
@@ -89,7 +89,12 @@ export function LinkWindows({
   pattern,
   render,
   children,
+  place,
 }: {
+  /** The window is drawn not here but where this context is read — deeper, inside the other
+   * windows' listeners: so the links of the window are heard by them, while this one hears the
+   * links of their windows. */
+  place?: Context<ReactNode>;
   pattern: RegExp;
   /** `start` — the action the window is opened for: what the pressed link names in `data-start`;
    * `asked` — what stands in the link after «?». */
@@ -102,6 +107,8 @@ export function LinkWindows({
   const { pathname } = useLocation();
   // A link inside the window leads to another page: the window does not follow.
   const [openedOn, setOpenedOn] = useState(pathname);
+  // The page left, the window is gone for good: it does not come back with the page.
+  if (card && openedOn !== pathname) setCard(null);
   const shown = card && openedOn === pathname ? card : null;
   const inWindow = useCardsInWindow();
   return (
@@ -125,8 +132,14 @@ export function LinkWindows({
         setOpenedOn(pathname);
       }}
     >
-      {children}
-      {shown ? render(shown, () => setCard(null), start, asked) : null}
+      {place ? (
+        <place.Provider value={shown ? render(shown, () => setCard(null), start, asked) : null}>{children}</place.Provider>
+      ) : (
+        <>
+          {children}
+          {shown ? render(shown, () => setCard(null), start, asked) : null}
+        </>
+      )}
     </div>
   );
 }

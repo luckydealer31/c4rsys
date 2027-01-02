@@ -41,7 +41,7 @@ export function DamagePage() {
   return (
     <div className="page">
       <p>
-        <Link to={companyPath(company, `/vehicles/${damage.vehicle_card_id}`)}>← {vehicle?.name ?? t("inspections.vehicle")}</Link>
+        <Link data-page="" to={companyPath(company, `/vehicles/${damage.vehicle_card_id}`)}>← {vehicle?.name ?? t("inspections.vehicle")}</Link>
       </p>
       <h1>
         {t("inspections.damage")}{" "}

@@ -23,6 +23,7 @@ import { LocationWindows } from "../pages/settings/LocationsPage";
 import { ServiceLineWindows } from "../pages/rentals/Services";
 import { NewOperationWindows } from "../pages/service/NewOperation";
 import { TripWindows } from "../pages/trips/TripsPage";
+import { VehicleWindowPlace, VehicleWindows } from "../pages/vehicles/VehiclesPage";
 
 type ActiveCompany = { company: Company; permissions: Set<string> };
 
@@ -248,6 +249,7 @@ export function CompanyShell({ user }: { user: User }) {
             ) : (
               // Outside the others: a service operation is begun from the window of an order too, and
               // a window hears only the links of what stands inside it.
+              <VehicleWindows>
               <ContactWindows>
               <LocationWindows>
               <NewOperationWindows>
@@ -256,6 +258,7 @@ export function CompanyShell({ user }: { user: User }) {
                     <OrderWindows>
                       <ServiceLineWindows>
                         <Outlet />
+                        <VehicleWindowPlace />
                       </ServiceLineWindows>
                     </OrderWindows>
                   </RentalWindows>
@@ -263,6 +266,7 @@ export function CompanyShell({ user }: { user: User }) {
               </NewOperationWindows>
               </LocationWindows>
               </ContactWindows>
+              </VehicleWindows>
             )}
           </ScopeContext.Provider>
         </CompanyContext.Provider>

@@ -105,7 +105,10 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await expect(page.getByRole("tab", { name: t("cards.tab_main"), exact: true })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: t("cards.tab_vehicles"), exact: true }).click();
   await expect(page.getByTestId("investor-vehicles")).toContainText("Client Forza");
+  // A vehicle named in the card of the investor opens in a window (customer's remark of
+  // 02.01.2027); its page is behind the sign of the window.
   await page.getByTestId("investor-vehicles").getByRole("link", { name: "Client Forza" }).click();
+  await page.getByTestId("vehicle-window").getByRole("link", { name: t("cards.open_page"), exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/vehicles/${earlier.id}`));
   // The ownership is a part of «History» of the card (customer's decision of 02.01.2027).
   await page.goto(`/c/${s.cmp}/vehicles/${earlier.id}?tab=history&part=ownership`);

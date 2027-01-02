@@ -89,7 +89,7 @@ export function NewInspectionPage() {
   return (
     <div className="page inspection-page">
       <p>
-        <Link to={companyPath(company, effectiveVehicle ? `/vehicles/${effectiveVehicle}?tab=inspections` : "/vehicles")}>
+        <Link data-page="" to={companyPath(company, effectiveVehicle ? `/vehicles/${effectiveVehicle}?tab=inspections` : "/vehicles")}>
           ← {vehicle?.name ?? t("nav.garage")}
         </Link>
       </p>

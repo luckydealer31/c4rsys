@@ -123,6 +123,9 @@ test("a maintenance group keeps the schedule of its vehicles", async ({ page, br
 
   // The card of a vehicle knows its group; other intervals there make an own rule.
   await row("Скутер 1").getByRole("link").click();
+  // The card is a window over the list (customer's remark of 02.01.2027); its page is behind
+  // the sign of the window.
+  await page.getByTestId("vehicle-window").getByRole("link", { name: t("cards.open_page"), exact: true }).click();
   const card = page.getByTestId("vehicle-group");
   await expect(card).toContainText("Скутеры");
   await expect(page.getByText(t("upkeep.from_group"), { exact: true })).toHaveCount(2);
