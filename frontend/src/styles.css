@@ -2824,3 +2824,4 @@ button.hours-row:hover { background: color-mix(in srgb, var(--accent) 5%, transp
 /* The tariffs of a vehicle are tiles of one height (customer's remark of 02.01.2027). */
 .tile-grid.even { align-items: stretch; }
 .documents-table td { vertical-align: middle; }
+.plain-line > .alert { flex: 1 0 100%; margin: 0; }

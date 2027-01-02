@@ -2955,7 +2955,6 @@
     "unit_change_preview": "Values to change: {{count}}. For example:",
     "unit_change_button": "Change the unit",
     "restore_title": "Restore the card",
-    "relation_title": "Relation and archive",
     "restore_hint": "When the company again owns or manages this vehicle, its earlier card returns with a new period of work.",
     "lifecycle_reason": "Basis",
     "restore_button": "Restore",
@@ -2977,7 +2976,7 @@
     "dispose_disposal": "Disposal",
     "dispose_button": "Confirm",
     "reversal_title": "Wrong transfer of ownership",
-    "reversal_hint": "The sale passed the vehicle to the buyer's personal garage. Only the new owner (or the support) can confirm that it was wrong.",
+    "reversal_hint": "The sale passed the vehicle to the buyer's personal garage. Only the new owner (or the support) can confirm the mistake.",
     "reversal_state_open": "waiting for the answer",
     "reversal_state_accepted": "confirmed",
     "reversal_state_rejected": "rejected",
@@ -3288,7 +3287,8 @@
     "window_title": "Vehicle",
     "document_way": "How to add",
     "document_way_manual": "By hand",
-    "document_way_file": "From a file"
+    "document_way_file": "From a file",
+    "reversal_open": "Transferred by mistake"
   },
   "warehouse": {
     "import_warning_column_not_loaded": "The column “{{column}}” is not loaded.",

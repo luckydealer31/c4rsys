@@ -632,7 +632,9 @@ export function RelationCard({ vehicle }: { vehicle: Vehicle }) {
     </Field>
   );
   return (
-    <Card title={archived ? t("vehicles.restore_title") : t("vehicles.relation_title")}>
+    // No block and no name around the buttons: each says what it does (customer's remark of
+    // 02.01.2027); they stand in the line of the actions with the card.
+    <>
       {ended ? (
         <p className="alert ok small" data-testid="management-ended">
           {t("vehicles.ended_now_client")}
@@ -787,7 +789,7 @@ export function RelationCard({ vehicle }: { vehicle: Vehicle }) {
           ) : null}
         </>
       )}
-    </Card>
+    </>
   );
 }
 
@@ -848,39 +850,65 @@ export function SaleOfferCard({ vehicle }: { vehicle: Vehicle }) {
       {offer.state === "open" || offer.state === "declined" ? (
         <p className="muted small">{t("vehicles.sale_offer_cancel_hint")}</p>
       ) : null}
+      {/* That the vehicle passed by a mistake is said here, where the buyer's confirmation
+          stands — not in a block of its own (customer's decision of 02.01.2027). */}
+      <ReversalPart vehicle={vehicle} />
     </Card>
   );
 }
 
-/** § 8.3.9: after a sale to a person the seller asks the new owner to confirm a wrong transfer. */
+/** § 8.3.9: after a sale to a person the seller asks the new owner to confirm a wrong transfer.
+ * A block of its own only when there is no buyer's confirmation to stand in. */
 export function ReversalCard({ vehicle }: { vehicle: Vehicle }) {
+  const { t } = useTranslation();
+  if (vehicle.sale_offer) return null;
+  if (!vehicle.sold_to_profile && !(vehicle.transfer_reversals ?? []).length) return null;
+  return (
+    <Card title={t("vehicles.reversal_title")}>
+      <ReversalPart vehicle={vehicle} />
+    </Card>
+  );
+}
+
+/** The requests sent already and a small button that sends one more: the reason is asked in a
+ * window, the explanation stands under «i» (customer's decision of 02.01.2027). */
+function ReversalPart({ vehicle }: { vehicle: Vehicle }) {
   const { t } = useTranslation();
   const can = useCan();
   const when = useWhen();
   const refresh = useRefresh(vehicle.id);
   const [reason, setReason] = useState("");
+  const [asking, setAsking] = useState(false);
   const ask = useVehicleCommand(vehicle, "transfer-reversal");
   const items = vehicle.transfer_reversals ?? [];
-  if (!vehicle.sold_to_profile && !items.length) return null;
   const open = items.some((r) => r.state === "open");
+  const may = Boolean(vehicle.sold_to_profile) && !open && can("vehicle.ownership_reversal");
+  if (!may && !items.length) return null;
   return (
-    <Card title={t("vehicles.reversal_title")}>
-      <p className="muted small">{t("vehicles.reversal_hint")}</p>
-      <ul className="plain small">
-        {items.map((r) => (
-          <li key={r.id}>
-            {when(r.created_at)} · {r.reason} · <span className="badge">{t(`vehicles.reversal_state_${r.state}`)}</span>
-            {r.answer_comment ? ` · ${r.answer_comment}` : ""}
-          </li>
-        ))}
-      </ul>
-      {vehicle.sold_to_profile && !open && can("vehicle.ownership_reversal") ? (
-        <>
-          <div className="row">
-            <Field label={t("vehicles.lifecycle_reason")}>
-              <input value={reason} onChange={(e) => setReason(e.target.value)} />
-            </Field>
-          </div>
+    <>
+      {items.length ? (
+        <ul className="plain small">
+          {items.map((r) => (
+            <li key={r.id}>
+              {when(r.created_at)} · {r.reason} · <span className="badge">{t(`vehicles.reversal_state_${r.state}`)}</span>
+              {r.answer_comment ? ` · ${r.answer_comment}` : ""}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {may ? (
+        <div className="row-actions" style={{ justifyContent: "flex-start" }}>
+          <button type="button" className="secondary small-button" onClick={() => setAsking(true)}>
+            {t("vehicles.reversal_open")}
+          </button>
+          <Info text={t("vehicles.reversal_hint")} />
+        </div>
+      ) : null}
+      {asking ? (
+        <Modal title={t("vehicles.reversal_title")} onClose={() => setAsking(false)}>
+          <Field label={t("vehicles.lifecycle_reason")}>
+            <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
           <ErrorMessage error={ask.error} />
           <div className="actions">
             <button
@@ -889,6 +917,7 @@ export function ReversalCard({ vehicle }: { vehicle: Vehicle }) {
               onClick={async () => {
                 if ((await ask.run({ reason })) !== null) {
                   setReason("");
+                  setAsking(false);
                   await refresh();
                 }
               }}
@@ -896,9 +925,9 @@ export function ReversalCard({ vehicle }: { vehicle: Vehicle }) {
               {t("vehicles.reversal_button")}
             </button>
           </div>
-        </>
+        </Modal>
       ) : null}
-    </Card>
+    </>
   );
 }
 

@@ -965,12 +965,12 @@ export function VehiclePage() {
               the card itself (customer's remarks of 24.11.2026). */}
           {settingsPart === "card" ? (
             <>
-              <RelationCard vehicle={data} />
               {/* The small buttons stand in one line, with no frame around each (customer's
                   remark of 02.01.2027). To a warehouse and back to the garage the vehicle goes
                   only in the records, not on the road: these are actions with the card, not
                   moves (customer's remark of 02.01.2027). */}
               <div className="plain-line">
+                <RelationCard vehicle={data} />
                 <MistakeCard vehicle={data} />
                 {data.relation === "own" && !stored && data.state === "active" ? <TransferToWarehouse vehicle={data} /> : null}
                 {stored && data.state === "active" ? <ReturnToGarage vehicle={data} /> : null}

@@ -2955,7 +2955,6 @@
     "unit_change_preview": "Будет изменено значений: {{count}}. Например:",
     "unit_change_button": "Сменить единицу",
     "restore_title": "Восстановить карточку",
-    "relation_title": "Отношение и архив",
     "restore_hint": "Если компания снова стала владельцем или управляющим этого Т/С, прежняя карточка возвращается с новым периодом работы.",
     "lifecycle_reason": "Основание",
     "restore_button": "Восстановить",
@@ -2977,7 +2976,7 @@
     "dispose_disposal": "Утилизация",
     "dispose_button": "Подтвердить",
     "reversal_title": "Ошибочный переход владения",
-    "reversal_hint": "Продажа передала Т/С в личный гараж покупателя. Подтвердить ошибочность может только новый собственник или поддержка.",
+    "reversal_hint": "Продажа передала Т/С в личный гараж покупателя. Подтвердить ошибку может только новый собственник или поддержка.",
     "reversal_state_open": "ожидает ответа",
     "reversal_state_accepted": "подтверждено",
     "reversal_state_rejected": "отклонено",
@@ -3288,7 +3287,8 @@
     "window_title": "Транспортное средство",
     "document_way": "Как добавить",
     "document_way_manual": "Вручную",
-    "document_way_file": "Из файла"
+    "document_way_file": "Из файла",
+    "reversal_open": "Передано по ошибке"
   },
   "warehouse": {
     "import_warning_column_not_loaded": "Столбец «{{column}}» не загружается.",

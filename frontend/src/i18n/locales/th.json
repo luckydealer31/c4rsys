@@ -2955,7 +2955,6 @@
     "unit_change_preview": "ค่าที่จะเปลี่ยน: {{count}} ตัวอย่าง:",
     "unit_change_button": "เปลี่ยนหน่วย",
     "restore_title": "กู้คืนการ์ด",
-    "relation_title": "ความสัมพันธ์และการเก็บถาวร",
     "restore_hint": "เมื่อบริษัทกลับมาเป็นเจ้าของหรือผู้จัดการรถคันนี้ การ์ดเดิมจะกลับมาพร้อมช่วงงานใหม่",
     "lifecycle_reason": "เหตุผล",
     "restore_button": "กู้คืน",
@@ -2977,7 +2976,7 @@
     "dispose_disposal": "กำจัด",
     "dispose_button": "ยืนยัน",
     "reversal_title": "การโอนกรรมสิทธิ์ผิดพลาด",
-    "reversal_hint": "การขายได้โอนรถไปยังโรงรถส่วนตัวของผู้ซื้อ มีเพียงเจ้าของใหม่หรือฝ่ายสนับสนุนที่ยืนยันความผิดพลาดได้",
+    "reversal_hint": "การขายได้โอนรถไปยังโรงรถส่วนตัวของผู้ซื้อ มีเพียงเจ้าของใหม่หรือฝ่ายสนับสนุนที่ยืนยันข้อผิดพลาดได้",
     "reversal_state_open": "รอคำตอบ",
     "reversal_state_accepted": "ยืนยันแล้ว",
     "reversal_state_rejected": "ปฏิเสธ",
@@ -3288,7 +3287,8 @@
     "window_title": "ยานพาหนะ",
     "document_way": "วิธีเพิ่ม",
     "document_way_manual": "กรอกเอง",
-    "document_way_file": "จากไฟล์"
+    "document_way_file": "จากไฟล์",
+    "reversal_open": "โอนผิดพลาด"
   },
   "warehouse": {
     "import_warning_column_not_loaded": "คอลัมน์ “{{column}}” จะไม่ถูกนำเข้า",
