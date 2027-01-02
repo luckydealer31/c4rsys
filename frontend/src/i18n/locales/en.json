@@ -2367,7 +2367,8 @@
     "catalog_no_active_services": "No active services.",
     "window_title": "Rental № {{number}}",
     "back_to_card": "Back to the card",
-    "menu_extend": "Extend"
+    "menu_extend": "Extend",
+    "action_delivery_service": "Delivery service"
   },
   "rights": {
     "add": "Add rights",
@@ -3031,7 +3032,6 @@
     "period_basis_write_off": "written off",
     "period_basis_disposal": "disposed",
     "owners_title": "Owners",
-    "owners_none": "No confirmed owners.",
     "owner_kind_this_company": "this company",
     "owner_kind_company": "another company",
     "owner_reversed": "transfer cancelled",
@@ -3285,7 +3285,10 @@
     "sort_by": "Sort: {{column}}",
     "split_kind_finding": "Finding",
     "paper_whose": "Who of the document is the owner?",
-    "window_title": "Vehicle"
+    "window_title": "Vehicle",
+    "document_way": "How to add",
+    "document_way_manual": "By hand",
+    "document_way_file": "From a file"
   },
   "warehouse": {
     "import_warning_column_not_loaded": "The column “{{column}}” is not loaded.",

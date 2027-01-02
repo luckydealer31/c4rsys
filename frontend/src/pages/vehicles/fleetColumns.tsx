@@ -5,8 +5,29 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { Vehicle } from "../../api/types";
+import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { useDismiss } from "../../components/useDismiss";
 import type { Tag } from "../tags/Tags";
+
+/** The owner in a list of vehicles. An owner kept as a card — an investor or a client — is a link
+ * that opens the card, for who may see it (customer's remark of 02.01.2027). */
+export function OwnerCell({ vehicle }: { vehicle: Vehicle }) {
+  const { t } = useTranslation();
+  const can = useCan();
+  const company = useCompany();
+  const owner = vehicle.owner;
+  const path =
+    owner?.counterparty && can("investor.view")
+      ? `/clients/investors/${owner.counterparty.id}`
+      : owner?.client && (can("client.list") || can("client.find"))
+        ? `/clients/${owner.client.id}`
+        : null;
+  return (
+    <td data-label={t("ownership.owner")}>
+      {path && owner?.name ? <Link to={companyPath(company, path)}>{owner.name}</Link> : owner?.name || null}
+    </td>
+  );
+}
 
 /** The make and the model of a vehicle, as its column shows them. */
 export const modelOf = (vehicle: Vehicle) =>

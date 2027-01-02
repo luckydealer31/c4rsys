@@ -27,7 +27,7 @@ import { FileContent } from "./FilePreview";
 import { DateField } from "./PeriodControl";
 import { ErrorMessage, Field, IconButton, Info, Modal } from "./ui";
 
-type Task = "vehicle_paper" | "insurance" | "party_paper" | "dashboard" | "service_order";
+export type Task = "vehicle_paper" | "insurance" | "party_paper" | "dashboard" | "service_order";
 export type Applied = { groups: Record<string, Record<string, string>>; keepFile: boolean; fileId: string };
 type Answer = { available: boolean; recognitions: DocumentReading[] };
 
@@ -55,24 +55,19 @@ export function DocumentReader({
   target,
   tasks,
   onApplied,
+  hideAdd = false,
 }: {
   target: { type: string; id: string };
-  tasks: Task[];
+  tasks: readonly Task[];
   onApplied: (applied: Applied) => void | Promise<void>;
+  /** The button is not drawn: the document is put from another place (`ReadFromFile`). */
+  hideAdd?: boolean;
 }) {
   const { t } = useTranslation();
   const company = useCompany();
   const client = useQueryClient();
   const base = `/c/${company.public_id}/recognitions`;
-  const key = ["recognitions", company.public_id, target.type, target.id];
-  const query = useQuery({
-    queryKey: key,
-    queryFn: () => api<Answer>(`${base}?target_type=${target.type}&target_id=${target.id}`),
-    retry: false,
-    // Asked again only while something is being read.
-    refetchInterval: (q) =>
-      q.state.data?.recognitions.some((j) => j.state === "queued" || j.state === "reading") ? POLL_MS : false,
-  });
+  const { key, query } = useReadings(target);
   const [adding, setAdding] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   const act = useCommand<{ id: string; action: "retry" | "cancel" }, unknown>((body) => `${base}/${body.id}/${body.action}`);
@@ -80,6 +75,7 @@ export function DocumentReader({
   const jobs = query.data?.recognitions ?? [];
   const job = jobs.find((j) => j.id === opened);
   if (!query.data?.available && jobs.length === 0) return null;
+  if (hideAdd && jobs.length === 0) return null;
 
   async function run(id: string, action: "retry" | "cancel") {
     await act.run({ id, action });
@@ -123,25 +119,14 @@ export function DocumentReader({
         </ul>
       ) : null}
       <ErrorMessage error={act.error} />
-      {query.data?.available ? (
+      {query.data?.available && !hideAdd ? (
         <button type="button" className="secondary" onClick={() => setAdding(true)}>
           {t(ADD[tasks.length === 1 ? (tasks[0] ?? "") : ""] ?? "document_reading.add")}
         </button>
       ) : null}
       {adding ? (
         <Modal title={t("document_reading.add")} onClose={() => setAdding(false)}>
-          <AddDocuments
-            tasks={tasks}
-            put={async (task, fileId, fileName) => {
-              await api(base, {
-                method: "POST",
-                body: { task, target_type: target.type, target_id: target.id, file_id: fileId, file_name: fileName },
-                idempotencyKey: crypto.randomUUID(),
-              });
-              await refresh();
-            }}
-            onDone={() => setAdding(false)}
-          />
+          <ReadFromFile target={target} tasks={tasks} onDone={() => setAdding(false)} />
         </Modal>
       ) : null}
       {job?.review ? (
@@ -163,12 +148,55 @@ export function DocumentReader({
   );
 }
 
+type Target = { type: string; id: string };
+
+function useReadings(target: Target) {
+  const company = useCompany();
+  const key = ["recognitions", company.public_id, target.type, target.id];
+  const query = useQuery({
+    queryKey: key,
+    queryFn: () => api<Answer>(`/c/${company.public_id}/recognitions?target_type=${target.type}&target_id=${target.id}`),
+    retry: false,
+    // Asked again only while something is being read.
+    refetchInterval: (q) =>
+      q.state.data?.recognitions.some((j) => j.state === "queued" || j.state === "reading") ? POLL_MS : false,
+  });
+  return { key, query };
+}
+
+/** Whether documents of the target may be read at all. */
+export function useReadingAvailable(target: Target): boolean {
+  return Boolean(useReadings(target).query.data?.available);
+}
+
+/** The form that puts files into the queue of reading: it stands in the window of the reader
+ * and in a form that adds a document by hand or from a file. */
+export function ReadFromFile({ target, tasks, onDone }: { target: Target; tasks: readonly Task[]; onDone: () => void }) {
+  const company = useCompany();
+  const client = useQueryClient();
+  const { key } = useReadings(target);
+  return (
+    <AddDocuments
+      tasks={tasks}
+      put={async (task, fileId, fileName) => {
+        await api(`/c/${company.public_id}/recognitions`, {
+          method: "POST",
+          body: { task, target_type: target.type, target_id: target.id, file_id: fileId, file_name: fileName },
+          idempotencyKey: crypto.randomUUID(),
+        });
+        await client.invalidateQueries({ queryKey: key });
+      }}
+      onDone={onDone}
+    />
+  );
+}
+
 function AddDocuments({
   tasks,
   put,
   onDone,
 }: {
-  tasks: Task[];
+  tasks: readonly Task[];
   put: (task: Task, fileId: string, fileName: string) => Promise<void>;
   onDone: () => void;
 }) {

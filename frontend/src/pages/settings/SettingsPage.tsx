@@ -9,7 +9,7 @@ import { SectionSearch } from "../search/SearchPage";
 import { SubBar } from "../../layout/SubBar";
 
 // The rights that open the employee cards and the structure (the server checks the same).
-const EMPLOYEE_VIEW = [
+export const EMPLOYEE_VIEW = [
   "employee.invite",
   "employee.rights.manage",
   "employee.access.block",

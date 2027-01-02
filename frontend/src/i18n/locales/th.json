@@ -2367,7 +2367,8 @@
     "catalog_no_active_services": "ไม่มีบริการที่ใช้งานอยู่",
     "window_title": "การเช่า № {{number}}",
     "back_to_card": "กลับไปที่การ์ด",
-    "menu_extend": "ขยายเวลา"
+    "menu_extend": "ขยายเวลา",
+    "action_delivery_service": "บริการจัดส่ง"
   },
   "rights": {
     "add": "Add rights",
@@ -3031,7 +3032,6 @@
     "period_basis_write_off": "ตัดจำหน่าย",
     "period_basis_disposal": "กำจัดแล้ว",
     "owners_title": "เจ้าของ",
-    "owners_none": "ไม่มีเจ้าของที่ยืนยัน",
     "owner_kind_this_company": "บริษัทนี้",
     "owner_kind_company": "บริษัทอื่น",
     "owner_reversed": "ยกเลิกการโอน",
@@ -3285,7 +3285,10 @@
     "sort_by": "เรียงลำดับ: {{column}}",
     "split_kind_finding": "สิ่งที่ตรวจพบ",
     "paper_whose": "ใครในเอกสารเป็นเจ้าของ?",
-    "window_title": "ยานพาหนะ"
+    "window_title": "ยานพาหนะ",
+    "document_way": "วิธีเพิ่ม",
+    "document_way_manual": "กรอกเอง",
+    "document_way_file": "จากไฟล์"
   },
   "warehouse": {
     "import_warning_column_not_loaded": "คอลัมน์ “{{column}}” จะไม่ถูกนำเข้า",

@@ -571,6 +571,8 @@ test("one line of one height stands under the tabs of a section on every tab", a
   await expect(line).toBeVisible();
   expect(Number(await page.locator(".rail").evaluate((el) => getComputedStyle(el).zIndex))).toBeGreaterThan(20);
   await page.locator(".rail-item.active").hover();
+  // The catalogue has no tabs of its own: its three buttons stand in the line (customer's
+  // decision of 02.01.2027).
   await page.goto(`${s.base}/rentals?tab=catalog`);
-  await expect(line.locator(".tabs")).toBeVisible();
+  await expect(line.locator(".section-actions")).toBeVisible();
 });

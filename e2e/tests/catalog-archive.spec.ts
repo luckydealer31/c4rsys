@@ -10,22 +10,22 @@ test("archived tariffs are listed only when switched on", async ({ page }) => {
   await registerUser(page, uniqueEmail("catalog"), "Анна", "Петрова");
   const s = await createCompany(page);
   await page.goto(`${s.base}/rentals?tab=catalog`);
-  // The tariffs and the services stand under tabs of their own, as blocks with the name and the
+  // The tariffs, the services and the delivery services stand on one page, a block each, with
+  // no tabs between them (customer's decision of 02.01.2027); the blocks show the name and the
   // way of charging only — no prices (customer's decision of 14.12.2026).
-  const lists = page.getByRole("group", { name: t("rentals.tab_catalog"), exact: true }).getByRole("button");
-  // The third list is the delivery services (customer's decision of 14.12.2026).
-  await expect(lists).toHaveText([t("settings.tariffs"), t("rentals.tab_services"), t("rentals.catalog_delivery")]);
-  await expect(lists.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".catalog-block > h2")).toHaveText([t("settings.tariffs"), t("rentals.tab_services"), t("rentals.catalog_delivery")]);
+  await expect(page.locator(".section-actions").getByRole("link")).toHaveText([
+    t("rentals.action_tariff"),
+    t("rentals.action_catalog_service"),
+    t("rentals.action_delivery_service"),
+  ]);
   const tariffs = page.getByTestId("catalog-tariffs");
   await expect(tariffs.locator("a.catalog-tile")).toHaveText([/Сутки/]);
   await expect(tariffs.locator("a.catalog-tile").first()).toContainText(t("tariffs.kind_from_issue"));
   await expect(tariffs).not.toContainText("THB");
-  await lists.nth(1).click();
-  await expect(page.getByTestId("catalog-tariffs")).toHaveCount(0);
   // The company has no services yet.
   await expect(page.getByTestId("catalog-services").locator("a.catalog-tile")).toHaveCount(0);
   await expect(page.getByText(t("services.none"), { exact: true })).toBeVisible();
-  await lists.first().click();
   // Nothing is archived: there is nothing to switch on.
   await expect(page.getByRole("switch", { name: t("rentals.catalog_archived") })).toHaveCount(0);
 

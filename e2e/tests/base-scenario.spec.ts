@@ -834,6 +834,8 @@ test("base example from registration to closing survives a restart", async ({ pa
   // The plates stand under the owners, not as a list of their own (customer's remark of
   // 24.11.2026).
   await page.goto(`${cardUrl}?tab=ownership`);
+  // With no confirmed owner the company itself stands as the owner of its own vehicle (customer's
+  // decision of 02.01.2027).
   await expect(page.getByRole("heading", { name: t("vehicles.owners_title"), exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: t("vehicles.plates_title"), exact: true })).toHaveCount(0);
   await expect(page.getByRole("main")).toContainText("AB 1234 TH");

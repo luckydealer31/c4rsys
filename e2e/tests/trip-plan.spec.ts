@@ -24,16 +24,11 @@ test("a trip is planned to an order and from another location", async ({ page, b
   ).rental as { order_id: string };
   const order = (await ok(page, "GET", `/c/${s.cmp}/orders/${booked.order_id}`)).order as { number: number };
 
-  // The delivery services: the third list of «Tariffs and services», blocks as the others.
+  // The delivery services: the third block of «Tariffs and services», tiles as the others.
   await page.goto(`${s.base}/rentals?tab=catalog`);
-  const lists = page.getByRole("group", { name: t("rentals.tab_catalog"), exact: true }).getByRole("button");
-  await lists.nth(2).click();
-  await expect(lists.nth(2)).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(t("trips.no_services"), { exact: true })).toBeVisible();
-  const actions = page.locator(".section-actions").getByRole("link");
-  await expect(actions).toHaveText([t("trips.new_service")]);
-  // A new one is filled in a window over the list.
-  await actions.click();
+  // A new one is filled in a window over the page.
+  await page.locator(".section-actions").getByRole("link", { name: t("rentals.action_delivery_service"), exact: true }).click();
   const win = page.getByRole("dialog");
   await win.getByRole("textbox").first().fill("Аэропорт");
   await win.getByRole("textbox").nth(1).fill("800");
@@ -42,7 +37,6 @@ test("a trip is planned to an order and from another location", async ({ page, b
   const tiles = page.getByTestId("catalog-delivery").locator(".catalog-tile");
   // The block shows the name and the price.
   await expect(tiles).toHaveText(["Аэропорт800 THB"]);
-  await expect(lists.nth(2)).toHaveAttribute("aria-pressed", "true");
   // The block opens the service: its price is changed there, and it goes to the archive.
   await tiles.first().click();
   await expect(win.getByRole("textbox").nth(1)).toHaveValue("800");

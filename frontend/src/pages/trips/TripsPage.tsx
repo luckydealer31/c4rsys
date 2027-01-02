@@ -17,6 +17,7 @@ import { useCardsInWindow } from "../../components/kept";
 import { Card, ErrorMessage, Field, FilterTabs, IconButton, Loading, Modal, SortArrow, TickCross } from "../../components/ui";
 import { OrderLeft, OrderOffer, useOrderOffer } from "../orders/CancelWith";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
+import { EMPLOYEE_VIEW } from "../settings/SettingsPage";
 import { InSubBar } from "../../layout/SubBar";
 import { workHome } from "../../layout/CompanyTabs";
 import { deviceTimeZone, formatMoment, fromLocalInput, toLocalInput, zoneShort } from "../../time";
@@ -333,11 +334,25 @@ function TripTable({
                   `TripWindows` catches the link. */}
               <Link to={companyPath(company, `/trips/${d.id}`)}>№ {d.number}</Link>
             </td>
-            <td>{d.vehicle_name ?? null}</td>
+            {/* The vehicle and the driver open their cards, for who may see them (customer's
+                remark of 02.01.2027). */}
+            <td>
+              {d.vehicle_name && can("vehicle.view") ? (
+                <Link to={companyPath(company, `/vehicles/${d.vehicle_card_id}`)}>{d.vehicle_name}</Link>
+              ) : (
+                (d.vehicle_name ?? null)
+              )}
+            </td>
             <td className="small">{routeText(d, locations.data?.locations, t)}</td>
             <td className="small">{tripStart(d) ? formatMoment(tripStart(d), zone, i18n.language) : null}</td>
             <td className="small">{tripEnd(d) ? formatMoment(tripEnd(d), zone, i18n.language) : null}</td>
-            <td>{d.driver_name ?? t("trips.no_driver")}</td>
+            <td>
+              {d.driver_id && d.driver_name && EMPLOYEE_VIEW.some(can) ? (
+                <Link to={companyPath(company, `/clients/employees/${d.driver_id}`)}>{d.driver_name}</Link>
+              ) : (
+                (d.driver_name ?? t("trips.no_driver"))
+              )}
+            </td>
             {can("order.view") ? (
               <td className="small">
                 <Link to={companyPath(company, `/orders/${d.order_id}`)}>№ {d.order_number}</Link>

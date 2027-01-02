@@ -285,7 +285,7 @@ export function TripExpenses({ d, mayAdd }: { d: Delivery; mayAdd: boolean }) {
  * its own (customer's decision of 14.12.2026); the old address leads there. */
 export function DeliveryServicesPage() {
   const company = useCompany();
-  return <Navigate to={companyPath(company, "/rentals?tab=catalog&list=delivery")} replace />;
+  return <Navigate to={companyPath(company, "/rentals?tab=catalog")} replace />;
 }
 
 /** A delivery service in a window: its name and base price (§ 15.2.6); a new one, or an existing

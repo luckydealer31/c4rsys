@@ -1061,12 +1061,30 @@ export function GlobalDocumentsList({ vehicle }: { vehicle: Vehicle }) {
 export function HistoryCard({ vehicle }: { vehicle: Vehicle }) {
   const { t } = useTranslation();
   const when = useWhen();
+  const company = useCompany();
   const periods = vehicle.periods ?? [];
-  const owners = vehicle.owners_history ?? [];
+  const confirmed = vehicle.owners_history ?? [];
   const plates = vehicle.plates_history ?? [];
   // Who owned the vehicle is shown to its owner only; of a vehicle of a client or under
   // management the company sees its own time with it (customer's decision of 02.01.2027).
   const ownerSide = vehicle.relation === "own";
+  // With no confirmed record of the ownership the company itself stands as the owner of its own
+  // vehicle, for the time the vehicle worked as its own (customer's decision of 02.01.2027).
+  const owners: typeof confirmed =
+    confirmed.length || !ownerSide
+      ? confirmed
+      : periods
+          .filter((p) => p.relation === "own")
+          .map((p) => ({
+            owner: "this_company" as const,
+            name: company.display_name,
+            started_at: p.started_at,
+            ended_at: p.ended_at ?? null,
+            started_approx: false,
+            ended_approx: false,
+            basis: "",
+            reversed: false,
+          }));
   type Span = { from: string; to: string | null };
   const overlap = (a: Span, b: Span) => (a.to === null || b.from < a.to) && (b.to === null || a.from < b.to);
   const spanOfOwner = (o: (typeof owners)[number]): Span => ({ from: o.started_at, to: o.ended_at ?? null });
@@ -1090,8 +1108,7 @@ export function HistoryCard({ vehicle }: { vehicle: Vehicle }) {
       {/* The plates are not a list of their own: they stand under the owner of their time; a
           plate of no owner's time — and every plate when no owner is known — follows plainly
           (customer's remark of 24.11.2026). */}
-      {ownerSide ? <h3>{t("vehicles.owners_title")}</h3> : loose.length ? <h3>{t("vehicles.plates_title")}</h3> : null}
-      {ownerSide && owners.length === 0 ? <p className="muted small">{t("vehicles.owners_none")}</p> : null}
+      {ownerSide && owners.length ? <h3>{t("vehicles.owners_title")}</h3> : loose.length ? <h3>{t("vehicles.plates_title")}</h3> : null}
       <ul className="plain small">
         {owners.map((o, i) => (
           <li key={i}>

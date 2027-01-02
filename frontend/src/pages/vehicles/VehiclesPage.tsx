@@ -19,7 +19,7 @@ import { useFirstTab } from "../../layout/tabOrder";
 import { useLocations } from "../settings/LocationsPage";
 import { useColumns } from "../../components/columns";
 import { useKept } from "../../components/kept";
-import { FleetHeads, fleetRows, SpecCells, SpecCols, specsOf, isNarrowed, modelOf, NO_LOOK, type FleetLook } from "./fleetColumns";
+import { FleetHeads, fleetRows, OwnerCell, SpecCells, SpecCols, specsOf, isNarrowed, modelOf, NO_LOOK, type FleetLook } from "./fleetColumns";
 import { VehicleFinance } from "./VehicleFinance";
 import { VehicleJournal } from "./VehicleJournal";
 import { DueMark, DueSwitch } from "../service/DueMark";
@@ -411,7 +411,7 @@ function VehiclesList() {
                     <td data-label={t("tags.title")}>
                       <RowTags tags={tagsOf(vehicle.id)} />
                     </td>
-                    <td data-label={t("ownership.owner")}>{vehicle.owner?.name || null}</td>
+                    <OwnerCell vehicle={vehicle} />
                     <SpecCells vehicle={vehicle} />
                     {/* The archive: what the card was, since when it is there and why. */}
                     {archive ? <td data-label={t("vehicles.relation")}>{t(`vehicles.relation_${vehicle.relation}`)}</td> : null}
@@ -654,6 +654,7 @@ export function VehiclePage() {
   const firstHistory = useFirstTab("vehicle_history");
   const mayRecord = useMayRecord();
   const [addingTrip, setAddingTrip] = useState(false);
+  const [addingDocument, setAddingDocument] = useState(false);
   const navigate = useNavigate();
   const route = useLocation();
   const draftScope = useScope();
@@ -873,9 +874,21 @@ export function VehiclePage() {
             current={settingsPart}
             tabs={settingsParts.map((key) => ({ key, text: t(`vehicles.settings_${key}`) }))}
             onSelect={openSettings}
+            // A document is added by a small button at the right end of the line of the tabs
+            // (customer's remark of 02.01.2027).
+            end={
+              settingsPart === "documents" && can("vehicle.edit") && data.state === "active" ? (
+                <button type="button" className="secondary small-button" onClick={() => setAddingDocument(true)}>
+                  {t("vehicles.document_add")}
+                </button>
+              ) : null
+            }
           />
           {settingsPart === "general" ? (
-            <>
+            // The blocks stand beside each other, the odometer first (customer's remark of
+            // 02.01.2027; the order is his example, not confirmed).
+            <div className="tile-grid">
+              <OdometerCard vehicle={data} />
               {/* What the vehicle is used in, with the readiness beside the mark it belongs to,
                   and the restriction — one block (customer's remark of 24.11.2026). The name is
                   not repeated: it stands in the head of the card and is changed by the pencil
@@ -915,8 +928,7 @@ export function VehiclePage() {
                 </Card>
               )}
               {isClient ? <RestrictionCard vehicle={data} /> : null}
-              <OdometerCard vehicle={data} />
-            </>
+            </div>
           ) : null}
           {/* The tariffs of the vehicle with what they hold for it, changed here (customer's
               remark of 24.11.2026). */}
@@ -925,7 +937,7 @@ export function VehiclePage() {
             <>
               {/* Documents of the vehicle are added and changed here (decision of 12.11.2026);
                   making a document by a template is not offered in the card of a vehicle. */}
-              <VehicleDocumentsSettings vehicle={data} />
+              <VehicleDocumentsSettings vehicle={data} adding={addingDocument} onAdded={() => setAddingDocument(false)} />
               {/* The owner's documents and the company's copies of them (§ 8.2.3, § 8.2.7) — only
                   when there are any. */}
               {data.global_documents?.documents.length || data.global_documents?.copies.length ? (
@@ -954,12 +966,15 @@ export function VehiclePage() {
           {settingsPart === "card" ? (
             <>
               <RelationCard vehicle={data} />
-              <MistakeCard vehicle={data} />
-              {/* To a warehouse and back to the garage the vehicle goes only in the records, not
-                  on the road: these are actions with the card, not moves (customer's remark of
-                  02.01.2027). */}
-              {data.relation === "own" && !stored && data.state === "active" ? <TransferToWarehouse vehicle={data} /> : null}
-              {stored && data.state === "active" ? <ReturnToGarage vehicle={data} /> : null}
+              {/* The small buttons stand in one line, with no frame around each (customer's
+                  remark of 02.01.2027). To a warehouse and back to the garage the vehicle goes
+                  only in the records, not on the road: these are actions with the card, not
+                  moves (customer's remark of 02.01.2027). */}
+              <div className="plain-line">
+                <MistakeCard vehicle={data} />
+                {data.relation === "own" && !stored && data.state === "active" ? <TransferToWarehouse vehicle={data} /> : null}
+                {stored && data.state === "active" ? <ReturnToGarage vehicle={data} /> : null}
+              </div>
               <DisposeCard vehicle={data} />
               <SaleOfferCard vehicle={data} />
               <ReversalCard vehicle={data} />

@@ -65,7 +65,9 @@ test("documents are read in the queue and written after a check", async ({ page 
 
   // Two policies at once, each a document of its own.
   await page.goto(`${s.base}/vehicles/${s.vehicle}?tab=settings&part=documents`);
-  await add.click();
+  // A document is added by the button in the line of the tabs: by hand or from a file.
+  await page.getByRole("button", { name: t("vehicles.document_add"), exact: true }).click();
+  await page.getByRole("button", { name: t("vehicles.document_way_file"), exact: true }).click();
   await page.getByRole("combobox", { name: t("document_reading.task") }).selectOption("insurance");
   const first = await photo(page, "policy-1.jpg");
   await files.setInputFiles([first, { ...first, name: "policy-2.jpg", buffer: Buffer.concat([first.buffer, Buffer.from("2")]) }]);

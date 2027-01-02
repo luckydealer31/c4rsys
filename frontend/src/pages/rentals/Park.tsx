@@ -15,7 +15,7 @@ import { dueByVehicle } from "../service/groups";
 import { HOLDING_STATES, useMaintenanceDue, useServiceOperations } from "../service/hooks";
 import { useLocations } from "../settings/LocationsPage";
 import { RowTags, TagsHead, useTagsOf } from "../tags/Tags";
-import { FleetHeads, fleetRows, SpecCells, SpecCols, specsOf, isNarrowed, modelOf, NO_LOOK, rentalLimited, StateDot, type FleetLook, type StateTone } from "../vehicles/fleetColumns";
+import { FleetHeads, fleetRows, OwnerCell, SpecCells, SpecCols, specsOf, isNarrowed, modelOf, NO_LOOK, rentalLimited, StateDot, type FleetLook, type StateTone } from "../vehicles/fleetColumns";
 import { RestrictionModal } from "../vehicles/VehicleLifecycle";
 import { useRentals, useVehicles } from "../vehicles/VehiclesPage";
 
@@ -284,7 +284,7 @@ export function Park({ q = "" }: { q?: string }) {
                         <td data-label={t("tags.title")}>
                           <RowTags tags={tagsOf(vehicle.id)} />
                         </td>
-                        <td data-label={t("ownership.owner")}>{vehicle.owner?.name || null}</td>
+                        <OwnerCell vehicle={vehicle} />
                         <SpecCells vehicle={vehicle} />
                         <td className="last-place" data-label={t("vehicles.location")}>
                           <span>{placeOf(vehicle)}</span>

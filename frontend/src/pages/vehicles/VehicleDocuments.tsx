@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, uploadFile } from "../../api/client";
 import type { CardDocument, Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
-import { DocumentReader } from "../../components/DocumentReader";
+import { DocumentReader, ReadFromFile, useReadingAvailable } from "../../components/DocumentReader";
 import { FilePreview } from "../../components/FilePreview";
 import { Card, ErrorMessage, Field, IconButton, Modal } from "../../components/ui";
 import { useCan, useCompany } from "../../layout/CompanyShell";
@@ -211,6 +211,8 @@ export function DocumentChecklist({
   );
 }
 
+const TASKS = ["vehicle_paper", "insurance", "service_order"] as const;
+
 function CardDocumentForm({
   vehicle,
   document,
@@ -244,8 +246,17 @@ function CardDocumentForm({
 }
 
 /** The settings of the card: every document with the buttons to change it and to send it to the
- * archive, and the button that adds a new one. */
-export function VehicleDocumentsSettings({ vehicle }: { vehicle: Vehicle }) {
+ * archive. A new one is added by the button in the line of the tabs (`adding`): by hand or from
+ * a file that is read (customer's remark of 02.01.2027). */
+export function VehicleDocumentsSettings({
+  vehicle,
+  adding,
+  onAdded,
+}: {
+  vehicle: Vehicle;
+  adding: boolean;
+  onAdded: () => void;
+}) {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -253,7 +264,14 @@ export function VehicleDocumentsSettings({ vehicle }: { vehicle: Vehicle }) {
   const client = useQueryClient();
   const details = useDetails();
   const day = useDay();
-  const [editing, setEditing] = useState<CardDocument | "new" | null>(null);
+  const [editing, setEditing] = useState<CardDocument | null>(null);
+  const [way, setWay] = useState<"manual" | "file">("manual");
+  const target = { type: "vehicle_card", id: vehicle.id };
+  const readable = useReadingAvailable(target);
+  const added = () => {
+    setWay("manual");
+    onAdded();
+  };
   const [showArchived, setShowArchived] = useState(false);
   const archive = useCommand<{ id: string; expected_version: number }, unknown>(
     (body) => `/c/${company.public_id}/vehicles/${vehicle.id}/card-documents/${body.id}/archive`,
@@ -310,8 +328,9 @@ export function VehicleDocumentsSettings({ vehicle }: { vehicle: Vehicle }) {
       <ErrorMessage error={archive.error} />
       {editable ? (
         <DocumentReader
-          target={{ type: "vehicle_card", id: vehicle.id }}
-          tasks={["vehicle_paper", "insurance", "service_order"]}
+          target={target}
+          tasks={TASKS}
+          hideAdd
           onApplied={async () => {
             await client.invalidateQueries({ queryKey: ["vehicle", company.public_id, vehicle.id] });
             await client.invalidateQueries({ queryKey: ["vehicles", company.public_id] });
@@ -320,24 +339,34 @@ export function VehicleDocumentsSettings({ vehicle }: { vehicle: Vehicle }) {
           }}
         />
       ) : null}
-      <div className="actions">
-        {editable ? (
-          <button type="button" className="secondary" onClick={() => setEditing("new")}>
-            {t("vehicles.document_add")}
-          </button>
-        ) : null}
-        {archived.length ? (
+      {archived.length ? (
+        <div className="actions">
           <button type="button" className="toggle-chip" aria-pressed={showArchived} onClick={() => setShowArchived(!showArchived)}>
             {t("vehicles.documents_archive")}
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {editing ? (
-        <Modal
-          title={editing === "new" ? t("vehicles.document_add") : t("vehicles.document_edit")}
-          onClose={() => setEditing(null)}
-        >
-          <CardDocumentForm vehicle={vehicle} document={editing === "new" ? null : editing} onDone={() => setEditing(null)} />
+        <Modal title={t("vehicles.document_edit")} onClose={() => setEditing(null)}>
+          <CardDocumentForm vehicle={vehicle} document={editing} onDone={() => setEditing(null)} />
+        </Modal>
+      ) : null}
+      {adding && editable ? (
+        <Modal title={t("vehicles.document_add")} onClose={added}>
+          {readable ? (
+            <div className="segmented document-way" role="group" aria-label={t("vehicles.document_way")}>
+              {(["manual", "file"] as const).map((key) => (
+                <button key={key} type="button" aria-pressed={way === key} onClick={() => setWay(key)}>
+                  {t(`vehicles.document_way_${key}`)}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {way === "file" && readable ? (
+            <ReadFromFile target={target} tasks={TASKS} onDone={added} />
+          ) : (
+            <CardDocumentForm vehicle={vehicle} document={null} onDone={added} />
+          )}
         </Modal>
       ) : null}
     </Card>

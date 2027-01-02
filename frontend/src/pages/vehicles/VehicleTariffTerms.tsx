@@ -28,9 +28,12 @@ export function VehicleTariffTerms({ vehicleId }: { vehicleId: string }) {
   if (!can("tariff.view")) return null;
   return (
     <>
-      {(tariffs.data?.tariffs ?? []).map((tariff) => (
-        <TermsOfTariff key={tariff.id} tariff={tariff} vehicleId={vehicleId} />
-      ))}
+      {/* Beside each other, not one under another (customer's remark of 02.01.2027). */}
+      <div className="tile-grid">
+        {(tariffs.data?.tariffs ?? []).map((tariff) => (
+          <TermsOfTariff key={tariff.id} tariff={tariff} vehicleId={vehicleId} />
+        ))}
+      </div>
       <p className="muted small">
         {t("vehicles.tariffs_hint")}{" "}
         <Link to={companyPath(company, "/rentals/tariffs")}>{t("settings.tariffs")}</Link>
