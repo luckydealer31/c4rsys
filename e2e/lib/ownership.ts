@@ -107,15 +107,14 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await expect(page.getByTestId("investor-vehicles")).toContainText("Client Forza");
   await page.getByTestId("investor-vehicles").getByRole("link", { name: "Client Forza" }).click();
   await expect(page).toHaveURL(new RegExp(`/vehicles/${earlier.id}`));
-  // The ownership is a tab of the card of its own (customer's decision of 24.11.2026); the old
-  // address of the part of the history leads to it.
+  // The ownership is a part of «History» of the card (customer's decision of 02.01.2027).
   await page.goto(`/c/${s.cmp}/vehicles/${earlier.id}?tab=history&part=ownership`);
-  await expect(page.getByRole("tab", { name: t("vehicles.card_ownership"), exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: t("vehicles.history_ownership"), exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("main")).not.toContainText(t("vehicles.duplicates_history_title"));
-  // «History» is not a tab of the card any more: the journal stands in the settings.
-  await expect(page.getByRole("tab", { name: t("vehicles.card_history"), exact: true })).toHaveCount(0);
-  for (const key of ["finance", "rentals", "moves"]) {
-    await expect(page.getByRole("tab", { name: t(`vehicles.card_${key}`), exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: t("vehicles.card_history"), exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: t("vehicles.card_finance"), exact: true })).toBeVisible();
+  for (const key of ["rentals", "moves", "changes"]) {
+    await expect(page.getByRole("tab", { name: t(`vehicles.history_${key}`), exact: true })).toBeVisible();
   }
   // The actions with the relation stand in the settings, not in the history (customer's remark
   // of 24.11.2026); every action is a small button that asks what it needs in its own window.

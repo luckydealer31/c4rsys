@@ -306,8 +306,8 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
     await expect(card.getByRole("button", { name: t("common.back"), exact: true })).toHaveCount(0);
     await expect(card.getByRole("button", { name: t("nav.garage"), exact: true })).toHaveCount(0);
     // A tab of the card is opened inside the window: the address stays that of the garage.
-    await card.getByRole("tab", { name: t("vehicles.card_ownership"), exact: true }).click();
-    await expect(card.getByRole("tab", { name: t("vehicles.card_ownership"), exact: true })).toHaveAttribute("aria-selected", "true");
+    await card.getByRole("tab", { name: t("vehicles.card_history"), exact: true }).click();
+    await expect(card.getByRole("tab", { name: t("vehicles.card_history"), exact: true })).toHaveAttribute("aria-selected", "true");
     expect(page.url()).toBe(garage);
     await card.getByRole("tab", { name: t("vehicles.card_main"), exact: true }).click();
     // The window is named by the vehicle: the sign of its page stands right after the name;
@@ -1207,7 +1207,19 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(page.locator(".pick-list .pick-row").first()).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".pick-peek")).toContainText(t("inspections.damages"));
   await expect(page.getByRole("heading", { name: t("inspections.title"), exact: true })).toHaveCount(0);
+  // What happened to the vehicle is one tab «History» with tabs under it (customer's decision of
+  // 02.01.2027); the addresses of the former tabs lead into it.
+  const tabOf = (key: string) => page.getByRole("tab", { name: t(key), exact: true });
+  await expect(tabOf("vehicles.card_history")).toHaveAttribute("aria-selected", "true");
+  await expect(tabOf("vehicles.history_inspections")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".tabs-bar").first().getByRole("tab")).toHaveText(
+    ["card_main", "card_service", "card_finance", "card_history", "card_settings"].map((key) => t(`vehicles.${key}`)),
+  );
+  await expect(page.locator(".tabs-bar").nth(1).getByRole("tab")).toHaveText(
+    ["rentals", "moves", "inspections", "ownership", "changes"].map((key) => t(`vehicles.history_${key}`)),
+  );
   await page.goto(`${s.base}/vehicles/${s.vehicle}?tab=rentals`);
+  await expect(tabOf("vehicles.history_rentals")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".pick-list .pick-row").first()).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".pick-peek").getByRole("link", { name: t("vehicles.peek_open_rental"), exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: t("vehicles.rentals"), exact: true })).toHaveCount(0);

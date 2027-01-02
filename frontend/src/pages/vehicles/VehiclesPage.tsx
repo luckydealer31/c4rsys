@@ -79,20 +79,15 @@ export function useRentals(enabled = true) {
   );
 }
 
-type CardTab =
-  | "main"
-  | "service"
-  | "inspections"
-  | "finance"
-  | "rentals"
-  | "moves"
-  | "ownership"
-  | "settings";
-// The parts of the history of a vehicle: one tab instead of four (decision of 13.11.2026).
-type HistoryPart = "rentals" | "moves" | "finance" | "ownership";
+type CardTab = "main" | "service" | "finance" | "history" | "settings";
+// What happened to a vehicle is one tab with tabs under it: rentals, moves, inspections,
+// ownership and the journal of changes (customer's decision of 02.01.2027, instead of the
+// tabs of their own of 24.11.2026).
+type HistoryPart = "rentals" | "moves" | "inspections" | "ownership" | "changes";
+const HISTORY_PARTS: HistoryPart[] = ["rentals", "moves", "inspections", "ownership", "changes"];
 // The settings of the card are split into tabs under the tab (customer's decision of 24.11.2026).
-type SettingsPart = "general" | "tariffs" | "documents" | "access" | "card" | "history";
-const SETTINGS_PARTS: SettingsPart[] = ["general", "tariffs", "documents", "access", "card", "history"];
+type SettingsPart = "general" | "tariffs" | "documents" | "access" | "card";
+const SETTINGS_PARTS: SettingsPart[] = ["general", "tariffs", "documents", "access", "card"];
 
 /** Garage (§ 8.7.2; customer's decisions of 24.10.2026 and 11.11.2026). Own and managed vehicles
  * are one list, grouped by location, with the switches «own» / «managed»; the schedule is the
@@ -636,6 +631,7 @@ export function VehiclePage() {
   const [search, setSearch] = useCardParams();
   const firstTab = useFirstTab("vehicle_card");
   const firstSettings = useFirstTab("vehicle_settings");
+  const firstHistory = useFirstTab("vehicle_history");
   const navigate = useNavigate();
   const route = useLocation();
   const draftScope = useScope();
@@ -683,36 +679,38 @@ export function VehiclePage() {
 
   // The card is split into tabs instead of one long sheet (customer's decision of 11.11.2026).
   // A vehicle in a warehouse or of a client has fewer of them (§ 8.1.2, § 8.1.5).
-  // Finance, rentals, moves and ownership are tabs of their own; «History» holds the changes of
-  // the card only (customer's decision of 24.11.2026, instead of the one tab «History» of
-  // 13.11.2026). There is no tab of tasks.
+  // Service and finance are tabs of their own; rentals, moves, inspections, ownership and the
+  // journal of changes stand under «History» (customer's decision of 02.01.2027). There is no
+  // tab of tasks.
   const tabs: CardTab[] = [
     "main",
-    ...(stored ? [] : (["service", "inspections"] as CardTab[])),
-    ...(isClient ? [] : (["finance", "rentals", "moves"] as CardTab[])),
-    ...(stored && data.state === "active" ? (["moves"] as CardTab[]) : []),
-    "ownership",
+    ...(stored ? [] : (["service"] as CardTab[])),
+    ...(isClient ? [] : (["finance"] as CardTab[])),
+    "history",
     "settings",
   ];
+  const historyParts = HISTORY_PARTS.filter(
+    (key) =>
+      (key !== "rentals" || (!isClient && can("rental.view"))) &&
+      (key !== "moves" || !isClient || (stored && data.state === "active")) &&
+      (key !== "inspections" || !stored),
+  );
   // Old addresses: damages are shown with the inspections, documents on the main tab; the
-  // former parts of the history are tabs now.
+  // former tabs of their own are parts of the history, and so is the journal of changes, which
+  // stood in the settings.
   const old: Record<string, string> = { damages: "inspections", documents: "main", tasks: "main" };
-  const named = search.get("tab") ?? "";
-  const formerPart = named === "history" ? (search.get("part") ?? "") : "";
-  // The merge of a duplicate is an action: it stands in the settings. The journal of changes —
-  // the former tab «History» — is a part of the settings too.
-  const asked = search.get("merge")
-    ? "settings"
-    : named === "history"
-      ? formerPart && formerPart !== "changes"
-        ? formerPart
-        : "settings"
-      : (old[named] ?? named);
+  const named = old[search.get("tab") ?? ""] ?? search.get("tab") ?? "";
+  const former = HISTORY_PARTS.find((key) => key === named);
+  const journal = named === "settings" && search.get("part") === "history";
+  // The merge of a duplicate is an action: it stands in the settings.
+  const asked = search.get("merge") ? "settings" : former || journal ? "history" : named;
   const tab: CardTab = tabs.find((key) => key === asked) ?? firstTab(tabs) ?? "main";
+  const askedHistory = former ?? (journal ? "changes" : named === "history" ? search.get("part") : null);
+  const historyPart: HistoryPart =
+    historyParts.find((key) => key === askedHistory) ?? firstHistory(historyParts) ?? "changes";
   // What the blocks below are shown by.
-  const part: HistoryPart | null =
-    tab === "finance" || tab === "rentals" || tab === "moves" || tab === "ownership" ? tab : null;
-  const askedSettings = search.get("merge") ? "card" : named === "history" ? "history" : search.get("part");
+  const part: HistoryPart | null = tab === "history" ? historyPart : null;
+  const askedSettings = search.get("merge") ? "card" : search.get("part");
   // A client vehicle is only serviced: it has no tariffs.
   // What is passed to the owner is set only after the link with him is confirmed; until then
   // the tab «Access» offers the confirmation — of a managed vehicle — and is not shown at all
@@ -726,6 +724,7 @@ export function VehiclePage() {
     settingsParts.find((key) => key === askedSettings) ?? firstSettings(settingsParts) ?? "general";
   const openTab = (key: CardTab) => setSearch({ tab: key }, { replace: true });
   const openSettings = (key: SettingsPart) => setSearch({ tab: "settings", part: key }, { replace: true });
+  const openHistory = (key: HistoryPart) => setSearch({ tab: "history", part: key }, { replace: true });
 
   return (
     <div className="page wide vehicle-card">
@@ -902,7 +901,6 @@ export function VehiclePage() {
               <MergesCard vehicle={data} split />
             </>
           ) : null}
-          {settingsPart === "history" ? <VehicleJournal vehicle={data} /> : null}
         </>
       ) : null}
       {tab === "service" ? (
@@ -916,14 +914,23 @@ export function VehiclePage() {
       ) : null}
       {/* The inspections and, beside them, the damages on the scheme of the vehicle — one tab
           (decision of 12.11.2026). */}
-      {tab === "inspections" ? (
+      {tab === "history" ? (
+        <SectionTabs
+          sub
+          section="vehicle_history"
+          current={historyPart}
+          tabs={historyParts.map((key) => ({ key, text: t(`vehicles.history_${key}`) }))}
+          onSelect={openHistory}
+        />
+      ) : null}
+      {part === "inspections" ? (
         <>
           {/* Inspections started on this device and not sent yet (§ 10.4.2–10.4.4). */}
           <DraftsPanel scope={draftScope} base={companyPath(company)} zone={timeZone} canCreate={can("inspection.create")} />
           <VehicleInspectionsSplit vehicle={data} zone={timeZone} />
         </>
       ) : null}
-      {part === "rentals" && can("rental.view") ? <VehicleRentalsSplit rentals={own} zone={timeZone} /> : null}
+      {part === "rentals" ? <VehicleRentalsSplit rentals={own} zone={timeZone} /> : null}
       {part === "moves" ? (
         <>
           {isClient ? null : <VehicleMoves vehicle={data} />}
@@ -939,7 +946,8 @@ export function VehiclePage() {
           <DuplicatesHistory vehicle={data} />
         </>
       ) : null}
-      {part === "finance" ? <VehicleFinance vehicle={data} /> : null}
+      {part === "changes" ? <VehicleJournal vehicle={data} /> : null}
+      {tab === "finance" ? <VehicleFinance vehicle={data} /> : null}
     </div>
   );
 }

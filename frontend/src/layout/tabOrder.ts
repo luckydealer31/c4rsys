@@ -17,7 +17,11 @@ export function inOrder<T extends string>(saved: string[], tabs: readonly T[]): 
 
 /** A tab that took the place of others stands where the customer put it, also in an order saved
  * before it appeared: «Locations» — right after «About» (decision of 28.12.2026). */
-const STANDS_AFTER: Record<string, [tab: string, after: string]> = { company: ["locations", "about"] };
+const STANDS_AFTER: Record<string, [tab: string, after: string]> = {
+  company: ["locations", "about"],
+  // «History» of a vehicle stands before «Settings», not after them (decision of 02.01.2027).
+  vehicle_card: ["history", "finance"],
+};
 
 export function savedOrder(section: string, saved: string[] = []): string[] {
   const [tab, after] = STANDS_AFTER[section] ?? [];
