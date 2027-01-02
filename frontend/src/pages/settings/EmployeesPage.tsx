@@ -21,7 +21,7 @@ import { Avatar } from "../../components/images";
 import { NodeSelect, nodeName, parseNode, positionLabel, useOrg, usePositions } from "./OrgPage";
 import { CodeConfirm } from "../ownership/common";
 import { cleanRights, permissionName, RightsEditor, setName } from "./RightsEditor";
-import { useCardFrame, useCardId, useCardParams } from "../../components/cardFrame";
+import { OpenPageLink, useCardFrame, useCardId, useCardParams } from "../../components/cardFrame";
 import { MotionIcon } from "../../components/motion/MotionIcon";
 import { useDismiss } from "../../components/useDismiss";
 import { useColumns } from "../../components/columns";
@@ -282,6 +282,10 @@ export function EmployeePage() {
             {data.user?.photo ? <Avatar file={data.user.photo} name={employeeName(data, t)} size={48} /> : null}{" "}
             {employeeName(data, t)}
           </h1>
+          <span className="badge" data-testid="card-role">
+            {t("persons.role_employee")}
+          </span>
+          <OpenPageLink />
         </div>
         <div className="title-tags">
           <TagsLine kind="employee" id={data.id} />

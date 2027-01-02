@@ -1,11 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { useApi } from "../../api/queries";
 import type { RentalSummary, Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
+import { CardFrame, OpenPageLink, useCardFrame, useCardId, useCardParams } from "../../components/cardFrame";
+import { LinkWindows } from "../../components/CardWindow";
 import { Card, CopyId, ErrorMessage, Field, IconButton, Info, Loading, Modal } from "../../components/ui";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
@@ -103,7 +105,37 @@ type View = "list" | "client" | "archive";
 // Any right of the kind opens the view, as the items of the menu did before.
 const FLEET: ("own" | "managed")[] = ["own", "managed"];
 
+/** The card of a vehicle in the path of a link. */
+const VEHICLE_CARD = /\/vehicles\/([0-9a-f]{8}-[0-9a-f-]{27})$/;
+
+/** In the garage the name of a vehicle opens its card in a window over the list; the sign in the
+ * corner of the window leads to the page of the card. On a phone the name leads to the page
+ * (customer's remark of 02.01.2027, as the windows of the locations and of the contacts). */
 export function VehiclesPage() {
+  return (
+    <LinkWindows pattern={VEHICLE_CARD} render={(id, onClose, _start, asked) => <VehicleWindow key={id} id={id} asked={asked} onClose={onClose} />}>
+      <VehiclesList />
+    </LinkWindows>
+  );
+}
+
+function VehicleWindow({ id, asked, onClose }: { id: string; asked: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const company = useCompany();
+  const navigate = useNavigate();
+  const open = useCallback((path: string) => void navigate(path), [navigate]);
+  return (
+    <Modal wide quietTitle title={t("vehicles.window_title")} onClose={onClose}>
+      <div className="card-in-window vehicle-in-window" data-testid="vehicle-window">
+        <CardFrame id={id} asked={asked} open={open} close={onClose} page={companyPath(company, `/vehicles/${id}`)}>
+          <VehiclePage />
+        </CardFrame>
+      </div>
+    </Modal>
+  );
+}
+
+function VehiclesList() {
   const { t } = useTranslation();
   const company = useCompany();
   const can = useCan();
@@ -595,11 +627,13 @@ function VehicleFacts({ vehicle }: { vehicle: Vehicle }) {
  * rentals (§ 8.1, § 8.5, § 8.7.7). */
 export function VehiclePage() {
   const { t } = useTranslation();
-  const { id = "" } = useParams();
+  // The card of the window, or of the address of the page; so are its tabs.
+  const id = useCardId();
+  const frame = useCardFrame();
   const company = useCompany();
   const can = useCan();
   const client = useQueryClient();
-  const [search, setSearch] = useSearchParams();
+  const [search, setSearch] = useCardParams();
   const firstTab = useFirstTab("vehicle_card");
   const firstSettings = useFirstTab("vehicle_settings");
   const navigate = useNavigate();
@@ -694,22 +728,30 @@ export function VehiclePage() {
   const openSettings = (key: SettingsPart) => setSearch({ tab: "settings", part: key }, { replace: true });
 
   return (
-    <div className="page wide">
+    <div className="page wide vehicle-card">
       {/* One line (decision of 12.11.2026): the name, the ID of the vehicle in the system and its
           relation to the company — so that the tabs stand higher. */}
       <div className="title-head">
         {/* Back to where the card was opened from — the list, the schedule, a trip (decision of
             14.11.2026). The tabs of the card replace the address, so one step back leaves the
             card. Opened by a direct address, the card leads back to the list. */}
-        <IconButton
-          icon="back"
-          label={route.key !== "default" ? t("common.back") : t("nav.garage")}
-          onClick={() => (route.key !== "default" ? navigate(-1) : navigate(companyPath(company, "/vehicles")))}
-        />
+        {/* In a window there is no way back: the window is closed. */}
+        {frame ? null : (
+          <IconButton
+            icon="back"
+            label={route.key !== "default" ? t("common.back") : t("nav.garage")}
+            onClick={() => (route.key !== "default" ? navigate(-1) : navigate(companyPath(company, "/vehicles")))}
+          />
+        )}
         <div className="title-block">
           <div className="title-line">
             <h1>{data.name}</h1>
-            <span className="badge">{t(`vehicles.relation_${data.relation}`)}</span>
+            {/* Whose the vehicle is stands beside its name, grey; the sign of the page comes
+                after it (customer's decision of 02.01.2027). */}
+            <span className="badge" data-testid="vehicle-relation">
+              {t(`vehicles.relation_${data.relation}`)}
+            </span>
+            <OpenPageLink />
           </div>
           <CopyId id={data.vehicle_id} />
         </div>

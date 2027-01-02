@@ -753,6 +753,10 @@ test("base example from registration to closing survives a restart", async ({ pa
   // A document of the vehicle: added in the settings of its card, shown on the main tab.
   await page.goto(`${base}/vehicles`);
   await page.locator('a[href*="/vehicles/"]:not([href*="/vehicles/new"])').first().click();
+  // The card opens in a window over the garage (customer's remark of 02.01.2027); its page is
+  // behind the sign in the corner of the window.
+  await page.getByRole("dialog").getByRole("link", { name: t("cards.open_page"), exact: true }).click();
+  await expect(page).toHaveURL(/\/vehicles\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("tab", { name: t("vehicles.card_settings") })).toBeVisible();
   const cardUrl = page.url().split("?")[0];
   // «Back» returns to the list the card was opened from, also after looking through its tabs.
@@ -882,9 +886,10 @@ test("base example from registration to closing survives a restart", async ({ pa
   await expect(documents).toContainText("AXA");
   await expect(documents).toContainText("75 1234567");
   // Finance: the debt, the overpayment and the deposit; what was charged and paid, with links.
-  // The page of a person is one: «Data» and the tabs of the role stand in one row; a single
-  // role is shown at the right too, as a hint (customer's decision of 04.12.2026).
-  await expect(page.getByTestId("role-switch").getByRole("button")).toHaveText([t("persons.role_client")]);
+  // The page of a person is one: «Data» and the tabs of the role stand in one row; the role is
+  // named beside the name, and a single role has no switch (customer's decision of 02.01.2027).
+  await expect(page.getByTestId("person-head").getByTestId("card-role")).toHaveText(t("persons.role_client"));
+  await expect(page.getByTestId("role-switch")).toHaveCount(0);
   await page.getByRole("tab", { name: t("cards.tab_finance"), exact: true }).click();
   await expect(page.getByRole("tab", { name: t("cards.tab_finance") })).toHaveAttribute("aria-selected", "true");
   await expect(card(page, t("cards.money_now"))).toContainText(t("cards.money_deposit"));

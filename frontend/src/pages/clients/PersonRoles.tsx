@@ -55,7 +55,9 @@ export function RoleSwitch({ cardType, id, tab }: { cardType: CardType; id: stri
   // The same person as an employee is one more position of the switch, for whoever sees the
   // cards of the employees (customer's decision of 02.12.2026) — not a link of its own.
   const employee = found.data?.employee ?? null;
-  if (!shown.length) return null;
+  // A single role is named beside the name of the card (customer's decision of 02.01.2027,
+  // instead of the hint here of 04.12.2026): the switch is shown when there is what to switch.
+  if (shown.length + (employee ? 1 : 0) < 2) return null;
   return (
     <div className="segmented role-switch" role="group" aria-label={t("persons.role_switch")} data-testid="role-switch">
       {shown.map((r) => (

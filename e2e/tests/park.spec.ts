@@ -293,6 +293,50 @@ test("the park is filtered by the occupancy and begins a booking; the card shows
   await expect(page.locator("table tbody tr")).toHaveCount(0);
   await garageSearch.fill("");
   await expect(page.locator("table tbody tr")).toHaveCount(garageRowsAll);
+  // The name of a vehicle opens its card in a window over the garage, with its tabs; the sign
+  // in the corner leads to the page of the card (customer's remark of 02.01.2027).
+  {
+    const garage = page.url();
+    const name = page.locator("table tbody tr").first().getByRole("link").first();
+    const called = (await name.textContent()) ?? "";
+    await name.click();
+    const card = page.getByRole("dialog").getByTestId("vehicle-window");
+    await expect(card.getByRole("heading", { name: called, exact: true })).toBeVisible();
+    expect(page.url()).toBe(garage);
+    await expect(card.getByRole("button", { name: t("common.back"), exact: true })).toHaveCount(0);
+    await expect(card.getByRole("button", { name: t("nav.garage"), exact: true })).toHaveCount(0);
+    // A tab of the card is opened inside the window: the address stays that of the garage.
+    await card.getByRole("tab", { name: t("vehicles.card_ownership"), exact: true }).click();
+    await expect(card.getByRole("tab", { name: t("vehicles.card_ownership"), exact: true })).toHaveAttribute("aria-selected", "true");
+    expect(page.url()).toBe(garage);
+    await card.getByRole("tab", { name: t("vehicles.card_main"), exact: true }).click();
+    // The window is named by the vehicle: the sign of its page stands right after the name;
+    // whose the vehicle is stands at the right end of the tabs, and the button of their order
+    // stays at the first line of the tabs even when they take two.
+    {
+      const at = async (of: import("@playwright/test").Locator) => (await of.boundingBox())!;
+      const [title, sign, first, order, whose] = [
+        await at(card.getByRole("heading", { name: called, exact: true })),
+        await at(card.getByRole("link", { name: t("cards.open_page"), exact: true })),
+        await at(card.getByRole("tab").first()),
+        await at(card.getByRole("button", { name: t("common.tabs_order"), exact: true })),
+        await at(card.getByTestId("vehicle-relation")),
+      ];
+      // The name, whose it is (grey), the sign of the page — in one line, in this order.
+      expect(whose.x).toBeGreaterThan(title.x + title.width - 1);
+      expect(sign.x).toBeGreaterThan(whose.x + whose.width - 1);
+      expect(sign.x - (whose.x + whose.width)).toBeLessThan(24);
+      for (const box of [whose, sign]) expect(Math.abs(box.y + box.height / 2 - (title.y + title.height / 2))).toBeLessThan(10);
+      expect(Math.abs(order.y + order.height / 2 - (first.y + first.height / 2))).toBeLessThan(10);
+      await expect(card.locator(".status-pill")).toHaveCount(0);
+    }
+    await page.getByRole("dialog").getByRole("link", { name: t("cards.open_page"), exact: true }).click();
+    await expect(page).toHaveURL(/\/vehicles\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: called, exact: true })).toBeVisible();
+    await page.goto(garage);
+    await expect(page.locator("table tbody tr").first()).toBeVisible();
+  }
   await expect(page.locator(".row-menu-button")).toHaveCount(0);
   await expect(page.locator(".side-actions")).toHaveCount(0);
   const [tabAt, pairAt, newAt, archiveAt, tableAt, pageAt] = [

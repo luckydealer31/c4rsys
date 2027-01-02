@@ -236,6 +236,10 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   // A card is restored as what it was archived from, with no choice: a client one asks the
   // reason only.
   await page.getByRole("link", { name: "Client Forza" }).click();
+  // The card opens in a window over the garage (customer's remark of 02.01.2027); its page is
+  // behind the sign in the corner of the window.
+  await page.getByRole("dialog").getByRole("link", { name: t("cards.open_page"), exact: true }).click();
+  await expect(page).toHaveURL(/\/vehicles\/[0-9a-f-]{36}$/);
   await page.goto(`${page.url().split("?")[0]}?tab=settings&part=card`);
   await page.getByRole("button", { name: t("vehicles.restore_button"), exact: true }).click();
   await expect(asking.getByLabel(t("vehicles.relation"))).toHaveCount(0);

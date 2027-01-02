@@ -4,6 +4,7 @@
  * changed by a stray key — the data are edited in a window opened by the pencil, with the
  * captions inside the fields. The documents of a person (the driving licence first: the system is
  * about vehicles) and the requisites of a company stand in a card of their own. */
+import { OpenPageLink } from "../../components/cardFrame";
 import { ContactLink } from "./ContactLink";
 import { apiList, cardPath, type CardType } from "./cardLists";
 import { useRoles } from "./PersonRoles";
@@ -169,12 +170,20 @@ export function PersonHead({
   back?: ReactNode;
   tags?: ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="title-head" data-testid="person-head" data-card={cardType}>
       {back}
       <div className="title-block">
         <div className="title-line">
           <h1>{fullName(card)}</h1>
+          {/* Who it is — a client, an investor, a counterparty — stands beside the name, grey;
+              the sign of the page of the card comes after it (customer's decision of
+              02.01.2027). */}
+          <span className="badge" data-testid="card-role">
+            {t(`persons.role_${cardType}`)}
+          </span>
+          <OpenPageLink />
           {badges}
         </div>
       </div>

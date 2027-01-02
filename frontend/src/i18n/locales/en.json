@@ -3287,7 +3287,8 @@
     "filter_reset": "All",
     "sort_by": "Sort: {{column}}",
     "split_kind_finding": "Finding",
-    "paper_whose": "Who of the document is the owner?"
+    "paper_whose": "Who of the document is the owner?",
+    "window_title": "Vehicle"
   },
   "warehouse": {
     "import_warning_column_not_loaded": "The column “{{column}}” is not loaded.",

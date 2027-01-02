@@ -1,10 +1,8 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 
 import { CardFrame } from "../../components/cardFrame";
 import { LinkWindows } from "../../components/CardWindow";
-import { Icon } from "../../components/icons";
 import { Modal } from "../../components/ui";
 import { companyPath, useCompany } from "../../layout/CompanyShell";
 import { EmployeePage } from "../settings/EmployeesPage";
@@ -42,19 +40,13 @@ function ContactWindow({ card, asked, onClose }: { card: string; asked: string; 
   const title =
     list === "employees" ? t("employees.name") : t(`persons.role_${list === "counterparties" ? "counterparty" : list === "investors" ? "investor" : "client"}`);
   return (
-    <Modal
-      wide
-      title={title}
-      onClose={onClose}
-      beside={
-        // `data-page`: this link is not heard by the windows — it leads to the page.
-        <Link className="icon-button head-icon" data-page="" to={companyPath(company, `/clients/${shown.card}`)} title={t("cards.open_page")} aria-label={t("cards.open_page")}>
-          <Icon name="open_page" size={16} />
-        </Link>
-      }
-    >
+    // The window is named by the card itself: its name, the sign of its page right after the
+    // name, the tags at the right; who it is — a client, a counterparty — is said by the switch
+    // of the roles in the line of the tabs, so the word is not drawn above the name (customer's
+    // remark of 02.01.2027).
+    <Modal wide quietTitle title={title} onClose={onClose}>
       <div className="card-in-window" data-testid="contact-window">
-        <CardFrame key={shown.card} id={id ?? ""} asked={shown.asked} open={open} close={onClose}>
+        <CardFrame key={shown.card} id={id ?? ""} asked={shown.asked} open={open} close={onClose} page={companyPath(company, `/clients/${shown.card}`)}>
           {list === "employees" ? <EmployeePage /> : list === "clients" ? <ClientPage /> : <CounterpartyPage list={list === "investors" ? "investor" : "counterparty"} />}
         </CardFrame>
       </div>

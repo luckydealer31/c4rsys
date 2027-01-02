@@ -76,6 +76,23 @@ test("the lists of the contacts show the data of a card in columns of their own"
   // «in a window» from the start): the address stays, the tabs of the card are switched inside.
   await person.getByRole("link", { name: "Иван Сидоров" }).click();
   const card = page.getByTestId("contact-window");
+  // The window is named by the card: the word of the role is not drawn above the name, and the
+  // sign of the page stands right after the name (customer's remark of 02.01.2027).
+  {
+    const name = card.getByTestId("person-head").getByRole("heading");
+    await expect(name).toBeVisible();
+    const role = card.getByTestId("card-role");
+    await expect(role).toHaveText(t("persons.role_client"));
+    const [title, whose, sign] = [
+      (await name.boundingBox())!, (await role.boundingBox())!, (await card.getByRole("link", { name: t("cards.open_page"), exact: true }).boundingBox())!,
+    ];
+    // The name, the role (grey), the sign of the page — in this order; a single role has no switch.
+    expect(whose.x).toBeGreaterThan(title.x + title.width - 1);
+    expect(sign.x).toBeGreaterThan(whose.x + whose.width - 1);
+    expect(sign.x - (whose.x + whose.width)).toBeLessThan(24);
+    await expect(card.getByTestId("role-switch")).toHaveCount(0);
+    expect((await page.getByRole("dialog").locator(".modal-body > .page-head h2").boundingBox())!.width).toBeLessThan(3);
+  }
   await expect(card).toContainText("Иван Сидоров");
   await expect(card).toContainText("17.05.1990");
   await expect(page).toHaveURL(/\/clients(\?tab=clients)?$/);

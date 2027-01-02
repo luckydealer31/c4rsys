@@ -2787,3 +2787,16 @@ button.hours-row:hover { background: color-mix(in srgb, var(--accent) 5%, transp
   .hours-row > .hours-name { flex-basis: 96px; }
   .hours-days { padding-left: 8px; }
 }
+
+/* The card of a vehicle in a window over the garage (customer's remark of 02.01.2027): the sign
+   of the page stands in the corner, so the tags of the title leave it room. */
+/* In a window the name of a card is its title: the sign of its page stands right after the
+   name, the tags at the right (customer's remark of 02.01.2027). */
+.title-line > .open-page, .title-block > .open-page { flex: none; }
+.title-block:has(> .open-page) { display: flex; align-items: center; gap: 4px 8px; }
+/* The tabs of a card may take two lines: the button of their order and what stands at their
+   right end stay at the first line (customer's remark of 02.01.2027, as in the warehouse). */
+:is(.card-in-window, .vehicle-card) .tabs-bar:not(.second):has(> .tabs-end) { flex-wrap: nowrap; }
+:is(.card-in-window, .vehicle-card) .tabs-bar:not(.second) > .tabs { flex-wrap: wrap; }
+:is(.card-in-window, .vehicle-card) .tabs-bar:not(.second) > .tabs-order { align-self: flex-start; margin: 4px 0 0 4px; }
+:is(.card-in-window, .vehicle-card) .tabs-bar:not(.second) > .tabs-end { align-self: flex-start; padding-top: 4px; }

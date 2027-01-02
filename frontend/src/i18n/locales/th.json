@@ -3287,7 +3287,8 @@
     "filter_reset": "ทั้งหมด",
     "sort_by": "เรียงลำดับ: {{column}}",
     "split_kind_finding": "สิ่งที่ตรวจพบ",
-    "paper_whose": "ใครในเอกสารเป็นเจ้าของ?"
+    "paper_whose": "ใครในเอกสารเป็นเจ้าของ?",
+    "window_title": "ยานพาหนะ"
   },
   "warehouse": {
     "import_warning_column_not_loaded": "คอลัมน์ “{{column}}” จะไม่ถูกนำเข้า",

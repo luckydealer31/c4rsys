@@ -3287,7 +3287,8 @@
     "filter_reset": "Все",
     "sort_by": "Сортировка: {{column}}",
     "split_kind_finding": "Находка",
-    "paper_whose": "Кто из документа владелец?"
+    "paper_whose": "Кто из документа владелец?",
+    "window_title": "Транспортное средство"
   },
   "warehouse": {
     "import_warning_column_not_loaded": "Столбец «{{column}}» не загружается.",
