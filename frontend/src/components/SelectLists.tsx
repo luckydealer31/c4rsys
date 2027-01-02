@@ -40,6 +40,11 @@ export function SelectLists() {
   const now = useRef({ list, active });
   now.current = { list, active };
   const typed = useRef({ text: "", at: 0 });
+  // Where the pointer was seen last: a line becomes the current one only when the pointer has
+  // really moved onto it. A browser reports a «move» of a pointer that stands still whenever
+  // what lies under it is drawn anew — a list opened by a key under a resting pointer took the
+  // choice away from the keys.
+  const pointer = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (window.matchMedia("(pointer: coarse)").matches) return;
@@ -56,7 +61,16 @@ export function SelectLists() {
       target.dispatchEvent(new Event("input", { bubbles: true }));
       target.dispatchEvent(new Event("change", { bubbles: true }));
     };
+    const onMove = (event: MouseEvent) => {
+      const was = pointer.current;
+      pointer.current = { x: event.screenX, y: event.screenY };
+      if (was && was.x === event.screenX && was.y === event.screenY) return;
+      if (!(event.target instanceof Element) || !pop.current?.contains(event.target)) return;
+      const row = event.target.closest<HTMLElement>("[data-index]");
+      if (row && !row.hasAttribute("disabled")) setActive(Number(row.dataset.index));
+    };
     const onDown = (event: MouseEvent) => {
+      pointer.current = { x: event.screenX, y: event.screenY };
       const inside = event.target instanceof Node && pop.current?.contains(event.target);
       if (inside) {
         // The list keeps the focus, and what stands under the list does not hear the press.
@@ -131,6 +145,7 @@ export function SelectLists() {
     };
     document.addEventListener("mousedown", onDown, true);
     document.addEventListener("keydown", onKey, true);
+    document.addEventListener("mousemove", onMove, true);
     document.addEventListener("mouseover", onOver, true);
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", close);
@@ -138,6 +153,7 @@ export function SelectLists() {
     return () => {
       document.removeEventListener("mousedown", onDown, true);
       document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("mousemove", onMove, true);
       document.removeEventListener("mouseover", onOver, true);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", close);
@@ -209,7 +225,6 @@ export function SelectLists() {
             data-active={row.index === active}
             disabled={row.disabled}
             title={row.label}
-            onMouseEnter={() => setActive(row.index)}
           >
             {row.label || "\u00a0"}
           </button>
