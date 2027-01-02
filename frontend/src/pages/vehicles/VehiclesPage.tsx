@@ -8,7 +8,7 @@ import type { RentalSummary, Vehicle } from "../../api/types";
 import { useCommand } from "../../api/useCommand";
 import { CardFrame, OpenPageLink, useCardFrame, useCardId, useCardParams } from "../../components/cardFrame";
 import { LinkWindows } from "../../components/CardWindow";
-import { Card, CopyId, ErrorMessage, Field, IconButton, Info, Loading, Modal } from "../../components/ui";
+import { Card, CopyId, ErrorMessage, Field, IconButton, Info, Loading, Modal, Switch } from "../../components/ui";
 import { VehicleTypeIcon } from "../../components/VehicleTypeIcon";
 import { companyPath, useCan, useCompany } from "../../layout/CompanyShell";
 import { CompanyTabs, workHome } from "../../layout/CompanyTabs";
@@ -655,6 +655,7 @@ export function VehiclePage() {
   const mayRecord = useMayRecord();
   const [addingTrip, setAddingTrip] = useState(false);
   const [addingDocument, setAddingDocument] = useState(false);
+  const [archivedDocuments, setArchivedDocuments] = useState(false);
   const navigate = useNavigate();
   const route = useLocation();
   const draftScope = useScope();
@@ -876,11 +877,22 @@ export function VehiclePage() {
             onSelect={openSettings}
             // A document is added by a small button at the right end of the line of the tabs
             // (customer's remark of 02.01.2027).
+            // The archived documents are shown by a switch in the same line, as everywhere
+            // (customer's remark of 02.01.2027).
             end={
-              settingsPart === "documents" && can("vehicle.edit") && data.state === "active" ? (
-                <button type="button" className="secondary small-button" onClick={() => setAddingDocument(true)}>
-                  {t("vehicles.document_add")}
-                </button>
+              settingsPart === "documents" ? (
+                <div className="row-actions">
+                  {(data.card_documents ?? []).some((d) => d.state === "archived") ? (
+                    <Switch name={t("rentals.catalog_archived")} checked={archivedDocuments} onChange={setArchivedDocuments}>
+                      {t("rentals.catalog_archived")}
+                    </Switch>
+                  ) : null}
+                  {can("vehicle.edit") && data.state === "active" ? (
+                    <button type="button" className="secondary small-button" onClick={() => setAddingDocument(true)}>
+                      {t("vehicles.document_add")}
+                    </button>
+                  ) : null}
+                </div>
               ) : null
             }
           />
@@ -937,7 +949,7 @@ export function VehiclePage() {
             <>
               {/* Documents of the vehicle are added and changed here (decision of 12.11.2026);
                   making a document by a template is not offered in the card of a vehicle. */}
-              <VehicleDocumentsSettings vehicle={data} adding={addingDocument} onAdded={() => setAddingDocument(false)} />
+              <VehicleDocumentsSettings vehicle={data} adding={addingDocument} onAdded={() => setAddingDocument(false)} showArchived={archivedDocuments} />
               {/* The owner's documents and the company's copies of them (§ 8.2.3, § 8.2.7) — only
                   when there are any. */}
               {data.global_documents?.documents.length || data.global_documents?.copies.length ? (

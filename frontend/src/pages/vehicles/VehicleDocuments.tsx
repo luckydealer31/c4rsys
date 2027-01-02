@@ -252,10 +252,13 @@ export function VehicleDocumentsSettings({
   vehicle,
   adding,
   onAdded,
+  showArchived,
 }: {
   vehicle: Vehicle;
   adding: boolean;
   onAdded: () => void;
+  /** The switch stands in the line of the tabs, beside the button that adds a document. */
+  showArchived: boolean;
 }) {
   const { t } = useTranslation();
   const company = useCompany();
@@ -272,12 +275,10 @@ export function VehicleDocumentsSettings({
     setWay("manual");
     onAdded();
   };
-  const [showArchived, setShowArchived] = useState(false);
   const archive = useCommand<{ id: string; expected_version: number }, unknown>(
     (body) => `/c/${company.public_id}/vehicles/${vehicle.id}/card-documents/${body.id}/archive`,
   );
   const all = vehicle.card_documents ?? [];
-  const archived = all.filter((d) => d.state === "archived");
   const shown = showArchived ? all : all.filter((d) => d.state === "active");
   const editable = can("vehicle.edit") && vehicle.state === "active";
 
@@ -340,13 +341,6 @@ export function VehicleDocumentsSettings({
             await refreshMaintenance();
           }}
         />
-      ) : null}
-      {archived.length ? (
-        <div className="actions">
-          <button type="button" className="toggle-chip" aria-pressed={showArchived} onClick={() => setShowArchived(!showArchived)}>
-            {t("vehicles.documents_archive")}
-          </button>
-        </div>
       ) : null}
       {editing ? (
         <Modal title={t("vehicles.document_edit")} onClose={() => setEditing(null)}>
