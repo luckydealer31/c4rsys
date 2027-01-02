@@ -3112,6 +3112,7 @@
     "history_moves": "Moves",
     "history_inspections": "Inspections",
     "history_ownership": "Ownership",
+    "history_relation": "Relation to the company",
     "history_changes": "Changes",
     "journal_title": "History of changes",
     "journal_none": "No entries yet.",

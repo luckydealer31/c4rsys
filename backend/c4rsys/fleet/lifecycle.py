@@ -99,13 +99,44 @@ def periods_payload(card: VehicleCard) -> list[dict[str, Any]]:
 # --- History of owners and plates (§ 8.2.6, § 8.2.11) --------------------------------------------
 
 
+def _seen_until(card: VehicleCard) -> datetime | None:
+    """The moment the company's sight of the vehicle ends at: the end of its work with it and,
+    of its own vehicle, the end of its ownership. What came after — the next owners, the next
+    plates — is not the company's to see (customer's decision of 02.01.2027). None while the
+    company works with the vehicle."""
+    ends: list[datetime] = []
+    periods = [p.ended_at for p in card.periods.all()]
+    closed = [end for end in periods if end is not None]
+    if periods and len(closed) == len(periods):
+        ends.append(max(closed))
+    if card.relation == "own":
+        entities = identity.family(identity.resolve(card.vehicle_id))
+        owned = [
+            o.ended_at
+            for o in VehicleOwnership.objects.filter(
+                vehicle_id__in=entities, owner_company_id=card.company_id, reversed_at__isnull=True
+            )
+        ]
+        over = [end for end in owned if end is not None]
+        if owned and len(over) == len(owned):
+            ends.append(max(over))
+    return min(ends) if ends else None
+
+
 def owners_history(card: VehicleCard) -> list[dict[str, Any]]:
     """The confirmed periods of ownership of the global vehicle. The company sees itself by name;
     another owner only as a person or a company (PROPOSAL: the identity of other owners is not
-    disclosed, § 2.2.3)."""
+    disclosed, § 2.2.3). Only the company that owns the vehicle sees them: a vehicle of a client or
+    under management shows the company nothing of who owned it (customer's decision of
+    02.01.2027). The owners after the company — once it has sold the vehicle — are not shown."""
+    if card.relation != "own":
+        return []
     entities = identity.family(identity.resolve(card.vehicle_id))
+    until = _seen_until(card)
     result = []
     for o in VehicleOwnership.objects.filter(vehicle_id__in=entities).order_by("-started_at"):
+        if until is not None and o.started_at >= until and o.owner_company_id != card.company_id:
+            continue
         mine = o.owner_company_id == card.company_id
         result.append(
             {
@@ -123,15 +154,41 @@ def owners_history(card: VehicleCard) -> list[dict[str, Any]]:
 
 
 def plates_history(card: VehicleCard) -> list[dict[str, Any]]:
+    """The plates of the vehicle. Of a vehicle that is not the company's own — only those of the
+    time the company worked with it (agent's choice, not confirmed). Nothing of the plates after
+    the company's time: neither a later plate nor the day an earlier one ended."""
+    until = _seen_until(card)
+    plates = [
+        plate
+        for plate in card.vehicle.plates.order_by("-valid_from")
+        if until is None or plate.valid_from < until
+    ]
+    if card.relation != "own":
+        spans = [(p.started_at, p.ended_at) for p in card.periods.all()]
+        plates = [
+            plate
+            for plate in plates
+            if any(
+                (end is None or plate.valid_from < end)
+                and (plate.valid_to is None or start < plate.valid_to)
+                for start, end in spans
+            )
+        ]
     return [
         {
             "number": p.number,
             "country": p.country,
             "region": p.region,
             "valid_from": p.valid_from.isoformat(),
-            "valid_to": p.valid_to.isoformat() if p.valid_to else None,
+            "valid_to": (
+                until.isoformat()
+                if until is not None and (p.valid_to is None or p.valid_to > until)
+                else p.valid_to.isoformat()
+                if p.valid_to
+                else None
+            ),
         }
-        for p in card.vehicle.plates.order_by("-valid_from")
+        for p in plates
     ]
 
 

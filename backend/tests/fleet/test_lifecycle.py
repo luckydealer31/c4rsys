@@ -9,7 +9,13 @@ import pytest
 from django.test import Client
 from django.utils import timezone
 
-from c4rsys.fleet.models import Vehicle, VehicleCard, VehicleCardPeriod, VehicleOwnership
+from c4rsys.fleet.models import (
+    Vehicle,
+    VehicleCard,
+    VehicleCardPeriod,
+    VehicleOwnership,
+    VehiclePlate,
+)
 from c4rsys.platform.models import AuditEvent
 from tests.accounts.helpers import post
 from tests.companies.helpers import create_company, hire, key
@@ -358,6 +364,46 @@ def test_history_of_owners_and_plates_and_more_characteristics(owner: Client, s:
         ("person", "", False),
     ]
     assert VehicleCardPeriod.objects.filter(vehicle_card__pk=s.vehicle).count() == 1
+    # A vehicle that is not the company's own shows it nothing of who owned it, and only the
+    # plates of the time the company worked with it (customer's decision of 02.01.2027).
+    VehiclePlate.objects.create(
+        vehicle=vehicle,
+        number="OLD 1",
+        number_normalized="OLD1",
+        valid_from=timezone.now() - timedelta(days=900),
+        valid_to=timezone.now() - timedelta(days=800),
+    )
+    assert "OLD 1" in [p["number"] for p in _card(owner, s, s.vehicle)["plates_history"]]
+    # The vehicle sold: the owners and the plates after the company are not shown to it, nor
+    # the day its last plate was changed (customer's decision of 02.01.2027).
+    # (The plates of the test begin now, so the day of the sale is put after them.)
+    sold = timezone.now() + timedelta(days=10)
+    mine = VehicleOwnership.objects.filter(vehicle=vehicle, owner_company_id=company_id)
+    mine.update(ended_at=sold)
+    later = VehicleOwnership.objects.create(
+        vehicle=vehicle, owner_user_id=vehicle.id, started_at=sold
+    )
+    last = VehiclePlate.objects.get(vehicle=vehicle, valid_to__isnull=True)
+    VehiclePlate.objects.filter(pk=last.pk).update(valid_to=sold + timedelta(days=5))
+    new = VehiclePlate.objects.create(
+        vehicle=vehicle,
+        number="NEW 9",
+        number_normalized="NEW9",
+        valid_from=sold + timedelta(days=5),
+    )
+    after = _card(owner, s, s.vehicle)
+    assert [o["owner"] for o in after["owners_history"]] == ["this_company", "person"]
+    assert [p["number"] for p in after["plates_history"]] == ["2กข 5678", "1กข 1234", "OLD 1"]
+    assert after["plates_history"][0]["valid_to"] == sold.isoformat()
+    later.delete()
+    new.delete()
+    mine.update(ended_at=None)
+    VehiclePlate.objects.filter(pk=last.pk).update(valid_to=None)
+    VehicleCard.objects.filter(pk=s.vehicle).update(relation="managed")
+    VehicleCardPeriod.objects.filter(vehicle_card__pk=s.vehicle).update(relation="managed")
+    managed = _card(owner, s, s.vehicle)
+    assert managed["owners_history"] == []
+    assert [p["number"] for p in managed["plates_history"]] == ["2กข 5678", "1กข 1234"]
 
 
 def test_managed_vehicle_kept_as_a_client_one_is_not_doubled(owner: Client, s: Scenario) -> None:

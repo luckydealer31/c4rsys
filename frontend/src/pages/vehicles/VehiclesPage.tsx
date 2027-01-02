@@ -919,7 +919,12 @@ export function VehiclePage() {
           sub
           section="vehicle_history"
           current={historyPart}
-          tabs={historyParts.map((key) => ({ key, text: t(`vehicles.history_${key}`) }))}
+          // Of a vehicle that is not the company's own there is no ownership to show: the tab
+          // is named by what it holds (customer's decision of 02.01.2027).
+          tabs={historyParts.map((key) => ({
+            key,
+            text: t(key === "ownership" && data.relation !== "own" ? "vehicles.history_relation" : `vehicles.history_${key}`),
+          }))}
           onSelect={openHistory}
         />
       ) : null}

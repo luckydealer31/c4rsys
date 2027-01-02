@@ -109,7 +109,12 @@ export async function ownershipScenario(page: Page, s: Company, email: string): 
   await expect(page).toHaveURL(new RegExp(`/vehicles/${earlier.id}`));
   // The ownership is a part of «History» of the card (customer's decision of 02.01.2027).
   await page.goto(`/c/${s.cmp}/vehicles/${earlier.id}?tab=history&part=ownership`);
-  await expect(page.getByRole("tab", { name: t("vehicles.history_ownership"), exact: true })).toHaveAttribute("aria-selected", "true");
+  // The vehicle is under management, not the company's own: who owned it is not shown, and the
+  // tab is named by what it holds (customer's decisions of 02.01.2027).
+  await expect(page.getByRole("tab", { name: t("vehicles.history_relation"), exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: t("vehicles.history_ownership"), exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: t("vehicles.owners_title"), exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: t("vehicles.periods_title"), exact: true })).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText(t("vehicles.duplicates_history_title"));
   await expect(page.getByRole("tab", { name: t("vehicles.card_history"), exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: t("vehicles.card_finance"), exact: true })).toBeVisible();
