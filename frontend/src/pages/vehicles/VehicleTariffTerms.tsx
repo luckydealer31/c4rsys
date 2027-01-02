@@ -29,7 +29,7 @@ export function VehicleTariffTerms({ vehicleId }: { vehicleId: string }) {
   return (
     <>
       {/* Beside each other, not one under another (customer's remark of 02.01.2027). */}
-      <div className="tile-grid">
+      <div className="tile-grid even">
         {(tariffs.data?.tariffs ?? []).map((tariff) => (
           <TermsOfTariff key={tariff.id} tariff={tariff} vehicleId={vehicleId} />
         ))}

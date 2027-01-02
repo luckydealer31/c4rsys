@@ -292,7 +292,7 @@ export function VehicleDocumentsSettings({
     <Card title={t("vehicles.documents_title")}>
       {shown.length === 0 ? <p className="muted">{t("vehicles.documents_none")}</p> : null}
       {shown.length ? (
-        <table>
+        <table className="documents-table">
           <tbody>
             {shown.map((d) => (
               <tr key={d.id}>
@@ -307,9 +307,11 @@ export function VehicleDocumentsSettings({
                 <td className="small muted">
                   {d.added_by ? t("vehicles.document_added_by", { who: d.added_by, date: day(d.added_at.slice(0, 10)) }) : ""}
                 </td>
-                <td className="row-actions">
+                <td>
+                  {/* The signs stand in the line of the document: the cell stays a cell, the
+                      signs are put in a line inside it (customer's remark of 02.01.2027). */}
                   {editable && d.state === "active" ? (
-                    <>
+                    <div className="row-actions">
                       <IconButton icon="edit" label={`${t("common.edit")}: ${d.name}`} onClick={() => setEditing(d)} />
                       <IconButton
                         icon="archive"
@@ -317,7 +319,7 @@ export function VehicleDocumentsSettings({
                         disabled={archive.pending}
                         onClick={() => void toArchive(d)}
                       />
-                    </>
+                    </div>
                   ) : null}
                 </td>
               </tr>

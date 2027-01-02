@@ -568,7 +568,6 @@ export function MistakeCard({ vehicle }: { vehicle: Vehicle }) {
         <button type="button" className="secondary small-button" onClick={() => setAsking(true)}>
           {t("vehicles.mistake_button")}
         </button>
-        <Info text={t("vehicles.mistake_hint")} />
       </div>
       {asking ? <MistakeModal vehicle={vehicle} onClose={() => setAsking(false)} /> : null}
     </Card>
